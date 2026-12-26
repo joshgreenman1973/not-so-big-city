@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Measured New York</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%23111311%27/%3E%3Cpath d=%27M3 13V6h3v7zM7 13V2h3v11zM11 13V8h2v5z%27 fill=%27%23ffd23f%27/%3E%3C/svg%3E">
+<meta name="description" content="A measured model of all five boroughs: 1,082,840 buildings from the city’s survey, checked against a laser scan.">
+<meta name="theme-color" content="#111311">
+<link href="https://fonts.googleapis.com/css2?family=Gloock&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#111311;--bg2:#1b1e1b;--fg:#f2f3ef;--fg2:#a9afa8;--line:#3a3f3a;--sun:#ffd23f;--sans:'Helvetica Neue',Helvetica,Arial,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:15px/1.4 var(--sans);-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+canvas{position:fixed;inset:0;display:block;touch-action:none;outline:0;cursor:grab}canvas:active{cursor:grabbing}
+#lab,#ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#lab text{font:500 13px var(--sans);fill:#fff;stroke:#0b0d0b;stroke-width:3px;paint-order:stroke;stroke-linejoin:round}#lab .r{font-weight:700;fill:#c9cfc8}#ov circle{fill:var(--sun)}#ov line{stroke:var(--sun);stroke-width:2}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.box{background:var(--bg)}
+#head{position:fixed;left:0;top:0;width:340px;padding:18px 20px 16px}
+h1{font:400 30px/1.05 Gloock,Georgia,serif;margin:0 0 6px}#head p{margin:0 0 12px;color:var(--fg2);font-size:14px;text-wrap:pretty}#head p a{color:var(--fg)}
+#find{position:relative}#q{width:100%;height:40px;font:16px var(--sans);color:var(--fg);background:var(--bg2);border:1px solid var(--line);border-radius:0;padding:0 11px;-webkit-appearance:none;appearance:none}#q::placeholder{color:var(--fg2)}
+#drop{display:none;position:absolute;left:0;right:0;top:40px;background:var(--bg);border:1px solid var(--line);border-top:0;max-height:min(420px,60vh);overflow:auto;z-index:3}#find.on #drop{display:block}
+#drop button{display:block;width:100%;padding:8px 11px;font-size:15px}#drop button:hover{background:var(--bg2)}#drop span{color:var(--fg2);margin-left:8px}#drop p{margin:0;padding:10px 11px}
+#bar{position:fixed;left:0;bottom:0;display:flex;padding:0 6px}#bar>button{height:46px;padding:0 14px;font-size:15px;font-weight:500;color:var(--fg)}#bar>button:hover{color:var(--sun)}#bar>button[aria-pressed=true],#bar>button[aria-expanded=true]{color:var(--sun)}
+.pan{position:fixed;left:0;bottom:46px;width:340px;padding:16px 20px 12px;display:none}.pan.on{display:block}
+#modes button{display:block;padding:5px 0;color:var(--fg2);font-size:15px}#modes button:hover{color:var(--fg)}#modes button[aria-pressed=true]{color:var(--fg);font-weight:700}
+#leg{margin:10px 0 8px;font-size:13px;color:var(--fg2)}#leg p{margin:4px 0 0;text-wrap:pretty}.k{display:flex;gap:9px;margin:5px 0;color:var(--fg)}.k i{flex:none;width:13px;height:13px;margin-top:3px}.bar{height:11px}.ends{display:flex;justify-content:space-between;color:var(--fg);margin-top:3px}
+label.ck{display:flex;gap:8px;align-items:center;font-size:14px;padding:5px 0}input[type=checkbox]{accent-color:var(--sun);width:16px;height:16px;margin:0}
+input[type=range]{width:100%;height:26px;margin:0;accent-color:var(--sun)}#sl{font-weight:700}#sun label{display:block;font-size:13px;color:var(--fg2);margin-top:8px}.row{display:flex;gap:16px;align-items:center;margin:10px 0 8px}.row button{font-weight:500}.row button:hover,.row button[aria-pressed=true],.links button:hover{color:var(--sun)}select{font:15px var(--sans);color:var(--fg);background:var(--bg2);border:1px solid var(--line);border-radius:0;height:32px;padding:0 6px;flex:1;min-width:0}#sa{color:var(--fg2);font-size:13px;margin:0;text-wrap:pretty}.links button{text-decoration:underline;text-underline-offset:3px}#bSun{min-width:92px}
+#card{position:fixed;right:0;top:0;width:330px;max-height:100%;overflow:auto;padding:18px 20px}#card h2{font-size:20px;line-height:1.2;margin:0 60px 4px 0;font-weight:700;text-wrap:balance}#card .x{position:absolute;right:20px;top:20px;color:var(--fg2);font-size:14px}#card .x:hover{color:var(--fg)}.sub{margin:0 0 12px;color:var(--fg2);font-size:14px}
+dl{display:grid;grid-template-columns:92px 1fr;gap:5px 10px;margin:0 0 12px;font-size:14px}dt{color:var(--fg2)}dd{margin:0}.how{font-size:14px;margin:0 0 12px}.links{margin:0;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 16px}
+#ruler,#wh{position:fixed;left:50%;transform:translateX(-50%);bottom:60px;padding:10px 16px;font-size:15px;white-space:nowrap}#ruler button{color:var(--fg2);margin-left:14px}#wh{color:var(--fg2);font-size:14px}
+#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--fg2)}
+@media(max-width:700px){#head{width:100%;padding:calc(12px + env(safe-area-inset-top)) 14px 10px}h1{font-size:25px}#head p{display:none}#q{height:38px}
+#bar{width:100%;justify-content:space-around;padding:0 2px env(safe-area-inset-bottom)}#bar>button{padding:0 10px;height:48px}.pan{width:100%;bottom:calc(48px + env(safe-area-inset-bottom));padding:14px 14px 10px}
+#card{top:auto;bottom:calc(48px + env(safe-area-inset-bottom));width:100%;max-height:46%;padding:14px}#card .x{right:14px;top:15px}#ruler,#wh{bottom:calc(58px + env(safe-area-inset-bottom));white-space:normal;width:calc(100% - 28px);text-align:center}}
+@media(max-width:700px){#wh .kb{display:none}}@media(min-width:701px){#wh .tc{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Three-dimensional model of New York City. Drag to move, right-drag to turn, scroll to zoom."></canvas>
+<svg id="lab" aria-hidden="true"></svg><svg id="ov" aria-hidden="true"></svg>
+<header id="head" class="box">
+<h1>Measured New York</h1>
+<p>All five boroughs, measured: 1,082,840 buildings, the ground beneath them and the harbor floor, with trains, buses and ferries on their timetables. <a href="method.html" style="white-space:nowrap">How it was measured</a></p>
+<form id="find" role="search"><input id="q" type="search" autocomplete="off" placeholder="Address or place" aria-label="Address or place"><div id="drop"><div id="res"></div><div id="places"></div></div></form>
+</header>
+<div id="view" class="pan box"><div id="modes"><button>Model</button><button>How each part is known</button><button>Survey against laser</button><button>Year built</button></div><div id="leg"></div><label class="ck"><input type="checkbox" id="fl">Floor lines, spaced from recorded floor counts</label><label class="ck"><input type="checkbox" id="ck" checked>Trains, buses and ferries</label></div>
+<div id="sun" class="pan box"><div id="sl"></div><label>Time of day<input type="range" id="sm" min="0" max="1439" step="1"></label><label>Day of the year<input type="range" id="sd" min="1" max="365"></label><div class="row"><button id="pp">Pause</button><select id="sp" aria-label="Speed"><option value="1">Real time</option><option value="10">10 times faster</option><option value="60">A minute a second</option><option value="600">Ten minutes a second</option></select><button id="nw">Now</button></div><p id="sa">Trains, buses and ferries keep to their timetables. Which windows are lit is simulated, each on its own schedule.</p></div>
+<nav id="bar" class="box"><button id="bView" aria-expanded="false">View</button><button id="bSun" aria-expanded="false" aria-label="Time of day">Time</button><button id="bSub" aria-pressed="false">Subway</button><button id="bWalk" aria-pressed="false">Walk</button><button id="bMeas" aria-pressed="false">Measure</button></nav>
+<aside id="card" class="box" hidden aria-live="polite"></aside>
+<div id="ruler" class="box" hidden><span id="rt"></span><button id="rx">Done</button></div>
+<div id="wh" class="box" hidden><span class="kb">Arrow keys or W A S D to walk, drag to look</span><span class="tc">Tap the ground to walk there, drag to look</span></div>
+<div id="load">Loading the city</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+"""Usage: glow.py path/to/grid_cells.json (the citywide street-light grid). site/glow.webp: night brightness of the city from the VIIRS satellite (NASA Black Marble, 2022-24, about 500 m), from the street-lighting map's grid. 0-255 = square root of
+radiance over 200 nW/cm2/sr, on a 200 m grid in model coordinates, row 0 at the south."""
+import sys; sys.path.insert(0,'bake'); import json, numpy as np, planim
+from scipy.interpolate import griddata; from PIL import Image
+d=json.load(open(sys.argv[1])); f=d['fields']; f=f if isinstance(f,list) else eval(f); r=d['rows'] if isinstance(d['rows'],list) else json.loads(d['rows']); r=[x for x in r if x[f.index('avg_lighting')] is not None]
+c=planim.model(np.array([[x[f.index('lon')],x[f.index('lat')]] for x in r],float)); v=np.array([x[f.index('avg_lighting')] for x in r],float); g=np.arange(240)*200+100.; X,Y=np.meshgrid(g,g-2000+0); Z=griddata(c,np.sqrt(np.clip(v,0,200)/200),(X,Y),method='linear'); near=griddata(c,np.sqrt(np.clip(v,0,200)/200),(X,Y),method='nearest'); from scipy.spatial import cKDTree; dd=cKDTree(c).query(np.c_[X.ravel(),Y.ravel()])[0].reshape(X.shape); Z=np.where(np.isfinite(Z)&(dd<900),Z,np.where(dd<500,near,0)); Image.fromarray(np.round(Z*255).astype(np.uint8)).save('site/glow.png'); print(np.percentile(Z[Z>0],[5,50,95]).round(2))

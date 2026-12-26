@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How Measured New York was measured</title><meta name="theme-color" content="#111311"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%23111311%27/%3E%3Cpath d=%27M3 13V6h3v7zM7 13V2h3v11zM11 13V8h2v5z%27 fill=%27%23ffd23f%27/%3E%3C/svg%3E"><link href="https://fonts.googleapis.com/css2?family=Gloock&display=swap" rel="stylesheet"><style>
+:root{color-scheme:dark}body{margin:0;background:#111311;color:#f2f3ef;font:17px/1.55 'Helvetica Neue',Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}main{max-width:680px;margin:0 auto;padding:28px 20px 80px}h1{font:400 clamp(1.9rem,5vw,2.5rem)/1.1 Gloock,Georgia,serif;margin:26px 0 18px;text-wrap:balance}h2{font-size:21px;line-height:1.25;margin:38px 0 8px}p{margin:0 0 14px;text-wrap:pretty}ul{margin:0 0 14px;padding-left:20px}li{margin:0 0 9px;text-wrap:pretty}a{color:#ffd23f;text-underline-offset:3px}.back{font-size:15px}.tw{overflow-x:auto;margin:0 0 16px}table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.4}th{text-align:left;font-weight:700;color:#a9afa8}td,th{padding:7px 14px 7px 0;vertical-align:top}td:nth-child(n+2),th:nth-child(n+2){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}@media(max-width:560px){table{font-size:14px}td,th{padding-right:10px}th:nth-child(n+2){white-space:normal}}</style></head><body><main><p class="back"><a href="./">Back to the model</a></p><h1>How Measured New York was measured</h1>
+<p>Measured New York is a three-dimensional model of the five boroughs built from public surveys and records. It holds 1,082,840 buildings. Buildings, ground, bridges and trees are measured. Trains, buses and ferries follow published timetables. Most subway tunnel depths are estimates, and which windows are lit is a simulation. This page says where each part comes from, how it was checked and what is missing.</p>
+<h2>Buildings</h2>
+<ul>
+<li><b>Which buildings.</b> The list, outlines and construction years come from the city’s <a href="https://data.cityofnewyork.us/d/5zhs-2jue">building footprints file</a>, as updated Dec. 20, 2026.</li>
+<li><b>Shape.</b> Roof tiers and walls come from the city’s <a href="https://github.com/CityOfNewYork/nyc-geo-metadata/blob/main/Metadata/Metadata_3DBuildingModel.md">3D building model</a>, drawn from 2014 aerial photographs. 1,040,366 of today’s buildings match it. Matches were made by the city’s own footprint number, then by comparing outlines.</li>
+<li><b>Newer buildings.</b> 42,474 buildings were built or altered after that survey. They have a current outline and one recorded height, without roof tiers.</li>
+<li><b>Sloped roofs.</b> The city’s 3D model draws nearly every roof as flat: 116 of its 1,083,437 buildings have a sloped surface. Slopes here were recovered from the 2017 laser scan. For each roof tier, a program tried four shapes (flat, single slope, gable and hip), fitted them to three-quarters of the laser points and kept a slope only if it also beat a flat roof on the quarter held back. 565,416 buildings have at least one sloped tier. Many are slight, such as the tilt that drains a row house roof.</li>
+<li><b>Corrected heights.</b> Where at least half of a tier’s laser points sit at one level, and that level is more than 0.75 meters from the 2014 height, the laser’s level is used. That changed 24,200 buildings that have no sloped tier, and some that do.</li>
+</ul>
+<h2>Ground, water and streets</h2>
+<ul>
+<li><b>Ground.</b> Elevations are from the bare-earth grid of the <a href="https://www.fisheries.noaa.gov/inport/item/64734">2017 laser scan</a>, resampled to 4 meters.</li>
+<li><b>Harbor and rivers.</b> The floor is from <a href="https://coast.noaa.gov/htdata/raster2/elevation/NCEI_ninth_Topobathy_2014_8483/">NOAA’s topobathymetric grid</a>, which combines depth soundings and coastal scans, sampled every 8 meters. The laser grid was not used over tidal water because it records the water’s surface there. Water stands at 0, in the national vertical datum (NAVD 88). Ponds and reservoirs show their surveyed surface, with no depth.</li>
+<li><b>Streets, sidewalks, parks, piers and rail.</b> Outlines are from the city’s <a href="https://github.com/CityOfNewYork/nyc-planimetrics">planimetric database</a>, traced from 2022 aerial photographs. They are kept to within 6 centimeters.</li>
+<li><b>The edge.</b> The model is cut at the <a href="https://data.cityofnewyork.us/d/wh2p-dxnf">city limits</a>, including water. The block beneath the city is a base for the model and says nothing about geology.</li>
+</ul>
+<h2>Bridges and elevated lines</h2>
+<p>Outlines are from the planimetric database. Deck heights are the 35th percentile of laser readings inside the outline, so that trucks, trains and overhead steel don’t lift the deck. Above and below the decks of bridges over water, the model shows the laser points themselves: 3,717,973 points on towers, cables, trusses and piers. The laser caught some cables only in part. Where two decks are stacked, only the upper one is drawn. Readings from below a deck, such as the water’s surface, are set aside.</p>
+<h2>Subway</h2>
+<ul>
+<li><b>Tracks.</b> About 890 miles of track, yards included, come from the MTA’s <a href="https://data.ny.gov/d/dyuj-5if7">track file</a> and, on Staten Island, the city’s map of rail lines. About 53% of it is in tunnels.</li>
+<li><b>Height above ground.</b> Where track runs in the open or on a structure, its height is read from the 2017 laser scan. Smith-9 Sts, the highest station, comes out 90 feet above the street. The MTA says <a href="https://amny.com/nyc-transit/ask-the-mta-march-2025">88 feet</a>.</li>
+<li><b>Depth in tunnels.</b> Mostly an estimate, because no public file gives the depth of the tunnels. The model puts the rails 7 meters (23 feet) below the street, and 6 meters below the harbor floor under water. Platforms at 11 stations are set instead to depths published by <a href="https://www.yahoo.com/news/taking-subway-might-yourself-almost-162655211.html">PIX11</a> or <a href="https://www.untappedcities.com/deepest-highest-subway-stations-nyc/">Untapped New York</a>: 191 St (173 feet), 190 St (140), 34 St-Hudson Yards (126), 72 St on the Q (105), Lexington Av/63 St (100), Roosevelt Island (89), Grand Central on the 7 (71), Times Sq on the 7 (52), 14 St-Union Sq on the L (43), Fulton St on the A and C (38) and Flushing-Main St (36). Where one of those stations has several levels, the figure is given to the deepest line. Published depths disagree: the MTA puts 191 St at 180 feet, not 173. Other deep stations, including 168 St on the 1 line, are drawn too shallow, and lines that cross at different levels can be drawn at the same one.</li>
+<li><b>Stations.</b> The white outlines are the MTA’s own <a href="https://data.ny.gov/d/vkng-7ivg">drawings of each station’s extent</a>.</li>
+<li><b>Trains.</b> Each train is where the MTA’s <a href="https://www.mta.info/developers">timetable</a> puts it, on tracks matched to its route: 8,498 trips on a weekday, 6,186 on a Saturday and 5,626 on a Sunday. The matched tracks are typically 3 meters from the timetable’s route lines. Train lengths are the usual ones for each line. The model shows scheduled service, not delays, reroutes or weekend work.</li>
+</ul>
+<h2>Buses and ferries</h2>
+<ul>
+<li><b>Buses.</b> 55,159 weekday trips, from the MTA’s six bus timetables for the week of Dec. 7, 2026. Each bus was moved from the route line to the right-hand side of the street. Depending on the timetable, 95% to 99.8% of points checked along the routes fall on a mapped roadway. Express buses disappear in tunnels and outside the city.</li>
+<li><b>Timing.</b> To keep the files small, trips with the same stops share one pattern of running times. Half of stop times are within 23 seconds of the timetable for buses and 15 seconds for trains. Ninety percent are within 93 and 75 seconds.</li>
+<li><b>Ferries.</b> <a href="https://www.ferry.nyc/developer-tools/">NYC Ferry</a> and the <a href="https://www.nyc.gov/html/dot/html/about/datafeeds.shtml">Staten Island Ferry</a>, on the route lines in their timetables.</li>
+<li><b>Holidays</b> run on that weekday’s ordinary schedule.</li>
+</ul>
+<h2>Time, sun and lights</h2>
+<p>The sun’s position is calculated for New York City at the chosen day and minute, and shadows follow from it. Trees are in leaf all year.</p>
+<p>No record says which windows are lit. The model draws a regular grid of windows on the walls and decides which are on.</p>
+<ul>
+<li><b>When people sleep.</b> At home, the share of windows that can be lit follows the <a href="https://www.bls.gov/tus/tables/a3-1519.htm">American Time Use Survey</a>. By its count, 17% of people 15 and older are asleep from 9 to 10 p.m., 69% from 11 p.m. to midnight and 95% from 3 to 4 a.m. Those are national averages for 2015 to 2019. New York City may keep later hours.</li>
+<li><b>Not in step.</b> Each household has its own bedtime and waking time, redrawn every night, and rooms within it go on and off separately. A <a href="https://rdw.rowan.edu/engineering_facpub/51">2015 study of 4,147 lights in Manhattan</a> found that individual lights shift by about an hour from one night to the next.</li>
+<li><b>Everything else is assumed.</b> That covers how many homes are occupied at each hour; office, store, school and hotel hours; the size and spacing of windows; and the color of the light. Offices are mostly dark on weekends.</li>
+<li><b>Street light.</b> Its brightness in each part of the city follows NASA’s <a href="https://blackmarble.gsfc.nasa.gov/">Black Marble</a> satellite readings, 2022 to 2024. Lampposts aren’t shown because no public file locates them.</li>
+</ul>
+<h2>Water tanks</h2>
+<p>The city records which buildings have <a href="https://data.cityofnewyork.us/d/gjm4-k24g">rooftop tanks</a> but not where on the roof they stand. The model finds them in the laser scan by looking for a drum with a cone on top, and draws 1,264. In a check of 56 against aerial photographs, 53 were plainly tanks. Most tanks are missing: the search found one on about a third of the buildings known to have them.</p>
+<h2>Trees and street fixtures</h2>
+<p>The model has 2,376,528 trees. 889,604 are standing trees in the Parks Department’s <a href="https://data.cityofnewyork.us/d/hn5i-inap">tree inventory</a>. 732,641 of those take their height from the laser. The other 156,963 have a height estimated from trunk width. 1,486,924 more appear only in the laser scan, mostly in backyards, woods and cemeteries, and may include some tall shrubs or poles. Crowns are simple rounded shapes. The scan is from 2017, so young trees have since grown.</p>
+<p>Hydrants, catch basins, bus shelters, benches and LinkNYC kiosks stand at their recorded points in standard sizes. Shelters, benches and kiosks are turned to face the nearest curb.</p>
+<h2>Color</h2>
+<p>Most buildings are white because no city file records what they are made of. Color marks the main material of landmarked buildings, from the <a href="https://data.cityofnewyork.us/d/gpmc-yuvp">landmarks building database</a>, which names one for 33,843 buildings.</p>
+<h2>How accurate it is</h2>
+<p>The 2014 building survey and the 2017 laser scan were made separately, so each tests the other.</p>
+<div class="tw"><table>
+<tr><th>Test</th><th>Compared</th><th>Typical gap</th><th>90% are within</th></tr>
+<tr><td>Flat roof tiers: 2014 survey against 2017 laser</td><td>546,333</td><td>0.19 m</td><td>0.62 m</td></tr>
+<tr><td>Ground: laser grid against the city’s <a href="https://data.cityofnewyork.us/d/bsin-59hv">door-by-door grade survey</a></td><td>861,874</td><td>0.24 m</td><td>1.18 m</td></tr>
+<tr><td>Ground: laser grid against the footprints file</td><td>1,082,267</td><td>0.12 m</td><td>0.69 m</td></tr>
+</table></div>
+<p>The typical gap is the median, ignoring direction. For roofs it is weighted by the number of laser points on each tier, so large roofs count more. Tiers with fewer than 12 readings, and those where no level holds at least 35% of the readings, were left out. So were buildings dated 2014 or later. By that measure 94% of flat roof area is within 1 meter.</p>
+<p>On 589,055 sloped tiers, the share of held-back laser points within half a meter of the roof rose from 57% with a flat roof to 81% with the fitted slope. The typical miss fell from 0.36 meters to 0.09 meters, leaving out the worst fifth of points on each tier, which are often chimneys, dormers and overhanging trees.</p>
+<p>The Survey against laser view shows the gap for every building that could be checked, 1,008,094 of 1,082,840. It shows the difference before any correction.</p>
+<h2>What isn’t here</h2>
+<ul>
+<li>Real windows, doors, cornices, fire escapes and storefronts. No citywide survey records them.</li>
+<li>Sewers and water mains. NYC Open Data has no map of them.</li>
+<li>Cars, taxis, trucks, the Long Island Rail Road, Metro-North, Amtrak, the AirTrain and the Roosevelt Island tram.</li>
+<li>Mezzanines, stairs and passages in subway stations.</li>
+<li>Columns under elevated lines, and the lower decks of two-level bridges.</li>
+<li>Buildings finished or torn down since the footprints file was last updated.</li>
+</ul>
+<p>Floor lines are an option, off by default. They divide a building’s height evenly by its recorded number of floors, which is a guess about where the floors are.</p>
+<p>Year built comes from the <a href="https://data.cityofnewyork.us/d/64uk-42ks">tax lot file</a> and the footprints file. The city says these years are generally accurate for the decade but not always for the specific year. For 22 buildings the recorded year can’t be right, for instance because it is later than the building’s own permits, and the model leaves it out.</p>
+<h2>Position</h2>
+<p>Positions use the New York State Plane coordinate system (Long Island zone, 1983 datum), converted to meters. The longitude and latitude in the city’s open data files sit a steady 3 feet from the same shapes in the 3D model. That shift was measured on 1,054,015 matched buildings and removed; what remains is under 0.01 feet for 99% of them. In the viewer, positions are rounded to 2 centimeters across and 1 centimeter up near the camera. Far away, buildings under 28 meters tall become plain boxes of the right size and height.</p></main></body></html>

@@ -1,0 +1,76 @@
+"""Subway tracks. Position: the MTA's track centerlines, yards included. Height: the laser scan on elevated decks and open tracks. Underground, no depth is
+published, so tunnels are drawn as shallow as they could run: rail 7 m below the street, 6 m below the harbor floor, never steeper than 4 percent."""
+import numpy as np, pandas as pd, shapely, pyogrio, pickle, sys, warnings, time
+warnings.filterwarnings('ignore'); sys.path.insert(0,'bake'); from dem_check import at
+from bridges import load as decks_; from scipy.spatial import cKDTree
+FT=.3048006096; STEP=8.
+# depth of the platform below the street, feet, where one has been published. For stations on several levels, the published figure is given to the deepest line: the 7 at Grand Central and Times Sq, the L at Union Sq, the A and C at Fulton St
+DEEP={'110':173,'A05':140,'726':126,'Q03':105,'B06':89,'B08':100,'701':36,'723':71,'725':52,'L03':43,'A38':38}
+# the tracks each of those figures belongs to
+LINE={'110':'IRT-BB-','A05':'IND-A-','726':'IRT-CC-','Q03':('IND-T-','IND-Q-','IND-S-','BMT-A-'),'B06':('IND-G-','IND-T-'),'B08':('IND-G-','IND-T-'),'701':'IRT-C-','723':'IRT-C-','725':('IRT-C-','IRT-CC-'),'L03':'BMT-Q-','A38':'IND-A-'}
+def read():
+    d=pyogrio.raw.read('/vsizip/raw/subway/lrs.gdb.zip',layer='DOS_Track_Network',columns=['RouteId']); g=shapely.force_2d(shapely.from_wkb(d[2])); g=shapely.transform(g,lambda c:np.c_[(c[:,0]-912000)*FT,(c[:,1]-119000)*FT]); n=[];o=[]
+    for r,x in zip(d[3][0],g):
+        for p in shapely.get_parts(shapely.line_merge(x)):
+            if p.length>2: n.append(r);o.append(p)
+    # Staten Island Railway is not in the MTA file: the city's surveyed rail lines along its route
+    import planim; sh=pd.read_csv('raw/subway/gtfs/shapes.txt'); s=sh[sh.shape_id=='SI..S03R']; L=shapely.LineString(planim.model(s[['shape_pt_lon','shape_pt_lat']].values)); r_=pd.read_pickle('work/ln_railline.pkl'); q=shapely.from_wkb(r_.wkb.values); q=q[shapely.dwithin(q,L,14)&r_.feat_code.isin([2400,2410,2420,2440]).values]
+    for p in shapely.get_parts(q):
+        if p.length>4: n.append('SI');o.append(p)
+    return np.array(n),np.array(o,object)
+class Decks:
+    """height of the rail (or road-and-rail) deck over a point"""
+    def __init__(s):
+        s.d,s.G=decks_(); s.D=pickle.load(open('work/decks.pkl','rb')); f=s.d.feat_code.values; nm=s.d.name.fillna('').str.lower(); big=nm.str.contains('manhat|williamsburg|broadway'); s.k=np.flatnonzero((np.isin(f,[2320,2340])|((f==2300)&big))&np.array([r is not None and r[2] is not None for r in s.D])); s.T=shapely.STRtree(shapely.buffer(s.G[s.k],1.2))
+    def z(s,x,y):
+        out=np.full(len(x),np.nan); q=s.T.query(shapely.points(x,y),predicate='within')
+        for j in np.unique(q[1]):
+            i=q[0][q[1]==j]; ox,oy,st,Z=s.D[s.k[j]][2]; u=np.clip((x[i]-ox)/st,0,Z.shape[1]-1.001); v=np.clip((y[i]-oy)/st,0,Z.shape[0]-1.001); a,b=u.astype(int),v.astype(int); A,B=np.minimum(a+1,Z.shape[1]-1),np.minimum(b+1,Z.shape[0]-1); f,g=u-a,v-b
+            out[i]=np.fmax(out[i],Z[b,a]*(1-f)*(1-g)+Z[b,A]*f*(1-g)+Z[B,a]*(1-f)*g+Z[B,A]*f*g)
+        return out
+if __name__=='__main__':
+    t=time.time(); n,g=read(); print('track pieces',len(g),'km %.0f'%(shapely.length(g).sum()/1000)); D=Decks()
+    P=[];own=[];S=[]
+    for i,l in enumerate(g):
+        k=max(2,int(np.ceil(l.length/STEP))+1); s=np.linspace(0,l.length,k); P.append(shapely.get_coordinates(shapely.line_interpolate_point(l,s))); own.append(np.full(k,i)); S.append(s)
+    P=np.concatenate(P); own=np.concatenate(own); S=np.concatenate(S); gr=at(P[:,0],P[:,1]); dz=D.z(P[:,0],P[:,1])
+    r=pd.read_pickle('work/ln_railline.pkl'); R=lambda c:shapely.STRtree(shapely.from_wkb(r.wkb.values[r.feat_code.isin(c).values])).query_nearest(shapely.points(P),max_distance=4.5,return_distance=False,all_matches=False)[0]
+    op=np.zeros(len(P),bool); op[R([2400,2420,2440,2430])]=True; el=np.zeros(len(P),bool); el[R([2410])]=True
+    kind=np.where(np.isfinite(dz)&(el|~op|(dz>gr+4)),2,np.where(op,1,0)); kind[(kind==0)&el]=2     # 2 deck, 1 open track at grade, 0 underground
+    # graph over neighbouring samples: along a piece, and between touching piece ends
+    e=np.flatnonzero(own[1:]==own[:-1]); A=[e];B=[e+1];L=[S[e+1]-S[e]]; ends=np.flatnonzero(np.r_[True,own[1:]!=own[:-1]]|np.r_[own[1:]!=own[:-1],True]); K=cKDTree(P)
+    q=K.query_ball_point(P[ends],3.2); a=np.repeat(ends,[len(x) for x in q]); b=np.concatenate(q).astype(int); m=own[a]!=own[b]; A.append(a[m]);B.append(b[m]);L.append(np.hypot(*(P[a[m]]-P[b[m]]).T)+.1); A,B,L=map(np.concatenate,(A,B,L))
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    # short runs of one kind inside another are survey slivers (a tunnel under an open cut, a street over tracks)
+    for lim,ks in ((90,(1,)),(60,(0,)),(40,(2,))):
+        for kk in ks:
+            same=(kind[A]==kk)&(kind[B]==kk); c=connected_components(coo_matrix((np.ones(same.sum()),(A[same],B[same])),shape=(len(P),)*2),directed=False)[1]; ln=np.bincount(c,minlength=c.max()+1)*STEP; sh=(kind==kk)&(ln[c]<lim)
+            nb=np.full(len(P),-1); d_=(kind[A]!=kk); 
+            for u,v in((A,B),(B,A)): w=(kind[u]==kk)&(kind[v]!=kk); nb[u[w]]=kind[v[w]]
+            top=np.full(c.max()+1,-1); np.maximum.at(top,c[sh],nb[sh]); f=sh&(top[c]>=0); kind[f]=top[c][f]
+    dz=np.where(np.isfinite(dz),dz,np.nan); z=np.where(kind==2,dz,np.where(kind==1,gr+.25,np.nan)); 
+    miss=(kind==2)&~np.isfinite(z); kind_fix=miss.sum()
+    cap=np.where(np.isfinite(gr),np.minimum(gr-7.,np.where(gr<-1,gr-6,99)),-9.)
+    sp=pd.read_csv('raw/subway/gtfs/stops.txt',dtype=str).set_index('stop_id'); import planim
+    for k,ft in DEEP.items():
+        c=planim.model(sp.loc[[k],['stop_lon','stop_lat']].astype(float).values)[0]; near=(np.hypot(*(P-c).T)<85)&(kind==0)&np.array([str(x).startswith(LINE[k]) for x in np.asarray(n)])[own]; g0=at(c[:1],c[1:2])[0]; cap[near]=np.minimum(cap[near],g0-ft*.3048-1.1); print(sp.stop_name[k],k,'anchored',near.sum())
+    # neighbourhood minimum of the street so one hump or stoop doesn't set the roof
+    lim=np.where(kind==0,cap,np.where(miss,np.nan,z)); up=np.where(np.isfinite(lim),lim,1e3)
+    def env(up,gmax,free):
+        for it in range(6000):
+            o=up.copy(); 
+            for u,v in((A,B),(B,A)): np.minimum.at(up,u,np.where(free[u],up[v]+gmax*L,1e9))
+            if np.abs(o-up).max()<1e-3: break
+        return up
+    free=kind==0; zu=env(up.copy(),.04,free); z=np.where(kind==0,zu,z)
+    # decks with no reading: straight between neighbours
+    if miss.any(): ok=~miss; j=cKDTree(P[ok]).query(P[miss])[1]; z[miss]=z[ok][j]
+    # portals: ease an open track down to its tunnel, limited to 6 percent
+    fr=np.ones(len(P),bool); raw=z.copy(); dn=env(z.copy(),.06,fr); w=kind!=0; z=np.where(w&(raw-dn>.4)&(raw-dn<9),dn,z)
+    # smooth along the rails
+    for _ in range(12):
+        s=np.zeros(len(P));c=np.zeros(len(P))
+        for u,v in((A,B),(B,A)): np.add.at(s,u,z[v]);np.add.at(c,u,1)
+        z=np.where(c>0,.5*z+.5*s/np.maximum(c,1),z)
+    gd=np.abs(z[A]-z[B])/np.maximum(L,4); print('kinds (under, open, deck) km',[(kind==k).sum()*STEP/1000 for k in(0,1,2)],'deck without reading',int(miss.sum()),'grade p99 %.3f max %.3f'%(np.percentile(gd,99),gd.max())); print('depth of rail below street, underground: ',np.nanpercentile((gr-z)[(kind==0)&(gr>0)],[5,50,90,99]).round(1))
+    pickle.dump(dict(names=n,P=P,own=own,S=S,z=z,kind=kind,gr=gr),open('work/tracks.pkl','wb')); print(round(time.time()-t),'s')
