@@ -30,7 +30,7 @@ vec3 skyc(vec3 r){ float z=max(r.z,0.), a=side(r); return mix(uHor,uZen,1.-exp(-
 vec3 haze(vec3 r){ return mix(uBg,skyc(vec3(r.xy,0.)),uSkyOn*smoothstep(-.36,-.03,r.z)); }
 vec4 finish(vec3 c, vec3 w){ vec3 v=w-uCam; float d=length(v); float f=1.-exp(-d*uFog); c=c/(1.+.18*max(max(c.r,c.g),c.b)); return vec4(mix(srgb(c),haze(v/max(d,.01)),f),1.); }
 `;
-const PICKOUT = `
+export const PICKOUT = `
 layout(location=0) out vec4 oC; uniform float uPickTile, uPickWhat;
 // Combine tile and feature as integers. A float rounds off low ID bits above 2^24.
 vec4 pack4(uint u){ return vec4(float(u&255u),float((u>>8)&255u),float((u>>16)&255u),float(u>>24))/255.; }
@@ -56,7 +56,7 @@ vec3 albedo(float year,float mat,float ev,float err,float height,float useCode){
   return year<1700.?vec3(.33):ramp((year-1870.)/155.);
 }
 `;
-const NIGHT = `
+export const NIGHT = `
 uniform sampler2D uGlow; uniform vec4 uHome, uWork; uniform float uSeed, uDusk, uClk; // uClk: hours, noon to noon. uHome: share awake, share home, unused, all-night share; uWork: offices, stores, hotels, public
 uvec3 pcg(uvec3 v){ v=v*1664525u+1013904223u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; v^=v>>16u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; return v; }
 vec3 rnd(ivec3 k){ return vec3(pcg(uvec3(k+ivec3(40000))))*2.3283064e-10; }
@@ -79,7 +79,7 @@ vec3 windows(vec2 q,int key,float use){ // q counts windows across and floors up
 // glass: how much of this spot is window, and how far its blind is down
 vec2 pane(vec2 q,int key,float use){ vec2 fw=max(fwidth(q),1e-4); float l=max(fw.x,fw.y), wide=use>2.5&&use<4.5?.86:.44, tall=use>2.5&&use<4.5?.56:.5, far_=smoothstep(.3,.75,l); vec2 f=fract(q)-vec2(.5,.52), h=vec2(wide,tall)*.5, m=smoothstep(h+fw*.6,h-fw*.6,abs(f)); ivec2 c=ivec2(floor(q)); float b=rnd(ivec3(c.y,c.x,key+9)).x; b=b<.45?0.:(b-.45)*1.5; float bar=wide>.8?1.:smoothstep(.0,fw.y*1.2,abs(f.y)-.012); return vec2(mix(m.x*m.y*mix(.55,1.,bar),wide*tall,far_),mix(smoothstep(-fw.y,fw.y,f.y-(h.y-tall*b)),.25,far_)); }
 `;
-const GRAIN = `uniform highp sampler3D uLeaves; float grain(vec3 w){ float k=1.-smoothstep(12.,70.,distance(w,uCam)); return k<=0.?0.:k*((texture(uLeaves,w*.9).r-.5)+.7*(texture(uLeaves,w*.17).r-.5)); }
+export const GRAIN = `uniform highp sampler3D uLeaves; float grain(vec3 w){ float k=1.-smoothstep(12.,70.,distance(w,uCam)); return k<=0.?0.:k*((texture(uLeaves,w*.9).r-.5)+.7*(texture(uLeaves,w*.17).r-.5)); }
 uniform float uPool, uWin; float spot(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 // lines between blocks or slabs, q counted in blocks; they fade out before they could shimmer
 float seams(vec2 q, vec2 half_){ vec2 w=fwidth(q), e=.5-abs(fract(q)-.5), l=(1.-smoothstep(half_,half_+w*1.1,e))*(1.-smoothstep(.14,.42,w)); return max(l.x,l.y); }

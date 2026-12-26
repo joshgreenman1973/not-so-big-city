@@ -7,10 +7,11 @@ NAMES=dict(r1='Rain, 1.77 inches an hour',r2='Rain, 2.13 inches an hour',r3='Rai
 def fits(d): b=d['bands'].values(); return sum(x['cells']*x['within'] for x in b)/sum(x['cells'] for x in b)
 WETROWS='\n'.join(f"| {NAMES[k]} | {sum(d['km2'])*MI:.1f} | {fits(d)*100:.0f}% |" for k,d in WET.items())
 FL=[open(q).read() for q in sorted(glob.glob('work/flow/[a-d].txt'))]; HW=[open(q).read().split('highways:')[1] for q in sorted(glob.glob('work/flow/hw_*.txt'))]; HT=max(float(re.search(r'touching ([\d.]+)%',q).group(1)) for q in HW); HA=max(float(re.search(r'direction ([\d.]+)%',q).group(1)) for q in HW); fx=lambda rx:[float(re.search(rx,q).group(1)) for q in FL]; FV=sum(fx(r'(\d+) vehicles')); FC=max(fx(r'another vehicle ([\d.]+)%')); FP=max(fx(r'parked car ([\d.]+)%')); FR=sum(fx(r'on red (\d+) of')); FA=sum(fx(r'on red \d+ of (\d+)'))
+SF=json.load(open('work/shops.json')); DV=json.load(open('site/deliver/index.json')); LOOP=int(re.search(r'LOOP = (\d+)',open('site/riders.js').read()).group(1)); RD=[(int(re.search(r'(\d+) deliveries an hour expected',q).group(1)),int(re.search(r'\((\d+) an hour\)',q).group(1))) for q in (open(f).read() for f in sorted(glob.glob('work/flow/riders_*.txt')))]; andl=lambda v:', '.join(map(str,v[:-1]))+' and '+str(v[-1])
 CB=pk('work/cables.pkl'); YR=json.load(open('site/years.json'))
 T=f"""# How the city was measured
 
-The (not so) big city is a three-dimensional model of New York City’s five boroughs built from public surveys and records. It holds {n(s['b'])} buildings. Buildings, ground, bridges and trees are measured. Trains and ferries follow published timetables, and buses show the MTA's live positions when the clock is set to now. Hydrants, traffic lights and other street objects stand where public lists put them, but most street lights are estimates, as are most subway tunnel depths. Planes and helicopters come from their own radio reports, live or recorded. Flooding comes from the city's maps. Cars, trucks, bikes, emergency vehicles, people on foot, lit windows and weather are simulated. Surface detail, such as bricks, window frames, wear and the shapes of trains and boats, is drawn. This page says where each part comes from, how it was checked and what is missing.
+The (not so) big city is a three-dimensional model of New York City’s five boroughs built from public surveys and records. It holds {n(s['b'])} buildings. Buildings, ground, bridges and trees are measured. Trains and ferries follow published timetables, and buses show the MTA's live positions when the clock is set to now. Hydrants, traffic lights and other street objects stand where public lists put them, but most street lights are estimates, as are most subway tunnel depths. Planes and helicopters come from their own radio reports, live or recorded. Flooding comes from the city's maps. Storefronts come from public listings of real businesses, with made-up signs and windows. Cars, trucks, bikes, delivery riders, emergency vehicles, people on foot, lit windows and weather are simulated. Surface detail, such as bricks, window frames, wear and the shapes of trains and boats, is drawn. This page says where each part comes from, how it was checked and what is missing.
 
 ## Why do this
 
@@ -102,6 +103,18 @@ The city records which buildings have [rooftop tanks](https://data.cityofnewyork
 - **Where they stand is an estimate.** A permit names the building. It almost never says which walls the shed covers or how long it is. The model puts one along every wall that faces a street across a sidewalk, up to 3 meters deep, and stops it 18 inches short of the curb. That comes to {SH['miles']} miles. Where a real shed covers only part of a building's front, the model shows too much.
 - **Permits aren't sheds.** Some permitted sheds aren't up yet, and some have come down before the permit ran out. The height, the green panels and the posts are standard shapes.
 
+## Storefronts
+
+The model has {n(SF['shops'])} storefronts in {n(SF['buildings'])} buildings. Each comes from a public record of a business or a ground-floor space at that building. How each one looks is made up.
+
+- **Which businesses.** {n(SF['osm'])} are from [OpenStreetMap](https://www.openstreetmap.org/copyright), as it stood on Dec. 26, 2026. {n(SF['official'])} more are from the city's [restaurant inspections](https://data.cityofnewyork.us/d/43nn-pn8j) and [consumer licenses](https://data.cityofnewyork.us/d/w7w3-xahh) and the state's [food store](https://data.ny.gov/d/9a8c-vfzj) and [liquor](https://data.ny.gov/d/9s3h-dpkz) licenses. The last {n(SF['registry'])} are known only from the city's [storefront registry](https://data.cityofnewyork.us/d/92iy-9c3n) for 2025, which owners file each year and which doesn't name the shops. {n(SF['merged'])} repeat listings were merged.
+- **Names.** {n(SF['named'])} have names, tidied from the listings. Names from licenses can be a company's legal name instead of the one on its sign. Where no name is on record, the sign says only what kind of place it is, or nothing. The lettering is generic, and no logos are copied.
+- **Where along the wall.** OpenStreetMap marks a point for each shop. The other lists give only a building or an address, so those shops fill the space left along the walls that face a street. Widths are typical ones for each kind of shop. {n(SF['lost'])} listed shops are left out, nearly all because their building had no room for them.
+- **Empty shops.** {n(SF['vacant'])} are drawn empty, mostly because their owners told the city they were vacant on Dec. 31, 2025. Many have changed since.
+- **Hours.** {n(SF['hours'])} follow hours posted on OpenStreetMap. The rest follow usual hours for their kind, which are an assumption. Lights, gates and open signs follow those hours.
+- **What they look like is invented.** Signs, awnings, colors, doors and window displays are chosen to suit each kind of shop. No public list records them.
+- **What's missing.** Shops that no list has, and those that listings put above or below street level. Some of these shops have closed or moved since they were listed.
+
 ## Residents
 
 Selecting a building with homes shows about how many people live there. No public record says so directly, so this is an estimate.
@@ -140,6 +153,18 @@ Every car, truck and bike is simulated. No public source tracks individual vehic
 - **Stop lines** are set back from each corner by the width of the street being crossed. Where they are painted isn't public in one place.
 - **Test.** In four areas of Manhattan, Brooklyn and Queens, with about {n(round(FV,-2))} vehicles moving for four minutes, no more than {FC:.1f}% were touching another vehicle at any moment, and no more than {FP:.1f}% were touching a parked car. Of {n(FA)} passages through a traffic light, {int(FR)} were on red. At five highway interchanges, no more than {HT:.1f}% of vehicles were touching another and no more than {HA:.1f}% were pointed more than 8 degrees away from their lane. Vehicles still appear or vanish at tunnel mouths, at the city line and on a few tangles of ramps, such as those at the Queensboro Bridge.
 - **Parked cars.** The model has {n(R['curb'])}. They fill 71% of the spaces that fit beside the parking lanes in the centerline file, which is an assumption. Spaces near corners, hydrants, bus shelters and driveways, and any that fall off the surveyed roadway, are left empty. Colors are random.
+
+## Delivery riders
+
+The restaurants are real. The riders and their trips are made up.
+
+- **How many.** Apps delivered {n(DV['weekly'])} restaurant orders a week in New York City in the second quarter of 2026, the city [reports](https://www.nyc.gov/assets/dca/downloads/pdf/media/NYC-Delivery-Workers-MPR-Update-October-2026.pdf). In a [2022 city study](https://www.nyc.gov/assets/dca/downloads/pdf/workers/Delivery-Worker-Study-November-2022.pdf), {DV['bike']*100:.1f}% went by e-bike or motorcycle in the fourth quarter of 2021, the latest split available. Together those come to about {n(round(DV['weekly']/7*DV['bike'],-4))} a day. The rise and fall over the day is read off a chart in the same study. It climbs to a plateau at lunch and peaks from 6 to 9 p.m. Every day of the week gets the same number, because the city doesn't publish a split.
+- **Where they start.** {n(DV['places'])} restaurants, takeout places and cafes from the storefront lists, while they are open. Orders are divided evenly among them, with cafes given 40% of a restaurant's share. Both are assumptions, since no public source says how many orders each place fills.
+- **Where they go.** To homes, in proportion to the model's estimate of how many people live in each. Most trips are under half a mile by street and none is over about two-thirds of a mile. Trips in life are longer: in the 2022 study the average e-bike trip was 1.45 miles, including the ride to the restaurant.
+- **How many are out at once.** A rider here takes about {LOOP/60:.0f} minutes from one pickup to the next, counting a wait of a few minutes at the restaurant and a minute or two at the door. In the second quarter of 2026, the city found, workers finished 2.36 deliveries for each hour they worked, waiting between orders included. That is one every 25 minutes. So the model shows about half as many riders as there would be, making the same number of deliveries. It draws no more than 260 at a time around the viewer, or 110 on a phone.
+- **What they ride.** {DV['moped']*100:.0f}% ride mopeds and the rest e-bikes, going by the city's survey for the 2022 study. The study says some moped riders reported e-bikes, so the true share is probably higher. Bikes and boxes are generic, with no company's colors.
+- **How they ride.** They follow one-way streets, stop at red lights and stay off flooded blocks. All of that is an assumption.
+- **Test.** In four areas over 25 simulated minutes, riders made {andl([r[1] for r in RD])} deliveries an hour, where these figures call for {andl([r[0] for r in RD])}.
 
 ## People on foot
 
@@ -241,7 +266,7 @@ The Survey against laser view shows the gap for every building that could be che
 
 ## What isn't here
 
-- Real windows, doors, cornices, fire escapes and storefronts. No citywide survey records them.
+- Real windows, doors, cornices, fire escapes and shop signs. No citywide survey records them.
 - Sewers and water mains. NYC Open Data has no map of them.
 - The Long Island Rail Road, Metro-North, Amtrak, the AirTrain and the Roosevelt Island tram.
 - Mezzanines, stairs and passages in subway stations.

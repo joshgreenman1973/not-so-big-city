@@ -245,3 +245,7 @@ body:has(#evening[open])>:not(#c,#evening,script){visibility:hidden}
 .reel output:not(:empty){display:block;text-align:center;margin-bottom:10px;font-size:13px}
 @media(max-width:350px){.reel{width:calc(100% - 20px)}.reelButtons{gap:4px}.reelButtons .face{padding-inline:7px}}
 @media(max-width:420px){.reelTitle strong{font-size:22px}.reelTitle span{font-size:12px}.reelButtons button{padding-inline:11px}}
+/* shops on a building's card */
+#card h3{margin:0 0 8px;font-size:15px}
+.shops{list-style:none;margin:0 0 10px;padding:0;font-size:14px;display:grid;gap:7px}
+.shops b{display:block;font-weight:600;overflow-wrap:anywhere}.shops span{color:var(--muted)}

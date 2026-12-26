@@ -4,6 +4,7 @@ import { streetVS, streetFS, poolVS, poolFS, shadeVS, shadeFS, stripeVS, stripeF
 import { model } from './props.js';
 import { shape, DETAIL } from './fleet.js';
 import { flow, unpack, isGreen, LONG, WIDE } from './flow.js';
+import { riders } from './riders.js';
 const NAMES = ['car', 'truck', 'cycle', 'suv', 'van', 'pickup', 'tractor', 'moto', 'school', 'ambulance', 'engine', 'ladder', 'police'], BODY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0xf1f1ec, 0xb3141b, 0xb3141b, 0xf3f4f5];
 const colors = [0x313946, 0xe9eae7, 0xbcc4ca, 0x545c61, 0xe6e5dc, 0x707680, 0x252831, 0x923b33, 0x385277, 0x56716c, 0x353c44, 0xabb6bc];
 const random = i => { i = Math.imul(i ^ (i >>> 16), 0x21f0aaad); i = Math.imul(i ^ (i >>> 15), 0x735a2d97); return ((i ^ (i >>> 15)) >>> 0) / 4294967296; };
@@ -33,7 +34,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
   const blink = { value: 0 }, uniforms = { ...U, uD: depth, uNF: nf, uBlink: blink }, raw = o => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, ...o });
   const material = raw({ vertexShader: streetVS, fragmentShader: streetFS }), batches = {}, k = small ? .6 : 1;
   function batch(g, m, max, into, names = ['pose', 'paint']) { const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; const values = names.map(name => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; }); into.add(mesh); return { g, mesh, values, max, n: 0 }; }
-  const sizes = { car: 1800, suv: 2600, van: 700, pickup: 420, truck: 600, tractor: 160, trailer: 160, school: 160, moto: 260, ambulance: 60, engine: 60, ladder: 60, police: 60, cycle: 550, dot: 9000, dockbike: 700, glow: 3500, head: 420 }; for (const [shape, , , , max] of Object.values(FIX)) if (max) sizes[shape] = max;
+  const sizes = { ebike: 300, ebikeP: 220, moped: 80, mopedP: 60, car: 1800, suv: 2600, van: 700, pickup: 420, truck: 600, tractor: 160, trailer: 160, school: 160, moto: 260, ambulance: 60, engine: 60, ladder: 60, police: 60, cycle: 550, dot: 9000, dockbike: 700, glow: 3500, head: 420 }; for (const [shape, , , , max] of Object.values(FIX)) if (max) sizes[shape] = max;
   for (const [type, max] of Object.entries(sizes)) batches[type] = batch(model(type), material, Math.round(max * (type === 'dot' ? 1 : k)), scene);
   for (const t of DETAIL) batches[t + '+'] = batch(shape(t), material, small ? 70 : 150, scene);
   const fine = small ? 3600 : 12100, close = (t, d2, cab) => d2 > fine ? t : cab ? 'taxi+' : DETAIL.includes(t) ? t + '+' : t; // within 110 metres, or 60 on a phone
@@ -64,10 +65,10 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('way', new THREE.BufferAttribute(new Float32Array(W), 2)); g.setAttribute('tone', new THREE.BufferAttribute(new Float32Array(T), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1));
     const mesh = new THREE.Mesh(g, paint); mesh.renderOrder = -1; mesh.visible = I.length > 0; mesh.frustumCulled = false; under.add(mesh); return mesh;
   }
-  let own = [[1, 'car']], urgent = null, meta, tiles, paths = [], last = '', lastChart = '', cx, cy, radius = 0, fresh = false, ex, ey, ez, leap = 0;
-  const F = flow({ colors: colors.length }); F.budget = small ? 9 : 12; const points = [], heads = [], drawn = [];
-  const api = { counts: {}, soft: [], moving: [], near: [], sirens: 0, ready: false, options: ['cars', 'trucks', 'cycles', 'sirens', 'parked', 'fixtures', 'lights', 'signals', 'hydrants'], sim: F };
-  api.load = async () => { const res = await fetch('roads/index.json'); if (!res.ok) throw Error('Street data missing'); meta = await res.json(); tiles = new Set(meta.blocks); F.cab = [meta.volumes.taxi[0], meta.volumes.taxi[1]]; F.mix = meta.mix; { let t = 0; own = Object.entries(meta.mix.own).map(([k, v]) => [t += v, k === 'sedan' ? 'car' : k === 'motorcycle' ? 'moto' : k]); } api.ready = true; poke(); fetch('sirens.json').then(r => r.ok ? r.json() : null).then(d => { if (!d) return; const g = new Uint8Array(d.n * d.n); let k = 0; for (let i = 0; i < d.grid.length; i += 2) { g.fill(d.grid[i], k, k + d.grid[i + 1]); k += d.grid[i + 1]; } urgent = { ...d, g }; poke(); }).catch(() => {}); };
+  let shown = 0, own = [[1, 'car']], urgent = null, meta, tiles, paths = [], last = '', lastChart = '', cx, cy, radius = 0, fresh = false, ex, ey, ez, leap = 0;
+  const F = flow({ colors: colors.length }); const D = F.riders = riders(F, { most: small ? 110 : 260 }), BOX = [0x24272b, 0xd4521c, 0xa9231d, 0x1f7046, 0x23508a, 0xe3b12c]; F.budget = small ? 9 : 12; const points = [], heads = [], drawn = [];
+  const api = { counts: {}, soft: [], moving: [], near: [], sirens: 0, ready: false, options: ['cars', 'trucks', 'cycles', 'sirens', 'parked', 'fixtures', 'lights', 'signals', 'hydrants', 'riders'], sim: F, delivery: D };
+  api.load = async () => { const res = await fetch('roads/index.json'); if (!res.ok) throw Error('Street data missing'); meta = await res.json(); tiles = new Set(meta.blocks); F.cab = [meta.volumes.taxi[0], meta.volumes.taxi[1]]; F.mix = meta.mix; { let t = 0; own = Object.entries(meta.mix.own).map(([k, v]) => [t += v, k === 'sedan' ? 'car' : k === 'motorcycle' ? 'moto' : k]); } api.ready = true; poke(); fetch('deliver/index.json').then(r => r.ok ? r.json() : null).then(d => { if (!d) return; d.has = new Set(d.blocks); D.info = d; last = ''; poke(); }).catch(() => {}); fetch('sirens.json').then(r => r.ok ? r.json() : null).then(d => { if (!d) return; const g = new Uint8Array(d.n * d.n); let k = 0; for (let i = 0; i < d.grid.length; i += 2) { g.fill(d.grid[i], k, k + d.grid[i + 1]); k += d.grid[i + 1]; } urgent = { ...d, g }; poke(); }).catch(() => {}); };
   // how many vehicles are answering urgent calls per square km, by police precinct and hour
   function calls(x, y, weekend, seconds) { if (!urgent) return null; const p = urgent.g[Math.floor(y / urgent.cell) * urgent.n + Math.floor(x / urgent.cell)] - 1; return ['ems', 'fire', 'nypd'].map(k => p < 0 ? 0 : urgent.mean[k][p] / urgent.km2[p] * profile(urgent.hours[k][weekend ? 1 : 0], seconds)); }
   // Parked vehicles, lights and fixtures do not move between simulation
@@ -104,7 +105,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     if (!range) {
       // Leave street scale once, releasing the previous neighbourhood's
       // vehicle references and the cached screen-space tests with it.
-      F.reset();
+      F.reset(); D.reset(); D.keep([]);
       buses.clear();
       projected.length = projectedHeads.length = 0;
       if (U.uPool.value) { U.uPool.value = 0; poke(); }
@@ -112,13 +113,14 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     }
     const wanted = [];
     for (let i = Math.floor((cx - range - 200) / 2000); i <= (cx + range + 200) / 2000; i++) for (let j = Math.floor((cy - range - 200) / 2000); j <= (cy + range + 200) / 2000; j++) if (tiles.has(i + '_' + j)) wanted.push(i + '_' + j);
-    for (const q of cache.keys()) if (!wanted.includes(q)) { const m = cache.get(q).mesh; if (m) { under.remove(m); m.geometry.dispose(); } cache.delete(q); }
+    D.keep(wanted); for (const q of cache.keys()) if (!wanted.includes(q)) { const m = cache.get(q).mesh; if (m) { under.remove(m); m.geometry.dispose(); } cache.delete(q); }
     for (const q of wanted) {
       const data = cache.get(q);
       if (!data) {
         if (loading.has(q) || bad.get(q) > 2 || loading.size >= 3) continue; loading.add(q);
         work({ t: 'json', url: 'roads/' + q + '.bin' }).then(r => cache.set(q, unpack(r))).catch(() => { bad.set(q, (bad.get(q) || 0) + 1); if (bad.get(q) === 3) notify('Some street details couldn’t load.'); }).finally(() => { loading.delete(q); last = ''; poke(); }); continue;
       }
+      if (D.info?.has.has(q) && !data.doors) { data.doors = 1; work({ t: 'json', url: 'deliver/' + q + '.bin' }).then(r => { if (cache.get(q) === data) { D.block(q, r); poke(); } }).catch(() => { }); }
       data.mesh ||= stripe(data); for (const p of data.paths) if ((p.x - cx) ** 2 + (p.y - cy) ** 2 < (range + p.length) ** 2) paths.push(p);
       const near = (a, n, f) => { for (let j = 0; j < a.length; j += n) { const x = a[j] * .1, y = a[j + 1] * .1; if ((x - cx) ** 2 + (y - cy) ** 2 < 640000) f(x, y, a[j + 2] * .1, a[j + 3] * .001, a[j] * 97 + a[j + 1], j); } };
       near(data.curb, 4, (x, y, z, angle, id) => points.push({ parked: true, x, y, z, angle, id })); for (const field in FIX) near(data[field] || [], 4, (x, y, z, angle, id) => points.push({ field, x, y, z, angle: field === 'docks' ? angle + Math.PI / 2 : angle, id }));
@@ -147,9 +149,12 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     const at = flags.sirens ? calls(cx, cy, day > 0, seconds) : null; F.urgent = at; F.onscene = at && [at[0] * 3.6, at[1] * 3.2, at[2] * 2]; F.km2 = Math.PI * (radius / 1000) ** 2; if (!at) for (const r of F.roads.values()) { r.rush.length = 0; r.dp = r.dp.filter(o => !o.flash); } blink.value = performance.now() / 1000 % 3600;
     const list = []; for (const [id, b] of buses) if (b.seen !== bn) buses.delete(id); else if (b.on === bn) list.push(b); bn++;
     if (flags.cars || flags.trucks || flags.cycles) {
-      let warm = 0; if (F.time !== null && !F.buses(list) && !F.step(seconds, motor, bike)) { F.reset(); fresh = true; }
-      if (fresh) { fresh = false; if (F.load(paths, motor, bike) > .5) { const now = performance.now(); warm = now - leap < 700 ? 10 : 36; leap = now; } } if (warm) F.jump(seconds, motor, bike, warm); else if (F.time === null) F.time = seconds;
+      let warm = 0; if (F.time !== null && !F.buses(list) && !F.step(seconds, motor, bike)) { F.reset(); D.reset(); fresh = true; }
+      if (fresh) { fresh = false; if (F.load(paths, motor, bike) > .5) { D.again(); const now = performance.now(); warm = now - leap < 700 ? 10 : 36; leap = now; } } if (warm) F.jump(seconds, motor, bike, warm); else if (F.time === null) F.time = seconds;
+      D.on = flags.riders; D.plan(cx, cy, seconds / 60, api.dow ?? 1, seconds, profile); D.fill(small ? 2 : 3); shown++;
+      const rider = v => { const c = v.c, { x, y, z, h } = v, d2 = (x - ex) ** 2 + (y - ey) ** 2 + (z - ez) ** 2, w = c.at ||= {}; w.x = x; w.y = y; w.z = z; w.h = h; w.n = shown; if (!D.on || d2 > 302500 || !visible(x, y, z, 4)) return; count.riders = (count.riders || 0) + 1; add((c.type === 14 ? 'moped' : 'ebike') + (c.off ? 'P' : ''), x, y, z, h, BOX[c.box], v.slope, !c.off); if (d2 < 48400) put(shade, x, y, z + .05, h, 2.1, .95, v.slope, 0); if (d2 < 40000) drawn.push({ rider: c, x, y, z }); }; D.each(rider);
       const near1 = api.near; F.each(null, v => {
+        if (v.c.trip) return rider(v);
         const { c, x, y, z, h, slope } = v, type = c.type, d2 = (x - ex) ** 2 + (y - ey) ** 2 + (z - ez) ** 2, flash = c.siren || c.flash; if (c.v > 1 && d2 < 160000) api.moving.push({ x, y, h, v: c.v }); if (flash) { api.sirens++; if (api.sirens < 9) near1.push([x, y, z, h, c]); }
         if (type > 8) { if (!visible(x, y, z, 14)) return; count.vehicles++; add(close(NAMES[type], d2), x, y, z, h, BODY[type] + (c.k * 9 | 0), slope, flash ? 3 : true); if (d2 < 48400) put(shade, x, y, z + .05, h, LONG[type] + .6, WIDE[type] + .6, slope, 0); if (flash && U.uDusk.value > .3 && d2 < 250000) { const f = (blink.value * 1.55 + ((BODY[type] + (c.k * 9 | 0)) & 255) / 255 * 7.3) % 1, one = f < .5; if ((f * 6) % 1 < .6) put(pool, x, y, z + 7.5, one ? 2 : type === 12 ? 3 : 4); } return; }
         if (!(type === 2 ? flags.cycles : type === 1 || type === 6 || type === 4 || type === 8 ? flags.trucks : flags.cars) || (type === 2 || type === 7) && d2 > 302500 || !visible(x, y, z, 6)) return; count.vehicles++; if (c.still) count.stopped = (count.stopped || 0) + 1;
@@ -176,12 +181,14 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
   // the fixture under a tap, if nothing stands in front of it
   api.hit = (px, py, W, H, far) => {
     if (!radius) return null; const m = matrix.elements; let best = null, bd = 1; for (const a of drawn) {
-      const X = a.x - C0, Y = a.y - C0, tall = a.node !== undefined ? 5.4 : FIX[a.field][0] === 'lamp' ? 8.8 : FIX[a.field][0] === 'stop' ? 3 : a.field === 'shelters' || a.field === 'links' || a.field === 'newsstands' ? 2.6 : 1.1, at = z => { const w = m[3] * X + m[7] * Y + m[11] * z + m[15]; return w < .5 ? null : [((m[0] * X + m[4] * Y + m[8] * z + m[12]) / w * .5 + .5) * W, (.5 - (m[1] * X + m[5] * Y + m[9] * z + m[13]) / w * .5) * H, w]; }, p = at(a.z), q = at(a.z + tall); if (!p || !q || p[2] > far * 1.02 + 6) continue;
-      const wide = Math.max(5, (a.field === 'shelters' || a.field === 'newsstands' ? 1.7 : .4) * U.uPx.value / p[2]), dx = q[0] - p[0], dy = q[1] - p[1], L = dx * dx + dy * dy || 1, u = clamp(((px - p[0]) * dx + (py - p[1]) * dy) / L, 0, 1), d = Math.hypot(px - p[0] - dx * u, py - p[1] - dy * u) / wide; if (d < bd) { bd = d; best = a; }
+      const X = a.x - C0, Y = a.y - C0, tall = a.rider ? 1.75 : a.node !== undefined ? 5.4 : FIX[a.field][0] === 'lamp' ? 8.8 : FIX[a.field][0] === 'stop' ? 3 : a.field === 'shelters' || a.field === 'links' || a.field === 'newsstands' ? 2.6 : 1.1, at = z => { const w = m[3] * X + m[7] * Y + m[11] * z + m[15]; return w < .5 ? null : [((m[0] * X + m[4] * Y + m[8] * z + m[12]) / w * .5 + .5) * W, (.5 - (m[1] * X + m[5] * Y + m[9] * z + m[13]) / w * .5) * H, w]; }, p = at(a.z), q = at(a.z + tall); if (!p || !q || p[2] > far * 1.02 + 6) continue;
+      const wide = Math.max(a.rider ? 9 : 5, (a.rider ? .8 : a.field === 'shelters' || a.field === 'newsstands' ? 1.7 : .4) * U.uPx.value / p[2]), dx = q[0] - p[0], dy = q[1] - p[1], L = dx * dx + dy * dy || 1, u = clamp(((px - p[0]) * dx + (py - p[1]) * dy) / L, 0, 1), d = Math.hypot(px - p[0] - dx * u, py - p[1] - dy * u) / wide; if (d < bd) { bd = d; best = a; }
     } return best;
   };
+  // where a delivery rider is now, or null once out of sight of the simulation
+  api.rider = c => c.at && shown - c.at.n < 3 ? c.at : null;
   // the flood map changed: work out again which blocks are under water
-  api.flood = over => { F.wet = over; F.flood(); }; api.range = f => f.d > 5500 ? 0 : clamp(f.d * .74 + 440, 650, small ? 1000 : 1650);
+  api.flood = over => { F.wet = over; F.flood(); D.flood(); }; api.range = f => f.d > 5500 ? 0 : clamp(f.d * .74 + 440, 650, small ? 1000 : 1650);
   api.about = a => a.node !== undefined ? ['Traffic light', 'The crossing is on OpenStreetMap’s list of traffic lights. The pole’s spot and the timing are guesses.'] : FIX[a.field][5];
   api.chart = (day, month, hour) => { if (!meta || lastChart === [day, month, hour].join()) return; lastChart = [day, month, hour].join(); const series = [meta.motor[day], meta.bike[month][day]], max = Math.max(...series.flat()), name = i => `${i % 12 || 12} ${i < 12 ? 'a.m.' : 'p.m.'}`; $('activity').innerHTML = series[0].map((v, i) => `<button data-hour="${i}" title="${name(i)}" aria-label="Set time to ${name(i)}" aria-pressed="${i === hour}"><i style="height:${100 * v / max}%"></i><i style="height:${100 * series[1][i] / max}%"></i></button>`).join(''); };
   return api;

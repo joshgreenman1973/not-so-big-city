@@ -1,6 +1,6 @@
 # How the city was measured
 
-The (not so) big city is a three-dimensional model of New York City's five boroughs built from public surveys and records. It holds 1,082,840 buildings. Buildings, ground, bridges and trees are measured. Trains and ferries follow published timetables, and buses show the MTA's live positions when the clock is set to now. Hydrants, traffic lights and other street objects stand where public lists put them, but most street lights are estimates, as are most subway tunnel depths. Planes and helicopters come from their own radio reports, live or recorded. Flooding comes from the city's maps. Cars, trucks, bikes, emergency vehicles, people on foot, lit windows and weather are simulated. Surface detail, such as bricks, window frames, wear and the shapes of trains and boats, is drawn. This page says where each part comes from, how it was checked and what is missing.
+The (not so) big city is a three-dimensional model of New York City's five boroughs built from public surveys and records. It holds 1,082,840 buildings. Buildings, ground, bridges and trees are measured. Trains and ferries follow published timetables, and buses show the MTA's live positions when the clock is set to now. Hydrants, traffic lights and other street objects stand where public lists put them, but most street lights are estimates, as are most subway tunnel depths. Planes and helicopters come from their own radio reports, live or recorded. Flooding comes from the city's maps. Storefronts come from public listings of real businesses, with made-up signs and windows. Cars, trucks, bikes, delivery riders, emergency vehicles, people on foot, lit windows and weather are simulated. Surface detail, such as bricks, window frames, wear and the shapes of trains and boats, is drawn. This page says where each part comes from, how it was checked and what is missing.
 
 ## Why do this
 
@@ -92,6 +92,18 @@ The city records which buildings have [rooftop tanks](https://data.cityofnewyork
 - **Where they stand is an estimate.** A permit names the building. It almost never says which walls the shed covers or how long it is. The model puts one along every wall that faces a street across a sidewalk, up to 3 meters deep, and stops it 18 inches short of the curb. That comes to 188 miles. Where a real shed covers only part of a building's front, the model shows too much.
 - **Permits aren't sheds.** Some permitted sheds aren't up yet, and some have come down before the permit ran out. The height, the green panels and the posts are standard shapes.
 
+## Storefronts
+
+The model has 92,394 storefronts in 58,635 buildings. Each comes from a public record of a business or a ground-floor space at that building. How each one looks is made up.
+
+- **Which businesses.** 50,703 are from [OpenStreetMap](https://www.openstreetmap.org/copyright), as it stood on Dec. 26, 2026. 26,013 more are from the city's [restaurant inspections](https://data.cityofnewyork.us/d/43nn-pn8j) and [consumer licenses](https://data.cityofnewyork.us/d/w7w3-xahh) and the state's [food store](https://data.ny.gov/d/9a8c-vfzj) and [liquor](https://data.ny.gov/d/9s3h-dpkz) licenses. The last 15,678 are known only from the city's [storefront registry](https://data.cityofnewyork.us/d/92iy-9c3n) for 2025, which owners file each year and which doesn't name the shops. 22,661 repeat listings were merged.
+- **Names.** 72,623 have names, tidied from the listings. Names from licenses can be a company's legal name instead of the one on its sign. Where no name is on record, the sign says only what kind of place it is, or nothing. The lettering is generic, and no logos are copied.
+- **Where along the wall.** OpenStreetMap marks a point for each shop. The other lists give only a building or an address, so those shops fill the space left along the walls that face a street. Widths are typical ones for each kind of shop. 6,404 listed shops are left out, nearly all because their building had no room for them.
+- **Empty shops.** 4,110 are drawn empty, mostly because their owners told the city they were vacant on Dec. 31, 2025. Many have changed since.
+- **Hours.** 19,344 follow hours posted on OpenStreetMap. The rest follow usual hours for their kind, which are an assumption. Lights, gates and open signs follow those hours.
+- **What they look like is invented.** Signs, awnings, colors, doors and window displays are chosen to suit each kind of shop. No public list records them.
+- **What's missing.** Shops that no list has, and those that listings put above or below street level. Some of these shops have closed or moved since they were listed.
+
 ## Residents
 
 Selecting a building with homes shows about how many people live there. No public record says so directly, so this is an estimate.
@@ -128,8 +140,20 @@ Every car, truck and bike is simulated. No public source tracks individual vehic
 - **Double parking.** Where, when and what kind of vehicle come from 397,967 double-parking tickets the city wrote in the [year that ended June 30, 2026](https://data.cityofnewyork.us/d/9mwx-gamw). 344,971 of them could be placed on a street. Trucks and vans got 50% of them. How many vehicles double-park for each ticket is an assumption: 50 stops of 12 minutes. That puts about 1,400 double-parked vehicles citywide at the weekday peak, from 1 to 2 p.m. Tickets also reflect where officers patrol, so some streets are probably undercounted.
 - **Light timing.** The city's timing isn't public in one place. Every light here runs on an assumed 90-second cycle, staggered along one-way avenues for a car going 25 miles an hour.
 - **Stop lines** are set back from each corner by the width of the street being crossed. Where they are painted isn't public in one place.
-- **Test.** In four areas of Manhattan, Brooklyn and Queens, with about 5,800 vehicles moving for four minutes, no more than 0.4% were touching another vehicle at any moment, and no more than 0.1% were touching a parked car. Of 25,308 passages through a traffic light, 10 were on red. At five highway interchanges, no more than 0.5% of vehicles were touching another and no more than 0.2% were pointed more than 8 degrees away from their lane. Vehicles still appear or vanish at tunnel mouths, at the city line and on a few tangles of ramps, such as those at the Queensboro Bridge.
+- **Test.** In four areas of Manhattan, Brooklyn and Queens, with about 5,800 vehicles moving for four minutes, no more than 0.3% were touching another vehicle at any moment, and no more than 0.1% were touching a parked car. Of 25,292 passages through a traffic light, 10 were on red. At five highway interchanges, no more than 0.5% of vehicles were touching another and no more than 0.5% were pointed more than 8 degrees away from their lane. Vehicles still appear or vanish at tunnel mouths, at the city line and on a few tangles of ramps, such as those at the Queensboro Bridge.
 - **Parked cars.** The model has 886,543. They fill 71% of the spaces that fit beside the parking lanes in the centerline file, which is an assumption. Spaces near corners, hydrants, bus shelters and driveways, and any that fall off the surveyed roadway, are left empty. Colors are random.
+
+## Delivery riders
+
+The restaurants are real. The riders and their trips are made up.
+
+- **How many.** Apps delivered 3,385,385 restaurant orders a week in New York City in the second quarter of 2026, the city [reports](https://www.nyc.gov/assets/dca/downloads/pdf/media/NYC-Delivery-Workers-MPR-Update-October-2026.pdf). In a [2022 city study](https://www.nyc.gov/assets/dca/downloads/pdf/workers/Delivery-Worker-Study-November-2022.pdf), 67.5% went by e-bike or motorcycle in the fourth quarter of 2021, the latest split available. Together those come to about 330,000 a day. The rise and fall over the day is read off a chart in the same study. It climbs to a plateau at lunch and peaks from 6 to 9 p.m. Every day of the week gets the same number, because the city doesn't publish a split.
+- **Where they start.** 28,709 restaurants, takeout places and cafes from the storefront lists, while they are open. Orders are divided evenly among them, with cafes given 40% of a restaurant's share. Both are assumptions, since no public source says how many orders each place fills.
+- **Where they go.** To homes, in proportion to the model's estimate of how many people live in each. Most trips are under half a mile by street and none is over about two-thirds of a mile. Trips in life are longer: in the 2022 study the average e-bike trip was 1.45 miles, including the ride to the restaurant.
+- **How many are out at once.** A rider here takes about 12 minutes from one pickup to the next, counting a wait of a few minutes at the restaurant and a minute or two at the door. In the second quarter of 2026, the city found, workers finished 2.36 deliveries for each hour they worked, waiting between orders included. That is one every 25 minutes. So the model shows about half as many riders as there would be, making the same number of deliveries. It draws no more than 260 at a time around the viewer, or 110 on a phone.
+- **What they ride.** 9% ride mopeds and the rest e-bikes, going by the city's survey for the 2022 study. The study says some moped riders reported e-bikes, so the true share is probably higher. Bikes and boxes are generic, with no company's colors.
+- **How they ride.** They follow one-way streets, stop at red lights and stay off flooded blocks. All of that is an assumption.
+- **Test.** In four areas over 25 simulated minutes, riders made 922, 434, 305 and 65 deliveries an hour, where these figures call for 926, 375, 263 and 50.
 
 ## People on foot
 
@@ -238,7 +262,7 @@ The Survey against laser view shows the gap for every building that could be che
 
 ## What isn't here
 
-- Real windows, doors, cornices, fire escapes and storefronts. No citywide survey records them.
+- Real windows, doors, cornices, fire escapes and shop signs. No citywide survey records them.
 - Sewers and water mains. NYC Open Data has no map of them.
 - The Long Island Rail Road, Metro-North, Amtrak, the AirTrain and the Roosevelt Island tram.
 - Mezzanines, stairs and passages in subway stations.
