@@ -16,6 +16,12 @@ export function model(type) {
     if (rider) { rod([-.26, 0, .88], [.045, 0, 1.38], .165, 0); for (const s of [-1, 1]) { rod([0, s * .13, 1.29], [.39, s * .2, .97], .058, 0); rod([-.23, s * .082, .92], [.07, s * .11, .36 + s * .135], .09, 2); } add(new THREE.SphereGeometry(.135, 8, 5), .12, 0, 1.53, 6); }
     else { box(-.05, 0, .55, .75, .07, .13); box(-.3, 0, 1, .26, .16, .06, 2); rod([.38, -.27, 1.05], [.38, .27, 1.05], .025, 2); box(.62, 0, .92, .2, .34, .2); }
   };
+  // an ordinary car body: length, width, body height, ground clearance, cabin height and how upright the cabin is
+  const body = (l, w, h, z0, zc, k, zr) => {
+    box(0, 0, z0 + h / 2, l, w, h); const g = new THREE.BoxGeometry(l * .7, w * .95, .62), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0) { p.setX(i, p.getX(i) * k - .1); p.setY(i, p.getY(i) * .9); }
+    g.computeVertexNormals(); add(g, -.32, 0, z0 + h + .31, 1); box(-.42, 0, zr, l * .7 * k * .96, w * .84, .08); box(-.3, 0, z0 + h + .3, .14, w * .9, .58);
+    for (const s of [-1, 1]) { for (const x of [-l * .31, l * .31]) wheel(x, s * w * .44, .36, .36, .26); box(l / 2, s * w * .38, z0 + h * .62, .05, .38, .17, 3); box(-l / 2, s * w * .42, z0 + h * .68, .05, .2, .32, 4); }
+  };
   switch (type) {
     case 'rack': add(new THREE.TorusGeometry(.43, .032, 5, 14).rotateX(Math.PI / 2), 0, 0, .46, 5); box(0, 0, .18, .06, .06, .4, 5); break;
     case 'bin': post(0, 0, 0, .9, .245, .32, 0, 10); post(0, 0, .865, .955, .35, .35, 2, 10); break;
@@ -43,6 +49,25 @@ export function model(type) {
       post(0, 0, 0, 5.35, .1, .07, 5, 7); rod([0, 0, 5.2], [0, -3.7, 5.45], .045, 5, 5);
       for (const [x, y, z] of [[.1, -3.6, 4.85], [.2, .02, 3.2]]) { box(x, y, z, .2, .32, 1, 0); for (let i = 0; i < 3; i++) { add(new THREE.CylinderGeometry(.115, .115, .04, 10).rotateZ(Math.PI / 2), x + .115, y, z + .31 - i * .31, 8 + i); box(x + .19, y, z + .44 - i * .31, .2, .27, .02, 0); } } break;
     }
+    case 'moto':
+      for (const x of [-.68, .7]) { add(new THREE.TorusGeometry(.26, .075, 5, 12).rotateX(Math.PI / 2), x, 0, .33, 2); } box(.02, 0, .55, .8, .26, .36, 13); box(.1, 0, .83, .5, .3, .2); box(-.42, 0, .82, .62, .26, .1, 2); rod([.7, 0, .33], [.42, 0, 1.02], .04, 5); rod([.4, -.34, 1.05], [.4, .34, 1.05], .025, 2); box(.62, 0, .84, .1, .18, .16, 3); box(-.76, 0, .82, .05, .16, .08, 4);
+      rod([-.28, 0, .92], [-.02, 0, 1.4], .18, 13); for (const s of [-1, 1]) { rod([.02, s * .17, 1.3], [.38, s * .28, 1.07], .06, 13); rod([-.24, s * .15, .92], [.14, s * .2, .48], .09, 2); } add(new THREE.SphereGeometry(.155, 8, 6), .06, 0, 1.58, 0); break;
+    case 'suv': body(4.75, 1.92, .7, .4, 1.28, .84, 1.76); break;
+    case 'van': {
+      box(-.72, 0, 1.47, 4.46, 2.05, 2.16); box(2.2, 0, .86, 1.5, 1.98, .92); const g = new THREE.BoxGeometry(1.1, 1.9, 1.16), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0 && p.getX(i) > 0) p.setX(i, -.1); g.computeVertexNormals(); add(g, 2.05, 0, 1.88, 1);
+      for (const s of [-1, 1]) { box(1.05, s * 1.03, 1.9, .85, .02, .62, 1); for (const x of [-1.85, 1.95]) wheel(x, s * .9, .36, .36, .26); box(2.94, s * .74, .92, .04, .36, .2, 3); box(-2.95, s * .92, 1.25, .04, .14, .5, 4); } box(-2.955, 0, 1.95, .02, 1.5, .6, 1); break;
+    }
+    case 'pickup': {
+      box(0, 0, .72, 5.6, 1.96, .5); box(1.95, 0, 1.03, 1.6, 1.88, .16); const g = new THREE.BoxGeometry(2.15, 1.82, .66), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0) { p.setX(i, p.getX(i) * .74 - .06); p.setY(i, p.getY(i) * .9); } g.computeVertexNormals(); add(g, .15, 0, 1.3, 1); box(.09, 0, 1.65, 1.5, 1.6, .08);
+      for (const s of [-1, 1]) { box(-1.85, s * .92, 1.1, 1.9, .1, .3); for (const x of [-1.75, 1.78]) wheel(x, s * .86, .39, .39, .27); box(2.81, s * .72, .82, .04, .38, .2, 3); box(-2.81, s * .88, .88, .04, .16, .32, 4); } box(-2.76, 0, 1.1, .08, 1.9, .3); box(-1.85, 0, .99, 1.8, 1.74, .04, 13); break;
+    }
+    case 'tractor':
+      box(-.3, 0, .72, 5.4, 1.1, .3, 13); box(1.55, 0, 1.85, 2.3, 2.3, 2.1); box(1.3, 0, 3.2, 1.8, 2.2, .62); box(2.705, 0, 2.3, .02, 2.05, .85, 1); for (const s of [-1, 1]) { box(1.95, s * 1.155, 2.3, .9, .02, .75, 1); for (const x of [-2.15, -.95, 2.05]) wheel(x, s * .95, .5, .5, .34); box(2.72, s * .85, .95, .05, .36, .2, 3); post(.3, s * .95, .6, 3.6, .07, .07, 5, 6); } break;
+    case 'trailer':
+      box(0, 0, 2.55, 12.2, 2.5, 2.75, 6); box(-.3, 0, 1.06, 11.4, 1.4, .24, 13); for (const s of [-1, 1]) { for (const x of [-5.1, -3.85]) wheel(x, s * .98, .5, .5, .34); box(4, s * .8, .55, .12, .12, 1, 5); box(-6.12, s * 1.02, 1.05, .04, .3, .16, 4); } break;
+    case 'school':
+      box(-.8, 0, 1.78, 9, 2.42, 2.2); box(-.8, 0, 2.94, 8.8, 2.2, .14); box(4.35, 0, 1.12, 1.9, 2.05, .95); box(3.71, 0, 2.2, .03, 2.1, .85, 1); box(0, 0, .62, 10, 1.7, .3, 13);
+      for (const s of [-1, 1]) { box(-.85, s * 1.215, 2.22, 8.3, .02, .55, 1); box(-.8, s * 1.22, 1.6, 9, .02, .07, 2); box(-.8, s * 1.22, 1.22, 9, .02, .07, 2); for (const x of [-3, 3.9]) wheel(x, s * 1, .48, .48, .3); box(5.31, s * .78, 1.05, .04, .34, .22, 3); box(-5.31, s * .95, 1.4, .04, .22, .3, 4); } box(-5.31, 0, 2.25, .02, 1.5, .6, 1); break;
     default: {
       const truck = type === 'truck';
       if (truck) { box(-.88, 0, 1.86, 5.45, 2.32, 2.38, 6); box(2.88, 0, 1.08, 2, 2.27, 1.45); box(2.88, 0, 2.05, 1.85, 2.18, .68, 1); box(2.85, 0, 2.48, 2.04, 2.3, .2); box(0, 0, .56, 7.5, 1.75, .37, 2); }

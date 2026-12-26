@@ -2,7 +2,7 @@
 export const COMMON = `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
 uniform mat4 projectionMatrix, viewMatrix, modelMatrix, modelViewMatrix;
-uniform vec3 uCam, uSunDir, uSunCol, uSky, uGnd, uBg; uniform float uFog, uMode, uPx, uSel, uNight;
+uniform vec3 uCam, uSunDir, uSunCol, uSky, uGnd, uBg; uniform float uFog, uMode, uPx, uSel, uNight, uRain, uSnow;
 uniform sampler2D uMask;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 `;
@@ -20,6 +20,8 @@ float shadow(vec3 w, vec3 n){
 vec3 lin(vec3 c){return c*c*(c*.305306+.682171)+c*.012523;}
 vec3 srgb(vec3 c){c=max(c,0.);return clamp(max(1.055*pow(c,vec3(.41666))-.055,0.),0.,1.);}
 vec3 lit(vec3 alb, vec3 n, vec3 w, float sh){ vec3 L=mix(uGnd,uSky,n.z*.5+.5)+uSunCol*max(dot(n,uSunDir),0.)*sh; return lin(alb)*L; }
+// rain darkens what faces up, snow settles on it
+vec3 wx(vec3 c, vec3 n, float cover){ if(uRain+uSnow<=0.) return c; float f=smoothstep(.3,.8,n.z), u=f*cover; return mix(c*(1.-.38*uRain*f),vec3(.90,.925,.95),uSnow*u); }
 vec4 finish(vec3 c, vec3 w){ float d=distance(w,uCam); float f=1.-exp(-d*uFog); c=c/(1.+.18*max(max(c.r,c.g),c.b)); return vec4(mix(srgb(c),uBg,f),1.); }
 `;
 const PICKOUT = `
@@ -69,12 +71,13 @@ vec3 windows(vec2 q,int key,float use){ // q counts windows across and floors up
 export const PAL_N = 28;
 
 export const solidVS = far => COMMON + ALBEDO + `
-in vec4 aPos, aNrm; ${far ? '' : 'in vec2 aWal;'} uniform sampler2D uTab; uniform float uS, uDeck; uniform vec2 uBlock;
+in vec4 aPos, aNrm; ${far ? '' : 'in vec2 aWal;'} uniform sampler2D uTab; uniform float uS, uDeck, uShed; uniform vec2 uBlock;
 out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse; flat out int vKey;
 void main(){
   vec3 p; float id=aPos.w; vec4 A=vec4(0.),B=vec4(0.); vec3 c; vUse=-1.; vKey=0; vP=${far ? 'vec2(0.)' : 'aWal*.05'};
   if(uDeck>.5){ p=vec3(aPos.xy*uS,aPos.z*.01); B.w=aPos.w; c=uMode<.5?uDeckC:uMode<1.5?uEv[2]:vec3(.55); vId=-1.; vF=vec4(2.,0.,0.,0.); }
   else { int i=int(id+.5); ivec2 t=ivec2((i&255)*2,i>>8); A=texelFetch(uTab,t,0); B=texelFetch(uTab,t+ivec2(1,0),0); p=vec3(aPos.xy*uS,(aPos.z+32768.)*.01+A.x); c=albedo(A.y,A.z,A.w,B.x,B.z,floor(B.w/16.)); vId=${far ? '-1.' : 'id'}; vF=vec4((aPos.z+32768.)*.01,B.z,B.y,aNrm.w); float l=floor(B.w+.5); vUse=floor(l/16.); B.w=l-vUse*16.; vKey=int(id)*37+int(A.x*20.); }
+  ${far ? '' : `if(uDeck<.5&&aNrm.w>4.5){ if(uShed<.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z-=20.; vF.x-=20.; int k=int(aWal.x+.5); c=uMode>.5?vec3(.5):k==0?vec3(.13,.31,.20):k==1?vec3(.46,.40,.32):k==2?vec3(.30,.27,.23):k==3?vec3(.42,.45,.47):vec3(.9,.88,.8); vUse=-1.; vP=vec2(0.); }`}
   ${far ? `int l=int(B.w+.5); vFade=texelFetch(uMask,ivec2(uBlock)+ivec2(l&3,l>>2),0).r; if(vFade>.996){gl_Position=vec4(2.,2.,2.,0.);return;}` : `vFade=0.;`}
   vN=aNrm.xyz/127.; vC=c; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.));
 }`;
@@ -82,13 +85,14 @@ export const solidFS = far => COMMON + LIGHT + NIGHT + `
 in vec3 vW,vN,vC; in vec4 vF; in vec2 vP; flat in float vId, vFade, vUse; flat in int vKey; uniform float uFade, uFloors, uDeck; layout(location=0) out vec4 o;
 void main(){
   ${far ? `if(ign(gl_FragCoord.xy)<vFade) discard;` : `if(ign(gl_FragCoord.xy)>=uFade) discard;`}
-  vec3 n=normalize(vN), c=vC; 
+  vec3 n=normalize(vN), c=wx(vC,n,uDeck>.5?.3:1.); 
   ${far ? '' : `if(vId>-.5&&abs(vId-uSel)<.5) c=mix(c,vec3(1.,.82,.25),.85);
   if(uFloors>.5&&vF.w>.5&&vF.w<1.5&&vF.z>.9){ float fh=vF.y/vF.z; if(fh>2.2&&fh<7.5){ float q=vF.x/fh, w=fwidth(q); float ln=1.-smoothstep(0.,1.,abs(fract(q+.5)-.5)/max(w,.02)); c*=1.-.32*ln*(1.-smoothstep(.12,.5,w)); } }`}
   float s=uNight<.999?shadow(vW,n):1.; vec3 L=lit(c,n,vW,s);
   if(uDusk>0.&&uMode<.5){ L+=lin(c)*street(vW.xy,vF.x)*(vF.w>1.5?.5:n.z>.5?.05:.62); if(vUse>-.5&&vF.w>.5&&vF.w<1.5&&vF.x>.6&&abs(n.z)<.3){ vec2 q;
     float fh=vUse>2.5&&vUse<4.5?3.9:3.1; ${far ? `q=vec2(dot(vW.xy,vec2(-n.y,n.x))/3.+5000.,vF.x/fh); int key=int(floor(dot(vW.xy,n.xy)/12.));` : `if(vF.z>.9){ float g=vF.y/vF.z; if(g>2.3&&g<6.5) fh=g; } float w=vP.y>2.?clamp(vP.x/vP.y,.0005,.9995)*max(1.,floor(vP.y/2.9)):-1.; q=vec2(w<0.?dot(vW.xy,vec2(-n.y,n.x))/3.+5000.:w,vF.x/fh); int key=vKey+int(floor(vP.y*3.+.03));`}
     if(vUse<1.5&&(q.y-floor(q.y))>=0.&&vF.x>8.5){} else L+=windows(q,key,vUse)*smoothstep(.02,.22,abs(dot(n,normalize(uCam-vW)))); } }
+  ${far ? '' : 'if(vF.w>5.5) L+=vec3(1.,.86,.6)*1.6*uDusk;'}
   if(uMode>.5 && vUse>=0.) L=mix(L,lin(c),.49);
   ${far ? '' : 'if(vId>-.5&&abs(vId-uSel)<.5) L+=vec3(.48,.25,.015);'}
   o=finish(L,vW);
@@ -114,7 +118,8 @@ export const terrainVS = COMMON + `
 in vec4 aPos, aNrm; uniform float uS; out vec3 vW,vN; out float vD; flat out float vId;
 void main(){ vec3 p=vec3(aPos.xy*uS,aPos.z*.05); vD=aPos.w*.05; vN=aNrm.xyz/127.; vId=-1.; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.)); }`;
 export const terrainFS = far => COMMON + LIGHT + NIGHT + `
-in vec3 vW,vN; in float vD; uniform float uFade; uniform vec3 uShal,uDeep; uniform float uDepthK; uniform sampler2D uAll; layout(location=0) out vec4 o;
+in vec3 vW,vN; in float vD; uniform float uFade; uniform vec3 uShal,uDeep; uniform float uDepthK; uniform sampler2D uAll; uniform sampler2D uWet; uniform float uWetOn,uWNear,uElev; uniform vec2 uWFar; uniform vec3 uWc[3]; layout(location=0) out vec4 o;
+vec3 hyp(float h){ const float s[8]=float[8](0.,5.,10.,20.,40.,80.,160.,400.); const vec3 k[8]=vec3[8](vec3(.18,.42,.50),vec3(.27,.58,.56),vec3(.47,.70,.52),vec3(.71,.78,.50),vec3(.89,.78,.45),vec3(.87,.59,.33),vec3(.70,.37,.25),vec3(.45,.20,.20)); vec3 c=k[0]; for(int i=0;i<7;i++) c=mix(c,k[i+1],clamp((h-s[i])/(s[i+1]-s[i]),0.,1.)); return c; }
 ${far ? `uniform sampler2D uImg; uniform vec3 uImgB; uniform vec2 uBlock; uniform float uHas;` : `uniform sampler2D uC0,uC1,uC2; uniform vec4 uCB0,uCB1,uCB2;`}
 vec3 all_(vec2 w){ vec2 u=(w+vec2(24000.,26000.))/vec2(48000.,50000.); return texture(uAll,vec2(u.x,1.-u.y)).rgb; }
 void main(){
@@ -128,8 +133,12 @@ void main(){
   float wt=smoothstep(.12,.19,c.b-c.r); vec3 n=normalize(vN);
   ${far ? '' : `if(wt>0.){ float k=1.-exp(-max(vD,.1)/uDepthK); c=mix(c,mix(uShal,uDeep,k),wt); }`}
   n=normalize(mix(n,vec3(0.,0.,1.),wt)); if(uMode>.5) c=mix(c,vec3(dot(c,vec3(.3,.6,.1)))*(wt>.5?.55:.62),.85);
+  float pave=(1.-smoothstep(.57,.70,dot(c,vec3(.3,.59,.11))))*(1.-smoothstep(.05,.10,max(max(c.r,c.g),c.b)-min(min(c.r,c.g),c.b))); if(uMode<.5) c=wx(c,vec3(0.,0.,1.),(1.-wt)*mix(1.,.3,pave));
+  if(uElev>0.&&wt<.5){ float h=vW.z/.3048, q=h/10., w=max(fwidth(q),1e-4), l=abs(fract(q-.5)-.5)/w; vec3 e=hyp(h)*mix(1.,clamp(dot(c,vec3(.3,.59,.11))/.62,.55,1.25),.4); e*=mix(mix(.74,1.,smoothstep(.5,1.5,l)),1.,smoothstep(.18,.5,w)); c=mix(c,e,uElev*.94); }
+  if(uWetOn>0.){ vec2 u=(x+24000.)/48000.; vec3 q=texture(uWet,vec2(u.x,1.-u.y)).rgb; float a=smoothstep(.05,.42,q.r)*uWetOn*mix(1.,smoothstep(uWFar.x,uWFar.y,distance(vW,uCam)),uWNear)*(1.-wt); vec2 k=clamp(q.gb/max(q.r,.01),0.,1.); c=mix(c,mix(mix(uWc[0],uWc[1],k.x),uWc[2],k.y),a*.92); }
   float s=uNight<.999?shadow(vW,n):1.; vec3 L=lit(c,n,vW,mix(s,1.,wt*.55)); if(uDusk>0.&&uMode<.5){ float lu=dot(c,vec3(.3,.59,.11)), sat=max(max(c.r,c.g),c.b)-min(min(c.r,c.g),c.b), road=(1.-smoothstep(.57,.70,lu))*(1.-smoothstep(.05,.10,sat)); vec2 ua=(x+vec2(24000.,26000.))/vec2(48000.,50000.); vec3 cw=textureLod(uAll,vec2(ua.x,1.-ua.y),3.5).rgb; road*=mix(.22,1.,smoothstep(.585,.66,dot(cw,vec3(.3,.59,.11)))); // wide paving, such as runways, isn't lit like a street
   L+=street(vW.xy,0.)*(1.-wt*.985)*mix(.03,.34,road)*(1.+min(distance(vW,uCam)/9000.,1.6)); }
+  if(uRain>0.){ float f=pow(1.-max(normalize(uCam-vW).z,0.),4.); L=mix(L,uSky*1.15+street(vW.xy,0.)*.35,uRain*(1.-wt)*(.02+.4*f)*mix(.45,1.,pave)); }
   if(wt>0.){ vec3 v=normalize(uCam-vW),h=normalize(v+uSunDir); L+=wt*uSunCol*(pow(max(h.z,0.),220.)*.55*s+.03*pow(1.-max(v.z,0.),4.)); }
   o=finish(L,vW);
 }`;
@@ -204,7 +213,7 @@ void main(){
     float s=uNight<.999?shadow(vW,n):1.;
     float sky=clamp(.53+.28*n.z+.55*(vHeight-.45),.23,1.);
     float back=pow(max(0.,dot(normalize(vW-uCam),uSunDir)),3.);
-    L=lin(vC)*(uSky*sky+uGnd*.38+uSunCol*(sun*s+.16+.42*back*s)*vec3(1.08,1.,.78));
+    L=lin(wx(vC,n,.8))*(uSky*sky+uGnd*.38+uSunCol*(sun*s+.16+.42*back*s)*vec3(1.08,1.,.78));
     L*=clamp(1.+detail*1.7,.35,1.95);
   `}
   o=finish(L,vW);
@@ -255,7 +264,7 @@ void main(){ float dist=max(distance(aA.xyz,uCam),1.); vec3 d=aB.xyz; float s=ma
   vec3 q=position*d; float cp=cos(aB.w),sp=sin(aB.w),c=cos(aA.w),n=sin(aA.w); q=vec3(q.x*cp-q.z*sp,q.y,q.x*sp+q.z*cp); vec3 p=aA.xyz+vec3(q.x*c-q.y*n,q.x*n+q.y*c,q.z); vN=vec3(normal.x*c-normal.y*n,normal.x*n+normal.y*c,normal.z); vC=aC.rgb; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 export const moveFS = COMMON + LIGHT + NIGHT + HID + `
 in vec3 vW,vN,vC,vL; flat in vec3 vS; flat in float vK; uniform float uX; layout(location=0) out vec4 o;
-void main(){ bool h=hid(); if(h&&uX<.5) discard; bool train=vK>.5&&vK<2.5; vec3 n=normalize(vN), c=vC; float px=fwidth(vL.z), dark=max(uNight,step(1.5,vK)*step(vK,2.5)); vec3 e=vec3(0.);
+void main(){ bool h=hid(); if(h&&uX<.5) discard; bool train=vK>.5&&vK<2.5; vec3 n=normalize(vN), c=wx(vC,n,.5); float px=fwidth(vL.z), dark=max(uNight,step(1.5,vK)*step(vK,2.5)); vec3 e=vec3(0.);
   if(h){ o=vec4(mix(vC,vec3(1.),.12),1.); return; }
   if(abs(n.z)<.5){ float z=vL.z/vS.z; bool end=abs(vL.x)>vS.x*.499; float w=smoothstep(.44-px/vS.z,.44+px/vS.z,z)*(1.-smoothstep(.80-px/vS.z,.80+px/vS.z,z)); if(train) c=mix(vec3(.72,.74,.76),vC,smoothstep(.2,.24,z)*(1.-smoothstep(.34,.38,z)));
     if(!end){ float m=abs(fract(vL.x/1.55)-.5); w*=1.-smoothstep(.40,.44,m)*(1.-smoothstep(.1,.5,fwidth(vL.x))); } c=mix(c,vec3(.10,.12,.14),w); e+=vec3(1.,.93,.78)*w*dark*.95; if(end&&z<.3&&abs(abs(vL.y)-vS.y*.34)<.22) e+=vL.x>0.?vec3(1.4,1.35,1.2)*dark:vec3(1.1,.06,.03)*dark; }
@@ -273,11 +282,13 @@ out vec3 vW,vN,vC; flat out float vPart,vOn;
 void main(){
   float a=pose.w,c=cos(a),s=sin(a);
   mat2 turn=mat2(c,s,-s,c);
-  vOn=step(.5,paint.w);
+  vOn=floor(paint.w+.5);   // 0 off, 1 lights on, 2 hazard lights lit
   float grade=paint.w-vOn;
   vW=pose.xyz+vec3(turn*position.xy,position.z+grade*position.x);
   vN=vec3(turn*normal.xy,normal.z); vC=paint.rgb; vPart=part;
   gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
+  // on foot, a vehicle that drives over the viewer isn't drawn from inside
+  if(uCam.z-pose.z<3.6&&uCam.z>pose.z){ vec2 v=(uCam.xy-pose.xy)*turn; if(abs(v.x)<7.5&&abs(v.y)<1.7) gl_Position=vec4(2.,2.,2.,1.); }
 }`;
 export const streetFS = COMMON + LIGHT + HID + `
 uniform float uDusk; in vec3 vW,vN,vC; flat in float vPart,vOn; layout(location=0) out vec4 o;
@@ -290,10 +301,10 @@ void main(){
     part==7?vec3(.8,.8,.76):part==8?vec3(.3,.05,.04):part==9?vec3(.32,.24,.04):part==10?vec3(.04,.25,.14):
     part==11?vec3(.36,.45,.5):part==12?vec3(.72,.82,.85):part==13?vec3(.2,.22,.24):vC;
   if(part==0&&vC.g==0.&&vC.b==0.) c=vec3(.66,.52,.12); // signal housings
-  vec3 n=normalize(vN);
+  vec3 n=normalize(vN); c=wx(c,n,.6);
   vec3 light=lit(c,n,vW,uNight>.99?1.:shadow(vW,n));
   light+=lin(c)*(.08+uNight*.13);
-  if(part==3 || part==4) light+=vOn*uNight*(part==3?vec3(2.,1.86,1.4):vec3(1.,.025,.005));
+  if(part==3 || part==4) light+=vOn>1.5?vec3(2.2,1.,.08):vOn*uNight*(part==3?vec3(2.,1.86,1.4):vec3(1.,.025,.005));
   if(part==7) light+=vOn*mix(vec3(1.7,1.72,1.7),vec3(2.,1.45,.8),step(.68,vC.r));
   if(part==8&&vC.r<.25) light+=vec3(1.9,.06,.03);
   if(part==9&&abs(vC.r-.5)<.2) light+=vec3(1.7,.95,.05);
@@ -313,3 +324,59 @@ export const shadeVS = COMMON + `
 in vec3 position; in vec4 pose,paint; out vec2 vP; void main(){ vP=position.xy*2.; float c=cos(pose.w),s=sin(pose.w); vec2 q=position.xy*paint.xy; gl_Position=projectionMatrix*viewMatrix*vec4(pose.xyz+vec3(q.x*c-q.y*s,q.x*s+q.y*c,q.x*paint.z),1.); }`;
 export const shadeFS = COMMON + HID + `
 in vec2 vP; layout(location=0) out vec4 o; void main(){ if(hid()) discard; vec2 e=1.-smoothstep(.62,1.,abs(vP)); o=vec4(vec3(1.-.55*e.x*e.y),0.); }`;
+
+// ---------- planes and helicopters
+export const airVS = COMMON + `
+in vec3 position,normal; in float part; in vec4 pose,turn,paint; uniform float uSpin; out vec3 vW,vN,vC; flat out float vPart,vGear;
+void main(){
+  vec3 q=position, m=normal; if(part>21.5){ float c=cos(uSpin),s=sin(uSpin); q.xy=mat2(c,s,-s,c)*q.xy; } if(part>19.5&&abs(q.z-3.5)<.03&&abs(q.y)<5.6) q.x+=.8;
+  q*=vec3(pose.w,turn.w,pose.w);
+  float a=cos(turn.z),b=sin(turn.z); mat3 roll=mat3(1.,0.,0.,0.,a,b,0.,-b,a);
+  a=cos(turn.y); b=sin(turn.y); mat3 nose=mat3(a,0.,b,0.,1.,0.,-b,0.,a);
+  a=cos(turn.x); b=sin(turn.x); mat3 yaw=mat3(a,b,0.,-b,a,0.,0.,0.,1.); mat3 all=yaw*nose*roll;
+  vW=pose.xyz+all*q; vN=all*m; vC=paint.rgb; vPart=part; vGear=paint.w; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
+}`;
+export const airFS = COMMON + LIGHT + HID + `
+in vec3 vW,vN,vC; flat in float vPart,vGear; layout(location=0) out vec4 o;
+void main(){
+  if(hid()) discard; int p=int(vPart+.5); if(p==21&&vGear<.5) discard; if(p==20&&ign(gl_FragCoord.xy)>.2) discard;
+  vec3 c=p==1?vec3(.12,.18,.24):p==2||p==22?vec3(.09,.1,.12):p==5?vec3(.72,.76,.79):p==16?vec3(.22,.33,.47):p==20?vec3(.45,.5,.55):p==21?vec3(.16,.17,.19):vC;
+  vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; o=finish(lit(c,n,vW,shadow(vW,n))+lin(c)*(.1+uNight*.22),vW);
+}`;
+export const lampVS = COMMON + `
+in vec3 position; in vec4 spot,tone; out vec3 vT; void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(spot.xyz,1.); gl_PointSize=clamp(spot.w*uPx/max(gl_Position.w,1.)*2.2,3.,26.); vT=tone.rgb+position*0.; }`;
+export const lampFS = COMMON + HID + `
+in vec3 vT; layout(location=0) out vec4 o; void main(){ if(hid()) discard; float r=length(gl_PointCoord-.5)*2.; o=vec4(vT*(smoothstep(1.,0.,r)*.55+smoothstep(.45,.2,r)),1.); }`;
+export const trailVS = COMMON + `
+in vec3 position; in vec4 spot,tone; out vec4 vT; void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(spot.xyz+position*0.,1.); vT=tone; }`;
+export const trailFS = COMMON + HID + `
+in vec4 vT; layout(location=0) out vec4 o; void main(){ if(hid()) discard; o=vT; }`;
+
+// Floodwater, drawn last over the finished picture. Buildings and higher ground hide it, and parked cars stand in it.
+const WC = 'uniform vec3 uWc[3];';
+export const waterVS = COMMON + `
+in vec3 position; in vec3 aW; uniform float uRise; out vec3 vW,vQ;
+void main(){ vQ=aW; vec3 p=position; p.z-=(1.-uRise)*.7; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(viewMatrix*w); }`;
+export const waterFS = sea => COMMON + LIGHT + HID + WC + `
+in vec3 vW,vQ; uniform vec2 uWFar; uniform float uT,uRise; uniform vec3 uShal,uDeep; uniform sampler2D uSeaM; layout(location=0) out vec4 o;
+void main(){ float d=distance(vW,uCam), c; vec3 a; vec2 p=vW.xy;
+  ${sea ? 'vec2 u=(p+24000.)/48000.; c=smoothstep(.25,.6,texture(uSeaM,vec2(u.x,1.-u.y)).r); a=mix(uShal,uDeep,.55);' : 'float e=fwidth(vQ.x)+.02; c=smoothstep(.5-e,.5+e,vQ.x); a=mix(mix(uWc[0],uWc[1],vQ.y),uWc[2],vQ.z);'}
+  c*=(1.-smoothstep(uWFar.x,uWFar.y,d))*smoothstep(0.,.25,uRise); if(c<.01||hid()) discard;
+  float k=1.-smoothstep(40.,600.,d); vec2 g=vec2(sin(p.x*1.9+p.y*.7+uT*1.3)+sin(p.x*.8-p.y*2.3+uT*.9),cos(p.y*1.7-p.x*.6+uT*1.1)+cos(p.y*.9+p.x*2.1-uT*.7))*.011*k; vec3 n=normalize(vec3(g,1.)), v=normalize(uCam-vW);
+  float f=.03+.97*pow(1.-max(dot(n,v),0.),5.), s=uNight<.999?shadow(vW,vec3(0.,0.,1.)):0.;
+  vec3 L=lin(a)*(uSky*.95+uSunCol*max(uSunDir.z,0.)*s*.8+vec3(.05,.06,.075)*uNight); L=mix(L,uSky*.75,f*.6); L+=uSunCol*pow(max(dot(n,normalize(v+uSunDir)),0.),240.)*.45*s;
+  o=finish(L,vW); o.a=c*mix(${sea ? '.94' : 'mix(.72,.84,max(vQ.y,vQ.z))'},.96,f); }`;
+// street flood sensors: a dot above each one
+export const buoyVS = COMMON + `
+in vec4 aA, aB; out vec4 vB; uniform float uLeast; void main(){ vB=aB; gl_Position=projectionMatrix*(viewMatrix*vec4(aA.xyz,1.)); gl_PointSize=uLeast*aA.w; }`;
+export const buoyFS = `precision highp float; in vec4 vB; layout(location=0) out vec4 o; void main(){ vec2 p=gl_PointCoord*2.-1.; float r=length(p), e=fwidth(r); if(r>1.) discard; vec3 c=mix(vB.rgb,vec3(.063,.098,.133),smoothstep(.70-e,.70+e,r)); o=vec4(mix(c,vec3(1.),step(1.5,vB.a)*smoothstep(.70-e,.70+e,r)),1.-smoothstep(1.-e*1.5,1.,r)); }`;
+
+// Falling rain and snow fill a box around the camera and wrap at its edges, so they stay put in the city as you move through them
+const FALL = `in vec3 position; in float aE; uniform float uT,uBox; out float vA;
+vec3 fall(vec3 v){ vec3 o=uCam-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])*uBox*.44, c=o/uBox, p=fract(position+v*uT-c)-.5; vA=smoothstep(.5,.34,max(max(abs(p.x),abs(p.y)),abs(p.z))); return p*uBox+o; }`;
+export const rainVS = COMMON + FALL + `
+void main(){ vec3 v=vec3(.07,.03,-.62)*(.85+.3*fract(position.x*37.)); vec3 p=fall(v)-v*aE*.06*uBox; vA*=1.-.7*aE; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+export const rainFS = COMMON + HID + `in float vA; layout(location=0) out vec4 o; void main(){ if(hid()) discard; o=vec4(mix(vec3(.86,.90,.94),vec3(.62,.68,.78),uNight),vA*mix(.5,.3,uNight)); }`;
+export const snowVS = COMMON + FALL + `
+void main(){ float r=fract(position.y*53.); vec3 p=fall(vec3(.03,.018,-.085)*(.7+.6*r)); p.xy+=vec2(sin(uT*(.6+r)+position.x*40.),cos(uT*(.5+r)+position.z*40.))*.006*uBox; vec4 q=projectionMatrix*viewMatrix*vec4(p,1.); gl_Position=q; gl_PointSize=clamp(uPx*uBox*(.0016+.0016*r)/max(q.w,.01),uPx*.0011,uPx*.0095); }`;
+export const snowFS = COMMON + HID + `in float vA; layout(location=0) out vec4 o; void main(){ float r=length(gl_PointCoord*2.-1.); if(r>1.||hid()) discard; o=vec4(mix(vec3(.985),vec3(.72,.77,.86),uNight),vA*(1.-smoothstep(.35,1.,r))*mix(.92,.6,uNight)); }`;

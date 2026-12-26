@@ -21,13 +21,15 @@ def read():
 class Decks:
     """height of the rail (or road-and-rail) deck over a point"""
     def __init__(s):
-        s.d,s.G=decks_(); s.D=pickle.load(open('work/decks.pkl','rb')); f=s.d.feat_code.values; nm=s.d.name.fillna('').str.lower(); big=nm.str.contains('manhat|williamsburg|broadway'); s.k=np.flatnonzero((np.isin(f,[2320,2340])|((f==2300)&big))&np.array([r is not None and r[2] is not None for r in s.D])); s.T=shapely.STRtree(shapely.buffer(s.G[s.k],1.2))
+        s.d,s.G=decks_(); s.D=pickle.load(open('work/decks.pkl','rb')); f=s.d.feat_code.values; nm=s.d.name.fillna('').str.lower(); big=nm.str.contains('manhat|williamsburg|broadway'); s.low=nm.str.contains('manhat').to_numpy(); s.k=np.flatnonzero((np.isin(f,[2320,2340])|((f==2300)&big))&np.array([r is not None and r[2] is not None for r in s.D])); s.T=shapely.STRtree(shapely.buffer(s.G[s.k],1.2))
     def z(s,x,y):
-        out=np.full(len(x),np.nan); q=s.T.query(shapely.points(x,y),predicate='within')
+        out=np.full(len(x),np.nan); under=out.copy(); q=s.T.query(shapely.points(x,y),predicate='within')
         for j in np.unique(q[1]):
             i=q[0][q[1]==j]; ox,oy,st,Z=s.D[s.k[j]][2]; u=np.clip((x[i]-ox)/st,0,Z.shape[1]-1.001); v=np.clip((y[i]-oy)/st,0,Z.shape[0]-1.001); a,b=u.astype(int),v.astype(int); A,B=np.minimum(a+1,Z.shape[1]-1),np.minimum(b+1,Z.shape[0]-1); f,g=u-a,v-b
-            out[i]=np.fmax(out[i],Z[b,a]*(1-f)*(1-g)+Z[b,A]*f*(1-g)+Z[B,a]*(1-f)*g+Z[B,A]*f*g)
-        return out
+            v_=Z[b,a]*(1-f)*(1-g)+Z[b,A]*f*(1-g)+Z[B,a]*(1-f)*g+Z[B,A]*f*g; out[i]=np.fmax(out[i],v_)
+            if s.low[s.k[j]]: under[i]=v_
+        # On the Manhattan Bridge the tracks flank the lower roadway, beneath the upper ones. Elsewhere the trains have the top deck.
+        return np.where(np.isfinite(under)&(out-under>3.5),under,out)
 if __name__=='__main__':
     t=time.time(); n,g=read(); print('track pieces',len(g),'km %.0f'%(shapely.length(g).sum()/1000)); D=Decks()
     P=[];own=[];S=[]

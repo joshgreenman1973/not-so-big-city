@@ -38,6 +38,11 @@ def inv(a):
     with np.errstate(all='ignore'):
         import warnings; warnings.simplefilter('ignore'); top=np.nanmax(v,1)
     return i,top-at(xy[i,0],xy[i,1])
+def airfield(x,y,src):
+    """Laser-only trees on the runways and aprons of LaGuardia and Kennedy: parked planes and ground equipment, not trees."""
+    import pickle,shapely as sh; k,w=pickle.load(open('work/pl_roadbed.pkl','rb'))[:2]; g=sh.from_wkb(w); g=g[sh.area(g)>1e6]; out=np.zeros(len(x),bool)
+    for q in g: sh.prepare(q); b=q.bounds; m=np.flatnonzero((src==2)&(x>b[0])&(x<b[2])&(y>b[1])&(y<b[3])); out[m[sh.contains_xy(q,x[m],y[m])]]=True
+    return out
 if __name__=='__main__':
     t=time.time(); import planim
     d=pd.read_csv('raw/trees.csv.gz',low_memory=False); d=d[d.location.notna()&d.tpstructure.eq('Full')&~d.tpcondition.isin(['Dead'])]; p=shapely.from_wkt(d.location.values); xy=planim.model(shapely.get_coordinates(p)); print('standing inventory trees',len(d))
@@ -56,4 +61,6 @@ if __name__=='__main__':
     keep=~near&(lr>=lh*.14); o=np.r_[lx,xy[:,0]][np.r_[keep,np.ones(len(xy),bool)]]
     X=np.r_[xy[:,0],lx[keep]];Y=np.r_[xy[:,1],ly[keep]];HH=np.r_[h,lh[keep]];R=np.r_[rad,np.clip(lr[keep],lh[keep]*.2,lh[keep]*.6)]; SRC=np.r_[np.where(ok,0,1),np.full(keep.sum(),2)]; CON=np.r_[con.values,np.zeros(keep.sum(),bool)]
     names=pd.Series(d.genusspecies.fillna('').str.split(' - ').str[-1].values); top=names.value_counts().index[:254].tolist(); sp=np.r_[names.map({n:i+1 for i,n in enumerate(top)}).fillna(0).values,np.zeros(keep.sum())]
+    ok_=~airfield(X,Y,SRC); print('false trees on airfields',int((~ok_).sum()))
     np.savez('work/trees.npz',x=X,y=Y,h=HH,r=R,src=SRC,con=CON,sp=sp.astype(np.uint8),dbh=np.r_[dbh,np.zeros(keep.sum())].astype(np.uint8),names=np.array(['']+top)); print('total',len(X),'measured inv',ok.sum(),'estimated inv',(~ok).sum(),'laser-only',keep.sum(),'height pct',np.percentile(HH,[5,50,95]).round(1),round(time.time()-t))
+    T=dict(np.load('work/trees.npz')); np.savez('work/trees.npz',**{k:(v if k=='names' else v[ok_]) for k,v in T.items()})

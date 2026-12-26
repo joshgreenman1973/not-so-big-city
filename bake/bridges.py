@@ -25,6 +25,22 @@ def cutgrid(p,c):
 def lowest(p):
     from dem_check import at
     c=np.array(p.exterior.coords if p.geom_type=='Polygon' else p.convex_hull.exterior.coords); return max(float(np.nanpercentile(at(c[:,0],c[:,1]),60)),0.)
+def span(p,Z,ox,oy,st):
+    """Where the scan missed a stretch of a long straight deck (over open water, mostly), carry the deck across
+    on a smooth curve that leaves each side at the slope measured there. Returns the grid and what is still missing."""
+    n=np.isnan(Z); r=np.asarray(shapely.minimum_rotated_rectangle(p).exterior.coords); e=np.diff(r[:3],axis=0); w=np.hypot(*e.T); L,B=w.max(),w.min()
+    if L<150 or B>L/7: return Z,n
+    u=e[w.argmax()]/L; c=np.array(p.centroid.coords[0]); yy,xx=np.mgrid[:Z.shape[0],:Z.shape[1]]; S=(xx*st+ox-c[0])*u[0]+(yy*st+oy-c[1])*u[1]; V=(xx*st+ox-c[0])*-u[1]+(yy*st+oy-c[1])*u[0]
+    s=np.sort(S[~n]); g=np.flatnonzero(np.diff(s)>40)
+    for k in g:
+        a,b=s[k],s[k+1]; q=[]
+        for lo,hi,x in ((a-90,a,a),(b,b+90,b)):
+            m=~n&(S>=lo)&(S<=hi)
+            if m.sum()<20: q=None; break
+            f=np.polyfit(S[m]-x,Z[m],1); keep=np.abs(np.polyval(f,S[m]-x)-Z[m])<1.2; f=np.polyfit((S[m]-x)[keep],Z[m][keep],1); q.append((f[1],np.clip(f[0],-.05,.05)))
+        if q is None: continue
+        m=np.isnan(Z)&(S>a-14)&(S<b+14)&(np.abs(V)<B/2+12); t=np.clip((S[m]-a)/(b-a),0,1); h=b-a; (z0,d0),(z1,d1)=q; Z[m]=(2*t**3-3*t**2+1)*z0+(t**3-2*t**2+t)*h*d0+(3*t**2-2*t**3)*z1+(t**3-t**2)*h*d1
+    return Z,np.isnan(Z)
 def deck(i):
     p=G[i]; b=np.array(p.bounds); m=12; ox,oy=np.floor(b[:2])-m; W=int(b[2]-ox)+m+1; H=int(b[3]-oy)+m+1; S=np.full((H,W),np.nan,np.float32)
     for k in LT[0].query(shapely.box(ox,oy,ox+W,oy+H)):
@@ -58,6 +74,7 @@ def deck(i):
         K=cKDTree(np.c_[xx,yy]*4.); nb=K.query_ball_point(np.c_[xx,yy]*4.,60); md=np.array([np.percentile(zz[a],40) for a in nb]); bad=(zz-md>lim)|(zz-md<-lim*2); Z[yy[bad],xx[bad]]=np.nan
     n=np.isnan(Z)
     if n.all(): return i,None
+    Z,n=span(p,Z,ox,oy,st)
     idx=distance_transform_edt(n,return_distances=False,return_indices=True); Zf=Z[tuple(idx)]; w=(~n).astype(float); sg=1.6
     Zs=gaussian_filter(np.where(n,0,Z),sg)/np.maximum(gaussian_filter(w,sg),1e-6); Zs=np.where(gaussian_filter(w,sg)>.02,Zs,Zf)
     # a deck can't climb faster than 9 percent: anything standing above that envelope is steel, a tower or a lorry

@@ -1,3 +1,4 @@
+import { aircraft, PORTS } from './air.js';
 import { traffic } from './traffic.js';
 import { canopy, crown, stick, foliageTexture, treeBatch } from './trees.js';
 import * as THREE from './vendor/three.module.min.js';
@@ -6,6 +7,8 @@ import { icon } from './start.js';
 import { nyNow, daysIn, crossing, utcOffset } from './time.js';
 import { search, normalize } from './search.js';
 import { liveBuses } from './live.js';
+import { weather, WX } from './weather.js';
+import { water, wetUniforms, TINT, SENSOR } from './water.js';
 import { movers } from './move.js';
 
 const $ = s => document.querySelector(s), C0 = 24000, RAD = Math.PI / 180, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
@@ -41,6 +44,7 @@ const useColors = ['#9ba2ac','#f5c762','#ee846a','#70b6ff','#ba91ec','#ee92c2','
 const EV = ['#e9e9e6', '#ffd23f', '#3cc8d8', '#ff6a45', '#e9e9e6'];
 const MATC = ['#eeeeec', '#c9998a', '#ab8778', '#ddd6c6', '#c3c0b9', '#d2cfc3', '#e2ddd1', '#b6bbbd', '#c4c3bf', '#a9bac3', '#dac7a6', '#b3aba5', '#f3f2ee', '#d4a98e'];
 const U = {
+  uShed: { value: 1 }, uRain: { value: 0 }, uSnow: { value: 0 }, ...wetUniforms(),
   uCam: { value: v3() }, uSunDir: { value: v3(0, 0, 1) }, uSunCol: { value: v3() }, uSky: { value: v3() }, uGnd: { value: v3() }, uBg: { value: v3() }, uFog: { value: 0 }, uMode: { value: 0 }, uPx: { value: 1 }, uSel: { value: -9 }, uNight: { value: 0 }, uDusk: { value: 0 }, uClk: { value: 12 }, uSeed: { value: 0 }, uHome: { value: new THREE.Vector4() }, uWork: { value: new THREE.Vector4() }, uGlow: { value: null },
   uMask: { value: null }, uSh0: { value: null }, uSh1: { value: null }, uSM0: { value: new THREE.Matrix4() }, uSM1: { value: new THREE.Matrix4() }, uSI: { value: new THREE.Vector4(1, 1, Q.sh, Q.sh) },
   uBld: { value: hex(P.building) }, uDeckC: { value: hex('#b3b6b6') }, uMatC: { value: MATC.map(hex) }, uEv: { value: EV.map(hex) }, uUses: { value: useColors.map(hex) }, uFloors: { value: 0 }, uShal: { value: hex(P.shallow) }, uDeep: { value: hex(P.deep) }, uDepthK: { value: P.depth },
@@ -96,6 +100,7 @@ const maskA = new Uint8Array(96 * 96), maskT = new THREE.DataTexture(maskA, 96, 
 // ---------- camera state. x, y in model metres; az = compass bearing we look along; tilt = degrees below the horizon
 const cam = new THREE.PerspectiveCamera(36, 1, 1, 1e5); cam.up.set(0, 0, 1); cam.matrixAutoUpdate = true;
 const st = { x: 21800, y: 24300, z: 0, d: 5200, az: 20, tilt: 34, walk: false, ex: 0, ey: 0, look: 0, mode: 0, day: 264, min: 930, rate: 1, now: true, fol: null };
+const sky = weather({ R, U, cam, small: small || touch });
 let dirty = true, W_ = 1, H_ = 1, dpr = 1; const poke = () => { dirty = true; };
 const near = new Map(), blocks = new Map(), have = new Set(man.tiles);
 
@@ -128,7 +133,7 @@ function light() {
   const s = sun(); st.sun = s; const al = s.alt / RAD, a = Math.max(s.alt, 2.5 * RAD), up = Math.pow(clamp((al + .8) / 8, 0, 1), .6), w = clamp(al / 28, 0, 1), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, nt = 1 - sm(-8, 3, al), h = st.min / 60, hh = h < 12 ? h + 24 : h, wk = [0, 6].includes(dow(h < 12 && h > 4 ? 0 : h < 12 ? -1 : 0));
   U.uNight.value = nt; U.uDusk.value = clamp((4 - al) / 10, 0, 1); U.uClk.value = hh; U.uSeed.value = h < 12 ? st.day - 1 : st.day; U.uHome.value.set(1 - curve(ASLEEP, hh), curve(HOME, hh), 0, .035); U.uWork.value.set(curve(OFFICE, hh) * (wk ? .22 : 1), curve(STORE, hh), .5, curve(PUBLIC, hh) * (wk ? .3 : 1));
   U.uSunDir.value.set(Math.sin(s.az) * Math.cos(a), Math.cos(s.az) * Math.cos(a), Math.sin(a)); U.uSunCol.value.set(1.02, mix(.68, .97, w), mix(.42, .88, w)).multiplyScalar(up * mix(.75, 1.0, w)); const n = mix(.42, 1, up), k = st.mode ? 0 : nt;
-  U.uSky.value.set(mix(.39 * n, .036, k), mix(.455 * n, .051, k), mix(.56 * n, .093, k)); U.uGnd.value.set(mix(.15 * n, .012, k), mix(.15 * n, .013, k), mix(.155 * n, .019, k)); if (al > -2.2 || st.lit !== 0) shDirty = [2, 2]; st.lit = al > -2.2 ? 1 : 0; st.lm = st.min; st.ld = st.day;
+  U.uSky.value.set(mix(.39 * n, .036, k), mix(.455 * n, .051, k), mix(.56 * n, .093, k)); U.uGnd.value.set(mix(.15 * n, .012, k), mix(.15 * n, .013, k), mix(.155 * n, .019, k)); sky.light(!!st.mode); if (al > -2.2 || st.lit !== 0) shDirty = [2, 2]; st.lit = al > -2.2 ? 1 : 0; st.lm = st.min; st.ld = st.day;
 }
 // ---------- shadows: two maps, one tight to the view and one wide
 const shRT = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(Q.sh, Q.sh, { depthTexture: new THREE.DepthTexture(Q.sh, Q.sh, THREE.UnsignedIntType), generateMipmaps: false }); t.depthTexture.compareFunction = THREE.LessEqualCompare; t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.LinearFilter; return t; });
@@ -250,8 +255,11 @@ function size() {
 let lastPlan = 0, tPrev = 0, lastMv = 0; const mv = movers({ R, U, work, cam, small }), dayType = k => { const d = dow(k); return d === 0 ? 2 : d === 6 ? 1 : 0; };
 // the feed is large, so it stops when nobody has touched the page for a while, and on phones it runs only close in
 let seenAt = performance.now(); for (const q of ['pointerdown', 'wheel', 'keydown']) addEventListener(q, () => { seenAt = performance.now(); }, { passive: true, capture: true });
-const live = mv.live = liveBuses({ mv, PJ: (a, b) => PJ(a, b), groundZ, small, wanted: () => st.now && mv.showBus && !mv.xOn && performance.now() - seenAt < (small ? 180000 : 900000) && !(small && (st.d > 6000 || navigator.connection?.saveData)), changed: () => { busNote(); if (vsel && !vsel.v.live && vsel.v.s.kind === 0 && live.good()) select(null); poke(); } });
+const live = mv.live = liveBuses({ mv, PJ: (a, b) => PJ(a, b), groundZ, small, wanted: () => st.now && mv.showBus && !mv.xOn && performance.now() - seenAt < (small ? 180000 : 900000) && !(small && (st.d > 6000 || navigator.connection?.saveData)), changed: () => { busNote(); if (vsel && !vsel.v.live && vsel.v.s?.kind === 0 && live.good()) select(null); poke(); } });
+const air = aircraft({ R, U, cam, work, groundZ, PJ: (a, b) => PJ(a, b), poke, small, wanted: () => st.now && !mv.xOn && performance.now() - seenAt < (small ? 180000 : 900000), changed: () => { airNote(); if (vsel?.v.air && !air.where(vsel.v.air)) select(null); } });
+function airNote() { $('#airNote').textContent = air.state === 'live' ? 'Aircraft are where they reported being about 15 seconds ago.' : air.state === 'heli' ? 'Helicopters are where they reported being about half a minute ago. Planes replay Dec. 16 and 17, 2026.' : air.state === 'loading' ? 'Getting live aircraft positions.' : (air.state === 'failed' ? 'Live aircraft positions aren’t coming through, so these flights' : 'These flights') + ' replay a real day: Dec. 16 and 17, 2026.'; }
 function busNote() { const n = live.good() ? `Buses are where the MTA last reported them. Updated ${hm(nyNow(new Date(live.at)).min)}.` : live.state === 'loading' ? 'Getting live bus positions from the MTA.' : live.state === 'failed' ? 'Live bus positions aren’t coming through, so buses follow the timetable.' : st.now ? 'Buses follow the timetable. Live positions start when you zoom in or move the map.' : 'Buses follow the timetable. Set the clock to now for live positions.'; $('#busNote').textContent = $('#busNote2').textContent = n; }
+let wetSeen = 0; const wet = water({ R, U, cam, work, tex: (u, a) => tex(u, a), poke, small: small || touch, changed: () => waterUI() });
 const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge;
 function updateTraffic() {
   $('#trafficTime').textContent=hm(st.min);
@@ -262,11 +270,11 @@ function tick(el) { // the clock
   const gap = Math.max(1, st.rate / 60 * .45); if (st.ld !== st.day || Math.abs(st.min - st.lm) >= gap) { light(); poke(); } if (Math.floor(st.min) !== st.shown) sunUI(1);
 }
 function frame(t) {
-  requestAnimationFrame(frame); const el = Math.min(1.5, (t - tPrev) / 1000), dt = Math.min(.05, el); tPrev = t; pace(el); tick(el); if (st.fol && (st.rate || st.now)) ride(el); move(dt, t);
+  requestAnimationFrame(frame); const el = Math.min(1.5, (t - tPrev) / 1000), dt = Math.min(.05, el); tPrev = t; pace(el); tick(el); wet.tick(el); if (st.fol && (st.rate || st.now)) ride(el); move(dt, t);
   let fading = false, mk = false; for (const k of near.values()) if (k.state && k.fade < 1) { k.fade = Math.min(1, k.fade + el * 3.2); for (const s of k.set) s.uFade = k.fade; maskA[k.j * 96 + k.i] = Math.round(k.fade * 255); mk = fading = true; if (k.fade >= 1) touched(k); } if (mk) maskT.needsUpdate = true; if (fading) poke(); fadeOn = false; for (const k of near.values()) if (k.state && k.fade < 1) fadeOn = true;
-  const pps = 11 * (st.now ? 1 : st.rate) * U.uPx.value / Math.max(60, focus().d), gap = clamp(420 / Math.max(pps, .01), small ? 30 : 0, 320), go = (mv.ready || roads.ready) && ((st.rate || st.now) && t - lastMv >= gap || mv.ready && mv.x !== (mv.xOn ? 1 : 0));
+  const pps = 11 * (st.now ? 1 : st.rate) * U.uPx.value / Math.max(60, focus().d), gap = clamp(420 / Math.max(pps, .01), small ? 30 : 0, 320), wetSky = sky.falling() && !mv.xOn, go = wetSky && t - lastMv >= (small ? 30 : 15) || (mv.ready || roads.ready || air.ready) && ((st.rate || st.now) && t - lastMv >= gap || mv.ready && mv.x !== (mv.xOn ? 1 : 0));
   if (!dirty) { if (go) { lastMv = t; show(dt); } return; } dirty = false; applyCam(); if (t - lastPlan > 180) { lastPlan = t; plan(); farPlan(); bridges(); } else setTimeout(poke, 200 - (t - lastPlan));
-  const h = st.walk ? 2 : cam.position.z, k = clamp((h - 60) / 900, 0, 1), bg = U.uBg.value; bg.set(mix(.26, .046, k), mix(.345, .102, k), mix(.44, .15, k)).multiplyScalar(st.mode ? 1 : mix(1, .5, U.uNight.value)); U.uFog.value = st.walk ? 1 / 9000 : 1 / Math.max(16000, st.d * 7);
+  const h = st.walk ? 2 : cam.position.z, k = clamp((h - 60) / 900, 0, 1), bg = U.uBg.value; bg.set(mix(.26, .046, k), mix(.345, .102, k), mix(.44, .15, k)).multiplyScalar(st.mode ? 1 : mix(1, .5, U.uNight.value)); U.uFog.value = st.walk ? 1 / 9000 : 1 / Math.max(16000, st.d * 7); sky.air(st.walk ? 60 : st.d, !!st.mode);
   { const busy = new Set(); for (const k of near.values()) if (k.state) busy.add((k.i >> 2) + '_' + (k.j >> 2)); for (const [q, b] of blocks) if (b.land) b.land.clear = !busy.has(q); } U.uMode.value = st.mode; clips(); const e = cam.position; for (const k of near.values()) if (k.state) { const d = Math.hypot(k.x - C0 - e.x, k.y - C0 - e.y, st.walk ? 0 : e.z), px = 6 * U.uPx.value / Math.max(d, 1); if (k.tree) k.tree(e.x + C0 - k.x,e.y + C0 - k.y,e.z,d,clamp(px/2.2,.25,1));
     if (k.fix) k.fix.visible = d < 900; if (k.land) { const w = d > 1000 ? G63 : G125; if (k.land.geometry.index !== w) k.land.geometry.setIndex(w); } } if (tankM) tankM.visible = st.walk || st.d < 7000;
   shadows(); lodBoxes(1);
@@ -277,7 +285,8 @@ function show(dt) { // the finished city, then everything that moves
   fM.uniforms.uDim.value = mv.x; quad.material = fM; R.setRenderTarget(null); R.clear(); R.render(qS, gCam);
   roads.clock = st.min * 60; if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate);
   if (!mv.xOn && mv.x<.5) roads.draw(focus(),st.min*60,dayType(0),new Date(YEAR,0,st.day).getMonth(),rt.depthTexture,NF.value);
-  if (mv.ready) { mv.draw(rt.depthTexture, NF.value, W_, H_, dt); if (vsel) vtick(); if (mv.x > 0 && mv.x < 1) names(); } stats.shows = (stats.shows || 0) + 1;
+  if (mv.ready) { mv.draw(rt.depthTexture, NF.value, W_, H_, dt); if (vsel && !vsel.v.air) vtick(); if (mv.x > 0 && mv.x < 1) names(); }
+  if (!mv.xOn && mv.x < .5) { const f = focus(), r = roads.ready ? roads.range(f) : 0; wet.draw(f, r, rt.depthTexture, NF.value); if (wet.version !== wetSeen) { wetSeen = wet.version; const on = !!wet.id; roads.flood(on ? wet.over : null); mv.wet = on ? wet.over : null; mv.sea = wet.now?.sea ? wet.level : null; } } if (!mv.xOn && mv.x < .5) { air.draw(st.min * 60, rt.depthTexture, NF.value, vsel?.v.air); if (vsel?.v.air) vtick(); if (!st.mode) sky.draw(st.walk ? 45 : st.d, rt.depthTexture, NF.value); } stats.shows = (stats.shows || 0) + 1;
 }
 const bench = n => { const q = window.requestAnimationFrame, b = new Uint8Array(4), g = R.getContext(), T = []; window.requestAnimationFrame = () => 0; for (let i = 0; i < n * 2; i++) { const t = performance.now(); if (i < n) dirty = true; else { dirty = false; lastMv = 0; } if (i < n) frame(t); else show(.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); T.push(performance.now() - t); } window.requestAnimationFrame = q; const md = a => a.sort((x, y) => x - y)[a.length >> 1]; return { full: +md(T.slice(0, n)).toFixed(1), moving: +md(T.slice(n)).toFixed(1), size: [canvas.width, canvas.height] }; };
 // ---------- picking
@@ -332,9 +341,9 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 function tap(x, y) {
-  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = pick(x, y); if (!meas) { const l = mv.xOn && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); const s = stationAt(x, y); if (s) return scard(s); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return ocard(o); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
+  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = pick(x, y); if (!meas) { const l = mv.xOn && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const s = stationAt(x, y); if (s) return scard(s); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
   if (dbl && !st.walk) { flyTo({ x: h.x, y: h.y, d: Math.max(120, st.d * .4) }, 800); return; }
-  if (h.tile?.info && h.id < h.tile.info.bin.length) select(h.tile, h.id, h); else if (st.walk) { st.go = h; } else { select(null); if (st.d > 5200 || !near.size || Math.hypot(h.x-st.x,h.y-st.y)>nearR()) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
+  if (h.tile?.info && h.id < h.tile.info.bin.length) select(h.tile, h.id, h); else if (st.walk) { st.go = h; } else if ((U.uElev.value || wet.id) && st.d < 9000 && (groundZ(h.x, h.y) > .2 || wet.id && wet.at(h.x, h.y))) gcard(h); else { select(null); if (st.d > 5200 || !near.size || Math.hypot(h.x-st.x,h.y-st.y)>nearR()) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
 }
 // ---------- a building's record
 let sel = null, pendBin = 0, pendAt = null, vsel = null; const det = new Map();
@@ -344,24 +353,47 @@ const BAD = new Set([1023728, 1025451, 1090495, 4003487, 3329438, 1043902, 10287
 let SHED = null; const sheds = () => SHED ??= fetch('https://joshgreenman1973.github.io/nyc-sidewalk-sheds/data/sheds.json').then(r => r.ok ? r.json() : []).then(a => new Map(a.map(x => [+x.bin, x]))).catch(() => new Map()), apd = s => { const [y, m, d] = s.split('-').map(Number); return `${MO[m - 1]} ${d}, ${y}`; };
 function LL(x, y) { let o = -73.95, a = 40.7; for (let i = 0; i < 6; i++) { const p = PJ(o, a), k = 111120; o += (x - p.x) / (k * Math.cos(a * RAD)); a += (y - p.y) / k; } return [a.toFixed(6), o.toFixed(6)]; } // model metres to latitude and longitude
 async function select(t, id, at) {
-  vsel = null; st.fol = null; pendBin = 0; hashSoon(); if (sel && sel.t.b) sel.t.b.set.uSel = -9; poke(); if (!t) { sel = null; $('#card').hidden = true; return; } sel = { t, id, at }; if (t.b) t.b.set.uSel = id; const I = t.info, i = id; let D = det.get(t.k); if (!D) { try {
+  vsel = null; st.fol = null; pendBin = 0; wet.pick = null; hashSoon(); if (sel && sel.t.b) sel.t.b.set.uSel = -9; poke(); if (!t) { sel = null; $('#card').hidden = true; return; } sel = { t, id, at }; if (t.b) t.b.set.uSel = id; const I = t.info, i = id; let D = det.get(t.k); if (!D) { try {
     D = await work({ t: 'json', url: `d/${t.k}.bin` });
     if(det.size >= 24) det.delete(det.keys().next().value);
     det.set(t.k,D);
   } catch { D=[]; notify('Only survey details are available for this building.'); } } if (!sel || sel.t !== t || sel.id !== id) return;
   const [addr, nm, mt, arch, style, ld, hd, bbl, units] = D[i] || [], src = I.src[i] & 3, ev = I.src[i] >> 2 & 3, main = I.src[i] >> 4 & 1, top = I.top[i], gr = I.gr[i] / 20, base = I.base[i] / 20, hgt = top - gr, err = I.err[i], cls = man.classes[I.cls[i]] || '', yr = I.year[i], fl = (I.fl[i] & 65535) / 10, T = nm ? tc(nm) : addr ? ord(tc(addr)) : 'Building ' + I.bin[i], rows = [];
   const kind = I.fc[i] === 1 ? 'Garage or outbuilding' : CL[cls[0]]; const sub = [nm && addr ? ord(tc(addr)) : '', kind, yr > 1700 ? (main ? 'built ' : 'lot built ') + yr : ''].filter(Boolean).join('. ').replace(/\. built/, ', built').replace(/\. lot built/, ', lot built');
-  rows.push(['Height', `${ft(hgt)} feet (${hgt.toFixed(1)} m) to its ${src === 2 ? 'highest surveyed point, spires and masts included' : 'highest roof'}`]); rows.push(['Ground', `${ft(base + gr)} feet above sea level`]); if (fl) rows.push(['Floors', String(fl)]); if (mt && !/determin/i.test(mt)) rows.push(['Material', mt.replace(/;.*/, '').toLowerCase().replace(/^./, c => c.toUpperCase()) + ', per the city’s landmarks file']); if (arch && !/determin/i.test(arch)) rows.push(['Architect', arch]); if (style && !/determin/i.test(style)) rows.push(['Style',style]);
+  rows.push(['Height', `${ft(hgt)} feet (${hgt.toFixed(1)} m) to its ${src === 2 ? 'highest surveyed point, spires and masts included' : 'highest roof'}`]); rows.push(['Ground', `${ft(base + gr)} feet above sea level`]); if (wet.id) { const w = await wetWalls(t, i); if (!sel || sel.t !== t || sel.id !== id) return; if (w) rows.push(w); } if (fl) rows.push(['Floors', String(fl)]); if (mt && !/determin/i.test(mt)) rows.push(['Material', mt.replace(/;.*/, '').toLowerCase().replace(/^./, c => c.toUpperCase()) + ', per the city’s landmarks file']); if (arch && !/determin/i.test(arch)) rows.push(['Architect', arch]); if (style && !/determin/i.test(style)) rows.push(['Style',style]);
   if (hd) rows.push(['Landmark',hd]);
   if (units>0) rows.push(['Homes on lot',units.toLocaleString()]);
   rows.push(['Building ID',String(I.bin[i])]);
   if (I.tank[i]) rows.push(['Water tanks', `${I.tank[i]} on file with the city. The model draws a tank only where the laser scan shows one`]); if (BAD.has(I.bin[i])) rows.push(['Year built', 'Not shown. The recorded year can’t be right']);
   const how = src === 1 ? 'Outline from the city’s current building file. It was built or altered after the 2014 survey, so it has a single height, not roof tiers.' : src === 2 ? 'Free-form shape from the city’s 2014 aerial survey.' : 'Roof tiers and walls from the city’s 2014 aerial survey.', how2 = ev === 2 ? ' Roof slope recovered from the 2017 laser scan.' : ev === 1 ? ' Roof height corrected from the 2017 laser scan, which disagreed with the survey.' : '';
   const chk = err === 127 ? 'The laser scan has too few clean readings here to check it.' : Math.abs(err / 20) < .1 ? 'Survey and laser agree within 10 cm.' : `The 2014 survey reads ${Math.abs(err / 20).toFixed(1)} m ${err > 0 ? 'higher' : 'lower'} than the 2017 laser.`;
-  const q = encodeURIComponent, url = `https://github.com/joshgreenman1973/measured-new-york/issues/new?title=${q('Correction: ' + T)}&body=${q(`Building number (BIN): ${I.bin[i]}\nLot (BBL): ${bbl || 'Unknown'}\n\nWhat is wrong, and how do you know?\n`)}`;
+  const q = encodeURIComponent, url = `https://github.com/joshgreenman1973/not-so-big-city/issues/new?title=${q('Correction: ' + T)}&body=${q(`Building number (BIN): ${I.bin[i]}\nLot (BBL): ${bbl || 'Unknown'}\n\nWhat is wrong, and how do you know?\n`)}`;
   const g = at && LL(at.x, at.y), more = g ? `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${g[0]},${g[1]}" target="_blank" rel="noopener">Street View</a><a href="https://joshgreenman1973.github.io/nyc-everything-map/#${g[0]},${g[1]}" target="_blank" rel="noopener">What’s around it</a>` : '';
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(T)}</h2><p class="sub">${esc(sub)}</p><dl>${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl><p class="how">${how}${how2} ${chk}</p><p class="links">${bbl ? `<a href="https://zola.planning.nyc.gov/bbl/${bbl}" target="_blank" rel="noopener">City property record</a>` : ''}${more}<a href="${url}" target="_blank" rel="noopener">Report an error</a></p>`; $('#card').hidden = false; $('#card').scrollTop=0; $('#card .x').onclick = () => select(null);
-  const sh = (await sheds()).get(I.bin[i]); if (sh && sel && sel.t === t && sel.id === id && !$('#card .shed')) $('#card dl').insertAdjacentHTML('beforeend', `<dt class="shed">Sidewalk shed</dt><dd>${esc(`Under permit since ${apd(sh.first)}. The current permit runs to ${apd(sh.exp)}`)}</dd>`);
+  const bk = I.shed?.[i], iso = d => new Date(Date.UTC(2000, 0, 1 + d)).toISOString().slice(0, 10), sh = (await sheds()).get(I.bin[i]) || bk && { first: iso(bk[0]), exp: iso(bk[1]) }; if (sh && sel && sel.t === t && sel.id === id && !$('#card .shed')) $('#card dl').insertAdjacentHTML('beforeend', `<dt class="shed">Sidewalk shed</dt><dd>${esc(`Under permit since ${apd(sh.first)}. The current permit runs to ${apd(sh.exp)}${bk ? '. The permit names the building, not the walls, so where the model puts it is an estimate' : ''}`)}</dd>`);
+}
+// ---------- the ground, flooding and flood sensors
+const BAND = [, '4 inches to a foot', 'A foot or more', 'Under water'], rain = () => wet.now?.kind === 'rain', FLOOD = {
+  r1: ['Rain at 1.77 inches an hour, today’s sea level', 'The city calls this a limited flood.'], r2: ['Rain at 2.13 inches an hour, today’s sea level', 'The city calls this a moderate flood.'], r3: ['Rain at 2.13 inches an hour, 2050s sea level', 'The city calls this a moderate flood. It adds high tides with the sea 30 inches higher, a high estimate for the 2050s.'], r4: ['Rain at 3.66 inches an hour, 2080s sea level', 'The city calls this an extreme flood. It adds high tides with the sea 58 inches higher, a high estimate for the 2080s.'],
+  t50: ['A normal high tide in the 2050s', 'No storm. It assumes the sea rises 23 inches, near the top of the range the city’s climate panel gave in 2024.'], t80: ['A normal high tide in the 2080s', 'No storm. It assumes the sea rises 45 inches, near the top of the range the city’s climate panel gave in 2024.'], t100: ['A normal high tide in 2100', 'No storm. It assumes the sea rises 65 inches, near the top of the range the city’s climate panel gave in 2024.'], sandy: ['Hurricane Sandy, Oct. 29, 2012', 'The area the storm surge covered, mapped after the storm.'] };
+const inch = m => { const i = m / .0254; return i < 11.5 ? `about ${Math.max(1, Math.round(i))} inches` : `about ${(Math.round(i / 6) / 2).toString().replace('.5', '½').replace(/^0½/, '½')} ${i < 15 ? 'foot' : 'feet'}`; };
+function wetRow(q, z) { if (!q) return ['Flooding', 'None mapped here']; const d = q.z - z; return ['Flooding', q.band === 3 ? `Under water, ${inch(Math.max(.03, d))} by this model’s estimate` : `${BAND[q.band]}, by the city’s model`]; }
+async function wetWalls(t, id) {
+  const R = t.info.rim, X = [], x0 = t.i * 500, y0 = t.j * 500; let a = 1e9, b = 1e9, c = -1e9, d = -1e9, band = 0, deep = 0; for (let i = 0; i < R.length; i += 3) if (R[i] === id) { const x = R[i + 1] / 20 + x0, y = R[i + 2] / 20 + y0; X.push([x, y]); a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } if (!X.length) return null;
+  await wet.whole(a, b, c, d); for (const [x, y] of X) { const w = wet.at(x, y); if (!w) continue; band = Math.max(band, w.band); deep = Math.max(deep, w.z - groundZ(x, y)); } return ['Flooding', !band ? 'None mapped at its walls' : band === 3 ? `Water at its walls, up to ${inch(Math.max(.03, deep))} by this model’s estimate` : `Water at its walls, ${band === 2 ? 'a foot or more' : BAND[1]} by the city’s model`];
+}
+async function gcard(h) {
+  select(null); await wet.whole(h.x, h.y, h.x, h.y); const z = groundZ(h.x, h.y), q = wet.id && wet.at(h.x, h.y), rows = [['Height', `${ft(z)} feet above sea level (${z.toFixed(1)}\u00a0m)`]]; if (wet.id) rows.push(wetRow(q, z));
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>The ground here</h2>${wet.id ? `<p class="sub">${esc(FLOOD[wet.id][0])}</p>` : ''}<dl>${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl><p class="how">Height from the 2017 laser survey, measured from the national sea-level datum.${wet.id ? rain() ? ' The city’s flood map covers ponds of about a quarter acre or more and doesn’t give an exact depth for any spot.' : ' The map gives the flooded area. The depth is this model’s estimate from the ground and the water’s edge.' : ''}</p>`; $('#card').hidden = false; $('#card').scrollTop = 0; $('#card .x').onclick = () => select(null);
+}
+function qcard(s) {
+  select(null); wet.pick = s; const day = d => new Date(d.length > 10 ? d + ':00' : d + 'T12:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }), inches = v => v < 24 ? `${v.toFixed(1)} inches` : `${(v / 12).toFixed(1)} feet`, rows = [['Working since', day(s.from)], ['Floods measured', `${s.n.toLocaleString()} through ${day(wet.asof.latest)}`]]; if (s.n) rows.push(['At 4 inches or more', String(s.n4)], ['Deepest', `${inches(s.most)}, ${day(s.when)}`]); if (s.tidal) rows.push(['Tides', 'High tides can reach this spot']);
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(s.name)}</h2><p class="sub">Street flood sensor, ${esc(s.boro)}</p><dl>${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl><p class="how">Past floods measured by <a href="https://www.floodnet.nyc" target="_blank" rel="noopener">FloodNet</a>, not a live reading. Sensors have run for different lengths of time, so their counts can’t be compared directly.</p>`; $('#card').hidden = false; $('#card').scrollTop = 0; $('#card .x').onclick = () => select(null); poke();
+}
+function waterUI() {
+  const n = wet.now, L = $('#floodLeg'); if (!n) { L.innerHTML = '<p>Pick a storm or a tide to see where water would stand.</p>'; return; }
+  const mi = k => k / 2.589988, say = k => { const v = mi(k); return v < 10 ? v.toFixed(1) : String(Math.round(v)); }, [a, b, c] = n.km2, keys = []; if (n.kind === 'rain') keys.push([TINT[0], '4 inches to a foot of water'], [TINT[1], 'A foot or more']); if (c) keys.push([TINT[2], n.kind === 'surge' ? 'Covered by the surge' : n.kind === 'tide' ? 'Under water at high tide' : 'High tide']);
+  L.innerHTML = key(keys) + `<p>${esc(FLOOD[n.id][1])}</p><p>${n.kind === 'rain' ? `Rain puts about ${say(a + b)} square miles outside buildings under 4 inches or more.${c ? ` High tide covers another ${say(c)}.` : ''}` : `About ${say(c)} square miles outside buildings.`}</p>`;
 }
 function trySelectBin() {
   if (!pendBin) return;
@@ -431,9 +463,9 @@ function sunUI(ticking) {
   $('#time').textContent = hm(st.min);
   updateTraffic();
   $('#date').textContent = WD[d.getDay()].slice(0,3)+', '+MO[d.getMonth()].slice(0,3)+' '+d.getDate();
-  $('#bSun').setAttribute('aria-label','New York time, '+$('#sl').textContent);
+  $('#bSun').setAttribute('aria-label','Time and weather, '+$('#sl').textContent+', '+sky.w.name.toLowerCase());
   if (!ticking) light();
-  icon($('#sky'), st.sun.alt < 0 ? 'moon':'sun');
+  icon($('#sky'), sky.w.icon || (st.sun.alt < 0 ? 'moon':'sun'));
   if (ticking) return;
   $('#nw').setAttribute('aria-pressed', st.now);
   $('#pp').textContent = st.rate || st.now ? 'Pause' : 'Play';
@@ -450,27 +482,42 @@ const setT = () => { st.now = false; sunUI(); hashSoon(); };
 $('#sd').oninput = e => { st.day = +e.target.value; setT(); }; $('#sm').oninput = e => { st.min = +e.target.value; setT(); };
 $('#pp').onclick = () => { if (st.now || st.rate) { st.was = st.now ? 1 : st.rate; st.rate = 0; } else st.rate = st.was || 60; setT(); }; $('#sp').onchange = e => { st.rate = +e.target.value; setT(); }; $('#nw').onclick = () => { st.now = true; st.rate = 1; tick(0); sunUI(); hashSoon(); };
 $('#ck').onchange = e => { mv.showBus = mv.showSub = e.target.checked; if (!e.target.checked && vsel) select(null); hashSoon(); poke(); };
-$('#bSub').onclick = () => { closeMenus(); setMeas(false); mv.xOn = !mv.xOn; $('#bSub').setAttribute('aria-pressed', mv.xOn); if (!mv.xOn && st.fol && vsel && vsel.v.s.kind === 1 && vsel.w && vsel.w.kd === 0) st.fol = null; hashSoon(); poke(); };
+function setWeather(id) { sky.set(id); for (const b of $('#wxs').children) b.setAttribute('aria-pressed', b.dataset.w === sky.id); light(); if (st.sun) icon($('#sky'), sky.w.icon || (st.sun.alt < 0 ? 'moon' : 'sun')); poke(); }
+$('#wxs').onclick = e => { const w = e.target.dataset.w; if (!w) return; setWeather(w); sunUI(); hashSoon(); };
+$('#shedOn').onchange = e => { U.uShed.value = +e.target.checked; shDirty.fill(1); hashSoon(); poke(); };
+$('#elev').onchange = e => { U.uElev.value = +e.target.checked; $('#elevLeg').hidden = !e.target.checked; hashSoon(); poke(); };
+$('#flood').onchange = e => { wet.want = e.target.value; if (mv.xOn) $('#bSub').click(); if (!$('#card').hidden && !sel) select(null); wet.set(wet.want).catch(() => notify('That flood map couldn’t load.')); hashSoon(); };
+$('#sensors').onchange = e => { wet.showSensors = e.target.checked; $('#sensorLeg').hidden = !e.target.checked; $('#sensorLeg').innerHTML = '<p>Deepest water each sensor has measured. These are past floods, not live readings.</p>' + key(SENSOR.map(q => [q[0], q[2]])) + '<p id="asof"></p>'; wet.loadSensors(groundZ).then(() => { const a = $('#asof'); if (a) a.textContent = `The record runs through ${new Date(wet.asof.latest + 'T12:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}.`; }).catch(() => notify('Flood sensors couldn’t load.')); if (!e.target.checked && wet.pick) select(null); hashSoon(); poke(); };
+$('#planes').onchange = e => { air.on = e.target.checked; if (!air.on && vsel?.v.air) select(null); hashSoon(); poke(); }; airNote();
+$('#bSub').onclick = () => { closeMenus(); setMeas(false); mv.xOn = !mv.xOn; $('#bSub').setAttribute('aria-pressed', mv.xOn); if (mv.xOn && vsel?.v.air) select(null); if (!mv.xOn && st.fol && vsel && vsel.v.s?.kind === 1 && vsel.w && vsel.w.kd === 0) st.fol = null; hashSoon(); poke(); };
 // ---------- a train, bus or boat
 const cap = x => x[0].toUpperCase() + x.slice(1);
 const stopName = (s, i) => s.kind === 1 ? s.h.stopname[s.h.stops[i]] : s.h.stops[i];
 function ocard(o) { select(null); const [name, how] = roads.about(o); $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2><p class="how">${esc(how)}</p>`; $('#card').hidden = false; $('#card .x').onclick = () => select(null); }
 function vcard(v) { select(null); vsel = { v, key: '' }; vtick(); poke(); }
-const vwhere = v => v.live ? (live.good() ? live.where(v.live) : null) : mv.where(v.s, v.q, v.off, st.min * 60), vhead = (v, w) => (v.live ? Math.PI / 2 - w.h : mv.heading(v.s, w.p, w.d)) / RAD;
+const vwhere = v => v.air ? air.where(v.air) : v.live ? (live.good() ? live.where(v.live) : null) : mv.where(v.s, v.q, v.off, st.min * 60), vhead = (v, w) => (v.live || v.air ? Math.PI / 2 - w.h : mv.heading(v.s, w.p, w.d)) / RAD;
 const KEEP = { gw: 'GW', lga: 'LGA', jfk: 'JFK', wtc: 'WTC', les: 'LES', si: 'SI', nypd: 'NYPD', qns: 'Queens', bklyn: 'Brooklyn' }, tidy = s => String(s).toLowerCase().replace(/^select bus /, '').replace(/[a-z0-9']+/g, (q, i) => KEEP[q] || (i && /^(via|to|and|of|at|the)$/.test(q) ? q : q[0].toUpperCase() + q.slice(1))), busName = r => /-SBS$/.test(r) ? r.replace('-SBS', ' Select Bus') : r + ' bus';
 function lcard(v) { // a bus from the MTA's live feed
   const b = v.live, w = vwhere(v); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const ago = Math.max(0, Math.round((Date.now() - b.stamp) / 10000) * 10), key = [b.stamp, ago, b.stop, !!st.fol].join(); if (key === vsel.key) return; vsel.key = key; const due = Date.parse(b.when), rows = [];
   if (b.stop) rows.push(['Next stop', tidy(b.stop) + (due ? ', ' + hm(nyNow(new Date(due)).min) : '')]); if (b.riders !== undefined) rows.push(['Aboard', `About ${b.riders} ${b.riders === 1 ? 'rider' : 'riders'}, by the bus’s own counter`]); rows.push(['Reported', ago < 100 ? `${ago} seconds ago` : `${Math.round(ago / 60)} minutes ago`]);
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(busName(b.route))}</h2><p class="sub">To ${esc(tidy(b.to))}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">A live position from the MTA. ${b.free ? 'It’s off its usual route line, so it’s drawn where it was reported.' : 'It’s moved onto its route line and glides between reports, so it runs a little behind the real bus.'}</p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
 }
+function acard(v) { // a plane or helicopter
+  const k = v.air, w = vwhere(v); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const { form, line, model } = air.name(k), up = Math.round((w.z - w.g) / .3048), msl = Math.round(w.z / .3048 / 50) * 50, climb = w.up / .3048 * 60, mph = Math.round(w.v * 2.23694 / 5) * 5, key = [w.ground, msl, mph, Math.round(climb / 300), k.type[0], !!st.fol].join(); if (key === vsel.key) return; vsel.key = key;
+  const what = form === 'heli' ? 'Helicopter' : form === 'prop' || form === 'twin' ? 'Propeller plane' : form === 'rear' && !line ? 'Private or charter jet' : 'Jet', rows = []; if (model) rows.push(['Type', maker(model)]); if (k.call) rows.push(['Call sign', k.call]); if (k.from || k.to) rows.push(['On this trip', k.from && k.to ? `${PORTS[k.from]} to ${PORTS[k.to]}` : k.from ? `Took off from ${PORTS[k.from]}` : `Lands at ${PORTS[k.to]}`]);
+  rows.push(['Height', w.ground ? 'On the ground' : `About ${msl.toLocaleString('en-US')} feet above sea level${Math.abs(climb) > 300 ? climb > 0 ? ', climbing' : ', descending' : ''}`]); if (!w.ground || mph > 5) rows.push(['Speed', `About ${mph} mph over the ground`]);
+  const src = k.hex ? air.state === 'heli' ? 'The aircraft’s own transmitter reported this, about half a minute ago. Relayed by Rotor.' : 'The aircraft’s own transmitter reported this, about 15 seconds ago. Data from <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>.' : 'Recorded from the aircraft’s own transmitter on Dec. 16 or 17, 2026. Data from <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a>.';
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(line ? line + (/^(UPS|FedEx|Kalitta|Atlas)/.test(line) ? ' cargo plane' : ' flight') : what)}</h2>${line ? `<p class="sub">${what}</p>` : ''}<dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">${src} The paint is generic.${!w.ground && st.d > 5000 ? ' It’s drawn larger than life from this far away.' : ''}</p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
+}
+const maker = s => String(s).replace(/[A-Z]{4,}/g, q => q[0] + q.slice(1).toLowerCase()).replace(/\bA-(?=\d)/, 'A');
 function vtick() {
-  if (vsel.v.live) return lcard(vsel.v); const { v } = vsel, s = v.s, w = mv.where(s, v.q, v.off, st.min * 60 + (vsel.wrap || 0)); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const a = s.po[w.p], last = w.k >= w.n - 1, nx = Math.min(w.k + 1, w.n - 1), T0 = (s.ts[v.q] - v.off) / 60, r = s.h.routes[s.pr[w.p]], key = [w.k, w.kd, Math.round(w.z), !!st.fol].join(); if (key === vsel.key) return; vsel.key = key;
+  if (vsel.v.air) return acard(vsel.v); if (vsel.v.live) return lcard(vsel.v); const { v } = vsel, s = v.s, w = mv.where(s, v.q, v.off, st.min * 60 + (vsel.wrap || 0)); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const a = s.po[w.p], last = w.k >= w.n - 1, nx = Math.min(w.k + 1, w.n - 1), T0 = (s.ts[v.q] - v.off) / 60, r = s.h.routes[s.pr[w.p]], key = [w.k, w.kd, Math.round(w.z), !!st.fol].join(); if (key === vsel.key) return; vsel.key = key;
   const when = m => hm(((m % 1440) + 1440) % 1440), name = s.kind === 1 ? (r[0] === 'SI' ? 'Staten Island Railway train' : /S$|^H$/.test(r[0]) ? cap(r[2]) : r[0].replace('X', '') + (r[0].endsWith('X') ? ' express' : '') + ' train') : s.kind ? r[1].replace(/ ferry$/i, '') + (r[0] === 'SIF' ? ' Ferry' : ' ferry') : busName(r[0]), g = groundZ(w.x, w.y), up = ft(Math.abs(w.z - g)), rows = [['Next stop', last ? 'Last stop' : `${stopName(s, s.ps[a + nx])}, ${when(T0 + s.pa[a + nx] * w.du / 60)}`], ['Started', `${stopName(s, s.ps[a])}, ${when(T0)}`], ['Ends', `${stopName(s, s.ps[a + w.n - 1])}, ${when(T0 + w.du / 60)}`]];
   if (s.kind === 1) rows.push(['Track', w.kd === 0 ? `In a tunnel, drawn ${up} feet below the ground. That depth is an estimate` : w.kd === 2 ? `On a structure, ${up} feet above the ground` : 'In the open, at ground level']); else if (!s.kind && w.kd === 1) rows.push(['Road', `On a bridge or ramp, ${up} feet above what’s below`]);
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2><p class="sub">To ${esc(s.heads[s.ph[w.p]].replace(/^Select Bus /, ''))}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">${s.kind === 3 ? 'The ferry’s published timetable and route line set its place.' : 'The MTA timetable sets its place'}${s.kind === 3 ? '' : s.kind ? ', on the MTA’s own track map.' : ', on the MTA’s route line, moved to the right side of the street.'} It isn’t a live report.</p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
 }
 const vbtn = () => { if (vsel) { vsel.key = ''; vtick(); } };
-function follow() { if (st.walk) setWalk(false); const { v, w } = vsel; if (v.s.kind === 1 && w.kd === 0 && !mv.xOn) $('#bSub').click(); if (st.rate > 10) { st.rate = 10; st.now = false; sunUI(); } const tr = v.s.kind === 1, hd = vhead(v, w), off = tr ? 24 : 6; flyTo({ x: w.x, y: w.y, d: tr ? 420 : 170, az: hd + off, tilt: tr ? 26 : 34, then: () => { if (vsel?.v !== v) return; st.fol = v; st.fz = st.az; st.fo = off; } }, 1200); }
+function follow() { if (st.walk) setWalk(false); const { v, w } = vsel; if (v.s?.kind === 1 && w.kd === 0 && !mv.xOn) $('#bSub').click(); if (st.rate > 10) { st.rate = 10; st.now = false; sunUI(); } const tr = v.air || v.s?.kind === 1, hd = vhead(v, w), off = tr ? 24 : 6; flyTo({ x: w.x, y: w.y, d: v.air ? clamp(air.span(v.air) * 9, 120, 480) : tr ? 420 : 170, az: hd + off, tilt: tr ? 26 : 34, then: () => { if (vsel?.v !== v) return; st.fol = v; st.fz = st.az; st.fo = off; } }, 1200); }
 function ride(el) { if (!vsel || !st.fol) { st.fol = null; return; } const w = vwhere(st.fol); if (!w) { st.fol = null; return; } st.x = w.x; st.y = w.y; st.z += (w.z - st.z) * .2; if (st.fz !== null) { if (Math.abs(((st.az - st.fz + 540) % 360) - 180) > .01) st.fz = null; else { const g = vhead(st.fol, w) + st.fo; st.az += (((g - st.az + 900) % 360) - 180) * Math.min(1, el * 1.4); st.fz = st.az; } } poke(); }
 // ---------- stations, named while the subway shows
 let STA = null, LB = []; const labS = $('#lab'), pool = [];
@@ -484,7 +531,7 @@ function stationAt(x, y) { if (!mv.xOn || !stations()) return null; let b = null
 function scard(s) { select(null); const T = { Subway: 'Underground', 'Open Cut': 'Open cut' }, G = new Map(); for (const x of s.all) { const dz = x[3] - x[4], k = [T[x[8]] || x[8], x[5] === 0 ? (x[9] ? `Platform ${x[9]} feet below the street, as published` : `Drawn ${ft(-dz)} feet below the street. No measured depth is published`) : dz > 2 ? `${ft(dz)} feet above the street, from the laser scan` : dz < -2 ? `${ft(-dz)} feet below the street, in the open` : 'At street level'].join('|'); G.set(k, [...(G.get(k) || []), ...x[6].split(' ')]); }
   const blocks = [...G].map(([k, l]) => { const [a, b] = k.split('|'); return `<dl>${G.size > 1 ? `<dt>Lines</dt><dd>${esc(l.join(', '))}</dd>` : ''}<dt>Type</dt><dd>${esc(a)}</dd><dt>Tracks</dt><dd>${esc(b)}</dd></dl>`; }).join('');
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(s.n)}</h2><p class="sub">Station for the ${esc(s.r.split(' ').join(', '))}</p>${blocks}<p class="how">The white outline is the MTA’s own drawing of the station’s extent.</p>`; $('#card').hidden = false; $('#card').scrollTop=0; $('#card .x').onclick = () => select(null); }
-const menus = { bTraffic: '#traffic', bSun: '#sun', bView: '#view' }; function closeMenus(x) { for (const b in menus) if (b !== x) { $(menus[b]).classList.remove('on'); $('#' + b).setAttribute('aria-expanded', false); } } for (const b in menus) $('#' + b).onclick = () => { closeMenus(b); const on = $(menus[b]).classList.toggle('on'); $('#' + b).setAttribute('aria-expanded', on); };
+const menus = { bWater: '#water', bTraffic: '#traffic', bSun: '#sun', bView: '#view' }; function closeMenus(x) { for (const b in menus) if (b !== x) { $(menus[b]).classList.remove('on'); $('#' + b).setAttribute('aria-expanded', false); } } for (const b in menus) $('#' + b).onclick = () => { closeMenus(b); const on = $(menus[b]).classList.toggle('on'); $('#' + b).setAttribute('aria-expanded', on); };
 // ---------- places and search
 const PJ = (() => { const a = 6378137, f = 1 / 298.257222101, e = Math.sqrt(2 * f - f * f), m = p => Math.cos(p) / Math.sqrt(1 - e * e * Math.sin(p) ** 2), t = p => Math.tan(Math.PI / 4 - p / 2) / Math.pow((1 - e * Math.sin(p)) / (1 + e * Math.sin(p)), e / 2), p1 = (41 + 2 / 60) * RAD, p2 = (40 + 40 / 60) * RAD, p0 = (40 + 10 / 60) * RAD, n = Math.log(m(p1) / m(p2)) / Math.log(t(p1) / t(p2)), F = m(p1) / (n * t(p1) ** n), r = p => a * F * t(p) ** n; return (lon, lat) => { const th = n * (lon + 74) * RAD, q = r(lat * RAD); return { x: 300000 + q * Math.sin(th) - 912000 * .3048006096, y: r(p0) - q * Math.cos(th) - 119000 * .3048006096 }; }; })();
 const areas = ['Manhattan','Manhattan','East River','Manhattan','Brooklyn','Brooklyn','Queens','Queens','Bronx','Bronx','Staten Island','Brooklyn','The Narrows','New York Harbor'];
@@ -607,8 +654,8 @@ function updateCameraUI() {
 let ht;
 function viewHash(snapshot=false) {
   const f=focus(), live=st.now&&!snapshot;
-  const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+
-    roads.options.map((id,i)=>$('#'+id).checked?'':String(i)).join('');
+  const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+sky.w.key+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+
+    roads.options.map((id,i)=>$('#'+id).checked?'':String(i)).join('')+(wet.want?'~'+wet.want:'');
   const round=x=>Math.round(x*10)/10;
   const fields=[round(f.x),round(f.y),round(st.d),round(st.az),round(st.walk?st.look:st.tilt),st.mode,
     live?'now':st.day,live?0:Math.floor(st.min*1000)/1000,flags, YEAR, snapshot?0:st.rate];
@@ -632,7 +679,8 @@ $('#share').onclick=async()=>{
 };
 function fromHash() {
   const a=location.hash.slice(1).split(',');
-  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slh0-7]*$/.test(a[8])) return false;
+  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakeqcrng0-7]*(~[a-z0-9]+)?$/.test(a[8])) return false;
+  const [flags,flood]=a[8].split('~'); a[8]=flags;
   st.x=clamp(+a[0],200,47600); st.y=clamp(+a[1],-1200,47000); st.d=clamp(+a[2],45,92000);
   st.az=((+a[3]%360)+360)%360; st.tilt=clamp(+a[4],4,90); st.mode=clamp(+a[5]|0,0,LEG.length-1);
   st.now=!(Number.isFinite(+a[6]) && Number.isFinite(+a[7]));
@@ -644,6 +692,8 @@ function fromHash() {
   mv.xOn=a[8].includes('s'); $('#bSub').setAttribute('aria-pressed',mv.xOn);
   U.uFloors.value=+($('#fl').checked=a[8].includes('l'));
   mv.showBus=mv.showSub=$('#ck').checked=!a[8].includes('h');
+  air.on=$('#planes').checked=!a[8].includes('a'); U.uShed.value=+($('#shedOn').checked=!a[8].includes('k')); setWeather(Object.keys(WX).find(k=>WX[k].key&&a[8].includes(WX[k].key))||'clear');
+  U.uElev.value=+($('#elev').checked=a[8].includes('e')); $('#elevLeg').hidden=!U.uElev.value; if(a[8].includes('q')) $('#sensors').click(); wet.want=flood||'';
   roads.options.forEach((id,i)=>$('#'+id).checked=!a[8].includes(String(i)));
   if(a[8].startsWith('w')) {
     st.tilt=30; setWalk(true); st.look=clamp(+a[4],-80,80);
@@ -659,7 +709,7 @@ if(!fromHash()) Object.assign(st,start());
 size();
 if(st.now) Object.assign(st,nyNow());
 sunUI(); setMode(st.mode); applyCam();
-window.__m = { st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
+window.__m = { wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
 [U.uAll.value,U.uGlow.value]=await Promise.all([tex('far/all.webp'),tex('glow.png')]);
 U.uGlow.value.generateMipmaps=false; U.uGlow.value.minFilter=THREE.LinearFilter;
 const city=loadCity();
@@ -669,6 +719,7 @@ await city;
 $('#load').hidden=true;
 st.z=groundZ(st.x,st.y); poke();
 tanks().then(m=>{tankM=m;shDirty=shDirty.map(v=>v||1);poke();}).catch(()=>notify('Water tank details unavailable.'));
+wet.load().then(()=>{ $('#flood').value=wet.want; if($('#flood').value!==wet.want) $('#flood').value=wet.want=''; return wet.set(wet.want); }).then(waterUI).catch(()=>{ notify('Flood maps couldn’t load.'); $('#flood').disabled=true; });
 roads.load().then(updateTraffic).catch(()=>{notify('Street details couldn’t load.');$('#bTraffic').disabled=true;});
 await mv.load();
 if(!mv.sub) { $('#bSub').disabled=true; mv.xOn=false; $('#bSub').setAttribute('aria-pressed',false); }

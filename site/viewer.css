@@ -180,3 +180,9 @@ dialog::backdrop{background:#01101ab8;backdrop-filter:blur(5px)}
 @media(max-width:760px){#traffic{max-height:calc(100dvh - var(--above) - var(--top) - 95px)}}
 @media(max-width:375px){#bar #bSun{min-width:58px}#bar button{font-size:10px}#bar .divider{margin:0 1px}}
 @media(max-height:540px){#traffic,.pan{margin:0;max-height:calc(100dvh - var(--above) - var(--top))}}
+
+#water h3{margin:16px 0 8px;font-size:15px}#water select{width:100%;text-align:left}#water .method{display:inline-block;margin-top:4px}
+#elevLeg{margin:2px 0 6px}#elevLeg .bar{background:linear-gradient(90deg,#2e6b80,#459490 10%,#78b385 22%,#b5c780 38%,#e3c773 54%,#de9654 70%,#b35e40 84%,#733333)}
+#floodLeg,#sensorLeg{font-size:13px;color:var(--muted);margin:12px 0;text-wrap:pretty}#floodLeg p,#sensorLeg p{margin-top:7px}#sensorLeg{margin-top:2px}#water .k i{flex:none}
+@media(min-width:761px){#water{margin-left:-40px}}
+#sun h3{margin:12px 0 6px;font-size:14px}#wxs button[aria-pressed=true]{background:var(--sun,#ffcf46);color:#101922;border-color:transparent;font-weight:600}

@@ -26,6 +26,15 @@ function open(b) {
   return { get, h, has: k => k in h.s };
 }
 
+// one 500 m square of floodwater: how much of each 4 m cell is wet, its depth band and the water level
+async function wet(url) {
+  const r = await get(url); if (!r.ok) throw new Error(r.status + ' ' + url); const b = await gunzip(await r.arrayBuffer()), d = new DataView(b.buffer, b.byteOffset); if (d.getUint32(0, true) !== 0x31465701) throw new Error('water ' + url);
+  const base = d.getInt32(4, true), n = 126, m = n * n, cov = b.slice(16, 16 + m), cat = b.slice(16 + m, 16 + 2 * m), lo = b.subarray(16 + 2 * m, 16 + 3 * m), hi = b.subarray(16 + 3 * m, 16 + 4 * m), pos = new Float32Array(m * 3), w = new Uint8Array(m * 4), z = new Float32Array(m); let k = 0; const I = new Uint16Array((n - 1) * (n - 1) * 6);
+  for (let j = 0, i = 0; j < n; j++) { let v = 0; for (let c = 0; c < n; c++, i++) { v += (lo[i] | hi[i] << 8) << 16 >> 16; z[i] = (v + base) / 50; pos[i * 3] = c * 4 + 2; pos[i * 3 + 1] = j * 4 + 2; pos[i * 3 + 2] = z[i]; w[i * 4] = cov[i]; w[i * 4 + 1] = cat[i] === 2 ? 255 : 0; w[i * 4 + 2] = cat[i] === 3 ? 255 : 0; } }
+  for (let j = 0; j < n - 1; j++) for (let c = 0; c < n - 1; c++) { const a = j * n + c; if (Math.max(cov[a], cov[a + 1], cov[a + n], cov[a + n + 1]) < 100) continue; I[k++] = a; I[k++] = a + 1; I[k++] = a + n + 1; I[k++] = a; I[k++] = a + n + 1; I[k++] = a + n; }
+  return { cov, cat, z, pos, w, idx: I.slice(0, k) };
+}
+
 // growable typed arrays
 class Mesh {
   constructor(cap = 1 << 15) { this.p = new Int16Array(cap * 4); this.n = new Int8Array(cap * 4); this.i = new Uint32Array(cap * 3); this.w = new Int16Array(cap * 2); this.v = 0; this.t = 0; }
@@ -48,10 +57,26 @@ const clip = (P, a, b, c) => { // keep a*x+b*y+c >= 0; P flat [x,y,...]
 };
 const area2 = P => { let s = 0; for (let i = 0, n = P.length; i < n; i += 2) { const j = (i + 2) % n; s += P[i] * P[j + 1] - P[j] * P[i + 1]; } return s; };
 
-function buildings(g, S /* metres per xy unit */, far) {
+// ---- sidewalk sheds: which building has one, and the bays worked out for it
+let SHEDS = null; const sheds = () => SHEDS ??= get('sheds.bin').then(async r => {
+  if (!r.ok) throw new Error('sheds'); const b = await gunzip(await r.arrayBuffer()), d = new DataView(b.buffer, b.byteOffset), h = d.getUint32(0, true), H = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + h))), I = new Int32Array(b.slice(4 + h).buffer), n = H.n, m = H.b, by = new Map(); let o = m * 3; const ix = I.subarray(o, o += n), c = I.subarray(o, o += n * 4), w = I.subarray(o, o += n), z = I.subarray(o, o += n), f = I.subarray(o, o += n);
+  for (let i = 0; i < m; i++) by.set(I[i] >>> 0, { first: I[m + i], exp: I[2 * m + i], bays: [] }); for (let i = 0; i < n; i++) by.get(I[ix[i]] >>> 0).bays.push([c[i] / 50, c[n + i] / 50, c[2 * n + i] / 50, c[3 * n + i] / 50, w[i] / 100, z[i] / 100, f[i]]); return { by, asof: H.asof };
+}).catch(() => { SHEDS = null; return null; });
+function shedMesh(M, id, bays, base, ox, oy) { // plywood parapet over a steel deck on posts, a lamp under each bay
+  const q = (P, n, part, kd = 5) => { M.room(4, 2); const v = P.map(p => M.vert(Math.round((p[0] - ox) * 50), Math.round((p[1] - oy) * 50), Math.round((p[2] - base + 20) * 100) - 32768 /* stored 20 m high, so posts can start below the building's base */, id, n[0], n[1], n[2], kd, part)), e = P[1].map((x, k) => x - P[0][k]), f = P[2].map((x, k) => x - P[0][k]), s = (e[1] * f[2] - e[2] * f[1]) * n[0] + (e[2] * f[0] - e[0] * f[2]) * n[1] + (e[0] * f[1] - e[1] * f[0]) * n[2]; if (s > 0) { M.tri(v[0], v[1], v[2]); M.tri(v[0], v[2], v[3]); } else { M.tri(v[0], v[2], v[1]); M.tri(v[0], v[3], v[2]); } };
+  for (const [x0, y0, x1, y1, w, z, f] of bays) {
+    const L = Math.hypot(x1 - x0, y1 - y0); if (L < .3) continue; const u = [(x1 - x0) / L, (y1 - y0) / L], n = [u[1], -u[0]], P = (s, t, h) => [x0 + u[0] * s + n[0] * t, y0 + u[1] * s + n[1] * t, z + h], N = [n[0], n[1], 0], B = [-n[0], -n[1], 0], a = .05, o = w, i = w - .06;
+    q([P(0, a, 2.78), P(L, a, 2.78), P(L, o, 2.78), P(0, o, 2.78)], [0, 0, 1], 1); q([P(0, a, 2.6), P(L, a, 2.6), P(L, o, 2.6), P(0, o, 2.6)], [0, 0, -1], 2);
+    q([P(0, o, 2.55), P(L, o, 2.55), P(L, o, 3.85), P(0, o, 3.85)], N, 0); q([P(0, i, 2.78), P(L, i, 2.78), P(L, i, 3.85), P(0, i, 3.85)], B, 0); q([P(0, i, 3.85), P(L, i, 3.85), P(L, o, 3.85), P(0, o, 3.85)], [0, 0, 1], 0);
+    if (f & 1) q([P(0, a, 2.55), P(0, o, 2.55), P(0, o, 3.85), P(0, a, 3.85)], [-u[0], -u[1], 0], 0); if (f & 2) q([P(L, a, 2.55), P(L, o, 2.55), P(L, o, 3.85), P(L, a, 3.85)], [u[0], u[1], 0], 0);
+    const c = Math.max(1, Math.round(L / 2.44)); for (let k = 0; k < c + (f & 2 ? 1 : 0); k++) { const s = Math.min(L - .11, Math.max(0, L * k / c)); for (const t of [.3, w - .2]) { const e = .1; q([P(s, t, -.5), P(s + e, t, -.5), P(s + e, t, 2.6), P(s, t, 2.6)], B, 3); q([P(s, t + e, -.5), P(s + e, t + e, -.5), P(s + e, t + e, 2.6), P(s, t + e, 2.6)], N, 3); q([P(s, t, -.5), P(s, t + e, -.5), P(s, t + e, 2.6), P(s, t, 2.6)], [-u[0], -u[1], 0], 3); q([P(s + e, t, -.5), P(s + e, t + e, -.5), P(s + e, t + e, 2.6), P(s + e, t, 2.6)], [u[0], u[1], 0], 3); } }
+    if (L > 2) q([P(L / 2 - .35, w / 2 - .07, 2.55), P(L / 2 + .35, w / 2 - .07, 2.55), P(L / 2 + .35, w / 2 + .07, 2.55), P(L / 2 - .35, w / 2 + .07, 2.55)], [0, 0, -1], 4, 6);
+  }
+}
+function buildings(g, S /* metres per xy unit */, far, shed, ox, oy) {
   const nr = g.get('nr'); if (!nr) return null;
   const n = nr.length, M = new Mesh(far ? 1 << 13 : 1 << 16), rn = g.get('rn'), rk = g.get('rk'), rz = g.get('rz'), v = g.get('v'), lo = g.get('lo'), rl = g.get('rl'), pp = g.get('pp'), base = g.get('base');
-  const top = new Float32Array(n), foot = [], K = 1 / S; let r = 0, o = 0, p = 0;
+  const top = new Float32Array(n), foot = [], rim = [], K = 1 / S; let r = 0, o = 0, p = 0;
   const wall = (id, ax, ay, bx, by, za, zb, l, sgn, s0 = 0, s1 = 1, full = 0) => { // za, zb, l in cm above base
     if (za <= l + 1 && zb <= l + 1) return; let dx = bx - ax, dy = by - ay; const len = Math.hypot(dx, dy); if (len < .5) return; const nx = dy / len * sgn, ny = -dx / len * sgn;
     const F = Math.min(32000, (full || len) * S * 20), A = F * s0, B = F * s1; M.room(4, 6); const a = M.vert(ax, ay, l - 32768, id, nx, ny, 0, 1, A, F), b = M.vert(bx, by, l - 32768, id, nx, ny, 0, 1, B, F), c = M.vert(bx, by, Math.max(zb, l) - 32768, id, nx, ny, 0, 1, B, F), d = M.vert(ax, ay, Math.max(za, l) - 32768, id, nx, ny, 0, 1, A, F);
@@ -64,6 +89,7 @@ function buildings(g, S /* metres per xy unit */, far) {
       const P = new Array(m * 2); for (let i = 0; i < m * 2; i++) P[i] = v[o * 2 + i];
       const hole = rk[r] & 16, sgn = (area2(P) > 0) === !hole ? 1 : -1;
       if (lo) { if (hole && foot.length) foot[foot.length - 1].push(P); else foot.push([P]); } // every roof tier, low ones in light wells included
+      if (lo && !hole) for (let i = 0; i < m; i++) { const j = (i + 1) % m, dx = P[j * 2] - P[i * 2], dy = P[j * 2 + 1] - P[i * 2 + 1], L = Math.hypot(dx, dy) * S; if (L < 1.5) continue; const q = Math.ceil(L / 7); for (let e = 0; e < q; e++) { const f = (e + .5) / q; rim.push(b, (P[i * 2] + dx * f) * S + dy * S / L * sgn * 2.5 + 250, (P[i * 2 + 1] + dy * f) * S - dx * S / L * sgn * 2.5 + 250); } } // points just outside each wall
       if (!k) {
         for (let i = 0; i < m; i++) { const l = rl ? rl[r] & W : lo[o + i] & W; if (l === DROP) continue; const j = (i + 1) % m; wall(b, P[i * 2], P[i * 2 + 1], P[j * 2], P[j * 2 + 1], z, z, l, sgn); }
         if (!hole) {
@@ -113,7 +139,8 @@ function buildings(g, S /* metres per xy unit */, far) {
       const kd = Math.abs(nz) < .2 ? 1 : 3, s = M.v; if (!far && kd === 3) foot.push([[x[0], y[0], x[1], y[1], x[2], y[2]]]); for (let j = 0; j < 3; j++) { M.vert(x[j], y[j], z[j] - 32768, id, nx, ny, nz, kd); if (z[j] / 100 > top[id]) top[id] = z[j] / 100; } M.tri(s, s + 1, s + 2);
     }
   }
-  return { ...M.done(), n, top, base, foot };
+  const under = {}; if (shed) { const bin = g.get('bin'); for (let i = 0; i < n; i++) { const s = shed.by.get(bin[i]); if (!s) continue; under[i] = [s.first, s.exp]; shedMesh(M, i, s.bays, base[i] / 20, ox, oy); } }
+  return { ...M.done(), n, top, base, foot, rim, under };
 }
 // 1 m grid of where buildings stand on the ground, so a walker can't pass through walls
 function occupancy(foot) {
@@ -166,10 +193,10 @@ const lerpDem = (dem, x, y) => { const u = Math.max(0, Math.min(124.999, (x + 25
 const buffers = o => { const s = new Set(); const w = x => { if (ArrayBuffer.isView(x)) s.add(x.buffer); else if (x && typeof x === 'object') Object.values(x).forEach(w); }; w(o); return [...s]; };
 
 async function near(url) {
-  const res = await get(url); if (!res.ok) throw new Error(res.status + ' ' + url);
+  const [res, shed] = await Promise.all([get(url), sheds()]), [ti, tj] = url.match(/(\d+)-(\d+)\.bin/).slice(1).map(Number); if (!res.ok) throw new Error(res.status + ' ' + url);
   const g = open(await gunzip(await res.arrayBuffer())), out = {};
-  const b = buildings(g, .02, false);
-  if (b) { const t = table(g, b.n, b.top, false); out.b = { pos: b.pos, nrm: b.nrm, wal: b.wal, idx: b.idx, n: b.n, tab: t.data, tabh: t.h }; out.info = {}; for (const k of ['bin', 'base', 'year', 'cls', 'fl', 'mat', 'src', 'tank', 'err', 'fc', 'gr']) out.info[k] = g.get(k).slice(); out.info.top = b.top; out.info.occ = occupancy(b.foot); }
+  const b = buildings(g, .02, false, shed, ti * 500 + 250, tj * 500 + 250);
+  if (b) { const t = table(g, b.n, b.top, false); out.b = { pos: b.pos, nrm: b.nrm, wal: b.wal, idx: b.idx, n: b.n, tab: t.data, tabh: t.h }; out.info = {}; for (const k of ['bin', 'base', 'year', 'cls', 'fl', 'mat', 'src', 'tank', 'err', 'fc', 'gr']) out.info[k] = g.get(k).slice(); out.info.top = b.top; out.info.shed = b.under; out.info.shedAsof = shed?.asof; const O = out.info.occ = occupancy(b.foot), R = []; for (let i = 0; i < b.rim.length; i += 3) { const x = b.rim[i + 1], y = b.rim[i + 2], k = (y | 0) * 500 + (x | 0); if (x >= 0 && y >= 0 && x < 500 && y < 500 && O[k >> 3] >> (k & 7) & 1) continue; R.push(b.rim[i], Math.round(x * 20), Math.round(y * 20)); } out.info.rim = Int16Array.from(R); }
   const t = terrain(g, 125, 4, .02, 250); if (t) { out.t = { pos: t.pos, nrm: t.nrm, idx: t.idx, lo: t.lo, hi: t.hi }; out.dem = t.dem; }
   out.g = ground(g); const s = decks(g, .02); if (s) out.s = s;
   const tx = g.get('tx'), dem = out.dem;
@@ -213,7 +240,7 @@ async function tanks(url) { const g = open(await gunzip(await (await get(url)).a
 
 onmessage = async e => {
   const m = e.data; try {
-    const r = m.t === 'near' ? await near(m.url) : m.t === 'far' ? await far(m.buf) : m.t === 'pts' ? await points(m.url) : m.t === 'edge' ? await edge(m.url) : m.t === 'svc' ? await service(m.url) : m.t === 'tanks' ? await tanks(m.url) : m.t === 'box' ? boxes(open(await gunzip(await (await get(m.url)).arrayBuffer()))) : m.t === 'json' ? JSON.parse(new TextDecoder().decode(await gunzip(await (await get(m.url)).arrayBuffer()))) : null;
+    const r = m.t === 'near' ? await near(m.url) : m.t === 'far' ? await far(m.buf) : m.t === 'pts' ? await points(m.url) : m.t === 'edge' ? await edge(m.url) : m.t === 'svc' ? await service(m.url) : m.t === 'wet' ? await wet(m.url) : m.t === 'tanks' ? await tanks(m.url) : m.t === 'box' ? boxes(open(await gunzip(await (await get(m.url)).arrayBuffer()))) : m.t === 'json' ? JSON.parse(new TextDecoder().decode(await gunzip(await (await get(m.url)).arrayBuffer()))) : null;
     postMessage({ id: m.id, r }, m.t === 'json' ? [] : buffers(r));
   } catch (err) { postMessage({ id: m.id, e: String(err) }); }
 };

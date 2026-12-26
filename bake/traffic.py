@@ -145,6 +145,39 @@ def flows(d,lines):
     print('streets with a state volume',known.sum(),'of',len(d),'| city vs state',check,'| truck share',round(share,3),'| taxi share Manhattan, elsewhere',np.round(cab,3),t.boro.notna().sum(),flush=True)
     return dict(listed=int(known.sum()),streets=int(len(d)),fill=round(fill),check=check,truck=round(share,4),taxi=[round(x,4) for x in cab],classStreets=int(len(t)),taxiStreets=int(t.boro.notna().sum()))
 
+def mix():
+    """Shares of each vehicle type: the city's classification counts for trucks, vans and school buses, state registrations for the rest."""
+    k=pd.read_csv('raw/traffic/classes.csv'); hrs=[x for x in k.columns if x.endswith(('am','pm'))]; n=k[hrs].apply(pd.to_numeric,errors='coerce').sum(axis=1).groupby(k.veh_class_type.str.replace(r'\s+',' ',regex=True)).sum(); n/=n.sum()
+    r=pd.DataFrame(json.load(open('raw/traffic/registrations.json'))); r=r.assign(n=r.n.astype(int)).groupby('body_type').n.sum()
+    own=dict(suv=r['SUBN'],sedan=r[['4DSD','2DSD','SEDN','CONV']].sum(),pickup=r['PICK'],van=r['VAN'],motorcycle=r[['MCY','MOPD']].sum()); t=sum(own.values()); own={a:round(float(b/t),4) for a,b in own.items()}
+    b=pd.DataFrame(json.load(open('raw/traffic/dp_body.json'))); b=b.assign(n=b.n.astype(int)).groupby('vehicle_body_type').n.sum(); g=lambda *q:float(b.reindex(q).fillna(0).sum())
+    dp=dict(suv=g('SUBN'),sedan=g('4DSD','SDN','2DSD','TAXI','SEDN'),pickup=g('PICK'),van=g('VAN','UTIL'),truck=g('DELV','REFG','TRAC','BOX','STAK')); t=sum(dp.values()); dp={a:round(b/t,4) for a,b in dp.items()}
+    out=dict(own=own,stopped=dp,van=round(float(n['Commercial Vehicle']),4),school=round(float(n['School Bus']),4),heavy=round(float(n['Heavy Truck']/(n['Heavy Truck']+n['Medium Truck'])),4),registered=int(r.sum())); print('mix',out,flush=True); return out
+
+STAY=10.      # vehicle-hours of double parking behind each ticket: an assumption, 50 stops of 12 minutes
+def stopped(d,lines):
+    """Where and when vehicles double-park, from a year of tickets by street and hour. How many there are for each ticket is assumed."""
+    code=dict(NY=1,MN=1,BX=2,Bronx=2,K=3,BK=3,Kings=3,Q=4,QN=4,Qns=4,R=5,ST=5,Rich=5)
+    clean=lambda s:s.fillna('').str.upper().str.replace(r'[^A-Z0-9]','',regex=True).str.replace(r'(\d)(ST|ND|RD|TH)(?=[A-Z])',r'\1',regex=True).str.replace('AVENUE','AVE').str.replace('STREET','ST').str.replace('BOULEVARD','BLVD').str.replace('ROAD$','RD',regex=True).str.replace('PLACE$','PL',regex=True).str.replace('PARKWAY','PKWY').str.replace(r'^WEST(?=\d)','W',regex=True).str.replace(r'^EAST(?=\d)','E',regex=True)
+    t=pd.DataFrame(json.load(open('raw/traffic/dp_street.json'))); t=t.assign(n=t.n.astype(int),b=t.violation_county.map(code)); total=int(t.n.sum()); t=t.dropna(subset=['b']); t['key']=t.b.astype(int).astype(str)+clean(t.street_name); n=t.groupby('key').n.sum()
+    use=((d.rw_type==1)&~d.free&(d.posted_speed<40)).to_numpy(); tw=(d.trafdir=='TW').to_numpy(); L=sh.length(lines)
+    # a lane must be left for others to get by: a second lane, the far side of a two-way street or a wide single lane
+    room=(d.lanes>1).to_numpy()|tw|(d.room>=4.6).to_numpy(); key=d.boroughcode.astype(int).astype(str)+clean(d.full_street_name); w=pd.Series(np.where(use&room,L,0.)).groupby(key.values).sum(); w=w[w>150]
+    per=(n/w).dropna()*STAY/8760*1000; rate=key.map(per).fillna(0).to_numpy()*(use&room); d['dp']=np.minimum(rate/np.where(tw,2,1),6.)
+    h=pd.DataFrame(json.load(open('raw/traffic/dp_hour.json'))).dropna(); q=np.zeros((3,24))
+    for a,p,w_,c in zip(h.h,h.p,h.dow,h.n):
+        if a.isdigit() and int(a)<=12 and p in 'AP': q[2 if w_=='0' else 1 if w_=='6' else 0,int(a)%12+12*(p=='P')]+=int(c)
+    q/=np.array([[261],[52],[52]]); q=q/(q.sum(axis=1)@np.array([261,52,52])/365/24); hit=int(n[n.index.isin(w.index)].sum())
+    now=float((d.dp*np.where(tw,2,1)*L/1000).sum()); print('double parking: tickets',total,'placed on a street',hit,'| standing on average',round(now),'at the weekday peak',round(now*q[0].max()),'| peak hour',int(q[0].argmax()),flush=True)
+    return dict(tickets=total,placed=hit,peak=round(now*q[0].max()),hours=q.round(3).tolist())
+
+def lowdecks(d,lines):
+    """Roadways on a lower level that the model has no deck for. Their traffic is kept in the simulation but not drawn."""
+    ok=(d.rw_type.isin([2,3,9])).to_numpy(); lo=np.minimum(d.from_level_code,d.to_level_code).to_numpy(); hi=np.maximum(d.from_level_code,d.to_level_code).to_numpy()
+    mid=sh.line_interpolate_point(lines,.5,normalized=True); v=sh.get_coordinates(sh.line_interpolate_point(lines,.55,normalized=True))-sh.get_coordinates(sh.line_interpolate_point(lines,.45,normalized=True)); v/=np.maximum(1e-6,np.linalg.norm(v,axis=1))[:,None]
+    i,j=sh.STRtree(lines).query(mid,predicate='dwithin',distance=9); m=(i!=j)&(np.abs((v[i]*v[j]).sum(1))>.95)&(hi[i]<lo[j])&(lo[i]>13)&ok[i]&ok[j]; out=np.zeros(len(d),bool); out[i[m]]=True
+    out&=~d.full_street_name.str.contains('MANHATTAN BR').to_numpy(); print('segments under another deck',int(out.sum()),sorted(set(d.full_street_name[out]))[:14],flush=True); return out
+
 def parking(d,lines,extra):
     # Test each space against a 0.5 m raster of surveyed roadway, leaving out intersections, medians and driveways.
     k,w,_,_=pickle.load(open('work/pl_roadbed.pkl','rb'))
@@ -240,11 +273,16 @@ def paths(d,lines,lights):
     decks=pickle.load(open('work/decks.pkl','rb'))
     attrs,geom=bridges.load()
     use=[i for i in np.flatnonzero(attrs.feat_code.isin([2300,2350])) if decks[i] and decks[i][2] is not None]
+    # The Manhattan Bridge's upper roadways run above its tracks, on their own outlines in the survey.
+    span=geom[np.flatnonzero(attrs.name.fillna('').str.contains('Manhatten Bridge'))[0]]; top=[i for i in np.flatnonzero(attrs.feat_code==2320) if decks[i] and decks[i][2] is not None and sh.area(sh.intersection(geom[i],span))>.6*sh.area(geom[i])]
+    upper=(d.full_street_name.str.contains('MANHATTAN BR')&(np.maximum(d.from_level_code,d.to_level_code)>=20)).to_numpy()[ix]; print('upper roadway outlines',len(top),'points',int(upper.sum()),flush=True); use+=top
     pi,di=sh.STRtree(sh.buffer(geom[use],3)).query(sh.points(xy[ids]),predicate='within')
     sort=di.argsort()
     for group in np.split(sort,np.flatnonzero(np.diff(di[sort]))+1):
         if not len(group):continue
         i=ids[pi[group]]
+        if use[di[group[0]]] in top: i=i[upper[i]]
+        if not len(i):continue
         ox,oy,step,h=decks[use[di[group[0]]]][2]
         u,v=np.rint((xy[i]-[ox,oy])/step).astype(int).T
         heights=h[v.clip(0,h.shape[0]-1),u.clip(0,h.shape[1]-1)]
@@ -262,13 +300,13 @@ def paths(d,lines,lights):
         for way in ('FT','TF'):
             motor=r.trafdir in (way,'TW') and r.rw_type!=6 and not r.free; bikes=r.bike_trafdir in (way,'TW') or r.free
             if not motor and not bikes:continue
-            kind=0 if not motor else 3 if r.rw_type in (2,9) or r.posted_speed>=40 else 2 if r.lanes>1 or r.truck_route_type else 1
+            kind=0 if not motor else 4 if r.under else 3 if r.rw_type in (2,9) or r.posted_speed>=40 else 2 if r.lanes>1 or r.truck_route_type else 1
             back=way=='TF'; edge=(r.edgeL if back and tw else r.edgeR)
             shift=(-r.mid if back else r.mid) if tw else 0.
             first=shift+r.first; bike=2 if bikes else int(kind==1 and r.rw_type==1 and not r.nonped and r.room>=2.9)
             side=shift+edge-(.72 if r.keep else .38) if motor else .7
             speed=max(6,(r.posted_speed or 25)*.447*(.94 if kind==3 else .8 if kind==2 else .68)) if motor else 4.5
-            E.append(dict(p=pts[::-1] if back else pts,L=size,a=n1 if back else n0,b=n0 if back else n1,kind=kind,lanes=int(r.lanes) if motor else 1,first=first,w=r.w,flow=r.flow if motor else 0,truck=r.truckshare if r.w>=2.6 else 0,bike=bike,side=side,boro=int(r.boroughcode),v=speed,name=r.full_street_name,half=r.half,seg=i))
+            E.append(dict(p=pts[::-1] if back else pts,L=size,a=n1 if back else n0,b=n0 if back else n1,kind=kind,lanes=int(r.lanes) if motor else 1,first=first,w=r.w,flow=r.flow if motor else 0,truck=r.truckshare if r.w>=2.6 else 0,bike=bike,side=side,boro=int(r.boroughcode)+10*round((r.dp if motor else 0)*100),v=speed,name=r.full_street_name,half=r.half,seg=i))
     for e in E:
         p=e['p'][:,:2]; v=p[min(len(p)-1,2)]-p[0]; e['h0']=np.arctan2(v[1],v[0]); v=p[-1]-p[max(0,len(p)-3)]; e['h1']=np.arctan2(v[1],v[0])
     turn=lambda a,b:abs((a-b+np.pi)%(2*np.pi)-np.pi)
@@ -302,7 +340,7 @@ def paths(d,lines,lights):
     for i in motor:
         e=E[i]
         for n,h in ((e['b'],e['h1']),(e['a'],e['h0'])):
-            if e['kind']==3 and n not in crossing:continue
+            if e['kind']>2 and n not in crossing:continue
             arms[('x',crossing[n]) if n in crossing else ('n',n)].append((e['flow']*e['lanes'],h%np.pi,h,e))
     phase={}
     for q,arr in arms.items():
@@ -327,7 +365,7 @@ def paths(d,lines,lights):
     P=[];M=[]
     for i in motor:
         e=E[i]; n=e['b']
-        if n not in crossing or e['kind']==3:continue
+        if n not in crossing or e['kind']>2:continue
         q,g,ng,o=where(n,e['h1']); c=place[n]; h=e['h1']; wide=max([x['half'] for _,hh,_,x in arms[q] if min(abs(h%np.pi-hh),np.pi-abs(h%np.pi-hh))>.42 and (x['a']==n or x['b']==n)] or [2.])
         P.append(c+np.array([np.cos(h),np.sin(h)])*(wide+1.1)+np.array([np.sin(h),-np.cos(h)])*(e['half']+.7)); M.append((h+np.pi,crossId.setdefault(q,len(crossId)),g*10+min(3,ng),round(o)))
     P=np.array(P); hz=at(*P.T)
@@ -375,6 +413,7 @@ if __name__=='__main__':
     d['free']=carfree(d,lines)
     d=section(d)
     meta['volumes']=flows(d,lines)
+    meta['mix']=mix(); meta['stopped']=stopped(d,lines); d['under']=lowdecks(d,lines)
     extra=fixtures(lines)
     meta['lights']=paths(d,lines,signals(lines))
     parking(d,lines,extra)

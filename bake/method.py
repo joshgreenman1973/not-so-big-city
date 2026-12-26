@@ -1,11 +1,15 @@
 """Writes site/method.html and METHODOLOGY.md from one text, with every number read from the build's own output."""
 import json, re, pandas as pd, numpy as np, os, glob
 s=json.load(open('work/tileindex.json'))['stats']; a=json.load(open('work/accuracy_raw.json')); g=json.load(open('work/dem_check.json')); A=pd.read_pickle('work/attrs.pkl'); t=np.load('work/trees.npz'); m=json.load(open('site/manifest.json')); f=a['flat']; p=a['pitched']; n=lambda x:f'{int(x):,}'; import pickle, collections; pk=lambda q:pickle.load(open(q,'rb')); trips=lambda q:collections.Counter(str(k) for o in pk(q)['out'] for k in o['svc']); TR=trips('work/trains.pkl'); BU=trips('work/buses.pkl'); TK=json.load(open('work/tankcount.json'))['n']; km=[float(x) for x in re.findall(r'float64\(([\d.]+)\)',open('work/r1.log').read().split('kinds (under')[1])[:3]]; KM=dict(mi=float(re.search(r'km ([\d.]+)',open('work/r1.log').read()).group(1))*.621371,under=km[0]/sum(km)); DEEPS='191 St (173 feet), 190 St (140), 34 St-Hudson Yards (126), 72 St on the Q (105), Lexington Av/63 St (100), Roosevelt Island (89), Grand Central on the 7 (71), Times Sq on the 7 (52), 14 St-Union Sq on the L (43), Fulton St on the A and C (38) and Flushing-Main St (36)'; new=int((A.src==1).sum()); mb=sum(os.path.getsize(q) for q in glob.glob('site/**/*',recursive=True) if os.path.isfile(q))/1e6
-R=json.load(open('site/roads/index.json')); V=R['volumes']; LT=R['lights']
+R=json.load(open('site/roads/index.json')); V=R['volumes']; LT=R['lights']; MX=R['mix']; DP=R['stopped']; AIR=json.load(open('work/air/stats.json')); SH=json.load(open('work/sheds.json')); SE=json.load(open('site/w/sensors.json'))
+WET=dict((k,json.load(open(f'work/flood_{k}.json'))) for k in ('r1','r2','r3','r4','t50','t80','t100','sandy')); MI=.386102
+NAMES=dict(r1='Rain, 1.77 inches an hour',r2='Rain, 2.13 inches an hour',r3='Rain, 2.13 inches an hour, and high tides with the sea 30 inches higher',r4='Rain, 3.66 inches an hour, and high tides with the sea 58 inches higher',t50='High tide, 2050s, sea 23 inches higher',t80='High tide, 2080s, sea 45 inches higher',t100='High tide, 2100, sea 65 inches higher',sandy='Hurricane Sandy, 2012')
+def fits(d): b=d['bands'].values(); return sum(x['cells']*x['within'] for x in b)/sum(x['cells'] for x in b)
+WETROWS='\n'.join(f"| {NAMES[k]} | {sum(d['km2'])*MI:.1f} | {fits(d)*100:.0f}% |" for k,d in WET.items())
 FL=[open(q).read() for q in sorted(glob.glob('work/flow/*.txt'))]; fx=lambda rx:[float(re.search(rx,q).group(1)) for q in FL]; FV=sum(fx(r'(\d+) vehicles')); FC=max(fx(r'another vehicle ([\d.]+)%')); FP=max(fx(r'parked car ([\d.]+)%')); FR=sum(fx(r'on red (\d+) of')); FA=sum(fx(r'on red \d+ of (\d+)'))
 T=f"""# How the city was measured
 
-The (not so) big city is a three-dimensional model of New York City’s five boroughs built from public surveys and records. It holds {n(s['b'])} buildings. Buildings, ground, bridges and trees are measured. Trains and ferries follow published timetables, and buses show the MTA's live positions when the clock is set to now. Hydrants, traffic lights and other street objects stand where public lists put them, but most street lights are estimates, as are most subway tunnel depths. Cars, trucks, bikes and lit windows are simulated. This page says where each part comes from, how it was checked and what is missing.
+The (not so) big city is a three-dimensional model of New York City’s five boroughs built from public surveys and records. It holds {n(s['b'])} buildings. Buildings, ground, bridges and trees are measured. Trains and ferries follow published timetables, and buses show the MTA's live positions when the clock is set to now. Hydrants, traffic lights and other street objects stand where public lists put them, but most street lights are estimates, as are most subway tunnel depths. Planes and helicopters come from their own radio reports, live or recorded. Flooding comes from the city's maps. Cars, trucks, bikes, lit windows and weather are simulated. This page says where each part comes from, how it was checked and what is missing.
 
 ## Buildings
 
@@ -24,7 +28,7 @@ The (not so) big city is a three-dimensional model of New York City’s five bor
 
 ## Bridges and elevated lines
 
-Outlines are from the planimetric database. Deck heights are the 35th percentile of laser readings inside the outline, so that trucks, trains and overhead steel don't lift the deck. Above and below the decks of bridges over water, the model shows the laser points themselves: {n(sum(b[5] for b in m['bridges']))} points on towers, cables, trusses and piers. The laser caught some cables only in part. Where two decks are stacked, only the upper one is drawn. Readings from below a deck, such as the water's surface, are set aside.
+Outlines are from the planimetric database. Deck heights are the 35th percentile of laser readings inside the outline, so that trucks, trains and overhead steel don't lift the deck. Above and below the decks of bridges over water, the model shows the laser points themselves: {n(sum(b[5] for b in m['bridges']))} points on towers, cables, trusses and piers. The laser caught some cables only in part. Where two roadways are stacked, only the upper one is drawn, and traffic on the lower one is left out of view. On the Manhattan Bridge, subway trains run on the lower level, on either side of the lower roadway, as they do on the real one. Readings from below a deck, such as the water's surface, are set aside.
 
 ## Subway
 
@@ -57,6 +61,12 @@ No record says which windows are lit. The model draws a regular grid of windows 
 
 The city records which buildings have [rooftop tanks](https://data.cityofnewyork.us/d/gjm4-k24g) but not where on the roof they stand. The model finds them in the laser scan by looking for a drum with a cone on top, and draws {n(TK)}. In a check of 56 against aerial photographs, 53 were plainly tanks. Most tanks are missing: the search found one on about a third of the buildings known to have them.
 
+## Sidewalk sheds
+
+- **Which buildings.** {n(SH['permits'])} buildings had an active sidewalk shed permit in the [Department of Buildings' permit file](https://data.cityofnewyork.us/d/rbx6-tga4) as of Dec. 26, 2026, by way of the [sidewalk shed map](https://joshgreenman1973.github.io/nyc-sidewalk-sheds/). The model draws sheds at {n(SH['drawn'])} of them. Another {n(SH['nomap'])} have no matching building outline. The rest have no wall near a street.
+- **Where they stand is an estimate.** A permit names the building. It almost never says which walls the shed covers or how long it is. The model puts one along every wall that faces a street across a sidewalk, up to 3 meters deep, and stops it 18 inches short of the curb. That comes to {SH['miles']} miles. Where a real shed covers only part of a building's front, the model shows too much.
+- **Permits aren't sheds.** Some permitted sheds aren't up yet, and some have come down before the permit ran out. The height, the green panels and the posts are standard shapes.
+
 ## Trees
 
 The model has {n(len(t['x']))} trees. {n((t['src']<2).sum())} are standing trees in the Parks Department's [tree inventory](https://data.cityofnewyork.us/d/hn5i-inap). {n((t['src']==0).sum())} of those take their height from the laser. The other {n((t['src']==1).sum())} have a height estimated from trunk width. {n((t['src']==2).sum())} more appear only in the laser scan, mostly in backyards, woods and cemeteries, and may include some tall shrubs or poles. Crowns are generic shapes, not portraits of each tree. They get simpler with distance. The scan is from 2017, so young trees have since grown.
@@ -67,10 +77,11 @@ Every car, truck and bike is simulated. No public source tracks individual vehic
 
 - **How many.** The state's [2019 traffic volumes](https://www.dot.ny.gov/tdv) cover {n(V['listed'])} of the {n(V['streets'])} street segments that carry cars. On {V['check']['streets']} street directions that the [city also counted](https://data.cityofnewyork.us/d/7ym2-wayt) from 2022 to 2025, the city's figure was typically {V['check']['ratio'][1]:.2f} times the state's, and half were between {V['check']['ratio'][0]:.2f} and {V['check']['ratio'][2]:.2f} times. Small streets that the state doesn't list are given {n(V['fill'])} vehicles a day in each direction, the middle value of the city's counts on such streets. Larger unlisted streets and ramps are given assumed volumes.
 - **By hour.** The daily rise and fall comes from {n(R['completeDays'])} complete days of those city counts, on {R['segments']} street segments. Weekdays, Saturdays and Sundays differ. Every street follows the same curve. Bikes follow the city's [bike counters](https://data.cityofnewyork.us/d/ct66-47at) for 2025, by month.
-- **What kind.** Where the state doesn't give a truck share, {V['truck']*100:.0f}% of vehicles are trucks. Taxis are {V['taxi'][0]*100:.1f}% of traffic in Manhattan and {V['taxi'][1]*100:.1f}% elsewhere. Both come from the city's [vehicle classification counts](https://data.cityofnewyork.us/d/96ay-ea4r), 2022 to 2025. The number of bikes on each street is assumed: about 86 an hour on bike routes and 12 elsewhere, before the hourly curve.
+- **What kind.** The city's [vehicle classification counts](https://data.cityofnewyork.us/d/96ay-ea4r), 2022 to 2025, set the shares of taxis ({V['taxi'][0]*100:.1f}% of traffic in Manhattan, {V['taxi'][1]*100:.1f}% elsewhere), commercial vans ({MX['van']*100:.1f}%) and school buses ({MX['school']*100:.1f}%). Where the state doesn't give a truck share for a street, {V['truck']*100:.0f}% of vehicles are trucks, and about one truck in {1/MX['heavy']:.0f} is a tractor-trailer. The rest are split like the vehicles [registered in the five boroughs](https://data.ny.gov/d/w4pv-hbkt) as of Dec. 2, 2026: {MX['own']['suv']*100:.0f}% SUVs and wagons, {MX['own']['sedan']*100:.0f}% sedans, {MX['own']['pickup']*100:.0f}% pickups, {MX['own']['motorcycle']*100:.0f}% motorcycles and {MX['own']['van']*100:.0f}% vans. The state files SUVs and wagons under one code. School buses run only at school times on weekdays, which is an assumption. The number of bikes on each street is assumed: about 86 an hour on bike routes and 12 elsewhere, before the hourly curve.
 - **Streets and lanes.** Directions, lane counts and widths come from the city's [street centerline file](https://data.cityofnewyork.us/d/inkn-q76z). How lanes share the width is assumed.
 - **Car-free roads.** No cars drive on Central Park's drives, [closed to them since 2018](https://www.nyc.gov/html/dot/downloads/pdf/central-park-drives-status-update-jan2026.pdf); on the [Prospect Park loop](https://a860-gpp.nyc.gov/downloads/c821gn513?locale=en); or on [Governors Island](https://www.govisland.com/plan-your-visit). Bikes do.
-- **How they drive.** Each driver follows the vehicle ahead, stops for red lights, takes turns at corners without lights, keeps clear of buses and changes lanes when there is room. Bus-only streets, pedestrians, double parking, crashes and closures aren't modeled.
+- **How they drive.** Each driver follows the vehicle ahead, stops for red lights, takes turns at corners without lights, keeps clear of buses and changes lanes when there is room. Bus-only streets, pedestrians, crashes and closures aren't modeled.
+- **Double parking.** Where, when and what kind of vehicle come from {n(DP['tickets'])} double-parking tickets the city wrote in the [year that ended June 30, 2026](https://data.cityofnewyork.us/d/9mwx-gamw). {n(DP['placed'])} of them could be placed on a street. Trucks and vans got {(MX['stopped']['truck']+MX['stopped']['van'])*100:.0f}% of them. How many vehicles double-park for each ticket is an assumption: 50 stops of 12 minutes. That puts about {n(round(DP['peak'],-2))} double-parked vehicles citywide at the weekday peak, from 1 to 2 p.m. Tickets also reflect where officers patrol, so some streets are probably undercounted.
 - **Light timing.** The city's timing isn't public in one place. Every light here runs on an assumed 90-second cycle, staggered along one-way avenues for a car going 25 miles an hour.
 - **Test.** In four areas of Manhattan, Brooklyn and Queens, with about {n(round(FV,-2))} vehicles moving for four minutes, no more than {FC:.1f}% were touching another vehicle at any moment, and no more than {FP:.1f}% were touching a parked car. {int(FR)} of {n(FA)} passages through a traffic light were on red.
 - **Parked cars.** The model has {n(R['curb'])}. They fill 71% of the spaces that fit beside the parking lanes in the centerline file, which is an assumption. Spaces near corners, hydrants, bus shelters and driveways, and any that fall off the surveyed roadway, are left empty. Colors are random.
@@ -99,6 +110,44 @@ Each object stands at its published coordinates, in a standard size and shape, a
 - **Traffic lights.** The model has them at {n(LT['crossings'])} crossings, from {n(LT['used'])} lights mapped by [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. The city says it runs [more than 13,500](https://www.nyc.gov/html/dot/html/infrastructure/infrastructure.shtml). Each pole's place on the corner is assumed.
 - **Street lights.** The city maintains [nearly 400,000](https://www.nyc.gov/html/dot/html/infrastructure/streetlights.shtml) and doesn't publish a list of where they stand. The model has {n(R['lamps']+R['guess'])}. Of those, {n(R['lamps'])} are at real positions, from OpenStreetMap or the city's list of [poles reserved for phone antennas](https://data.cityofnewyork.us/d/tbgj-tdd6). The other {n(R['guess'])} are spaced by rule along the blocks, about one every 27 meters. Selecting a light says which kind it is. The total falls short of the city's because the rule skips spots that don't fit. Each light comes on at its own moment around dusk. How far its light spreads is assumed.
 
+## Planes and helicopters
+
+- **Live helicopters.** With the clock at the current time, helicopters are drawn where their own transmitters last reported them, about half a minute behind, by way of [Rotor](https://joshgreenman1973.github.io/rotor-motion/).
+- **Live planes.** Planes on this website always come from the recording. They are live, about 15 seconds behind, only when someone runs the model on their own computer with the small server in its code. Those reports come from [adsb.fi](https://adsb.fi), a volunteer network whose free feed is for personal, noncommercial use and can't be read by a web page directly.
+- **Recorded.** Otherwise, one real day replays: 7 p.m. Dec. 16 to 7 p.m. Dec. 17, 2026, from the public archive of [adsb.lol](https://www.adsb.lol/docs/open-data/historical/), under the Open Database License. It has {n(AIR['tracks'])} tracks near the city. They include {n(AIR['land']['JFK landing'])} landings and {n(AIR['land']['JFK takeoff'])} takeoffs at Kennedy and {n(AIR['land']['LGA landing'])} and {n(AIR['land']['LGA takeoff'])} at LaGuardia. The same day replays on every date.
+- **Height.** From each aircraft's satellite position where it sends one, and otherwise from its air-pressure reading, corrected for that hour's weather. Aircraft above 3,700 meters (12,000 feet) aren't shown.
+- **Shape.** Each is drawn in one of five general shapes, at the length and wingspan of its type. From far away they are drawn larger than life so they can be seen. Colors aren't the airlines' own.
+- **Missing.** Aircraft that don't broadcast a position, which can include police, military and some small private flights.
+
+## Elevation
+
+Color the ground by height uses the same laser-survey ground as the rest of the model. Heights are above the national datum (NAVD 88), which is within a few inches of average sea level at the Battery. Lines mark every 10 feet up close.
+
+## Flooding
+
+The city's maps say where water would stand, not how deep it would be at any spot. The model takes the area from the maps and estimates the depth.
+
+- **Heavy rain.** Four of the city's [stormwater flood maps](https://data.cityofnewyork.us/d/9i7c-xyvv), as updated July 3, 2024. They come from the city's own computer model of rain, streets and sewers. They leave out ponds smaller than about a quarter acre or shallower than 4 inches, and they don't account for clogged drains. Two of the four add high tides with a higher sea.
+- **High tide.** Three of the city's [future high tide maps](https://data.cityofnewyork.us/d/xbxf-ev5m), updated Sept. 21, 2026. They show an ordinary high tide with no storm. The sea level rise is near the top of the range the city's climate panel gave in 2024.
+- **Hurricane Sandy.** The [area flooded](https://data.cityofnewyork.us/d/5xsi-dfpx) on Oct. 29 and 30, 2012.
+- **Depth of rain flooding.** The maps mark water of 4 inches to a foot, and a foot or more. Along the edge of each zone the depth is therefore known, and the water level there is the measured ground plus that depth. Between the edges the model uses the smoothest surface that fits.
+- **Depth of high tides.** The water level is the average of each day's higher high tide, measured by [NOAA](https://tidesandcurrents.noaa.gov/datums.html) at 20 stations in and around the harbor, plus the sea level rise the map assumes.
+- **Depth of Sandy.** The water level is the height of the ground along the edge of the flooded area, smoothed over a few kilometers. It comes out at 3.27 meters at the Battery, where NOAA's gauge peaked at 3.44, and 3.23 at Kings Point, where the gauge peaked at 3.08.
+- **Around buildings.** Water stops at surveyed walls and stands around parked cars. The model doesn't show water inside buildings, basements or the subway. Each building's record says how deep the water is mapped to be at its walls.
+- **Traffic.** Vehicles stay off blocks with 6 inches of water or more, because the National Weather Service says [that much can make most drivers lose control](https://www.weather.gov/media/twc/floodsafetytrifold.pdf). Cyclists stay out of all mapped water, and vehicles slow down in shallow water. Those rules are assumptions. Buses disappear where water is deeper than about a foot. Real detours aren't modeled.
+
+| Map | Square miles of land covered | Fits the map's depth |
+|---|---|---|
+{WETROWS}
+
+The last column is the share of flooded ground where the estimated depth agrees with what the map says there. Where it doesn't, the ground in the laser survey and the ground in the city's flood model probably differ. Where the ground stands above the estimated water level, the water is drawn an inch deep.
+
+- **Street sensors.** The {n(len(SE['list']))} markers are [FloodNet](https://www.floodnet.nyc/) sensors, from its [list of sensors](https://data.cityofnewyork.us/d/kb2e-tjy3) and its [record of floods](https://data.cityofnewyork.us/d/aq7i-eu5q), as updated Dec. 15, 2026. The latest flood in it was on Nov. 30. The model shows that checked record, not live readings, because raw readings can mistake a parked car, trash or snow for water. Sensors go where flooding is expected, so they don't stand for the whole city.
+
+## Weather
+
+Weather is a choice, not a forecast or a record. It changes the light, the haze and what lies on the ground, and nothing else: rain doesn't cause flooding here, and traffic keeps its usual pace in snow. Where water would stand is a separate choice, under Flood.
+
 ## Color
 
 Most buildings are white because no city file records what they are made of. Color marks the main material of landmarked buildings, from the [landmarks building database](https://data.cityofnewyork.us/d/gpmc-yuvp), which names one for {n((A.mat>0).sum())} buildings.
@@ -125,7 +174,8 @@ The Survey against laser view shows the gap for every building that could be che
 - Sewers and water mains. NYC Open Data has no map of them.
 - People on foot, the Long Island Rail Road, Metro-North, Amtrak, the AirTrain and the Roosevelt Island tram.
 - Mezzanines, stairs and passages in subway stations.
-- Columns under elevated lines, and the lower decks of two-level bridges.
+- Columns under elevated lines, and the lower roadways of two-level bridges and highways.
+- Water in basements, subway stations and tunnels during a flood.
 - Buildings finished or torn down since the footprints file was last updated.
 
 Floor lines are an option, off by default. They divide a building's height evenly by its recorded number of floors, which is a guess about where the floors are.
