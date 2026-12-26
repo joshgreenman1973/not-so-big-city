@@ -2,6 +2,21 @@
 
 The (not so) big city is a three-dimensional model of New York City's five boroughs built from public surveys and records. It holds 1,082,840 buildings. Buildings, ground, bridges and trees are measured. Trains and ferries follow published timetables, and buses show the MTA's live positions when the clock is set to now. Hydrants, traffic lights and other street objects stand where public lists put them, but most street lights are estimates, as are most subway tunnel depths. Planes and helicopters come from their own radio reports, live or recorded. Flooding comes from the city's maps. Cars, trucks, bikes, emergency vehicles, people on foot, lit windows and weather are simulated. Surface detail, such as bricks, window frames, wear and the shapes of trains and boats, is drawn. This page says where each part comes from, how it was checked and what is missing.
 
+## Why do this
+
+Records about New York City sit in separate files. Building heights are in one, flood maps in another, train timetables in a third. A model puts them in the same place, at the same scale, so anyone can stand on a corner and see them together.
+
+Cities, universities and engineers build models like this for practical reasons.
+
+- **Shade.** The city's environmental review manual calls for a [shadow assessment](https://www.nyc.gov/assets/oec/technical-manual/08_Shadows_2021.pdf) when a project under review would add a structure 50 feet or taller, or would sit next to a park or other place that depends on sunlight. The city lists shadow and wind studies among the uses of the [3D building file](https://github.com/CityOfNewYork/nyc-geo-metadata/blob/main/Metadata/Metadata_3DBuildingModel.md) that this model starts from.
+- **Water.** The city's [stormwater flood maps](https://data.cityofnewyork.us/d/9i7c-xyvv) come from a computer model of rain, streets and sewers. They mark the places likely to flood, ahead of any storm.
+- **People on foot.** Researchers at MIT modeled foot traffic on New York City's sidewalks. They say the model could help planners decide [where to spend on sidewalks and public space](https://news.mit.edu/2026/new-model-maps-foot-traffic-new-york-city-0206).
+- **Air.** Cornell engineers built a model of carbon dioxide in Manhattan, published in July 2026, that could help planners [find hot spots and weigh changes before making them](https://news.cornell.edu/stories/2026/08/cornell-researchers-build-digital-twin-model-manhattan-air-quality).
+
+Each of those covers one subject in depth. This model covers many subjects in less depth, and it runs in a browser. A resident can see how a block sits above the harbor. A student can watch the city fill in by year built. A reporter can find a place worth asking about, then go to the original records.
+
+It has limits. It can't yet test a change, such as a new tower or a closed street. The parts that are estimated or simulated are there to give a sense of the city, and nobody should count them as evidence. For decisions about safety, insurance, property or construction, use the official records linked on this page.
+
 ## Buildings
 
 - **Which buildings.** The list, outlines and construction years come from the city's [building footprints file](https://data.cityofnewyork.us/d/5zhs-2jue), as updated Dec. 20, 2026.

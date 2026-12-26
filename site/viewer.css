@@ -121,7 +121,7 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
 #load,noscript{top:50%;transform:translate(-50%,-50%);max-width:min(380px,90vw);text-align:center}
 noscript{position:fixed;left:50%}
 dialog{padding:26px;width:min(452px,92vw);max-height:90dvh;color:var(--fg)}
-dialog h2{font-size:27px}
+dialog h2{font-size:27px}#guide h3{margin:20px 0 8px;font-size:16px}#guide h3+p{margin-top:0}#guide p a{color:var(--sun)}
 dialog p{margin:14px 0}
 dialog::backdrop{background:#01101ab8;backdrop-filter:blur(5px)}
 #copy input{display:block;margin-top:12px;width:100%;padding:8px}

@@ -6,6 +6,10 @@ A three-dimensional model of the five boroughs that runs in a web browser: 1,082
 
 Buildings, ground, bridges and trees are measured. Hydrants, traffic lights and most other street objects stand at published positions. Most street lights, subway tunnel depths, flood depths and the positions of sidewalk sheds are estimates. Cars, trucks, bikes, emergency vehicles, people on foot, lit windows and weather are simulated. Bricks, window frames, wear and the look of trains and boats are drawn. [METHODOLOGY.md](METHODOLOGY.md) gives the source of each part, how it was checked and what is missing.
 
+## Why do this
+
+Records about New York City sit in separate files: building heights in one, flood maps in another, train timetables in a third. This puts them in one place, for anyone who wants to look around and ask questions. [METHODOLOGY.md](METHODOLOGY.md#why-do-this) says more about what city models are used for and what this one can't do.
+
 ## Run it
 
 `site/` is a static site with no build step. Serve that folder with any web server. The one here also passes on live aircraft positions from adsb.fi, for personal use:
