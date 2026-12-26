@@ -7,6 +7,8 @@ const icons = {
   snow: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>',
   fog: '<path d="M4 8h13M7 12h14M3 16h12M18 16h2M19.5 8h1"/>',
   drop: '<path d="M12 2.8c3.6 4.3 6.2 7.6 6.2 11a6.2 6.2 0 0 1-12.4 0c0-3.4 2.6-6.7 6.2-11zM9 14.4a3 3 0 0 0 2.6 2.9"/>',
+  compass: '<circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2 5.6-5.6 2 2-5.6z"/>',
+  camera: '<path d="M3 7.5h4.2L9 5h6l1.8 2.5H21V19H3z"/><circle cx="12" cy="13" r="3.6"/>',
   layers: '<path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>',
   car: '<path d="M3 11l2.5-6h13l2.5 6v7H3zM3 11h18M6 14.5h2m8 0h2M5 18v2m14-2v2"/>',
   train: '<rect x="5" y="2" width="14" height="17" rx="4"/><path d="M5 11h14M12 2v9M8 19l-2 3m10-3 2 3M9 15h.1m5.9 0h.1"/>',

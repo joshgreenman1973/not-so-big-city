@@ -1,13 +1,13 @@
 // Shapes for everything that stands or drives on the street. One mesh per type, shared by every copy.
 // x points forward for vehicles and toward the curb for fixtures. Part codes: 0 paint, 1 windows, 2 rubber,
 // 3 headlamps, 4 tail lamps, 5 metal, 6 cargo box, 7 street-light lens, 8-10 red, yellow and green lenses,
-// 11 lit panel, 12 clear glass, 13 dark metal.
+// 11 lit panel, 12 clear glass, 13 dark metal, 14-16 red, white and blue emergency lights, 17 orange-red stripe, 18 blue stripe, 20 wheel rims.
 import * as THREE from './vendor/three.module.min.js';
 export function model(type) {
   const vertices = [], normals = [], parts = [];
   function add(geo, x, y, z, part) { geo.translate(x, y, z); const g = geo.index ? geo.toNonIndexed() : geo; vertices.push(...g.attributes.position.array); normals.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.normal.count; i++) parts.push(part); }
   const box = (x, y, z, l, w, h, p = 0) => add(new THREE.BoxGeometry(l, w, h), x, y, z, p);
-  const wheel = (x, y, z, r, w) => add(new THREE.CylinderGeometry(r, r, w, 10), x, y, z, 2);
+  const wheel = (x, y, z, r, w) => { add(new THREE.CylinderGeometry(r, r, w, 12), x, y, z, 2); add(new THREE.CircleGeometry(r * .62, 10).rotateX(y > 0 ? -Math.PI / 2 : Math.PI / 2), x, y + Math.sign(y) * (w / 2 + .012), z, 20); add(new THREE.CircleGeometry(r * .22, 7).rotateX(y > 0 ? -Math.PI / 2 : Math.PI / 2), x, y + Math.sign(y) * (w / 2 + .02), z, 13); };
   const post = (x, y, z0, z1, r0, r1, p, n = 8) => add(new THREE.CylinderGeometry(r1, r0, z1 - z0, n).rotateX(Math.PI / 2), x, y, (z0 + z1) / 2, p);
   function rod(a, b, r, p, n = 6) { const s = new THREE.Vector3(...a), e = new THREE.Vector3(...b), geo = new THREE.CylinderGeometry(r, r, s.distanceTo(e), n); geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), e.clone().sub(s).normalize())); add(geo, ...s.lerp(e, .5).toArray(), p); }
   const bike = rider => {
@@ -52,6 +52,17 @@ export function model(type) {
     case 'moto':
       for (const x of [-.68, .7]) { add(new THREE.TorusGeometry(.26, .075, 5, 12).rotateX(Math.PI / 2), x, 0, .33, 2); } box(.02, 0, .55, .8, .26, .36, 13); box(.1, 0, .83, .5, .3, .2); box(-.42, 0, .82, .62, .26, .1, 2); rod([.7, 0, .33], [.42, 0, 1.02], .04, 5); rod([.4, -.34, 1.05], [.4, .34, 1.05], .025, 2); box(.62, 0, .84, .1, .18, .16, 3); box(-.76, 0, .82, .05, .16, .08, 4);
       rod([-.28, 0, .92], [-.02, 0, 1.4], .18, 13); for (const s of [-1, 1]) { rod([.02, s * .17, 1.3], [.38, s * .28, 1.07], .06, 13); rod([-.24, s * .15, .92], [.14, s * .2, .48], .09, 2); } add(new THREE.SphereGeometry(.155, 8, 6), .06, 0, 1.58, 0); break;
+    case 'police': body(5.05, 1.98, .72, .42, 1.3, .84, 1.8); for (const s of [-1, 1]) { box(-.1, s * .995, .86, 4.4, .012, .2, 18); box(-.42, s * .34, 1.93, .3, .62, .12, s < 0 ? 14 : 16); box(2.54, s * .3, .78, .03, .2, .08, s < 0 ? 16 : 14); box(-2.53, s * .3, 1.02, .03, .2, .08, s < 0 ? 14 : 16); } break;
+    case 'ambulance': {
+      box(-1.22, 0, 1.72, 4.1, 2.32, 2.3); box(-1.22, 0, .62, 4.3, 1.9, .3, 13); box(2.25, 0, .98, 2.2, 2.05, .95); const g = new THREE.BoxGeometry(1.5, 1.95, .98), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0 && p.getX(i) > 0) p.setX(i, .15); g.computeVertexNormals(); add(g, 1.58, 0, 1.92, 1); box(1.25, 0, 2.44, .9, 1.9, .08);
+      for (const s of [-1, 1]) { box(-1.22, s * 1.168, 1.32, 4.1, .012, .34, 17); box(2.2, s * 1.03, 1.02, 2.1, .012, .26, 17); box(-.3, s * 1.17, 2.2, .7, .012, .5, 1); for (const x of [-2.15, 2.3]) wheel(x, s * .98, .4, .4, .28); box(3.36, s * .78, .98, .04, .36, .2, 3); box(-3.28, s * .98, .95, .04, .18, .4, 4); box(.86, s * .62, 2.76, .06, .9, .16, s < 0 ? 14 : 15); box(-3.29, s * .92, 2.68, .05, .34, .16, s < 0 ? 15 : 14); box(.3, s * 1.17, 2.72, .36, .03, .15, 14); box(-2.8, s * 1.17, 2.72, .36, .03, .15, 15); }
+      box(-3.285, 0, 1.55, .02, 1.9, .3, 17); break;
+    }
+    case 'engine': case 'ladder': {
+      const long = type === 'ladder', L = long ? 12.4 : 9.4, x1 = L / 2; box(x1 - 1.35, 0, 1.72, 2.7, 2.45, 2.15); box(x1 - 2.75, 0, 1.5, .5, 2.4, 1.7, long ? 0 : 5); box(-1.3 - (long ? .1 : 0), 0, long ? 1.45 : 1.62, L - 3, 2.42, long ? 1.6 : 1.95); box(-.1, 0, .62, L - .2, 1.9, .34, 13); box(x1 + .02, 0, 2.02, .03, 2.15, .85, 1); box(x1 + .1, 0, .72, .3, 2.4, .34, 5);
+      for (const s of [-1, 1]) { box(x1 - .75, s * 1.232, 2.05, .95, .02, .7, 1); box(x1 - 2.05, s * 1.232, 2.05, .9, .02, .7, 1); box(-.1, s * 1.236, 1.28, L - .4, .014, .17, 6); for (const x of long ? [-x1 + 1.9, -x1 + 3.2, x1 - 1.6] : [-x1 + 2.1, x1 - 1.7]) wheel(x, s * 1.02, .52, .52, .36); box(x1 + .04, s * .92, 1.05, .05, .36, .22, 3); box(-x1 - .02, s * 1, 1.02, .05, .24, .36, 4); box(x1 - .9, s * .6, 2.88, .34, 1, .17, s < 0 ? 14 : 15); box(-x1 + .1, s * 1.05, long ? 2.35 : 2.68, .24, .24, .2, s < 0 ? 15 : 14); for (let k = 0; k < 3; k++) box(-x1 + 1.4 + k * (long ? 2.2 : 1.5), s * 1.226, long ? 1.75 : 2.05, 1.1, .02, .6, 5); }
+      if (long) { for (const s of [-1, 1]) for (const z of [2.75, 3.15]) rod([-x1 - .6, s * .42, z], [x1 - .3, s * .34, z + .2], .045, 5, 5); for (let k = 0; k < 12; k++) rod([-x1 + k * 1.05, -.42, 2.75], [-x1 + k * 1.05, .42, 2.75], .03, 5, 4); box(-x1 + 2.2, 0, 2.45, 1.6, 1.3, .5, 13); } else { box(-2.2, 0, 2.66, 4, 1.7, .14, 13); rod([-4.2, .95, 2.72], [.8, .95, 2.72], .06, 5, 5); rod([-4.2, 1.1, 2.88], [.8, 1.1, 2.88], .06, 5, 5); } break;
+    }
     case 'suv': body(4.75, 1.92, .7, .4, 1.28, .84, 1.76); break;
     case 'van': {
       box(-.72, 0, 1.47, 4.46, 2.05, 2.16); box(2.2, 0, .86, 1.5, 1.98, .92); const g = new THREE.BoxGeometry(1.1, 1.9, 1.16), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0 && p.getX(i) > 0) p.setX(i, -.1); g.computeVertexNormals(); add(g, 2.05, 0, 1.88, 1);

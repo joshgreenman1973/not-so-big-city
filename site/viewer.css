@@ -148,6 +148,7 @@ dialog::backdrop{background:#01101ab8;backdrop-filter:blur(5px)}
   #scale{bottom:var(--above)}
   #card,.pan{width:min(400px,100% - 24px);inset:auto auto var(--above) 50%;transform:translateX(-50%);margin:0;padding:16px;max-height:calc(100dvh - var(--above) - var(--top) - 100px);z-index:5}
   #card{max-height:min(42dvh,calc(100dvh - var(--above) - var(--top) - 50px))}
+  #sign{top:calc(var(--top) + 58px);max-width:82vw}#sign>b{font-size:16px;padding:4px 12px 5px}
   #toast{top:calc(var(--top) + 100px)}#wh,#ruler,#key{font-size:13px;text-align:center}
   body:has(#card:not([hidden]),.pan.on,#key:not([hidden]),#wh:not([hidden]),#ruler:not([hidden])) #scale{visibility:hidden}
   body:has(.pan.on) #card,body:has(#card:not([hidden])) #wh{display:none}
@@ -186,3 +187,26 @@ dialog::backdrop{background:#01101ab8;backdrop-filter:blur(5px)}
 #floodLeg,#sensorLeg{font-size:13px;color:var(--muted);margin:12px 0;text-wrap:pretty}#floodLeg p,#sensorLeg p{margin-top:7px}#sensorLeg{margin-top:2px}#water .k i{flex:none}
 @media(min-width:761px){#water{margin-left:-40px}}
 #sun h3{margin:12px 0 6px;font-size:14px}#wxs button[aria-pressed=true]{background:var(--sun,#ffcf46);color:#101922;border-color:transparent;font-weight:600}
+
+.acts{display:flex;gap:8px;margin:0 0 13px}
+.acts button,.wide{border:1px solid var(--line);border-radius:7px;font-size:14px;min-height:38px;padding:6px 12px;text-align:center;color:var(--sun)}
+.acts button{flex:1}.wide{width:100%;margin-top:12px}
+.acts button:hover,.wide:hover{background:var(--hover)}
+/* the city's green street signs: where you are, and the next corner */
+#sign{position:fixed;left:50%;top:calc(var(--space) + 2px);transform:translateX(-50%);z-index:3;display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;max-width:min(46vw,460px)}#sign[hidden]{display:none}
+#sign>b{background:#0b6b45;color:#fff;border:2px solid #fffffff0;border-radius:6px;padding:5px 16px 6px;font-size:19px;font-weight:700;letter-spacing:.005em;box-shadow:0 3px 14px #02132080;text-align:center;line-height:1.15}
+#sign i{font-style:normal;font-size:13px;font-weight:600;color:#fff;background:#101922e8;border-radius:6px;padding:4px 11px 5px;text-align:center}
+#wh button{margin-left:14px;color:var(--sun);font-weight:600}#wh.perch .kb,#wh.perch .tc{display:none}
+#card canvas{position:static;display:block;width:100%;height:150px;border-radius:4px;cursor:default;pointer-events:none}
+#yrb{bottom:var(--above);z-index:4;width:min(560px,100% - 2 * var(--space));padding:12px 18px 13px;position:fixed;left:50%;transform:translateX(-50%)}
+#yrb div{display:flex;align-items:baseline;gap:12px}#yrb b{font:400 30px/1 var(--serif);min-width:2.3em;font-variant-numeric:tabular-nums}
+#yrc{flex:1;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}#yrb button{color:var(--sun);font-size:14px;font-weight:600}
+#yrb p{font-size:12.5px;color:var(--muted);text-wrap:pretty}
+body:has(.pan.on,#card:not([hidden]),#ruler:not([hidden])) #yrb{display:none}
+#tour{width:min(980px,94vw);max-height:88dvh}#stops{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:18px 16px;margin-top:18px}
+#stops button{display:flex;flex-direction:column;gap:5px;border-radius:9px}#stops img{width:100%;height:auto;aspect-ratio:8/5;object-fit:cover;border-radius:9px;background:#1c2a36;outline:1px solid #ffffff1c;outline-offset:-1px}
+#stops b{font-size:15px;font-weight:650;margin-top:3px}#stops span{font-size:13px;color:var(--muted);font-weight:400;text-wrap:pretty}#stops button:hover b{color:var(--sun)}#stops button:hover img{outline:2px solid var(--sun)}
+@media(max-width:760px),(max-height:540px){#snap{display:none!important}#yrb{padding:9px 13px}#yrb p{font-size:12px}#stops{grid-template-columns:1fr 1fr;gap:14px 11px}#stops span{font-size:12px}}
+@media(max-width:760px),(max-height:540px){#sign{top:calc(var(--top) + 102px);max-width:82vw}#sign>b{font-size:16px;padding:4px 12px 5px}}
+@media(max-height:540px){#sign{top:var(--top);left:61%;max-width:40vw}}
+@media(max-width:900px) and (min-height:541px){body:has(#yrb:not([hidden])) #maptools{bottom:calc(var(--above) + 162px)}body:has(#wh:not([hidden])) #maptools{bottom:calc(var(--above) + 72px)}}

@@ -357,6 +357,22 @@ def paths(d,lines,lights):
             # One-way main streets get a green wave at 25 mph. Two-way main streets turn green together.
             _,_,full,e=g[0]; one=d.trafdir.iat[e['seg']]!='TW'; c=XY[crossing[n]]; off=((c[0]*np.cos(full)+c[1]*np.sin(full))/11.2)%CYCLE if one else 0
         return q,k,len(g),off
+    # crosswalks as MIT mapped them (work/ped.pkl), so cars stop behind the real ones
+    zebra=None
+    if Path('work/ped.pkl').exists():
+        P0,_,G0,L0=pickle.load(open('work/ped.pkl','rb')); XY0=np.load('work/ped_xy.npy'); n0=np.array([len(g) for g in G0]); Z=sh.linestrings(XY0,indices=np.repeat(np.arange(len(n0)),n0))[L0<48]; zebra=(sh.STRtree(Z),Z)
+    def stopline(e,at_end,least):
+        # the farthest crosswalk this street runs over within 26 m of the corner, plus room for the walkers
+        if zebra is None: return least
+        p=sh.linestrings(e['p'][:,:2]); p=p if not at_end else sh.reverse(p); d=min(26.,sh.length(p)-1)
+        if d<3: return least
+        piece=sh.segmentize(p,2.); c=sh.get_coordinates(piece); s=np.r_[0,np.cumsum(np.hypot(*np.diff(c,axis=0).T))]; piece=sh.linestrings(c[s<=d+.1]) if (s<=d+.1).sum()>1 else piece
+        q=zebra[0].query(piece,predicate='intersects'); best=0.
+        if len(q):
+            for g in np.atleast_1d(sh.intersection(zebra[1][q],piece)):
+                for t in sh.get_parts(g):
+                    if sh.get_type_id(t)==0: best=max(best,float(sh.line_locate_point(p,t)))
+        return min(28.,max(least,best+2.6)) if best else least
     crossId={}; reach=defaultdict(float)
     for i in motor:
         for n in (E[i]['a'],E[i]['b']): reach[n]=max(reach[n],E[i]['half'])
@@ -386,7 +402,9 @@ def paths(d,lines,lights):
                 q,g,ng,o=w
                 if ng>1 or n in crossing or t in (0,len(run)):
                     others=[x['half'] for _,hh,_,x in arms[q] if min(abs(h%np.pi-hh),np.pi-abs(h%np.pi-hh))>.42 and (x['a']==n or x['b']==n)]
-                    back=min(24.,(max(others) if others else 2.)+3.6); marks.append((off,crossId.setdefault(q,len(crossId)),back,g*10+min(3,ng),o,1 if t==0 else 2 if t==len(run) else 0)); last=(q,off)
+                    back=min(24.,(max(others) if others else 2.)+3.6)
+                    if t and n in crossing: back=stopline(E[run[t-1]],True,back)
+                    marks.append((off,crossId.setdefault(q,len(crossId)),back,g*10+min(3,ng),o,1 if t==0 else 2 if t==len(run) else 0)); last=(q,off)
             if i is not None: off+=e['L']
         off=0.; m=0
         for t,i in enumerate(run):

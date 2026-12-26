@@ -7,9 +7,10 @@ NAMES=dict(r1='Rain, 1.77 inches an hour',r2='Rain, 2.13 inches an hour',r3='Rai
 def fits(d): b=d['bands'].values(); return sum(x['cells']*x['within'] for x in b)/sum(x['cells'] for x in b)
 WETROWS='\n'.join(f"| {NAMES[k]} | {sum(d['km2'])*MI:.1f} | {fits(d)*100:.0f}% |" for k,d in WET.items())
 FL=[open(q).read() for q in sorted(glob.glob('work/flow/*.txt'))]; fx=lambda rx:[float(re.search(rx,q).group(1)) for q in FL]; FV=sum(fx(r'(\d+) vehicles')); FC=max(fx(r'another vehicle ([\d.]+)%')); FP=max(fx(r'parked car ([\d.]+)%')); FR=sum(fx(r'on red (\d+) of')); FA=sum(fx(r'on red \d+ of (\d+)'))
+CB=pk('work/cables.pkl'); YR=json.load(open('site/years.json'))
 T=f"""# How the city was measured
 
-The (not so) big city is a three-dimensional model of New York City’s five boroughs built from public surveys and records. It holds {n(s['b'])} buildings. Buildings, ground, bridges and trees are measured. Trains and ferries follow published timetables, and buses show the MTA's live positions when the clock is set to now. Hydrants, traffic lights and other street objects stand where public lists put them, but most street lights are estimates, as are most subway tunnel depths. Planes and helicopters come from their own radio reports, live or recorded. Flooding comes from the city's maps. Cars, trucks, bikes, lit windows and weather are simulated. This page says where each part comes from, how it was checked and what is missing.
+The (not so) big city is a three-dimensional model of New York City’s five boroughs built from public surveys and records. It holds {n(s['b'])} buildings. Buildings, ground, bridges and trees are measured. Trains and ferries follow published timetables, and buses show the MTA's live positions when the clock is set to now. Hydrants, traffic lights and other street objects stand where public lists put them, but most street lights are estimates, as are most subway tunnel depths. Planes and helicopters come from their own radio reports, live or recorded. Flooding comes from the city's maps. Cars, trucks, bikes, emergency vehicles, people on foot, lit windows and weather are simulated. Surface detail, such as bricks, window frames, wear and the shapes of trains and boats, is drawn. This page says where each part comes from, how it was checked and what is missing.
 
 ## Buildings
 
@@ -19,16 +20,25 @@ The (not so) big city is a three-dimensional model of New York City’s five bor
 - **Sloped roofs.** The city's 3D model draws nearly every roof as flat: 116 of its 1,083,437 buildings have a sloped surface. Slopes here were recovered from the 2017 laser scan. For each roof tier, a program tried four shapes (flat, single slope, gable and hip), fitted them to three-quarters of the laser points and kept a slope only if it also beat a flat roof on the quarter held back. {n(s['pitched'])} buildings have at least one sloped tier. Many are slight, such as the tilt that drains a row house roof.
 - **Corrected heights.** Where at least half of a tier's laser points sit at one level, and that level is more than 0.75 meters from the 2014 height, the laser's level is used. That changed {n(s['laser'])} buildings that have no sloped tier, and some that do.
 
+- **What is drawn on.** Up close, walls get joints, window frames, sills and a coping line, and sidewalks get 5-foot squares lined up with the nearest street. None of that is surveyed. Bricks appear only on buildings that the landmarks file says are brick.
+- **Wear.** Stains, streaks, patches and dust are drawn too. Older buildings get more, by their recorded year, less a random amount because many have been cleaned or repainted. No record says how worn any building, street or vehicle is.
+
 ## Ground, water and streets
 
 - **Ground.** Elevations are from the bare-earth grid of the [2017 laser scan](https://www.fisheries.noaa.gov/inport/item/64734), resampled to 4 meters.
 - **Harbor and rivers.** The floor is from [NOAA's topobathymetric grid](https://coast.noaa.gov/htdata/raster2/elevation/NCEI_ninth_Topobathy_2014_8483/), which combines depth soundings and coastal scans, sampled every 8 meters. The laser grid was not used over tidal water because it records the water's surface there. Water stands at 0, in the national vertical datum (NAVD 88). Ponds and reservoirs show their surveyed surface, with no depth.
+- **The water's surface.** Waves, reflections, sparkle and boat wakes are for looks. They don't come from wind, tide or current readings.
 - **Streets, sidewalks, parks, piers and rail.** Outlines are from the city's [planimetric database](https://github.com/CityOfNewYork/nyc-planimetrics), traced from 2022 aerial photographs. They are kept to within 6 centimeters.
 - **The edge.** The model is cut at the [city limits](https://data.cityofnewyork.us/d/wh2p-dxnf), including water. The block beneath the city is a base for the model and says nothing about geology.
 
 ## Bridges and elevated lines
 
-Outlines are from the planimetric database. Deck heights are the 35th percentile of laser readings inside the outline, so that trucks, trains and overhead steel don't lift the deck. Above and below the decks of bridges over water, the model shows the laser points themselves: {n(sum(b[5] for b in m['bridges']))} points on towers, cables, trusses and piers. The laser caught some cables only in part. Where two roadways are stacked, only the upper one is drawn, and traffic on the lower one is left out of view. On the Manhattan Bridge, subway trains run on the lower level, on either side of the lower roadway, as they do on the real one. Readings from below a deck, such as the water's surface, are set aside.
+Outlines are from the planimetric database. Deck heights are the 35th percentile of laser readings inside the outline, so that trucks, trains and overhead steel don't lift the deck. Above and below the decks of bridges over water, the model shows the laser points themselves: {n(sum(b[5] for b in m['bridges']))} points on towers, cables, trusses and piers. Up close each point is drawn as a small disc lying in the surface it was measured on. Points within 2.6 meters of dry ground are left out, because most are cars, fences and shrubs, and so are stray points around elevated lines.
+
+- **Main cables.** The laser caught little of the big suspension cables over open water. The model carries each one across by fitting a curve to the points it did catch, on the Verrazzano-Narrows, Williamsburg, Brooklyn and Manhattan bridges. The curves typically pass within {min(min(o[2]['miss']) for o in CB.values()):.2f} to {max(max(o[2]['miss']) for o in CB.values()):.2f} meters of the measured points. One cable each on the Brooklyn and Verrazzano-Narrows bridges is placed by symmetry with the others. On the Brooklyn Bridge only the Brooklyn end was measured well enough, so the Manhattan half mirrors it. The thin vertical ropes are spaced by rule.
+- **Tower legs.** Under the decks of the Manhattan and Williamsburg bridges the laser missed most of the towers. The model repeats the outline of each tower just above the deck down to its pier.
+
+Where two roadways are stacked, only the upper one is drawn, and traffic on the lower one is left out of view. On the Manhattan Bridge, subway trains run on the lower level, on either side of the lower roadway, as they do on the real one. Readings from below a deck, such as the water's surface, are set aside.
 
 ## Subway
 
@@ -37,6 +47,8 @@ Outlines are from the planimetric database. Deck heights are the 35th percentile
 - **Depth in tunnels.** Mostly an estimate, because no public file gives the depth of the tunnels. The model puts the rails 7 meters (23 feet) below the street, and 6 meters below the harbor floor under water. Platforms at 11 stations are set instead to depths published by [PIX11](https://www.yahoo.com/news/taking-subway-might-yourself-almost-162655211.html) or [Untapped New York](https://www.untappedcities.com/deepest-highest-subway-stations-nyc/): {DEEPS}. Where one of those stations has several levels, the figure is given to the deepest line. Published depths disagree: the MTA puts 191 St at 180 feet, not 173. Other deep stations, including 168 St on the 1 line, are drawn too shallow, and lines that cross at different levels can be drawn at the same one.
 - **Stations.** The white outlines are the MTA's own [drawings of each station's extent](https://data.ny.gov/d/vkng-7ivg).
 - **Trains.** Each train is where the MTA's [timetable](https://www.mta.info/developers) puts it, on tracks matched to its route: {n(TR['Weekday'])} trips on a weekday, {n(TR['Saturday'])} on a Saturday and {n(TR['Sunday'])} on a Sunday. The matched tracks are typically 3 meters from the timetable's route lines. Train lengths are the usual ones for each line. The model shows scheduled service, not delays, reroutes or weekend work.
+- **What the cars look like.** Each line's trains have the front, stripes and signs of a type of car it uses, drawn from photographs. Some signs are printed bullets, some are lights in one color and some are full-color screens, as on the real cars. The model gives every line a single type: R62A for the 1, 3, 6 and 42nd Street shuttle; R142 for the 2, 4, 5 and 7; R160 for the E, F, J, L, M, R and Z; R211 for the A, C, G, Rockaway shuttle and Staten Island Railway; and R68 for the B, D, N, Q, W and Franklin Avenue shuttle. Several lines really run a mix, and newer cars are still arriving: the [D got its first R211s](https://www.mta.info/press-release/mta-announces-rollout-of-first-r211-train-cars-d-line) on July 1, 2026. The list was put together from [Wikipedia's roster](https://en.wikipedia.org/wiki/New_York_City_Subway_rolling_stock), MTA announcements and recent photographs. In the Subway view, each train is drawn in its line's color with the line's symbol above it.
+- **Rails and ties** follow the mapped tracks wherever they run in the open. The pattern is standard track. Third rails, switches and signals aren't drawn.
 
 ## Buses and ferries
 
@@ -44,11 +56,15 @@ Outlines are from the planimetric database. Deck heights are the 35th percentile
 - **Scheduled buses.** At any other time, or if the feed fails, buses follow the timetable: {n(BU['Weekday'])} weekday trips, from the MTA's six bus timetables for the week of Dec. 7, 2026. Each bus was moved from the route line to the right-hand side of the street. Depending on the timetable, 95% to 99.8% of points checked along the routes fall on a mapped roadway. Express buses disappear in tunnels and outside the city.
 - **Timing.** To keep the files small, trips with the same stops share one pattern of running times. Half of stop times are within 23 seconds of the timetable for buses and 15 seconds for trains. Ninety percent are within 93 and 75 seconds.
 - **Ferries.** [NYC Ferry](https://www.ferry.nyc/developer-tools/) and the [Staten Island Ferry](https://www.nyc.gov/html/dot/html/about/datafeeds.shtml), on the route lines in their timetables.
+- **Boats and buses** have the general shape, size and colors of the real ones, drawn from photographs. The Staten Island Ferry is the [Ollis class](https://www.workboat.com/shipbuilding/closer-look-at-the-newly-delivered-staten-island-ferry), 320 feet by 70. NYC Ferry boats are the [smaller](https://www.marinelink.com/news/ferries-water-nycs425631) or [larger](https://www.marinelink.com/news/two-tier-newbuilds-delivered-nyc-ferry-477687) of its two sizes, 85 or 97 feet long. Which boat works which trip isn't published, so that is a guess.
 - **Holidays** run on that weekday's ordinary schedule.
 
 ## Time, sun and lights
 
-The sun's position is calculated for New York City at the chosen day and minute, and shadows follow from it. Trees are in leaf all year.
+The sun's position is calculated for New York City at the chosen day and minute, and shadows follow from it. So do the color of the sky and the moon's place and phase. The brightest stars come from the [Yale Bright Star Catalogue](http://tdc-www.harvard.edu/catalogs/bsc5.html), down to about what a clear night shows from the outer boroughs. The rest of the sky's glow is a guess.
+
+- **Direct sun at a spot.** The model checks the sun's path that day against its buildings, bridges and ground, about 5 feet up or at the window chosen. It assumes a clear sky. Trees and sheds aren't counted, so shady blocks get less than it says.
+- **View from a window.** The floor number is the building's height divided evenly by its recorded floors, so it is approximate. The windows themselves are drawn, not surveyed.
 
 No record says which windows are lit. The model draws a regular grid of windows on the walls and decides which are on.
 
@@ -71,6 +87,8 @@ The city records which buildings have [rooftop tanks](https://data.cityofnewyork
 
 The model has {n(len(t['x']))} trees. {n((t['src']<2).sum())} are standing trees in the Parks Department's [tree inventory](https://data.cityofnewyork.us/d/hn5i-inap). {n((t['src']==0).sum())} of those take their height from the laser. The other {n((t['src']==1).sum())} have a height estimated from trunk width. {n((t['src']==2).sum())} more appear only in the laser scan, mostly in backyards, woods and cemeteries, and may include some tall shrubs or poles. Crowns are generic shapes, not portraits of each tree. They get simpler with distance. The scan is from 2017, so young trees have since grown.
 
+Leaves come out, turn and fall by species, on typical dates for New York City set from general guidance by [NYC Parks](https://prd2.nycgovparks.org/highlights/places-to-go/fall-foliage) and the [Central Park Conservancy](https://www.centralparknyc.org/articles/fall-foliage-guide), with a few days' difference from tree to tree. They don't follow any one year. Trees that appear only in the laser scan have no recorded species and get a mix of fall colors.
+
 ## Street traffic
 
 Every car, truck and bike is simulated. No public source tracks individual vehicles. Counts set how many there are, and rules decide where each one goes. The simulation runs only near the camera, so the same corner looks different on each visit.
@@ -83,8 +101,24 @@ Every car, truck and bike is simulated. No public source tracks individual vehic
 - **How they drive.** Each driver follows the vehicle ahead, stops for red lights, takes turns at corners without lights, keeps clear of buses and changes lanes when there is room. Bus-only streets, pedestrians, crashes and closures aren't modeled.
 - **Double parking.** Where, when and what kind of vehicle come from {n(DP['tickets'])} double-parking tickets the city wrote in the [year that ended June 30, 2026](https://data.cityofnewyork.us/d/9mwx-gamw). {n(DP['placed'])} of them could be placed on a street. Trucks and vans got {(MX['stopped']['truck']+MX['stopped']['van'])*100:.0f}% of them. How many vehicles double-park for each ticket is an assumption: 50 stops of 12 minutes. That puts about {n(round(DP['peak'],-2))} double-parked vehicles citywide at the weekday peak, from 1 to 2 p.m. Tickets also reflect where officers patrol, so some streets are probably undercounted.
 - **Light timing.** The city's timing isn't public in one place. Every light here runs on an assumed 90-second cycle, staggered along one-way avenues for a car going 25 miles an hour.
-- **Test.** In four areas of Manhattan, Brooklyn and Queens, with about {n(round(FV,-2))} vehicles moving for four minutes, no more than {FC:.1f}% were touching another vehicle at any moment, and no more than {FP:.1f}% were touching a parked car. {int(FR)} of {n(FA)} passages through a traffic light were on red.
+- **Stop lines** are set back from each corner by the width of the street being crossed. Where they are painted isn't public in one place.
+- **Test.** In four areas of Manhattan, Brooklyn and Queens, with about {n(round(FV,-2))} vehicles moving for four minutes, no more than {FC:.1f}% were touching another vehicle at any moment, and no more than {FP:.1f}% were touching a parked car. Of {n(FA)} passages through a traffic light, {int(FR)} were on red.
 - **Parked cars.** The model has {n(R['curb'])}. They fill 71% of the spaces that fit beside the parking lanes in the centerline file, which is an assumption. Spaces near corners, hydrants, bus shelters and driveways, and any that fall off the surveyed roadway, are left empty. Colors are random.
+
+## People on foot
+
+- **How many.** From [NYC Walks](https://cityform.mit.edu/projects/nycwalks), a model of foot traffic by the City Form Lab at the Massachusetts Institute of Technology. It estimates how many people walk along each of 315,580 stretches of sidewalk, crosswalk and path in the weekday morning, midday and evening rush and on weekend afternoons. It was fitted to the city's own counts, and described in [Nature Cities](https://www.nature.com/articles/s44284-025-00383-y) in 2026. By its figures about 684,000 people are walking at once in the weekday 5 p.m. hour.
+- **How good that is.** At the places where people were counted, the lab's estimates rise and fall with the counts (a correlation of about 0.78 in the weekday rush, and 0.35 to 0.66 on weekends). At a single spot the typical error is 34% to 50%.
+- **Other hours are assumed,** by a curve that falls to a trickle overnight.
+- **Where each person goes is made up.** Walkers choose their way at each corner in proportion to the lab's numbers, wait for lights, and turn back at flooded blocks. In a test in four areas, the resulting crowds matched the lab's numbers with a correlation of 0.92 or better. About 6% to 8% of crossings are against the light, an assumption.
+- **What they look like is made up.** Clothes, heights, skin and hair are random and say nothing about who lives or works in a place.
+
+## Emergency vehicles
+
+- **How many.** From a year of dispatch records, July 1, 2025, to June 30, 2026: the Fire Department's for [ambulances](https://data.cityofnewyork.us/d/76xm-jjuj) and [fire companies](https://data.cityofnewyork.us/d/8m42-w767), and the Police Department's [911 calls](https://data.cityofnewyork.us/d/n2zq-pubd). They give an average for each precinct and hour, on weekdays and weekends.
+- **Which runs count.** Ambulance calls first rated 1 to 3 in severity, the ones [sent with lights and sirens](https://comptroller.nyc.gov/wp-content/uploads/documents/EMS-Spotlight.pdf): 593,027. Fire Department dispatches: 688,649. Police jobs rated critical or serious: 110,211. Using every one as a siren run is an assumption, and so are one ambulance to a call and two cars to a police job.
+- **How long they are on the road.** From dispatch to arrival, on average 8 minutes for ambulances, 5 minutes 44 seconds for fire trucks and 6 minutes 11 seconds for police, whose times were taken from every tenth day of the year. That works out to about 22 vehicles under way at once in the whole city, so you will rarely see one by chance. More stand at scenes with their lights on.
+- **Their routes are made up.** Traffic pulls over for them, and they slow at red lights and go through.
 
 ## Street objects
 
@@ -107,6 +141,7 @@ Each object stands at its published coordinates, in a standard size and shape, a
 | Newsstands | {n(R['newsstands'])} | [City](https://data.cityofnewyork.us/d/w9zq-xm8b) |
 
 - **Citi Bike.** The company publishes one point and a dock count for each station. The row of docks is laid out along the street from that point, and which docks hold a bike is random.
+- **Street names** on the sign that appears in Walk are from the city's street centerline file.
 - **Traffic lights.** The model has them at {n(LT['crossings'])} crossings, from {n(LT['used'])} lights mapped by [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. The city says it runs [more than 13,500](https://www.nyc.gov/html/dot/html/infrastructure/infrastructure.shtml). Each pole's place on the corner is assumed.
 - **Street lights.** The city maintains [nearly 400,000](https://www.nyc.gov/html/dot/html/infrastructure/streetlights.shtml) and doesn't publish a list of where they stand. The model has {n(R['lamps']+R['guess'])}. Of those, {n(R['lamps'])} are at real positions, from OpenStreetMap or the city's list of [poles reserved for phone antennas](https://data.cityofnewyork.us/d/tbgj-tdd6). The other {n(R['guess'])} are spaced by rule along the blocks, about one every 27 meters. Selecting a light says which kind it is. The total falls short of the city's because the rule skips spots that don't fit. Each light comes on at its own moment around dusk. How far its light spreads is assumed.
 
@@ -146,7 +181,7 @@ The last column is the share of flooded ground where the estimated depth agrees 
 
 ## Weather
 
-Weather is a choice, not a forecast or a record. It changes the light, the haze and what lies on the ground, and nothing else: rain doesn't cause flooding here, and traffic keeps its usual pace in snow. Where water would stand is a separate choice, under Flood.
+Weather is a choice, not a forecast or a record. It changes the light, the haze and what lies on the ground, and nothing else: rain doesn't cause flooding here, and traffic keeps its usual pace in snow. Some people carry umbrellas. Where water would stand is a separate choice, under Flood.
 
 ## Color
 
@@ -172,15 +207,18 @@ The Survey against laser view shows the gap for every building that could be che
 
 - Real windows, doors, cornices, fire escapes and storefronts. No citywide survey records them.
 - Sewers and water mains. NYC Open Data has no map of them.
-- People on foot, the Long Island Rail Road, Metro-North, Amtrak, the AirTrain and the Roosevelt Island tram.
+- The Long Island Rail Road, Metro-North, Amtrak, the AirTrain and the Roosevelt Island tram.
 - Mezzanines, stairs and passages in subway stations.
 - Columns under elevated lines, and the lower roadways of two-level bridges and highways.
 - Water in basements, subway stations and tunnels during a flood.
+- Fences, walls and guard posts, including the ones around the jails on Rikers Island. The model also treats that island's roads like any others, though the public can't drive on them.
 - Buildings finished or torn down since the footprints file was last updated.
 
 Floor lines are an option, off by default. They divide a building's height evenly by its recorded number of floors, which is a guess about where the floors are.
 
-Year built comes from the [tax lot file](https://data.cityofnewyork.us/d/64uk-42ks) and the footprints file. The city says these years are generally accurate for the decade but not always for the specific year. For 22 buildings the recorded year can't be right, for instance because it is later than the building's own permits, and the model leaves it out.
+Year built comes from the [tax lot file](https://data.cityofnewyork.us/d/64uk-42ks) and the footprints file. The city says these years are generally accurate for the decade but not always for the specific year. For 22 buildings the recorded year can't be right, for instance because it is later than the building's own permits, and the model leaves it out. The city also gives one year, 1933, to nearly every building on Rikers Island, though its jails opened [over decades](https://www.nyc.gov/site/doc/about/facilities.page), starting in 1932. The model leaves out those {189} years too. Other large properties with a single recorded year may have the same problem.
+
+**The city by year** shows today's buildings by when they were built: {n(YR['n'][100])} of them date from 1900 or earlier. It isn't a picture of the city then, because anything torn down since is missing, and streets, trees, bridges and the shoreline stay as they are now. The {n(YR['unknown'])} buildings with no usable year are hidden. Building cards from 1940 or earlier link to [1940s.nyc](https://1940s.nyc), which maps the city's tax photographs from around 1940.
 
 ## Search
 

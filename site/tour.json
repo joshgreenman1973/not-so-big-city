@@ -1,0 +1,74 @@
+[
+ {
+  "name": "Manhattanhenge",
+  "text": "The sun sets in line with 42nd Street, May 29 at 8:12 p.m.",
+  "img": "henge",
+  "view": "#24440,28448,60,299.1,3,0,149,1212,wp330,2026,1"
+ },
+ {
+  "name": "Midtown at 5",
+  "text": "Traffic, buses and people, in numbers drawn from counts and models.",
+  "img": "midtown",
+  "view": "#23140,28640,230,205,24,0,285,1010,f,2026,1"
+ },
+ {
+  "name": "The 7 train",
+  "text": "Beside the elevated line in Queens, on the subway timetable.",
+  "img": "seven",
+  "view": "#30352,28036,60,284,-3,0,190,900,wp345,2026,1"
+ },
+ {
+  "name": "The orange boat",
+  "text": "The Staten Island Ferry in the evening rush, on its timetable.",
+  "img": "ferry",
+  "view": "#20935,22953,330,315,13,0,288,1035,f,2026,1"
+ },
+ {
+  "name": "Sandy in Red Hook",
+  "text": "How far the water reached on Oct. 29, 2012.",
+  "img": "sandy",
+  "view": "#20900,20300,1000,25,26,0,303,1000,fc~sandy,2026,1"
+ },
+ {
+  "name": "Fall in Central Park",
+  "text": "Trees turn by species, on a typical year’s calendar.",
+  "img": "fall",
+  "view": "#24330,31420,620,205,17,0,312,870,f,2026,1"
+ },
+ {
+  "name": "A snowy evening",
+  "text": "Brownstones in Park Slope, with windows lit one by one.",
+  "img": "snow",
+  "view": "#24098,19915,190,330,20,0,20,1042,fn,2026,1"
+ },
+ {
+  "name": "Landing at LaGuardia",
+  "text": "A flight recorded in December 2026, coming in over the East River.",
+  "img": "land",
+  "view": "#33800,33715,120,239,-3,0,351,953.52,wp860,2026,1"
+ },
+ {
+  "name": "High tide in the 2080s",
+  "text": "Broad Channel under the city’s high projection.",
+  "img": "tide",
+  "view": "#37340,12752,1500,340,24,0,250,1080,f~t80,2026,1"
+ },
+ {
+  "name": "December shadows",
+  "text": "Midtown towers reach into Central Park on the shortest day.",
+  "img": "shade",
+  "view": "#24330,30980,1500,30,38,0,355,900,f,2026,1"
+ },
+ {
+  "name": "What’s left of 1910",
+  "text": "Only the buildings standing by then that still are.",
+  "img": "old",
+  "view": "#21900,24400,2300,20,34,0,190,1000,fy1910,2026,0"
+ },
+ {
+  "name": "The East River at night",
+  "text": "Bridges, ferries and lit windows.",
+  "img": "river",
+  "view": "#22340,23690,1000,250,9,0,250,1200,f,2026,1"
+ }
+]

@@ -1,5 +1,6 @@
 // Unpacks tiles into GPU-ready arrays. Runs off the main thread.
 import earcut from './vendor/earcut.js';
+import { KIND } from './seasons.js';
 
 const W = 65535, DROP = 65535;
 
@@ -200,7 +201,7 @@ async function near(url) {
   const t = terrain(g, 125, 4, .02, 250); if (t) { out.t = { pos: t.pos, nrm: t.nrm, idx: t.idx, lo: t.lo, hi: t.hi }; out.dem = t.dem; }
   out.g = ground(g); const s = decks(g, .02); if (s) out.s = s;
   const tx = g.get('tx'), dem = out.dem;
-  if (tx && dem) { const n = tx.length / 2, p = new Float32Array(n * 4), q = new Uint8Array(n * 4), th = g.get('th'), tr = g.get('tr'), ts = g.get('ts'), tp = g.get('tp'), td = g.get('td'), sp = new Uint8Array(n * 2); for (let i = 0; i < n; i++) { const x = tx[i * 2] * .05, y = tx[i * 2 + 1] * .05; p[i * 4] = x; p[i * 4 + 1] = y; p[i * 4 + 2] = lerpDem(dem, x, y); p[i * 4 + 3] = th[i] / 5; q[i * 4] = tr[i]; q[i * 4 + 1] = ts[i]; q[i * 4 + 2] = td[i]; q[i * 4 + 3] = (i * 73) & 255; sp[i * 2] = tp[i]; } out.tr = { p, q }; }
+  if (tx && dem) { const n = tx.length / 2, p = new Float32Array(n * 4), q = new Uint8Array(n * 4), th = g.get('th'), tr = g.get('tr'), ts = g.get('ts'), tp = g.get('tp'), td = g.get('td'), sp = new Uint8Array(n * 2); for (let i = 0; i < n; i++) { const x = tx[i * 2] * .05, y = tx[i * 2 + 1] * .05; p[i * 4] = x; p[i * 4 + 1] = y; p[i * 4 + 2] = lerpDem(dem, x, y); p[i * 4 + 3] = th[i] / 5; q[i * 4] = tr[i]; { let k = KIND[tp[i]] || 0; if (ts[i] & 4 && k !== 16) k = 15; q[i * 4 + 1] = ts[i] | k << 3; } /* how it looks through the year */ q[i * 4 + 2] = td[i]; q[i * 4 + 3] = (i * 73) & 255; sp[i * 2] = tp[i]; } out.tr = { p, q }; }
   const px = g.get('px');
   if (px && dem) { const pk = g.get('pk'), pa = g.get('pa'), n = px.length / 2, p = new Float32Array(n * 4), an = new Float32Array(n); let c = 0; for (let i = 0; i < n; i++) { if (pk[i] === 6) continue; const x = px[i * 2] * .02, y = px[i * 2 + 1] * .02; p[c * 4] = x; p[c * 4 + 1] = y; p[c * 4 + 2] = lerpDem(dem, x, y); p[c * 4 + 3] = pk[i]; an[c] = pa[i] / 1e4; c++; } out.p = p.slice(0, c * 4); out.pr = an.slice(0, c); }
   out.hi = Math.max(t ? t.hi : 0, s ? s.hi : 0, b ? Math.max(...Array.from(b.top, (h, i) => h + b.base[i] / 20)) : 0) + 30; return out;
@@ -215,7 +216,7 @@ async function far(buf) {
   const t = terrain(g, 32, 62.5, .05, 1000); if (t) { out.t = { pos: t.pos, nrm: t.nrm, idx: t.idx }; out.dem = t.dem; } out.s = decks(g, .05); out.x = boxes(g); return out;
 }
 async function points(url) {
-  const res = await get(url); if (!res.ok) throw new Error(res.status + ' ' + url); const g = open(await gunzip(await res.arrayBuffer())), v = g.get('v'), n = v.length / 3, p = new Int16Array(n * 4); for (let i = 0; i < n; i++) { p[i * 4] = v[i * 3]; p[i * 4 + 1] = v[i * 3 + 1]; p[i * 4 + 2] = v[i * 3 + 2]; } return { p, n };
+  const res = await get(url); if (!res.ok) throw new Error(res.status + ' ' + url); const g = open(await gunzip(await res.arrayBuffer())), v = g.get('v'), q = g.get('q'), n = v.length / 3, p = new Int16Array(n * 4); for (let i = 0; i < n; i++) { p[i * 4] = v[i * 3]; p[i * 4 + 1] = v[i * 3 + 1]; p[i * 4 + 2] = v[i * 3 + 2]; p[i * 4 + 3] = q ? q[i] : 0; } return { p, n };
 }
 async function edge(url) { const g = open(await gunzip(await (await get(url)).arrayBuffer())); return { xy: g.get('xy'), z: g.get('z'), d: g.get('d'), n: g.get('n') }; }
 

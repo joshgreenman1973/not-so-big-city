@@ -6,6 +6,7 @@ m['bbl']=b.values; m['addr']=J.address.values; m['cls']=J.bldgclass.fillna('').v
 # recorded floor count belongs to the lot's main building only: the one with the most height x area
 v=m.area_ft*m.height_roof.clip(lower=1); main=v.groupby(m.bbl).transform('max')==v; m['main']=main&(m.bbl>0); m['floors']=np.where(m.main,m.lotfl,0)
 y=pd.to_numeric(m.construction_year,errors='coerce'); m['year']=y.where(y.between(1650,2027),pd.to_numeric(pd.Series(J.yearbuilt.values,index=m.index),errors='coerce').where(m.main)).fillna(0).astype(int)
+m.loc[(m.bbl==2026050040)&(m.year==1933),'year']=0   # Rikers Island: the city gives its whole lot one year, but its jails opened over decades, starting in 1932
 L=pd.read_csv('raw/lpc.csv.gz',low_memory=False); L['bin']=pd.to_numeric(L.bin,errors='coerce'); L=L[L.bin%1000000!=0].drop_duplicates('bin').set_index('bin').reindex(m.bin.values)
 def mat(s):
     s=str(s).lower()
