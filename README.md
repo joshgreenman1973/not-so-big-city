@@ -1,14 +1,14 @@
 # The (not so) big city
 
-A three-dimensional model of the five boroughs that runs in a web browser: 1,082,840 buildings, the ground beneath them and the harbor floor, with subway trains, buses and ferries on their timetables and lights that come on and off through the night.
+A three-dimensional model of the five boroughs that runs in a web browser: 1,082,840 buildings, the ground beneath them and the harbor floor, with subway trains and ferries on their timetables, buses at their live positions, simulated traffic, street lights, hydrants and other street objects, and windows that light up and go dark through the night.
 
-Buildings, ground, bridges and trees are measured. Most subway tunnel depths are estimates. Which windows are lit is a simulation. [METHODOLOGY.md](METHODOLOGY.md) gives the source of each part, how it was checked and what is missing.
+Buildings, ground, bridges and trees are measured. Hydrants, traffic lights and most other street objects stand at published positions. Most street lights and subway tunnel depths are estimates. Cars, trucks, bikes and lit windows are simulated. [METHODOLOGY.md](METHODOLOGY.md) gives the source of each part, how it was checked and what is missing.
 
 ## Run it
 
 `site/` is a static site with no build step. Serve that folder with any web server:
 
-    python3 -m http.server 8931 -d site
+    python3 bake/serve.py 8931
 
 ## Rebuild it
 
@@ -17,8 +17,10 @@ The data comes from public files. `bake/fetch.sh` downloads the city, MTA and fe
 1. `parse_gml.py`, `planim.py`, `attributes.py`, `merge.py`, `lidar.py`, `roofs.py`, `terrain.py`, `harbor.py`, `bridges.py`, `trees.py`, `tanks.py` measure the city.
 2. `tiles.py`, `far.py`, `ground.py`, `pack_misc.py`, `tankpack.py`, `glow.py` pack it for the browser.
 3. `tracks.py`, `trains.py`, `buses.py`, `pack_service.py`, `ferries.py` build the subway, buses and ferries.
-4. `method.py` writes the methodology, reading its figures from the build.
+4. `fetch_traffic.py` downloads traffic counts, traffic lights and street objects, and `traffic.py` packs them. `node bake/flowcheck.mjs x y radius seconds hour` tests how the simulated traffic behaves; `method.py` reads its results from `work/flow/`.
+5. `explore.py` builds the search index and the overview map.
+6. `method.py` writes the methodology, reading its figures from the build.
 
 ## Credits
 
-Data from New York City agencies, the MTA, NOAA, NASA and the Bureau of Labor Statistics. The viewer uses [three.js](https://threejs.org). [Open Cambridge](https://github.com/burhanazeem/open-cambridge) was the prompt for it; no code or data was taken from it.
+Data from New York City agencies, the MTA, NOAA, NASA, the Bureau of Labor Statistics, the New York State Department of Transportation and Citi Bike. Traffic lights and some street lights are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License. The viewer uses [three.js](https://threejs.org). [Open Cambridge](https://github.com/burhanazeem/open-cambridge) was the prompt for it; no code or data was taken from it.

@@ -61,29 +61,37 @@
   <div class="presets"><button id="dawn">Sunrise</button><button id="noon">Noon</button><button id="dusk">Sunset</button><button id="night">Night</button></div>
   <label>Day of the year<input type="range" id="sd" min="1" max="365"></label>
   <div class="row"><button id="pp">Pause</button><select id="sp" aria-label="Speed"><option value="1">Real time</option><option value="10">10× speed</option><option value="60">1 min per second</option><option value="600">10 min per second</option></select><button id="nw">Now</button></div>
-  <p class="note">Transit follows published schedules. Window lights are simulated.</p>
+  <p class="note">Trains and ferries follow published schedules. <span id="busNote">Buses follow the timetable.</span> Window lights are simulated.</p>
 </section>
-<section id="traffic" class="pan box" aria-label="Street traffic">
-  <h2>Street traffic</h2><button class="x" aria-label="Close traffic controls">Close</button>
-  <p class="note">Simulated trips follow typical patterns from city counts. Buses run on MTA schedules.</p>
+<section id="traffic" class="pan box" aria-label="On the street">
+  <h2>On the street</h2><button class="x" aria-label="Close street controls">Close</button>
+  <p class="note">Every car, truck and bike here is simulated. City and state counts set how many there are and how that changes by hour. Where each one goes is made up. <span id="busNote2">Buses follow the timetable.</span></p>
   <div class="charthead"><span>Motor traffic</span><span>Bikes</span><b id="trafficTime"></b></div>
   <div id="activity" role="group" aria-label="Hourly activity relative to each mode’s average. Choose an hour."></div>
-  <div class="ends"><span>Midnight</span><span>6 AM</span><span>Noon</span><span>6 PM</span></div>
+  <div class="ends"><span>Midnight</span><span>6 a.m.</span><span>Noon</span><span>6 p.m.</span></div>
   <p class="note">Each series is relative to its own average. Select a bar to set the hour.</p>
+  <h3>Simulated</h3>
   <div class="checks">
     <label class="ck"><input type="checkbox" id="cars" checked>Cars &amp; taxis</label>
     <label class="ck"><input type="checkbox" id="trucks" checked>Trucks</label>
     <label class="ck"><input type="checkbox" id="cycles" checked>Bikes</label>
     <label class="ck"><input type="checkbox" id="parked" checked>Parked cars</label>
-    <label class="ck"><input type="checkbox" id="fixtures" checked>Bike racks &amp; litter baskets</label>
   </div>
+  <h3>Fixed in place</h3>
+  <div class="checks">
+    <label class="ck"><input type="checkbox" id="hydrants" checked>Fire hydrants</label>
+    <label class="ck"><input type="checkbox" id="signals" checked>Traffic lights</label>
+    <label class="ck"><input type="checkbox" id="lights" checked>Street lights</label>
+    <label class="ck"><input type="checkbox" id="fixtures" checked>Everything else</label>
+  </div>
+  <p class="note">Hydrants, shelters, kiosks, meters and docks sit where public lists put them. Most street lights are estimates. Select any object to see its source.</p>
   <button id="streetDemo">See a street up close ↗</button>
   <a class="method" href="method.html#street-traffic" target="_blank" rel="noopener">Sources ↗</a>
 </section>
 <div id="key" class="box" hidden></div>
 <nav id="bar" class="box" aria-label="Map tools">
   <button id="bView" aria-expanded="false" aria-controls="view"><svg class="icon" data-icon="layers"></svg>Layers</button>
-  <button id="bTraffic" aria-expanded="false" aria-controls="traffic"><svg class="icon" data-icon="car"></svg>Traffic</button>
+  <button id="bTraffic" aria-expanded="false" aria-controls="traffic"><svg class="icon" data-icon="car"></svg>Street</button>
   <button id="bSub" aria-pressed="false"><svg class="icon" data-icon="train"></svg>Subway</button>
   <button id="bWalk" aria-pressed="false"><svg class="icon" data-icon="walk"></svg><span>Walk</span></button>
   <button id="bMeas" aria-pressed="false"><svg class="icon" data-icon="ruler"></svg>Measure</button>
@@ -100,7 +108,7 @@
   <p>Explore 1,082,840 buildings across New York City’s five boroughs, from the harbor floor to the rooftops. Select a building to see its height, history and survey record.</p>
   <dl class="kb"><dt>Move</dt><dd>Drag or use the arrow keys</dd><dt>Turn and tilt</dt><dd>Right-drag or Shift-drag</dd><dt>Zoom</dt><dd>Scroll, double-click or press + / −</dd><dt>Search</dt><dd>Press / and type a name or address</dd><dt>Reset</dt><dd>H for home, N for north, Esc to exit a tool</dd></dl>
   <dl class="tc"><dt>Move</dt><dd>Drag with one finger</dd><dt>Turn and tilt</dt><dd>Twist or slide two fingers up and down</dd><dt>Zoom</dt><dd>Pinch or double-tap</dd></dl>
-  <p>Open <b>Layers</b> to compare buildings. Use <b>Traffic</b> to see simulated road activity by hour. Zoom in for parked cars and street fixtures. Choose <b>Subway</b> to see underground. Select a train, bus or ferry to follow its scheduled trip. Use the <b>clock</b> to change the light or speed up time.</p>
+  <p>Open <b>Layers</b> to compare buildings. Use <b>Street</b> to see simulated traffic by hour. Zoom in for parked cars, street lights, hydrants and more, and click one to see where it comes from. Choose <b>Subway</b> to see underground. Buses show live MTA positions when the clock is set to now. Select a train, bus or ferry to follow it. Use the <b>clock</b> to change the light or speed up time.</p>
   <p class="note">The city comes from public surveys. Most tunnel depths are estimates. The lights in windows are simulated.</p>
   <a class="method" href="method.html" target="_blank" rel="noopener">How it was measured ↗</a>
 </dialog>

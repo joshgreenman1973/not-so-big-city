@@ -162,8 +162,8 @@ dialog::backdrop{background:#01101ab8;backdrop-filter:blur(5px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .walking #plus,.walking #minus,.walking #flat:before{display:none}
-#traffic .checks{display:grid;grid-template-columns:1fr 1fr;margin:12px 0;border-block:1px solid var(--line);padding:7px 0}
-#traffic .checks label:last-child{grid-column:span 2}
+#traffic .checks{display:grid;grid-template-columns:1fr 1fr;margin:0 0 10px}
+#traffic h3{font-size:13px;margin:12px 0 2px;padding-top:10px;border-top:1px solid var(--line)}
 #traffic .ends{font-size:11px;padding-right:14%;color:var(--muted);margin-bottom:8px}
 .charthead{display:flex;gap:14px;margin:16px 0 7px;font-size:12px}
 .charthead b{margin-left:auto;font-variant-numeric:tabular-nums}

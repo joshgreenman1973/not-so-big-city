@@ -66,6 +66,29 @@ export function canopy(detailed=false) {
   return [{p:attr(leaves,3),n:attr(normals,3)}, {p:attr(wood,4),n:attr(bark,3)}];
 }
 
+// A lighter crown for trees a few blocks off: one ball pushed into lobes, smooth-shaded, with the same ragged leaf edges.
+export function crown(detail) {
+  const g=new THREE.IcosahedronGeometry(1,detail).attributes.position, p=[], n=[], V=new THREE.Vector3(), H=.04;
+  const reach=v=>{
+    const a=Math.atan2(v.y,v.x), z=v.z, k=Math.sqrt(Math.max(0,1-z*z));
+    return .9+k*(.12*Math.sin(3*a+2.2*z)+.07*Math.sin(5*a-3.1*z+1))+.07*Math.sin(5.5*z+1.3*a*k);
+  };
+  const at=v=>v.clone().normalize().multiplyScalar(reach(v.clone().normalize()));
+  for(let i=0;i<g.count;i++) {
+    V.fromBufferAttribute(g,i).normalize(); const c=at(V);
+    const u=new THREE.Vector3(-V.y,V.x,.001).normalize(), w=V.clone().cross(u);
+    const a=at(V.clone().addScaledVector(u,H)).sub(c), b=at(V.clone().addScaledVector(w,H)).sub(c), m=a.cross(b).normalize();
+    if(m.dot(V)<0) m.negate(); p.push(c.x,c.y,c.z); n.push(m.x,m.y,m.z);
+  }
+  return {p:new THREE.Float32BufferAttribute(p,3),n:new THREE.Float32BufferAttribute(n,3)};
+}
+// and a plain three-sided trunk to stand it on
+export function stick() {
+  const p=[],n=[],v=(i,z,w)=>{const a=i*2.0944;p.push(.02,0,z,w);n.push(Math.cos(a),Math.sin(a),0);};
+  for(let i=0;i<3;i++){v(i,-.02,1.1);v(i+1,-.02,1.1);v(i,.55,.5);v(i,.55,.5);v(i+1,-.02,1.1);v(i+1,.55,.5);}
+  return {p:new THREE.Float32BufferAttribute(p,4),n:new THREE.Float32BufferAttribute(n,3)};
+}
+
 // A tiled noise volume gives foliage stable detail as the camera turns.
 // Mipmaps average away the small gaps when viewed from a distance.
 export function foliageTexture() {
@@ -93,14 +116,16 @@ export function treeBatch({p,q}, make, meshes, small) {
     return {aA:new THREE.InstancedBufferAttribute(new Float32Array(p.length),4),
             aB:new THREE.InstancedBufferAttribute(new Uint8Array(q.length),4), count:0};
   }
-  const far=batch(), mid=batch(), close=batch(), wood=batch();
+  const far=batch(), soft=batch(), mid=batch(), close=batch(), wood=batch();
   const draws=[
     [make('grove',meshes.far,{aA:far.aA,aB:far.aB},count),far],
+    [make('bush',meshes.soft,{aA:soft.aA,aB:soft.aB},count),soft],
+    [make('trunk',meshes.stick,{aA:soft.aA,aB:soft.aB},count),soft],
     [make('tree',meshes.mid,{aA:mid.aA,aB:mid.aB},count),mid],
     [make('tree',meshes.close,{aA:close.aA,aB:close.aB},count),close],
     [make('trunk',meshes.wood,{aA:wood.aA,aB:wood.aB},count),wood]
   ];
-  const groups=[far,mid,close,wood];
+  const groups=[far,soft,mid,close,wood];
   let lastX=Infinity,lastY=Infinity,lastZ=Infinity, allFar=false;
   function append(group,i) {
     const k=4*group.count++;
@@ -109,15 +134,16 @@ export function treeBatch({p,q}, make, meshes, small) {
       group.aB.array[k+j]=q[i+j];
     }
   }
-  const nearRadius=small?185:290, closeRadius=small?46:78;
+  const nearRadius=small?185:300, closeRadius=small?46:78, softRadius=small?420:950;
   return (x,y,z,d,fraction)=>{
-    const distant=d>nearRadius+410;
+    const distant=d>softRadius+410;
     if(!(distant && allFar) && (Math.abs(x-lastX)+Math.abs(y-lastY)+Math.abs(z-lastZ)>7)) {
       allFar=distant; lastX=x; lastY=y; lastZ=z;
       for(const g of groups) g.count=0;
       for(let i=0;i<p.length;i+=4) {
         const distance2=(p[i]-x)**2+(p[i+1]-y)**2+(p[i+2]+p[i+3]*.6-z)**2;
-        if(distant || distance2>nearRadius**2) append(far,i);
+        if(distant || distance2>softRadius**2) append(far,i);
+        else if(distance2>nearRadius**2) append(soft,i);
         else {
           append(distance2>closeRadius**2 ? mid : close, i);
           append(wood,i);

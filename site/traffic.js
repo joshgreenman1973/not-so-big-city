@@ -1,265 +1,108 @@
+// The street: moving and parked vehicles, street lights, traffic lights, hydrants and other fixtures near the view.
 import * as THREE from './vendor/three.module.min.js';
-import {streetVS,streetFS} from './shaders.js';
+import { streetVS, streetFS, poolVS, poolFS, shadeVS, shadeFS } from './shaders.js';
+import { model } from './props.js';
+import { flow, unpack, isGreen } from './flow.js';
+const colors = [0x313946, 0xe9eae7, 0xbcc4ca, 0x545c61, 0xe6e5dc, 0x707680, 0x252831, 0x923b33, 0x385277, 0x56716c, 0x353c44, 0xabb6bc];
+const random = i => { i = Math.imul(i ^ (i >>> 16), 0x21f0aaad); i = Math.imul(i ^ (i >>> 15), 0x735a2d97); return ((i ^ (i >>> 15)) >>> 0) / 4294967296; };
+const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), C0 = 24000;
+export function profile(values, seconds) { const h = seconds / 3600 - .5, i = Math.floor(h), t = h - i; return values[(i + 24) % 24] * (1 - t) + values[(i + 25) % 24] * t; }
 
-const colors=[0x313946,0xe9eae7,0xbcc4ca,0x545c61,0xe6e5dc,0x707680,0x252831,0x923b33,0x385277,0x56716c,0x353c44,0xabb6bc];
-const random=i=>{
-  i=Math.imul(i^(i>>>16),0x21f0aaad);
-  i=Math.imul(i^(i>>>15),0x735a2d97);
-  return ((i^(i>>>15))>>>0)/4294967296;
+// field in the street files: [shape, box that switches it, metres it can be seen, paint, most drawn, what a tap says]
+const CITY = 'NYC Open Data';
+const FIX = {
+  racks: ['rack', 'fixtures', 200, 0x8b959a, 480, ['Bike rack', 'City DOT list, ' + CITY + '.']],
+  baskets: ['bin', 'fixtures', 220, 0x325343, 480, ['Litter basket', 'Sanitation Department list, ' + CITY + '.']],
+  hydrants: ['hydrant', 'hydrants', 260, 0x1d2022, 700, ['Fire hydrant', 'Department of Environmental Protection list, ' + CITY + '.']],
+  links: ['link', 'fixtures', 420, 0, 120, ['LinkNYC kiosk', 'City list of working kiosks, ' + CITY + '.']],
+  shelters: ['shelter', 'fixtures', 480, 0, 120, ['Bus shelter', 'City DOT list, ' + CITY + '.']],
+  benches: ['bench', 'fixtures', 220, 0, 200, ['Bench', 'City DOT list, ' + CITY + '.']],
+  meters: ['meter', 'fixtures', 220, 0x2f6f4d, 300, ['Parking meter', 'City DOT list of working meters, ' + CITY + '.']],
+  alarms: ['alarm', 'fixtures', 260, 0xb3261c, 200, ['Fire alarm box', 'Fire Department list, ' + CITY + ', 2019. Some may be gone.']],
+  newsstands: ['newsstand', 'fixtures', 420, 0x8d6f4a, 60, ['Newsstand', 'City list, ' + CITY + '.']],
+  fountains: ['fountain', 'fixtures', 200, 0, 200, ['Drinking fountain', 'Parks Department list, ' + CITY + '.']],
+  docks: ['dock', 'fixtures', 260, 0x1c63b7, 1200, ['Citi Bike dock', 'Citi Bike publishes each station’s place and number of docks. How the docks line up, and which hold a bike, is a guess.']],
+  stops: ['stop', 'fixtures', 260, 0x1c4fa1, 260, ['Bus stop', 'MTA timetable files.']],
+  lamps: ['lamp', 'lights', 380, 0, 1500, ['Street light', 'A mapped position, from OpenStreetMap or the city’s list of poles reserved for phone antennas. The pole’s style is generic.']],
+  guess: ['lamp', 'lights', 380, 0, 0, ['Street light, estimated', 'The city doesn’t publish where its street lights are. This one is spaced by rule along the block.']]
 };
-const $=id=>document.getElementById(id);
-const options=['cars','trucks','cycles','parked','fixtures'];
-const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-
-// Geometry is shared across all instances of a type. Part codes are paint,
-// windows, rubber, headlamps, tail lamps, metal and cargo boxes.
-function model(type) {
-  const vertices=[], normals=[], parts=[];
-  function add(geo,x,y,z,part) {
-    geo.translate(x,y,z);
-    const g=geo.index?geo.toNonIndexed():geo;
-    vertices.push(...g.attributes.position.array);
-    normals.push(...g.attributes.normal.array);
-    for(let i=0;i<g.attributes.normal.count;i++) parts.push(part);
-  }
-  const box=(x,y,z,l,w,h,p=0)=>add(new THREE.BoxGeometry(l,w,h),x,y,z,p);
-  const wheel=(x,y,z,r,w)=>add(new THREE.CylinderGeometry(r,r,w,10),x,y,z,2);
-  function rod(a,b,r,p) {
-    const start=new THREE.Vector3(...a), end=new THREE.Vector3(...b);
-    const geo=new THREE.CylinderGeometry(r,r,start.distanceTo(end),6);
-    geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),end.clone().sub(start).normalize()));
-    add(geo,...start.lerp(end,.5).toArray(),p);
-  }
-  if(type==='rack') {
-    add(new THREE.TorusGeometry(.43,.032,5,14).rotateX(Math.PI/2),0,0,.46,5);
-    box(0,0,.18,.06,.06,.4,5);
-  } else if(type==='bin') {
-    add(new THREE.CylinderGeometry(.32,.245,.9,10).rotateX(Math.PI/2),0,0,.45,0);
-    add(new THREE.CylinderGeometry(.35,.35,.09,10).rotateX(Math.PI/2),0,0,.91,2);
-  } else if(type==='cycle') {
-    for(const x of [-.55,.55]) {
-      add(new THREE.TorusGeometry(.33,.036,4,12).rotateX(Math.PI/2),x,0,.35,2);
-      rod([x,0,.35],[x*.7,0,.88],.034,5);
-      rod([x,0,.35],[0,0,.34],.035,5);
-    }
-    rod([-.4,0,.88],[.4,0,.88],.05,5);
-    rod([-.26,0,.88],[.045,0,1.38],.165,0);
-    for(const s of [-1,1]) {
-      rod([0,s*.13,1.29],[.39,s*.2,.97],.058,0);
-      rod([-.23,s*.082,.92],[.07,s*.11,.36+s*.135],.09,2);
-    }
-    add(new THREE.SphereGeometry(.135,8,5),.12,0,1.53,6);
-  } else if(type==='dot') {
-    box(0,0,.77,4.45,1.82,1.34);
-  } else {
-    const truck=type==='truck';
-    if(truck) {
-      box(-.88,0,1.86,5.45,2.32,2.38,6);
-      box(2.88,0,1.08,2,2.27,1.45);
-      box(2.88,0,2.05,1.85,2.18,.68,1);
-      box(2.85,0,2.48,2.04,2.3,.2);
-      box(0,0,.56,7.5,1.75,.37,2);
-    } else {
-      box(0,0,.59,4.42,1.8,.69);
-      const cabin=new THREE.BoxGeometry(2.95,1.7,.64);
-      const p=cabin.attributes.position;
-      for(let i=0;i<p.count;i++) if(p.getZ(i)>0) {
-        p.setX(i,p.getX(i)*.66-.11); p.setY(i,p.getY(i)*.88);
-      }
-      cabin.computeVertexNormals(); add(cabin,-.15,0,1.18,1);
-      box(-.26,0,1.51,2.02,1.54,.09);
-      box(-.25,0,1.13,.14,1.64,.55);
-    }
-    for(const s of [-1,1]) {
-      const y=s*(truck?.97:.79), r=truck?.44:.31;
-      for(const x of truck?[-2.54,2.84]:[-1.41,1.4]) wheel(x,y,r,r,.27);
-      box(truck?3.895:2.22,y*.84,.63,.055,.36,.15,3);
-      box(truck?-3.62:-2.22,y*.84,.7,.055,.37,.18,4);
-    }
-  }
-  const geometry=new THREE.InstancedBufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-  geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
-  geometry.setAttribute('part',new THREE.Float32BufferAttribute(parts,1));
-  return geometry;
-}
-
-// Each stream has regular slots with deterministic gaps, so seeking to
-// the same instant, reloading, and crossing a tile boundary agree.
-export function profile(values,seconds) {
-  const h=seconds/3600-.5, i=Math.floor(h), t=h-i;
-  return values[(i+24)%24]*(1-t)+values[(i+25)%24]*t;
-}
-
-function unpack(block) {
-  block.paths=block.paths.map(a=>{
-    const [id,offset,kind,lanes,tw,width,truck,bike,boro]=a;
-    const points=a.slice(9).map(v=>v*.1), distances=[0];
-    let length=0;
-    for(let i=3;i<points.length;i+=3) {
-      length+=Math.hypot(points[i]-points[i-3],points[i+1]-points[i-2]);
-      distances.push(length);
-    }
-    return {id,start:offset*.1,kind,lanes,tw,width:width*.1,truck,bike,boro,
-      points,distances,length,x:points[0],y:points[1]};
-  });
-  return block;
-}
-
-export function traffic({R,U,work,cam,poke,small,notify}) {
-  const scene=new THREE.Scene(), cache=new Map(), loading=new Set(), bad=new Set();
-  const depth={value:null}, nf={value:null};
-  const material=new THREE.RawShaderMaterial({glslVersion:THREE.GLSL3,vertexShader:streetVS,
-    fragmentShader:streetFS,uniforms:{...U,uD:depth,uNF:nf}});
-  const batches={};
-  for(const [type,max] of Object.entries({car:2400,truck:500,cycle:550,dot:7200,rack:480,bin:480})) {
-    const g=model(type), mesh=new THREE.Mesh(g,material);
-    mesh.frustumCulled=false;
-    const values=['pose','paint'].map(name=>{
-      const a=new THREE.InstancedBufferAttribute(new Float32Array(max*4),4);
-      a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name,a); return a;
-    });
-    batches[type]={g,mesh,values,max,n:0};
-    scene.add(mesh);
-  }
-  let meta, tiles, paths=[], lastPlan='', lastChart='', cx,cy, radius;
-  const api={counts:{},ready:false,options};
-  api.load=async()=>{
-    const res=await fetch('roads/index.json');
-    if(!res.ok) throw Error('Street data missing');
-    meta=await res.json(); tiles=new Set(meta.blocks); api.ready=true; poke();
-  };
-  const staticPoints=[];
+export function traffic({ R, U, work, cam, poke, small, notify }) {
+  const scene = new THREE.Scene(), under = new THREE.Scene(), cache = new Map(), loading = new Set(), bad = new Map(), depth = { value: null }, nf = { value: null };
+  const uniforms = { ...U, uD: depth, uNF: nf }, raw = o => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, ...o });
+  const material = raw({ vertexShader: streetVS, fragmentShader: streetFS }), batches = {}, k = small ? .6 : 1;
+  function batch(g, m, max, into, names = ['pose', 'paint']) { const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; const values = names.map(name => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; }); into.add(mesh); return { g, mesh, values, max, n: 0 }; }
+  const sizes = { car: 2600, truck: 600, cycle: 550, dot: 9000, dockbike: 700, glow: 3500, head: 420 }; for (const [shape, , , , max] of Object.values(FIX)) if (max) sizes[shape] = max;
+  for (const [type, max] of Object.entries(sizes)) batches[type] = batch(model(type), material, Math.round(max * (type === 'dot' ? 1 : k)), scene);
+  const flat = (w, h, d) => { const b = new THREE.BoxGeometry(w, h, d), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', b.attributes.position); g.setIndex(b.index); return g; };
+  // light falling on the ground and walls around each lamp; and the soft dark patch under each vehicle
+  const pool = batch(flat(2, 2, 2), raw({ vertexShader: poolVS, fragmentShader: poolFS, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), small ? 60 : 170, under, ['pose']);
+  const shade = batch(new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1)), raw({ vertexShader: shadeVS, fragmentShader: shadeFS, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), small ? 900 : 2600, under);
+  const all = [...Object.values(batches), pool, shade];
+  let meta, tiles, paths = [], last = '', lastChart = '', cx, cy, radius = 0, fresh = false, ex, ey, ez, leap = 0;
+  const F = flow({ colors: colors.length }), points = [], heads = [], drawn = [];
+  const api = { counts: {}, ready: false, options: ['cars', 'trucks', 'cycles', 'parked', 'fixtures', 'lights', 'signals', 'hydrants'], sim: F };
+  api.load = async () => { const res = await fetch('roads/index.json'); if (!res.ok) throw Error('Street data missing'); meta = await res.json(); tiles = new Set(meta.blocks); F.cab = [meta.volumes.taxi[0], meta.volumes.taxi[1]]; api.ready = true; poke(); };
   function plan(f) {
-    const range=f.d>5500?0:clamp(f.d*.74+440,650,small?1100:1650);
-    const key=[Math.round(f.x/60),Math.round(f.y/60),Math.round(range/80),cache.size].join();
-    if(lastPlan===key) return;
-    lastPlan=key; cx=f.x;cy=f.y;radius=range;
-    paths=[]; staticPoints.length=0;
-    if(!range)return;
-    const wanted=[];
-    for(let i=Math.floor((cx-range-200)/2000);i<=(cx+range+200)/2000;i++)
-      for(let j=Math.floor((cy-range-200)/2000);j<=(cy+range+200)/2000;j++){
-        const k=i+'_'+j;
-        if(tiles.has(k))wanted.push(k);
+    const range = f.d > 5500 ? 0 : clamp(f.d * .74 + 440, 650, small ? 1000 : 1650), key = [Math.round(f.x / 60), Math.round(f.y / 60), Math.round(range / 80), cache.size].join(); if (last === key) return;
+    last = key; cx = f.x; cy = f.y; radius = range; paths = []; points.length = heads.length = 0; fresh = true; if (!range) return; const wanted = [];
+    for (let i = Math.floor((cx - range - 200) / 2000); i <= (cx + range + 200) / 2000; i++) for (let j = Math.floor((cy - range - 200) / 2000); j <= (cy + range + 200) / 2000; j++) if (tiles.has(i + '_' + j)) wanted.push(i + '_' + j);
+    for (const q of cache.keys()) if (!wanted.includes(q)) cache.delete(q);
+    for (const q of wanted) {
+      const data = cache.get(q);
+      if (!data) {
+        if (loading.has(q) || bad.get(q) > 2 || loading.size >= 3) continue; loading.add(q);
+        work({ t: 'json', url: 'roads/' + q + '.bin' }).then(r => cache.set(q, unpack(r))).catch(() => { bad.set(q, (bad.get(q) || 0) + 1); if (bad.get(q) === 3) notify('Some street details couldn’t load.'); }).finally(() => { loading.delete(q); last = ''; poke(); }); continue;
       }
-    for(const k of cache.keys()) if(!wanted.includes(k))cache.delete(k);
-    for(const k of wanted){
-      const data=cache.get(k);
-      if(!data) {
-        if(loading.has(k)||bad.has(k)||loading.size>=3)continue;
-        loading.add(k);
-        work({t:'json',url:'roads/'+k+'.bin'}).then(result=>cache.set(k,unpack(result)))
-          .catch(()=>{bad.add(k);if(bad.size===1)notify('Some street details couldn’t load.');})
-          .finally(()=>{loading.delete(k);lastPlan='';poke();});
-        continue;
-      }
-      for(const p of data.paths) {
-        if((p.x-cx)**2+(p.y-cy)**2<(range+p.length)**2)paths.push(p);
-      }
-      for(const [field,kind] of [['curb','parked'],['racks','rack'],['baskets','bin']]){
-        const a=data[field];
-        for(let j=0;j<a.length;j+=4) {
-          const x=a[j]*.1,y=a[j+1]*.1;
-          if((x-cx)**2+(y-cy)**2<800**2)
-            staticPoints.push({kind,x,y,z:a[j+2]*.1,angle:a[j+3]*.001,id:a[j]*97+a[j+1]});
-        }
-      }
+      for (const p of data.paths) if ((p.x - cx) ** 2 + (p.y - cy) ** 2 < (range + p.length) ** 2) paths.push(p);
+      const near = (a, n, f) => { for (let j = 0; j < a.length; j += n) { const x = a[j] * .1, y = a[j + 1] * .1; if ((x - cx) ** 2 + (y - cy) ** 2 < 640000) f(x, y, a[j + 2] * .1, a[j + 3] * .001, a[j] * 97 + a[j + 1], j); } };
+      near(data.curb, 4, (x, y, z, angle, id) => points.push({ parked: true, x, y, z, angle, id })); for (const field in FIX) near(data[field] || [], 4, (x, y, z, angle, id) => points.push({ field, x, y, z, angle: field === 'docks' ? angle + Math.PI / 2 : angle, id }));
+      near(data.heads || [], 7, (x, y, z, angle, id, j) => heads.push({ x, y, z, angle, node: data.heads[j + 4], g: data.heads[j + 5] / 10 | 0, n: data.heads[j + 5] % 10, off: data.heads[j + 6] }));
     }
   }
-  const matrix=new THREE.Matrix4();
-  function visible(x,y,z,r) {
-    const m=matrix.elements; x-=24000;y-=24000;
-    const w=m[3]*x+m[7]*y+m[11]*z+m[15];
-    return w>-r && Math.abs(m[0]*x+m[4]*y+m[8]*z+m[12])<w+r*5 &&
-      Math.abs(m[1]*x+m[5]*y+m[9]*z+m[13])<w+r*5;
-  }
-  function add(type,x,y,z,heading,color,pitch,moving) {
-    const b=batches[type]; if(b.n>=b.max)return;
-    const i=b.n++*4, p=b.values[0].array,c=b.values[1].array;
-    p[i]=x-24000;p[i+1]=y-24000;p[i+2]=z+.065;p[i+3]=heading;
-    c[i]=(color>>16)/255;c[i+1]=(color>>8&255)/255;c[i+2]=(color&255)/255;
-    c[i+3]=(moving?1:0)+clamp(pitch,-.2,.2);
-  }
-  function stream(p,lane,rate,time,isBike,flags) {
-    const {id,start,kind,lanes,tw,width,truck,bike,boro,points,distances,length}=p;
-    const seed=id*17+lane*719;
-    const speed=isBike?4.45:kind===3?17:kind===2?7.3:5.65;
-    const gap=isBike?4:kind===3?18:11;
-    const flow=isBike?(bike===2?86:12):[0,124,366,762][kind];
-    const density=clamp(flow*rate*gap/(speed*3600),0,.92);
-    const phase=random(seed);
-    const wave=kind===3||isBike?0:9*Math.sin(time*.49+phase*67);
-    const shift=time*speed+phase*187+wave-start;
-    const step=clamp((width-(tw?1:0))/(lanes*(tw?2:1)),2.5,3.15);
-    const side=isBike?(kind===0?.64:Math.min(width/2-.5,step*(tw?lanes:lanes*.5)+.35)):
-      (tw?lane+.5:lane-(lanes-1)*.5)*step;
-    const heading=Math.atan2;
-    let k=1;
-    for(let slot=Math.floor(-shift/gap);slot<=(length-shift)/gap;slot++) {
-      const hash=slot*92821+seed*971;
-      if(random(hash) > density)continue;
-      const dist=slot*gap+shift+random(hash+1)*gap*.21;
-      if(dist<0||dist>=length)continue;
-      const heavy=!isBike && random(hash+2)<(truck?.115:.018);
-      if(!isBike && !(heavy?flags.trucks:flags.cars))continue;
-      while(k<distances.length-1&&distances[k]<=dist) k++;
-      const j=k*3,dx=points[j]-points[j-3],dy=points[j+1]-points[j-2],dz=points[j+2]-points[j-1];
-      const len=distances[k]-distances[k-1];if(len<.01)continue;
-      const f=(dist-distances[k-1])/len;
-      const x=points[j-3]+dx*f+dy/len*side, y=points[j-2]+dy*f-dx/len*side, z=points[j-1]+dz*f;
-      if(!visible(x,y,z,4))continue;
-      const d2=(x-ex)**2+(y-ey)**2+(z-ez)**2;
-      if(isBike && d2>550**2)continue;
-      const type=isBike?'cycle':d2>480**2?'dot':heavy?'truck':'car';
-      const taxi=!heavy&&!isBike&&random(hash+3)<(boro===1?.12:.012);
-      const color=taxi?0xffb317:isBike?0xe16d30:colors[Math.floor(random(hash+4)*colors.length)];
-      add(type,x,y,z,heading(dy,dx),color,dz/len,true);
-      api.counts[isBike?'cycles':heavy?'trucks':'cars']++;
-    }
-  }
-  let ex,ey,ez;
-  api.draw=(f,seconds,day,month,tex,nearFar)=>{
-    if(!meta)return;
-    const flags=Object.fromEntries(options.map(k=>[k,$(k).checked]));
-    api.counts={cars:0,trucks:0,cycles:0,parked:0,fixtures:0};
-    plan(f);
-    if(!radius)return;
-    const motor=profile(meta.motor[day],seconds),bike=profile(meta.bike[month][day],seconds);
-    ex=cam.position.x+24000;ey=cam.position.y+24000;ez=cam.position.z;
-    matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
-    for(const b of Object.values(batches))b.n=0;
-    if(flags.cars||flags.trucks||flags.cycles) for(const p of paths) {
-      if(!visible(p.x,p.y,p.points[2],p.length+10))continue;
-      if(p.kind && (flags.cars||flags.trucks))
-        for(let i=0;i<p.lanes;i++)stream(p,i,motor,seconds,false,flags);
-      if(p.bike&&flags.cycles)stream(p,8,bike,seconds,true,flags);
-    }
-    for(const a of staticPoints) {
-      const {kind,x,y,z,angle,id}=a, parked=kind==='parked';
-      if(!(parked?flags.parked:flags.fixtures)) continue;
-      const d2=(ex-x)**2+(ey-y)**2+(ez-z)**2;
-      if(d2>(parked?610:220)**2 || !visible(x,y,z,3))continue;
-      const color=parked?colors[Math.floor(random(id)*colors.length)]:0x325343;
-      add(parked?(d2>235**2?'dot':'car'):kind,x,y,z,angle,color,0,false);
-      api.counts[parked?'parked':'fixtures']++;
-    }
-    depth.value=tex; nf.value=nearFar;
-    for(const b of Object.values(batches)) {
-      b.mesh.visible=b.n>0;
-      if(!b.n) continue;
-      b.g.instanceCount=b.n;
-      for(const a of b.values){a.clearUpdateRanges();a.addUpdateRange(0,b.n*4);a.needsUpdate=true;}
-    }
-    R.render(scene,cam);
+  const matrix = new THREE.Matrix4();
+  function visible(x, y, z, r) { const m = matrix.elements; x -= C0; y -= C0; const w = m[3] * x + m[7] * y + m[11] * z + m[15]; return w > -r && Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]) < w + r * 5 && Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]) < w + r * 5; }
+  function put(b, x, y, z, w, c0, c1, c2, c3) { if (b.n >= b.max) return; const i = b.n++ * 4, p = b.values[0].array; p[i] = x - C0; p[i + 1] = y - C0; p[i + 2] = z; p[i + 3] = w; if (b.values[1]) { const c = b.values[1].array; c[i] = c0; c[i + 1] = c1; c[i + 2] = c2; c[i + 3] = c3; } }
+  const add = (type, x, y, z, a, color, pitch, on) => put(batches[type], x, y, z + .03, a, (color >> 16) / 255, (color >> 8 & 255) / 255, (color & 255) / 255, (on ? 1 : 0) + clamp(pitch, -.2, .2));
+  // ---- buses drive in the simulated traffic. Each is moved over to the right-hand lane, a little at a time.
+  const buses = new Map(); let bn = 0;
+  api.nudge = (id, x, y, z, h) => {
+    if (!radius || (x - cx) ** 2 + (y - cy) ** 2 > (radius + 60) ** 2) return null; const q = F.locate(x, y, z, h); let b = buses.get(id); if (!q && !b) return null; if (!b) buses.set(id, b = { dx: q.x - x, dy: q.y - y, s: 0, road: null, v: 0, t: F.time });
+    const t = api.clock, dt = Math.abs(t - b.t), k = b.last === undefined ? 1 : Math.min(1, dt * .7); b.last = t; b.dx += ((q ? q.x - x : 0) - b.dx) * k; b.dy += ((q ? q.y - y : 0) - b.dy) * k;
+    if (q) { if (b.road === q.road && dt > 0) b.v = clamp((q.s - b.s) / dt, 0, 18); b.road = q.road; b.s = q.s; b.lane = q.lane; b.on = bn; } b.t = t; b.seen = bn; return b;
   };
-  api.chart=(day,month,hour)=>{
-    if(!meta || lastChart===[day,month,hour].join()) return;
-    lastChart=[day,month,hour].join();
-    const series=[meta.motor[day],meta.bike[month][day]];
-    const max=Math.max(...series.flat());
-    $('activity').innerHTML=series[0].map((v,i)=>
-      `<button data-hour="${i}" title="${i%12||12} ${i<12?'AM':'PM'}" aria-label="Set time to ${i%12||12} ${i<12?'AM':'PM'}" aria-pressed="${i===hour}"><i style="height:${100*v/max}%"></i><i style="height:${100*series[1][i]/max}%"></i></button>`).join('');
+  api.draw = (f, seconds, day, month, tex, nearFar) => {
+    if (!meta) return; const flags = Object.fromEntries(api.options.map(q => [q, $(q).checked])), count = api.counts = { parked: 0, fixtures: 0, vehicles: 0 }; plan(f); if (!radius) { F.reset(); return; }
+    const motor = profile(meta.motor[day], seconds), bike = profile(meta.bike[month][day], seconds); ex = cam.position.x + C0; ey = cam.position.y + C0; ez = cam.position.z; matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); for (const b of all) b.n = 0; drawn.length = 0;
+    const list = []; for (const [id, b] of buses) if (b.seen !== bn) buses.delete(id); else if (b.on === bn) list.push(b); bn++;
+    if (flags.cars || flags.trucks || flags.cycles) {
+      let warm = 0; if (F.time !== null && !F.buses(list) && !F.step(seconds, motor, bike)) { F.reset(); fresh = true; }
+      if (fresh) { fresh = false; if (F.load(paths, motor, bike) > .5) { const now = performance.now(); warm = now - leap < 700 ? 10 : 36; leap = now; } } if (warm) F.jump(seconds, motor, bike, warm); else if (F.time === null) F.time = seconds;
+      F.each(null, v => {
+        const { c, x, y, z, h, slope } = v, type = c.type, d2 = (x - ex) ** 2 + (y - ey) ** 2 + (z - ez) ** 2; if (!(type === 2 ? flags.cycles : type ? flags.trucks : flags.cars) || type === 2 && d2 > 302500 || !visible(x, y, z, 4)) return; count.vehicles++;
+        add(type === 2 ? 'cycle' : d2 > 230400 ? 'dot' : type ? 'truck' : 'car', x, y, z, h, type === 2 ? [0xe16d30, 0x3d6d8a, 0x8b8f45, 0x35393f][c.k * 4 | 0] : c.paint < 0 ? 0xffb317 : colors[c.paint], slope, true); if (d2 < 48400 && type !== 2) put(shade, x, y, z + .05, h, type ? 8.1 : 5, type ? 2.9 : 2.35, slope, 0);
+      });
+    }
+    const dusk = U.uDusk.value, lit = dusk > .3;
+    for (const a of points) {
+      const { x, y, z, angle, id } = a, d2 = (ex - x) ** 2 + (ey - y) ** 2 + (ez - z) ** 2;
+      if (a.parked) { if (!flags.parked || d2 > 372100 || d2 < 12 || !visible(x, y, z, 3)) continue; count.parked++; add(d2 > 55225 ? 'dot' : 'car', x, y, z, angle, colors[random(id) * colors.length | 0], 0, false); if (d2 < 25600) put(shade, x, y, z + .05, angle, 5, 2.35, 0, 0); continue; }
+      const T = FIX[a.field], lamp = T[0] === 'lamp'; if (!flags[T[1]] || d2 > (lamp && lit ? 810000 : T[2] ** 2) || !visible(x, y, z, lamp ? 10 : 3)) continue; count.fixtures++;
+      if (lamp) { const r = random(id), on = dusk > .32 + r * .22, warm = .25 + .5 * random(id + 5); // each has its own light sensor
+        if (d2 < T[2] ** 2) { put(batches.lamp, x, y, z, angle, warm, 0, 0, on ? 1 : 0); drawn.push(a); } else if (on) put(batches.glow, x, y, z, angle, warm, 0, 0, 1); if (on && d2 < (small ? 19600 : 44100)) put(pool, x + Math.cos(angle) * 2.5, y + Math.sin(angle) * 2.5, z + 8.8, warm); continue; }
+      add(T[0], x, y, z, angle, T[3], 0, true); if (d2 < 40000) drawn.push(a); if (a.field === 'docks' && d2 < 40000 && random(id) < .5) add('dockbike', x - Math.cos(angle) * .1, y - Math.sin(angle) * .1, z, angle, 0x1c63b7, 0, false);
+    }
+    if (flags.signals) for (const a of heads) { const d2 = (ex - a.x) ** 2 + (ey - a.y) ** 2 + (ez - a.z) ** 2; if (d2 > 144400 || !visible(a.x, a.y, a.z, 6)) continue; const q = F.nodes.get(a.node), held = q && q.preTill > seconds && F.time !== null, go = held ? q.pre === a.g : isGreen(a.g, a.n, a.off, seconds), amber = !go && !held && isGreen(a.g, a.n, a.off, seconds - 4); put(batches.head, a.x, a.y, a.z, a.angle, go ? 1 : amber ? .5 : 0, 0, 0, 1); if (d2 < 40000) drawn.push(a); }
+    depth.value = tex; nf.value = nearFar; for (const b of all) { b.mesh.visible = b.n > 0; if (!b.n) continue; b.g.instanceCount = b.n; for (const a of b.values) { a.clearUpdateRanges(); a.addUpdateRange(0, b.n * 4); a.needsUpdate = true; } }
+    if (pool.n || shade.n) R.render(under, cam); R.render(scene, cam);
   };
+  // the fixture under a tap, if nothing stands in front of it
+  api.hit = (px, py, W, H, far) => {
+    if (!radius) return null; const m = matrix.elements; let best = null, bd = 1; for (const a of drawn) {
+      const X = a.x - C0, Y = a.y - C0, tall = a.node !== undefined ? 5.4 : FIX[a.field][0] === 'lamp' ? 8.8 : FIX[a.field][0] === 'stop' ? 3 : a.field === 'shelters' || a.field === 'links' || a.field === 'newsstands' ? 2.6 : 1.1, at = z => { const w = m[3] * X + m[7] * Y + m[11] * z + m[15]; return w < .5 ? null : [((m[0] * X + m[4] * Y + m[8] * z + m[12]) / w * .5 + .5) * W, (.5 - (m[1] * X + m[5] * Y + m[9] * z + m[13]) / w * .5) * H, w]; }, p = at(a.z), q = at(a.z + tall); if (!p || !q || p[2] > far * 1.02 + 6) continue;
+      const wide = Math.max(5, (a.field === 'shelters' || a.field === 'newsstands' ? 1.7 : .4) * U.uPx.value / p[2]), dx = q[0] - p[0], dy = q[1] - p[1], L = dx * dx + dy * dy || 1, u = clamp(((px - p[0]) * dx + (py - p[1]) * dy) / L, 0, 1), d = Math.hypot(px - p[0] - dx * u, py - p[1] - dy * u) / wide; if (d < bd) { bd = d; best = a; }
+    } return best;
+  };
+  api.about = a => a.node !== undefined ? ['Traffic light', 'The crossing is on OpenStreetMap’s list of traffic lights. The pole’s spot and the timing are guesses.'] : FIX[a.field][5];
+  api.chart = (day, month, hour) => { if (!meta || lastChart === [day, month, hour].join()) return; lastChart = [day, month, hour].join(); const series = [meta.motor[day], meta.bike[month][day]], max = Math.max(...series.flat()), name = i => `${i % 12 || 12} ${i < 12 ? 'a.m.' : 'p.m.'}`; $('activity').innerHTML = series[0].map((v, i) => `<button data-hour="${i}" title="${name(i)}" aria-label="Set time to ${name(i)}" aria-pressed="${i === hour}"><i style="height:${100 * v / max}%"></i><i style="height:${100 * series[1][i] / max}%"></i></button>`).join(''); };
   return api;
 }

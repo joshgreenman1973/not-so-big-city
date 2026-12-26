@@ -1,7 +1,17 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How the city was measured | The (not so) big city</title><meta name="theme-color" content="#111311"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%23111311%27/%3E%3Cpath d=%27M3 13V6h3v7zM7 13V2h3v11zM11 13V8h2v5z%27 fill=%27%23ffd23f%27/%3E%3C/svg%3E"><link href="https://fonts.googleapis.com/css2?family=Gloock&display=swap" rel="stylesheet"><style>
-:root{color-scheme:dark}body{margin:0;background:#111311;color:#f2f3ef;font:17px/1.55 'Helvetica Neue',Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}main{max-width:680px;margin:0 auto;padding:28px 20px 80px}h1{font:400 clamp(1.9rem,5vw,2.5rem)/1.1 Gloock,Georgia,serif;margin:26px 0 18px;text-wrap:balance}h2{font-size:21px;line-height:1.25;margin:38px 0 8px}p{margin:0 0 14px;text-wrap:pretty}ul{margin:0 0 14px;padding-left:20px}li{margin:0 0 9px;text-wrap:pretty}a{color:#ffd23f;text-underline-offset:3px}.back{font-size:15px}.tw{overflow-x:auto;margin:0 0 16px}table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.4}th{text-align:left;font-weight:700;color:#a9afa8}td,th{padding:7px 14px 7px 0;vertical-align:top}td:nth-child(n+2),th:nth-child(n+2){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}@media(max-width:560px){table{font-size:14px}td,th{padding-right:10px}th:nth-child(n+2){white-space:normal}}</style></head><body><main><p class="back"><a href="./">Back to the model</a></p><h1>How the city was measured</h1>
-<p>The (not so) big city is a three-dimensional model of New York City’s five boroughs built from public surveys and records. It holds 1,082,840 buildings. Buildings, ground, bridges and trees are measured. Trains, buses and ferries follow published timetables. Most subway tunnel depths are estimates, and which windows are lit is a simulation. This page says where each part comes from, how it was checked and what is missing.</p>
-<h2>Buildings</h2>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How the city was measured | The (not so) big city</title><meta name="theme-color" content="#101922"><link rel="icon" href="mark.svg"><style>
+@font-face{font-family:Gloock;src:url(fonts/gloock.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"DM Sans";src:url(fonts/dm-sans.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--bg:#101922;--fg:#f9f8f2;--muted:#b7c3cc;--line:#ffffff24;--sun:#ffcf46}*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.58 "DM Sans",sans-serif;-webkit-text-size-adjust:100%}main{max-width:720px;margin:0 auto;padding:24px 20px 90px}
+h1,h2{font-family:Gloock,Georgia,serif;font-weight:400;letter-spacing:-.02em;text-wrap:balance}h1{font-size:clamp(2.1rem,6vw,3rem);line-height:1.08;margin:34px 0 18px}h2{font-size:27px;line-height:1.2;margin:46px 0 10px}
+p{margin:0 0 14px;text-wrap:pretty}ul{margin:0 0 14px;padding-left:20px}li{margin:0 0 10px;text-wrap:pretty}li::marker{color:var(--sun)}b{font-weight:700}a{color:var(--sun);text-underline-offset:3px;overflow-wrap:anywhere}a:focus-visible{outline:2px solid var(--sun);outline-offset:3px;border-radius:3px}
+.back{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:15px;color:var(--fg);text-decoration:none;background:#0d1720;border:1px solid #e3eff92b;border-radius:11px;padding:9px 14px}.back img{width:20px}.back:hover{color:var(--sun)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 10px}nav a{font-size:14px;font-weight:550;color:var(--fg);text-decoration:none;border:1px solid var(--line);border-radius:9px;padding:6px 11px}nav a:hover{background:#ffffff14;color:var(--sun)}
+.tw{overflow-x:auto;margin:0 0 18px;background:#0d1720;border:1px solid var(--line);border-radius:13px;padding:6px 16px}table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.4}th{text-align:left;font-weight:600;color:var(--muted)}td,th{padding:8px 14px 8px 0;vertical-align:top}tr+tr td{border-top:1px solid #ffffff14}td:last-child,th:last-child{padding-right:0}td:nth-child(n+2),th:nth-child(n+2){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:560px){body{font-size:16px}table{font-size:14px}td,th{padding-right:10px}th:nth-child(n+2){white-space:normal}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}</style></head><body><main><a class="back" href="./"><img src="mark.svg" alt="">Back to the model</a><h1>How the city was measured</h1>
+<p>The (not so) big city is a three-dimensional model of New York City’s five boroughs built from public surveys and records. It holds 1,082,840 buildings. Buildings, ground, bridges and trees are measured. Trains and ferries follow published timetables, and buses show the MTA’s live positions when the clock is set to now. Hydrants, traffic lights and other street objects stand where public lists put them, but most street lights are estimates, as are most subway tunnel depths. Cars, trucks, bikes and lit windows are simulated. This page says where each part comes from, how it was checked and what is missing.</p>
+<nav aria-label="On this page"><a href="#buildings">Buildings</a><a href="#ground-water-and-streets">Ground, water and streets</a><a href="#bridges-and-elevated-lines">Bridges and elevated lines</a><a href="#subway">Subway</a><a href="#buses-and-ferries">Buses and ferries</a><a href="#time-sun-and-lights">Time, sun and lights</a><a href="#water-tanks">Water tanks</a><a href="#trees">Trees</a><a href="#street-traffic">Street traffic</a><a href="#street-objects">Street objects</a><a href="#color">Color</a><a href="#how-accurate-it-is">How accurate it is</a><a href="#what-isn-t-here">What isn’t here</a><a href="#search">Search</a><a href="#position">Position</a></nav>
+<h2 id="buildings">Buildings</h2>
 <ul>
 <li><b>Which buildings.</b> The list, outlines and construction years come from the city’s <a href="https://data.cityofnewyork.us/d/5zhs-2jue">building footprints file</a>, as updated Dec. 20, 2026.</li>
 <li><b>Shape.</b> Roof tiers and walls come from the city’s <a href="https://github.com/CityOfNewYork/nyc-geo-metadata/blob/main/Metadata/Metadata_3DBuildingModel.md">3D building model</a>, drawn from 2014 aerial photographs. 1,040,366 of today’s buildings match it. Matches were made by the city’s own footprint number, then by comparing outlines.</li>
@@ -9,16 +19,16 @@
 <li><b>Sloped roofs.</b> The city’s 3D model draws nearly every roof as flat: 116 of its 1,083,437 buildings have a sloped surface. Slopes here were recovered from the 2017 laser scan. For each roof tier, a program tried four shapes (flat, single slope, gable and hip), fitted them to three-quarters of the laser points and kept a slope only if it also beat a flat roof on the quarter held back. 565,416 buildings have at least one sloped tier. Many are slight, such as the tilt that drains a row house roof.</li>
 <li><b>Corrected heights.</b> Where at least half of a tier’s laser points sit at one level, and that level is more than 0.75 meters from the 2014 height, the laser’s level is used. That changed 24,200 buildings that have no sloped tier, and some that do.</li>
 </ul>
-<h2>Ground, water and streets</h2>
+<h2 id="ground-water-and-streets">Ground, water and streets</h2>
 <ul>
 <li><b>Ground.</b> Elevations are from the bare-earth grid of the <a href="https://www.fisheries.noaa.gov/inport/item/64734">2017 laser scan</a>, resampled to 4 meters.</li>
 <li><b>Harbor and rivers.</b> The floor is from <a href="https://coast.noaa.gov/htdata/raster2/elevation/NCEI_ninth_Topobathy_2014_8483/">NOAA’s topobathymetric grid</a>, which combines depth soundings and coastal scans, sampled every 8 meters. The laser grid was not used over tidal water because it records the water’s surface there. Water stands at 0, in the national vertical datum (NAVD 88). Ponds and reservoirs show their surveyed surface, with no depth.</li>
 <li><b>Streets, sidewalks, parks, piers and rail.</b> Outlines are from the city’s <a href="https://github.com/CityOfNewYork/nyc-planimetrics">planimetric database</a>, traced from 2022 aerial photographs. They are kept to within 6 centimeters.</li>
 <li><b>The edge.</b> The model is cut at the <a href="https://data.cityofnewyork.us/d/wh2p-dxnf">city limits</a>, including water. The block beneath the city is a base for the model and says nothing about geology.</li>
 </ul>
-<h2>Bridges and elevated lines</h2>
+<h2 id="bridges-and-elevated-lines">Bridges and elevated lines</h2>
 <p>Outlines are from the planimetric database. Deck heights are the 35th percentile of laser readings inside the outline, so that trucks, trains and overhead steel don’t lift the deck. Above and below the decks of bridges over water, the model shows the laser points themselves: 3,717,973 points on towers, cables, trusses and piers. The laser caught some cables only in part. Where two decks are stacked, only the upper one is drawn. Readings from below a deck, such as the water’s surface, are set aside.</p>
-<h2>Subway</h2>
+<h2 id="subway">Subway</h2>
 <ul>
 <li><b>Tracks.</b> About 890 miles of track, yards included, come from the MTA’s <a href="https://data.ny.gov/d/dyuj-5if7">track file</a> and, on Staten Island, the city’s map of rail lines. About 53% of it is in tunnels.</li>
 <li><b>Height above ground.</b> Where track runs in the open or on a structure, its height is read from the 2017 laser scan. Smith-9 Sts, the highest station, comes out 90 feet above the street. The MTA says <a href="https://amny.com/nyc-transit/ask-the-mta-march-2025">88 feet</a>.</li>
@@ -26,30 +36,66 @@
 <li><b>Stations.</b> The white outlines are the MTA’s own <a href="https://data.ny.gov/d/vkng-7ivg">drawings of each station’s extent</a>.</li>
 <li><b>Trains.</b> Each train is where the MTA’s <a href="https://www.mta.info/developers">timetable</a> puts it, on tracks matched to its route: 8,498 trips on a weekday, 6,186 on a Saturday and 5,626 on a Sunday. The matched tracks are typically 3 meters from the timetable’s route lines. Train lengths are the usual ones for each line. The model shows scheduled service, not delays, reroutes or weekend work.</li>
 </ul>
-<h2>Buses and ferries</h2>
+<h2 id="buses-and-ferries">Buses and ferries</h2>
 <ul>
-<li><b>Buses.</b> 55,159 weekday trips, from the MTA’s six bus timetables for the week of Dec. 7, 2026. Each bus was moved from the route line to the right-hand side of the street. Depending on the timetable, 95% to 99.8% of points checked along the routes fall on a mapped roadway. Express buses disappear in tunnels and outside the city.</li>
+<li><b>Live buses.</b> With the clock at the current time, each bus is drawn where the MTA’s <a href="https://bustime.mta.info/wiki/Developers/Index">Bus Time feed</a> last reported it. The page asks for new positions every 30 seconds, or every 60 on a phone. A report is moved onto the bus’s own route line if that line is within 45 meters and runs the way the bus is pointing. Otherwise the bus is drawn where it was reported. It then glides from one report to the next, so it usually runs up to about a minute behind the real bus. Reports more than five minutes old are dropped. The feed is large, so on phones it runs only when zoomed in, and it stops when the page sits untouched.</li>
+<li><b>Scheduled buses.</b> At any other time, or if the feed fails, buses follow the timetable: 55,159 weekday trips, from the MTA’s six bus timetables for the week of Dec. 7, 2026. Each bus was moved from the route line to the right-hand side of the street. Depending on the timetable, 95% to 99.8% of points checked along the routes fall on a mapped roadway. Express buses disappear in tunnels and outside the city.</li>
 <li><b>Timing.</b> To keep the files small, trips with the same stops share one pattern of running times. Half of stop times are within 23 seconds of the timetable for buses and 15 seconds for trains. Ninety percent are within 93 and 75 seconds.</li>
 <li><b>Ferries.</b> <a href="https://www.ferry.nyc/developer-tools/">NYC Ferry</a> and the <a href="https://www.nyc.gov/html/dot/html/about/datafeeds.shtml">Staten Island Ferry</a>, on the route lines in their timetables.</li>
 <li><b>Holidays</b> run on that weekday’s ordinary schedule.</li>
 </ul>
-<h2>Time, sun and lights</h2>
+<h2 id="time-sun-and-lights">Time, sun and lights</h2>
 <p>The sun’s position is calculated for New York City at the chosen day and minute, and shadows follow from it. Trees are in leaf all year.</p>
 <p>No record says which windows are lit. The model draws a regular grid of windows on the walls and decides which are on.</p>
 <ul>
 <li><b>When people sleep.</b> At home, the share of windows that can be lit follows the <a href="https://www.bls.gov/tus/tables/a3-1519.htm">American Time Use Survey</a>. By its count, 17% of people 15 and older are asleep from 9 to 10 p.m., 69% from 11 p.m. to midnight and 95% from 3 to 4 a.m. Those are national averages for 2015 to 2019. New York City may keep later hours.</li>
 <li><b>Not in step.</b> Each household has its own bedtime and waking time, redrawn every night, and rooms within it go on and off separately. A <a href="https://rdw.rowan.edu/engineering_facpub/51">2015 study of 4,147 lights in Manhattan</a> found that individual lights shift by about an hour from one night to the next.</li>
 <li><b>Everything else is assumed.</b> That covers how many homes are occupied at each hour; office, store, school and hotel hours; the size and spacing of windows; and the color of the light. Offices are mostly dark on weekends.</li>
-<li><b>Street light.</b> Its brightness in each part of the city follows NASA’s <a href="https://blackmarble.gsfc.nasa.gov/">Black Marble</a> satellite readings, 2022 to 2024. Lampposts aren’t shown because no public file locates them.</li>
+<li><b>Street light.</b> Its brightness in each part of the city follows NASA’s <a href="https://blackmarble.gsfc.nasa.gov/">Black Marble</a> satellite readings, 2022 to 2024. Close to the camera, light from individual street lights is added to that.</li>
 </ul>
-<h2>Water tanks</h2>
+<h2 id="water-tanks">Water tanks</h2>
 <p>The city records which buildings have <a href="https://data.cityofnewyork.us/d/gjm4-k24g">rooftop tanks</a> but not where on the roof they stand. The model finds them in the laser scan by looking for a drum with a cone on top, and draws 1,264. In a check of 56 against aerial photographs, 53 were plainly tanks. Most tanks are missing: the search found one on about a third of the buildings known to have them.</p>
-<h2>Trees and street fixtures</h2>
-<p>The model has 2,376,528 trees. 889,604 are standing trees in the Parks Department’s <a href="https://data.cityofnewyork.us/d/hn5i-inap">tree inventory</a>. 732,641 of those take their height from the laser. The other 156,963 have a height estimated from trunk width. 1,486,924 more appear only in the laser scan, mostly in backyards, woods and cemeteries, and may include some tall shrubs or poles. Crowns are simple rounded shapes. The scan is from 2017, so young trees have since grown.</p>
-<p>Hydrants, catch basins, bus shelters, benches and LinkNYC kiosks stand at their recorded points in standard sizes. Shelters, benches and kiosks are turned to face the nearest curb.</p>
-<h2>Color</h2>
+<h2 id="trees">Trees</h2>
+<p>The model has 2,376,528 trees. 889,604 are standing trees in the Parks Department’s <a href="https://data.cityofnewyork.us/d/hn5i-inap">tree inventory</a>. 732,641 of those take their height from the laser. The other 156,963 have a height estimated from trunk width. 1,486,924 more appear only in the laser scan, mostly in backyards, woods and cemeteries, and may include some tall shrubs or poles. Crowns are generic shapes, not portraits of each tree. They get simpler with distance. The scan is from 2017, so young trees have since grown.</p>
+<h2 id="street-traffic">Street traffic</h2>
+<p>Every car, truck and bike is simulated. No public source tracks individual vehicles. Counts set how many there are, and rules decide where each one goes. The simulation runs only near the camera, so the same corner looks different on each visit.</p>
+<ul>
+<li><b>How many.</b> The state’s <a href="https://www.dot.ny.gov/tdv">2019 traffic volumes</a> cover 58,432 of the 121,404 street segments that carry cars. On 391 street directions that the <a href="https://data.cityofnewyork.us/d/7ym2-wayt">city also counted</a> from 2022 to 2025, the city’s figure was typically 0.97 times the state’s, and half were between 0.78 and 1.18 times. Small streets that the state doesn’t list are given 1,594 vehicles a day in each direction, the middle value of the city’s counts on such streets. Larger unlisted streets and ramps are given assumed volumes.</li>
+<li><b>By hour.</b> The daily rise and fall comes from 3,367 complete days of those city counts, on 369 street segments. Weekdays, Saturdays and Sundays differ. Every street follows the same curve. Bikes follow the city’s <a href="https://data.cityofnewyork.us/d/ct66-47at">bike counters</a> for 2025, by month.</li>
+<li><b>What kind.</b> Where the state doesn’t give a truck share, 4% of vehicles are trucks. Taxis are 3.9% of traffic in Manhattan and 0.6% elsewhere. Both come from the city’s <a href="https://data.cityofnewyork.us/d/96ay-ea4r">vehicle classification counts</a>, 2022 to 2025. The number of bikes on each street is assumed: about 86 an hour on bike routes and 12 elsewhere, before the hourly curve.</li>
+<li><b>Streets and lanes.</b> Directions, lane counts and widths come from the city’s <a href="https://data.cityofnewyork.us/d/inkn-q76z">street centerline file</a>. How lanes share the width is assumed.</li>
+<li><b>Car-free roads.</b> No cars drive on Central Park’s drives, <a href="https://www.nyc.gov/html/dot/downloads/pdf/central-park-drives-status-update-jan2026.pdf">closed to them since 2018</a>; on the <a href="https://a860-gpp.nyc.gov/downloads/c821gn513?locale=en">Prospect Park loop</a>; or on <a href="https://www.govisland.com/plan-your-visit">Governors Island</a>. Bikes do.</li>
+<li><b>How they drive.</b> Each driver follows the vehicle ahead, stops for red lights, takes turns at corners without lights, keeps clear of buses and changes lanes when there is room. Bus-only streets, pedestrians, double parking, crashes and closures aren’t modeled.</li>
+<li><b>Light timing.</b> The city’s timing isn’t public in one place. Every light here runs on an assumed 90-second cycle, staggered along one-way avenues for a car going 25 miles an hour.</li>
+<li><b>Test.</b> In four areas of Manhattan, Brooklyn and Queens, with about 6,600 vehicles moving for four minutes, no more than 1.0% were touching another vehicle at any moment, and no more than 0.1% were touching a parked car. 7 of 30,009 passages through a traffic light were on red.</li>
+<li><b>Parked cars.</b> The model has 886,543. They fill 71% of the spaces that fit beside the parking lanes in the centerline file, which is an assumption. Spaces near corners, hydrants, bus shelters and driveways, and any that fall off the surveyed roadway, are left empty. Colors are random.</li>
+</ul>
+<h2 id="street-objects">Street objects</h2>
+<p>Each object stands at its published coordinates, in a standard size and shape, and most are turned to face the nearest curb. Selecting one shows its source.</p>
+<div class="tw"><table>
+<tr><th>Object</th><th>Number</th><th>Source</th></tr>
+<tr><td>Fire hydrants</td><td>109,709</td><td><a href="https://data.cityofnewyork.us/d/5bgh-vtsn">City</a></td></tr>
+<tr><td>Storm drains</td><td>154,212</td><td><a href="https://data.cityofnewyork.us/d/2w2g-fk3i">City</a></td></tr>
+<tr><td>Citi Bike docks</td><td>70,052</td><td><a href="https://citibikenyc.com/system-data">Citi Bike</a></td></tr>
+<tr><td>Bike racks</td><td>38,310</td><td><a href="https://data.cityofnewyork.us/d/592z-n7dk">City</a></td></tr>
+<tr><td>Litter baskets</td><td>20,220</td><td><a href="https://data.cityofnewyork.us/d/8znf-7b2c">City</a></td></tr>
+<tr><td>Bus stops</td><td>13,394</td><td><a href="https://www.mta.info/developers">MTA</a></td></tr>
+<tr><td>Fire alarm boxes, 2019</td><td>13,008</td><td><a href="https://data.cityofnewyork.us/d/v57i-gtxb">City</a></td></tr>
+<tr><td>Parking meters in use</td><td>12,542</td><td><a href="https://data.cityofnewyork.us/d/693u-uax6">City</a></td></tr>
+<tr><td>Benches</td><td>5,907</td><td><a href="https://data.cityofnewyork.us/d/esmy-s8q5">City</a></td></tr>
+<tr><td>Drinking fountains</td><td>3,849</td><td><a href="https://data.cityofnewyork.us/d/qnv7-p7a2">City</a></td></tr>
+<tr><td>Bus shelters</td><td>3,312</td><td><a href="https://data.cityofnewyork.us/d/t4f2-8md7">City</a></td></tr>
+<tr><td>LinkNYC kiosks</td><td>2,244</td><td><a href="https://data.cityofnewyork.us/d/s4kf-3yrf">City</a></td></tr>
+<tr><td>Newsstands</td><td>361</td><td><a href="https://data.cityofnewyork.us/d/w9zq-xm8b">City</a></td></tr>
+</table></div>
+<ul>
+<li><b>Citi Bike.</b> The company publishes one point and a dock count for each station. The row of docks is laid out along the street from that point, and which docks hold a bike is random.</li>
+<li><b>Traffic lights.</b> The model has them at 13,149 crossings, from 18,107 lights mapped by <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. The city says it runs <a href="https://www.nyc.gov/html/dot/html/infrastructure/infrastructure.shtml">more than 13,500</a>. Each pole’s place on the corner is assumed.</li>
+<li><b>Street lights.</b> The city maintains <a href="https://www.nyc.gov/html/dot/html/infrastructure/streetlights.shtml">nearly 400,000</a> and doesn’t publish a list of where they stand. The model has 291,627. Of those, 21,147 are at real positions, from OpenStreetMap or the city’s list of <a href="https://data.cityofnewyork.us/d/tbgj-tdd6">poles reserved for phone antennas</a>. The other 270,480 are spaced by rule along the blocks, about one every 27 meters. Selecting a light says which kind it is. The total falls short of the city’s because the rule skips spots that don’t fit. Each light comes on at its own moment around dusk. How far its light spreads is assumed.</li>
+</ul>
+<h2 id="color">Color</h2>
 <p>Most buildings are white because no city file records what they are made of. Color marks the main material of landmarked buildings, from the <a href="https://data.cityofnewyork.us/d/gpmc-yuvp">landmarks building database</a>, which names one for 33,843 buildings.</p>
-<h2>How accurate it is</h2>
+<h2 id="how-accurate-it-is">How accurate it is</h2>
 <p>The 2014 building survey and the 2017 laser scan were made separately, so each tests the other.</p>
 <div class="tw"><table>
 <tr><th>Test</th><th>Compared</th><th>Typical gap</th><th>90% are within</th></tr>
@@ -60,16 +106,18 @@
 <p>The typical gap is the median, ignoring direction. For roofs it is weighted by the number of laser points on each tier, so large roofs count more. Tiers with fewer than 12 readings, and those where no level holds at least 35% of the readings, were left out. So were buildings dated 2014 or later. By that measure 94% of flat roof area is within 1 meter.</p>
 <p>On 589,055 sloped tiers, the share of held-back laser points within half a meter of the roof rose from 57% with a flat roof to 81% with the fitted slope. The typical miss fell from 0.36 meters to 0.09 meters, leaving out the worst fifth of points on each tier, which are often chimneys, dormers and overhanging trees.</p>
 <p>The Survey against laser view shows the gap for every building that could be checked, 1,008,094 of 1,082,840. It shows the difference before any correction.</p>
-<h2>What isn’t here</h2>
+<h2 id="what-isn-t-here">What isn’t here</h2>
 <ul>
 <li>Real windows, doors, cornices, fire escapes and storefronts. No citywide survey records them.</li>
 <li>Sewers and water mains. NYC Open Data has no map of them.</li>
-<li>Cars, taxis, trucks, the Long Island Rail Road, Metro-North, Amtrak, the AirTrain and the Roosevelt Island tram.</li>
+<li>People on foot, the Long Island Rail Road, Metro-North, Amtrak, the AirTrain and the Roosevelt Island tram.</li>
 <li>Mezzanines, stairs and passages in subway stations.</li>
 <li>Columns under elevated lines, and the lower decks of two-level bridges.</li>
 <li>Buildings finished or torn down since the footprints file was last updated.</li>
 </ul>
 <p>Floor lines are an option, off by default. They divide a building’s height evenly by its recorded number of floors, which is a guess about where the floors are.</p>
 <p>Year built comes from the <a href="https://data.cityofnewyork.us/d/64uk-42ks">tax lot file</a> and the footprints file. The city says these years are generally accurate for the decade but not always for the specific year. For 22 buildings the recorded year can’t be right, for instance because it is later than the building’s own permits, and the model leaves it out.</p>
-<h2>Position</h2>
+<h2 id="search">Search</h2>
+<p>Addresses, places and stations are looked up in an index built from the same city and MTA files. If it has no match, the words typed are sent to the city’s <a href="https://geosearch.planninglabs.nyc/">GeoSearch</a> service.</p>
+<h2 id="position">Position</h2>
 <p>Positions use the New York State Plane coordinate system (Long Island zone, 1983 datum), converted to meters. The longitude and latitude in the city’s open data files sit a steady 3 feet from the same shapes in the 3D model. That shift was measured on 1,054,015 matched buildings and removed; what remains is under 0.01 feet for 99% of them. In the viewer, positions are rounded to 2 centimeters across and 1 centimeter up near the camera. Far away, buildings under 28 meters tall become plain boxes of the right size and height.</p></main></body></html>

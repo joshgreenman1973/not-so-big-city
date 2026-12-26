@@ -1,10 +1,11 @@
 import { traffic } from './traffic.js';
-import { canopy, foliageTexture, treeBatch } from './trees.js';
+import { canopy, crown, stick, foliageTexture, treeBatch } from './trees.js';
 import * as THREE from './vendor/three.module.min.js';
 import * as S from './shaders.js';
 import { icon } from './start.js';
 import { nyNow, daysIn, crossing, utcOffset } from './time.js';
 import { search, normalize } from './search.js';
+import { liveBuses } from './live.js';
 import { movers } from './move.js';
 
 const $ = s => document.querySelector(s), C0 = 24000, RAD = Math.PI / 180, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
@@ -23,9 +24,15 @@ const hex = h => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3(
 async function get(u, n = 0) { try { const r = await fetch(u); if (r.status >= 500) throw new Error(r.status + ' ' + u); return r; } catch (e) { if (n > 3) throw e; await new Promise(q => setTimeout(q, 250 * 2 ** n)); return get(u, n + 1); } }
 const man = await (await get('manifest.json')).json();
 // ---------- workers
-const W = [...Array(clamp((navigator.hardwareConcurrency || 4) - 2, 2, small ? 2 : 5))].map(() => { const w = new Worker('./worker.js', { type: 'module' }); w.n = 0; w.onmessage = e => { const j = jobs.get(e.data.id); jobs.delete(e.data.id); w.n--; e.data.e ? j.no(new Error(e.data.e)) : j.ok(e.data.r); }; return w; });
+const W = [...Array(clamp((navigator.hardwareConcurrency || 4) - 2, 2, small ? 2 : 5))].map(() => {
+  const w = { n: 0, up: false, tries: 0 }, start = () => { // a worker whose code didn't arrive is started again with its jobs
+    const k = w.k = new Worker('./worker.js', { type: 'module' });
+    k.onmessage = e => { if (e.data.up) { w.up = true; return; } const j = jobs.get(e.data.id); if (!j) return; jobs.delete(e.data.id); w.n--; e.data.e ? j.no(new Error(e.data.e)) : j.ok(e.data.r); };
+    k.onerror = () => { if (w.up) return; k.terminate(); const mine = [...jobs.values()].filter(j => j.w === w); if (++w.tries > 5) { for (const j of mine) { jobs.delete(j.m.id); w.n--; j.no(new Error('worker')); } w.n = 1e6; return; } setTimeout(() => { start(); for (const j of [...jobs.values()].filter(j => j.w === w)) w.k.postMessage(j.m); }, 200 * 2 ** w.tries); };
+  }; start(); return w;
+});
 const jobs = new Map(); let jid = 0;
-const work = (m, tr = []) => new Promise((ok, no) => { const w = W.reduce((a, b) => b.n < a.n ? b : a); w.n++; m.id = ++jid; jobs.set(m.id, { ok, no }); w.postMessage(m, tr); });
+const work = (m, tr = []) => new Promise((ok, no) => { const w = W.reduce((a, b) => b.n < a.n ? b : a); w.n++; m.id = ++jid; jobs.set(m.id, { ok, no, w, m: w.up ? null : m }); w.k.postMessage(m, w.up ? tr : []); });
 
 // ---------- shared uniforms
 const v3 = (a, b, c) => new THREE.Vector3(a, b, c), P = man.palette;
@@ -51,6 +58,7 @@ const kinds = {
   farland: { color: mat(S.terrainVS, S.terrainFS(true), { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }), pick: mat(S.terrainVS, S.pickFS) },
   tree: { color: mat(S.treeVS(false), S.treeFS(false)), depth: mat(S.treeVS(false), S.leafDepth, sh), pick: mat(S.treeVS(false), S.leafPick) },
   grove: { color: mat(S.treeVS(false,true), S.treeFS(false,true)), depth: mat(S.treeVS(false,true), S.depthFS, sh), pick: mat(S.treeVS(false,true), S.pickFS) },
+  bush: { color: mat(S.treeVS(false,true), S.treeFS(false)), depth: mat(S.treeVS(false,true), S.depthFS, sh), pick: mat(S.treeVS(false,true), S.pickFS) },
   trunk: { color: mat(S.treeVS(true), S.treeFS(true)), depth: mat(S.treeVS(true), S.depthFS, sh) },
   fix: { color: mat(S.fixVS, S.solidFS(false)), depth: mat(S.fixVS, S.depthFS, sh) },
   pts: { color: mat(S.ptVS, S.ptFS), depth: mat(S.ptVS, S.depthFS, sh), pick: mat(S.ptVS, S.pickFS) },
@@ -79,7 +87,7 @@ const boxGeo = (() => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0,
 // BoxGeometry side order: +x -x +y -y +z -z; the last (underside) is dropped
 const [CR,TK] = canopy();
 const ico = new THREE.IcosahedronGeometry(1,0).attributes.position;
-const trees = {close:canopy(true)[0], mid:CR, far:{p:ico,n:ico}, wood:TK};
+const trees = {close:canopy(true)[0], mid:CR, soft:crown(2), stick:stick(), far:crown(1), wood:TK};
 function inst(base, attrs, n) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', base.p); g.setAttribute('normal', base.n); if (base.i) g.setIndex(base.i); for (const k in attrs) g.setAttribute(k, attrs[k]); g.instanceCount = n; return g; }
 
 // ---------- tile mask: which 500 m tiles are drawn in full
@@ -240,7 +248,11 @@ function size() {
   aoM.uniforms.uD.value = fM.uniforms.uD.value = rt.depthTexture; fM.uniforms.uC.value = rt.texture; fM.uniforms.uA.value = ao.texture; poke();
 }
 let lastPlan = 0, tPrev = 0, lastMv = 0; const mv = movers({ R, U, work, cam, small }), dayType = k => { const d = dow(k); return d === 0 ? 2 : d === 6 ? 1 : 0; };
-const roads=traffic({R,U,work,cam,poke,small:small||touch,notify});
+// the feed is large, so it stops when nobody has touched the page for a while, and on phones it runs only close in
+let seenAt = performance.now(); for (const q of ['pointerdown', 'wheel', 'keydown']) addEventListener(q, () => { seenAt = performance.now(); }, { passive: true, capture: true });
+const live = mv.live = liveBuses({ mv, PJ: (a, b) => PJ(a, b), groundZ, small, wanted: () => st.now && mv.showBus && !mv.xOn && performance.now() - seenAt < (small ? 180000 : 900000) && !(small && (st.d > 6000 || navigator.connection?.saveData)), changed: () => { busNote(); if (vsel && !vsel.v.live && vsel.v.s.kind === 0 && live.good()) select(null); poke(); } });
+function busNote() { const n = live.good() ? `Buses are where the MTA last reported them. Updated ${hm(nyNow(new Date(live.at)).min)}.` : live.state === 'loading' ? 'Getting live bus positions from the MTA.' : live.state === 'failed' ? 'Live bus positions aren’t coming through, so buses follow the timetable.' : st.now ? 'Buses follow the timetable. Live positions start when you zoom in or move the map.' : 'Buses follow the timetable. Set the clock to now for live positions.'; $('#busNote').textContent = $('#busNote2').textContent = n; }
+const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge;
 function updateTraffic() {
   $('#trafficTime').textContent=hm(st.min);
   roads.chart(dayType(0),new Date(YEAR,0,st.day).getMonth(),Math.floor(st.min/60));
@@ -263,8 +275,9 @@ function frame(t) {
 }
 function show(dt) { // the finished city, then everything that moves
   fM.uniforms.uDim.value = mv.x; quad.material = fM; R.setRenderTarget(null); R.clear(); R.render(qS, gCam);
+  roads.clock = st.min * 60; if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate);
   if (!mv.xOn && mv.x<.5) roads.draw(focus(),st.min*60,dayType(0),new Date(YEAR,0,st.day).getMonth(),rt.depthTexture,NF.value);
-  if (mv.ready) { mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate); mv.draw(rt.depthTexture, NF.value, W_, H_, dt); if (vsel) vtick(); if (mv.x > 0 && mv.x < 1) names(); } stats.shows = (stats.shows || 0) + 1;
+  if (mv.ready) { mv.draw(rt.depthTexture, NF.value, W_, H_, dt); if (vsel) vtick(); if (mv.x > 0 && mv.x < 1) names(); } stats.shows = (stats.shows || 0) + 1;
 }
 const bench = n => { const q = window.requestAnimationFrame, b = new Uint8Array(4), g = R.getContext(), T = []; window.requestAnimationFrame = () => 0; for (let i = 0; i < n * 2; i++) { const t = performance.now(); if (i < n) dirty = true; else { dirty = false; lastMv = 0; } if (i < n) frame(t); else show(.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); T.push(performance.now() - t); } window.requestAnimationFrame = q; const md = a => a.sort((x, y) => x - y)[a.length >> 1]; return { full: +md(T.slice(0, n)).toFixed(1), moving: +md(T.slice(n)).toFixed(1), size: [canvas.width, canvas.height] }; };
 // ---------- picking
@@ -319,7 +332,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 function tap(x, y) {
-  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = pick(x, y); if (!meas) { const l = mv.xOn && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); const s = stationAt(x, y); if (s) return scard(s); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
+  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = pick(x, y); if (!meas) { const l = mv.xOn && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); const s = stationAt(x, y); if (s) return scard(s); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return ocard(o); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
   if (dbl && !st.walk) { flyTo({ x: h.x, y: h.y, d: Math.max(120, st.d * .4) }, 800); return; }
   if (h.tile?.info && h.id < h.tile.info.bin.length) select(h.tile, h.id, h); else if (st.walk) { st.go = h; } else { select(null); if (st.d > 5200 || !near.size || Math.hypot(h.x-st.x,h.y-st.y)>nearR()) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
 }
@@ -348,7 +361,7 @@ async function select(t, id, at) {
   const q = encodeURIComponent, url = `https://github.com/joshgreenman1973/measured-new-york/issues/new?title=${q('Correction: ' + T)}&body=${q(`Building number (BIN): ${I.bin[i]}\nLot (BBL): ${bbl || 'Unknown'}\n\nWhat is wrong, and how do you know?\n`)}`;
   const g = at && LL(at.x, at.y), more = g ? `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${g[0]},${g[1]}" target="_blank" rel="noopener">Street View</a><a href="https://joshgreenman1973.github.io/nyc-everything-map/#${g[0]},${g[1]}" target="_blank" rel="noopener">What’s around it</a>` : '';
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(T)}</h2><p class="sub">${esc(sub)}</p><dl>${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl><p class="how">${how}${how2} ${chk}</p><p class="links">${bbl ? `<a href="https://zola.planning.nyc.gov/bbl/${bbl}" target="_blank" rel="noopener">City property record</a>` : ''}${more}<a href="${url}" target="_blank" rel="noopener">Report an error</a></p>`; $('#card').hidden = false; $('#card').scrollTop=0; $('#card .x').onclick = () => select(null);
-  const sh = (await sheds()).get(I.bin[i]); if (sh && sel && sel.t === t && sel.id === id) $('#card dl').insertAdjacentHTML('beforeend', `<dt>Sidewalk shed</dt><dd>${esc(`Under permit since ${apd(sh.first)}. The current permit runs to ${apd(sh.exp)}`)}</dd>`);
+  const sh = (await sheds()).get(I.bin[i]); if (sh && sel && sel.t === t && sel.id === id && !$('#card .shed')) $('#card dl').insertAdjacentHTML('beforeend', `<dt class="shed">Sidewalk shed</dt><dd>${esc(`Under permit since ${apd(sh.first)}. The current permit runs to ${apd(sh.exp)}`)}</dd>`);
 }
 function trySelectBin() {
   if (!pendBin) return;
@@ -415,7 +428,7 @@ function sunUI(ticking) {
   $('#sm').setAttribute('aria-valuetext',hm(st.min));
   $('#sd').setAttribute('aria-valuetext',date);
   $('#sl').textContent = date + ' · ' + hm(st.min);
-  $('#time').textContent = hm(st.min).replace('a.m.','AM').replace('p.m.','PM');
+  $('#time').textContent = hm(st.min);
   updateTraffic();
   $('#date').textContent = WD[d.getDay()].slice(0,3)+', '+MO[d.getMonth()].slice(0,3)+' '+d.getDate();
   $('#bSun').setAttribute('aria-label','New York time, '+$('#sl').textContent);
@@ -441,16 +454,24 @@ $('#bSub').onclick = () => { closeMenus(); setMeas(false); mv.xOn = !mv.xOn; $('
 // ---------- a train, bus or boat
 const cap = x => x[0].toUpperCase() + x.slice(1);
 const stopName = (s, i) => s.kind === 1 ? s.h.stopname[s.h.stops[i]] : s.h.stops[i];
+function ocard(o) { select(null); const [name, how] = roads.about(o); $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2><p class="how">${esc(how)}</p>`; $('#card').hidden = false; $('#card .x').onclick = () => select(null); }
 function vcard(v) { select(null); vsel = { v, key: '' }; vtick(); poke(); }
+const vwhere = v => v.live ? (live.good() ? live.where(v.live) : null) : mv.where(v.s, v.q, v.off, st.min * 60), vhead = (v, w) => (v.live ? Math.PI / 2 - w.h : mv.heading(v.s, w.p, w.d)) / RAD;
+const KEEP = { gw: 'GW', lga: 'LGA', jfk: 'JFK', wtc: 'WTC', les: 'LES', si: 'SI', nypd: 'NYPD', qns: 'Queens', bklyn: 'Brooklyn' }, tidy = s => String(s).toLowerCase().replace(/^select bus /, '').replace(/[a-z0-9']+/g, (q, i) => KEEP[q] || (i && /^(via|to|and|of|at|the)$/.test(q) ? q : q[0].toUpperCase() + q.slice(1))), busName = r => /-SBS$/.test(r) ? r.replace('-SBS', ' Select Bus') : r + ' bus';
+function lcard(v) { // a bus from the MTA's live feed
+  const b = v.live, w = vwhere(v); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const ago = Math.max(0, Math.round((Date.now() - b.stamp) / 10000) * 10), key = [b.stamp, ago, b.stop, !!st.fol].join(); if (key === vsel.key) return; vsel.key = key; const due = Date.parse(b.when), rows = [];
+  if (b.stop) rows.push(['Next stop', tidy(b.stop) + (due ? ', ' + hm(nyNow(new Date(due)).min) : '')]); if (b.riders !== undefined) rows.push(['Aboard', `About ${b.riders} ${b.riders === 1 ? 'rider' : 'riders'}, by the bus’s own counter`]); rows.push(['Reported', ago < 100 ? `${ago} seconds ago` : `${Math.round(ago / 60)} minutes ago`]);
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(busName(b.route))}</h2><p class="sub">To ${esc(tidy(b.to))}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">A live position from the MTA. ${b.free ? 'It’s off its usual route line, so it’s drawn where it was reported.' : 'It’s moved onto its route line and glides between reports, so it runs a little behind the real bus.'}</p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
+}
 function vtick() {
-  const { v } = vsel, s = v.s, w = mv.where(s, v.q, v.off, st.min * 60 + (vsel.wrap || 0)); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const a = s.po[w.p], last = w.k >= w.n - 1, nx = Math.min(w.k + 1, w.n - 1), T0 = (s.ts[v.q] - v.off) / 60, r = s.h.routes[s.pr[w.p]], key = [w.k, w.kd, Math.round(w.z), !!st.fol].join(); if (key === vsel.key) return; vsel.key = key;
-  const when = m => hm(((m % 1440) + 1440) % 1440), name = s.kind === 1 ? (r[0] === 'SI' ? 'Staten Island Railway train' : /S$|^H$/.test(r[0]) ? cap(r[2]) : r[0].replace('X', '') + (r[0].endsWith('X') ? ' express' : '') + ' train') : s.kind ? r[1].replace(/ ferry$/i, '') + (r[0] === 'SIF' ? ' Ferry' : ' ferry') : r[0].replace('-SBS', ' Select Bus') + ' bus', g = groundZ(w.x, w.y), up = ft(Math.abs(w.z - g)), rows = [['Next stop', last ? 'Last stop' : `${stopName(s, s.ps[a + nx])}, ${when(T0 + s.pa[a + nx] * w.du / 60)}`], ['Started', `${stopName(s, s.ps[a])}, ${when(T0)}`], ['Ends', `${stopName(s, s.ps[a + w.n - 1])}, ${when(T0 + w.du / 60)}`]];
+  if (vsel.v.live) return lcard(vsel.v); const { v } = vsel, s = v.s, w = mv.where(s, v.q, v.off, st.min * 60 + (vsel.wrap || 0)); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const a = s.po[w.p], last = w.k >= w.n - 1, nx = Math.min(w.k + 1, w.n - 1), T0 = (s.ts[v.q] - v.off) / 60, r = s.h.routes[s.pr[w.p]], key = [w.k, w.kd, Math.round(w.z), !!st.fol].join(); if (key === vsel.key) return; vsel.key = key;
+  const when = m => hm(((m % 1440) + 1440) % 1440), name = s.kind === 1 ? (r[0] === 'SI' ? 'Staten Island Railway train' : /S$|^H$/.test(r[0]) ? cap(r[2]) : r[0].replace('X', '') + (r[0].endsWith('X') ? ' express' : '') + ' train') : s.kind ? r[1].replace(/ ferry$/i, '') + (r[0] === 'SIF' ? ' Ferry' : ' ferry') : busName(r[0]), g = groundZ(w.x, w.y), up = ft(Math.abs(w.z - g)), rows = [['Next stop', last ? 'Last stop' : `${stopName(s, s.ps[a + nx])}, ${when(T0 + s.pa[a + nx] * w.du / 60)}`], ['Started', `${stopName(s, s.ps[a])}, ${when(T0)}`], ['Ends', `${stopName(s, s.ps[a + w.n - 1])}, ${when(T0 + w.du / 60)}`]];
   if (s.kind === 1) rows.push(['Track', w.kd === 0 ? `In a tunnel, drawn ${up} feet below the ground. That depth is an estimate` : w.kd === 2 ? `On a structure, ${up} feet above the ground` : 'In the open, at ground level']); else if (!s.kind && w.kd === 1) rows.push(['Road', `On a bridge or ramp, ${up} feet above what’s below`]);
-  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2><p class="sub">To ${esc(s.heads[s.ph[w.p]])}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">${s.kind === 3 ? 'The ferry’s published timetable and route line set its place.' : 'The MTA timetable sets its place'}${s.kind === 3 ? '' : s.kind ? ', on the MTA’s own track map.' : ', on the MTA’s route line, moved to the right side of the street.'} It isn’t a live report.</p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2><p class="sub">To ${esc(s.heads[s.ph[w.p]].replace(/^Select Bus /, ''))}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">${s.kind === 3 ? 'The ferry’s published timetable and route line set its place.' : 'The MTA timetable sets its place'}${s.kind === 3 ? '' : s.kind ? ', on the MTA’s own track map.' : ', on the MTA’s route line, moved to the right side of the street.'} It isn’t a live report.</p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
 }
 const vbtn = () => { if (vsel) { vsel.key = ''; vtick(); } };
-function follow() { if (st.walk) setWalk(false); const { v, w } = vsel; if (v.s.kind === 1 && w.kd === 0 && !mv.xOn) $('#bSub').click(); if (st.rate > 10) { st.rate = 10; st.now = false; sunUI(); } const tr = v.s.kind === 1, hd = mv.heading(v.s, w.p, w.d) / RAD, off = tr ? 24 : 6; flyTo({ x: w.x, y: w.y, d: tr ? 420 : 170, az: hd + off, tilt: tr ? 26 : 34, then: () => { if (vsel?.v !== v) return; st.fol = v; st.fz = st.az; st.fo = off; } }, 1200); }
-function ride(el) { if (!vsel || !st.fol) { st.fol = null; return; } const w = mv.where(st.fol.s, st.fol.q, st.fol.off, st.min * 60); if (!w) { st.fol = null; return; } st.x = w.x; st.y = w.y; st.z += (w.z - st.z) * .2; if (st.fz !== null) { if (Math.abs(((st.az - st.fz + 540) % 360) - 180) > .01) st.fz = null; else { const g = mv.heading(st.fol.s, w.p, w.d) / RAD + st.fo; st.az += (((g - st.az + 900) % 360) - 180) * Math.min(1, el * 1.4); st.fz = st.az; } } poke(); }
+function follow() { if (st.walk) setWalk(false); const { v, w } = vsel; if (v.s.kind === 1 && w.kd === 0 && !mv.xOn) $('#bSub').click(); if (st.rate > 10) { st.rate = 10; st.now = false; sunUI(); } const tr = v.s.kind === 1, hd = vhead(v, w), off = tr ? 24 : 6; flyTo({ x: w.x, y: w.y, d: tr ? 420 : 170, az: hd + off, tilt: tr ? 26 : 34, then: () => { if (vsel?.v !== v) return; st.fol = v; st.fz = st.az; st.fo = off; } }, 1200); }
+function ride(el) { if (!vsel || !st.fol) { st.fol = null; return; } const w = vwhere(st.fol); if (!w) { st.fol = null; return; } st.x = w.x; st.y = w.y; st.z += (w.z - st.z) * .2; if (st.fz !== null) { if (Math.abs(((st.az - st.fz + 540) % 360) - 180) > .01) st.fz = null; else { const g = vhead(st.fol, w) + st.fo; st.az += (((g - st.az + 900) % 360) - 180) * Math.min(1, el * 1.4); st.fz = st.az; } } poke(); }
 // ---------- stations, named while the subway shows
 let STA = null, LB = []; const labS = $('#lab'), pool = [];
 function stations() { if (STA || !mv.sub) return STA; STA = []; for (const x of mv.sub.h.stations) { const m = STA.find(q => q.n === x[0] && Math.hypot(q.x - x[1], q.y - x[2]) < 260); if (m) { m.r += ' ' + x[6]; m.all.push(x); } else STA.push({ n: x[0], x: x[1], y: x[2], z: x[3], r: x[6], all: [x] }); } for (const s of STA) s.r = [...new Set(s.r.split(' '))].join(' '); return STA; }
@@ -611,7 +632,7 @@ $('#share').onclick=async()=>{
 };
 function fromHash() {
   const a=location.hash.slice(1).split(',');
-  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slh0-4]*$/.test(a[8])) return false;
+  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slh0-7]*$/.test(a[8])) return false;
   st.x=clamp(+a[0],200,47600); st.y=clamp(+a[1],-1200,47000); st.d=clamp(+a[2],45,92000);
   st.az=((+a[3]%360)+360)%360; st.tilt=clamp(+a[4],4,90); st.mode=clamp(+a[5]|0,0,LEG.length-1);
   st.now=!(Number.isFinite(+a[6]) && Number.isFinite(+a[7]));

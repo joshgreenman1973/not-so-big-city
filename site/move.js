@@ -34,21 +34,25 @@ export function movers({ R, U, work, cam, small }) {
   mv.place = (T, day, yest, rate) => {
     n = 0; const V = mv.vis; V.length = 0; PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const win = Math.max(20, rate * .5), X = mv.x > .5; mv.count = [0, 0, 0];
     for (const s of [mv.sub, !X && mv.showBus && mv.bus, !X && mv.showBus && mv.fer]) {
-      if (!s || s.kind === 1 && !mv.showSub && !X) continue; active(s, T, day, yest, win);
+      if (!s || s.kind === 1 && !mv.showSub && !X) continue;
+      if (s.kind === 0 && mv.live?.good()) { // reported positions stand in for the timetable
+        for (const b of mv.live.buses.values()) { const w = mv.live.where(b); if (!w) continue; mv.count[1]++; if (w.kd > 1 || !seen(w.x, w.y, w.z, 30)) continue; const nd = w.kd < 2 && mv.nudge ? mv.nudge(b.id, w.x, w.y, w.z, w.h) : null, x = nd ? w.x + nd.dx : w.x, y = nd ? w.y + nd.dy : w.y; V.push({ s, live: b, x, y, z: w.z, d: w.d, kd: w.kd }); push(x, y, w.z + .3, w.h, 12.2, 2.6, 2.9, Math.atan(w.grade), YEL, 0); } continue;
+      }
+      active(s, T, day, yest, win);
       for (let i = 0; i < s.na; i += 2) {
         const q = s.act[i], t = T + s.act[i + 1] - s.ts[q], du = s.td[q]; if (t < 0 || t > du) continue; const p = s.tp[q], path = s.pp[p], d = along(s, p, t / du); at(s, path, d); const kd = P[3], x = P[0], y = P[1], z = P[2]; if (s.kind === 1) mv.count[0]++; else if (kd !== 3) mv.count[s.kind ? 2 : 1]++;
         if (s.kind === 1) {
           if (kd === 0 && !X && at(s, path, d + 90)[3] === 0 && at(s, path, Math.max(0, d - 90))[3] === 0 || !seen(x, y, z, 190)) continue; const r = s.h.routes[s.pr[p]], c = s.col[s.pr[p]], nc = r[3], L = r[4], W = L < 16 ? 2.68 : 3.05; V.push({ s, q, p, x, y, z, d, off: s.act[i + 1], kd });
           for (let k = 0; k < nc; k++) { const dd = d + (k - (nc - 1) / 2) * L; at(s, path, dd + L * .34); const X1 = P[0], Y1 = P[1], Z1 = P[2]; at(s, path, dd - L * .34); if (P[3] === 0 && !X) continue; const dx = X1 - P[0], dy = Y1 - P[1], dz = Z1 - P[2], h = Math.hypot(dx, dy) || 1; push((X1 + P[0]) / 2, (Y1 + P[1]) / 2, (Z1 + P[2]) / 2 + .35, Math.atan2(dy, dx), L - .5, W, 3.3, Math.atan2(dz, h), c, P[3] === 0 ? 2 : 1); }
         } else {
-          if (kd > 1 && s.kind === 0 || !seen(x, y, z, 30)) continue; const big = s.kind && s.h.routes[s.pr[p]][0] === 'SIF', L = big ? 80 : s.kind ? 26 : 12.2; at(s, path, d + L * .3); const X1 = P[0], Y1 = P[1], Z1 = P[2]; at(s, path, d - L * .3); const dx = X1 - P[0], dy = Y1 - P[1], dz = Z1 - P[2], h = Math.hypot(dx, dy); let hd = Math.atan2(dy, dx); if (h < .5) hd = 0; V.push({ s, q, p, x, y, z, d, off: s.act[i + 1], kd });
-          if (big) { push(x, y, 0, hd, 94, 21, 5.5, 0, ORA, 3); push(x, y, 5.5, hd, 86, 20, 7.5, 0, ORA, 3); push(x, y, 13, hd, 40, 9, 4, 0, ORA, 3); } else if (s.kind) { push(x, y, .1, hd, 26, 8, 3, 0, [.93, .94, .95], 3); push(x, y, 3, hd, 17, 6.4, 2.6, 0, [.93, .94, .95], 3); } else push(x, y, z + .3, hd, 12.2, 2.6, 2.9, h > .5 ? Math.atan2(dz, h) : 0, YEL, 0);
+          if (kd > 1 && s.kind === 0 || !seen(x, y, z, 30)) continue; const big = s.kind && s.h.routes[s.pr[p]][0] === 'SIF', L = big ? 80 : s.kind ? 26 : 12.2; at(s, path, d + L * .3); const X1 = P[0], Y1 = P[1], Z1 = P[2]; at(s, path, d - L * .3); const dx = X1 - P[0], dy = Y1 - P[1], dz = Z1 - P[2], h = Math.hypot(dx, dy); let hd = Math.atan2(dy, dx); if (h < .5) hd = 0; const nd = !s.kind && h > .5 && kd < 2 && mv.nudge ? mv.nudge(q * 2 + (s.act[i + 1] ? 1 : 0), x, y, z, hd) : null, bx = nd ? x + nd.dx : x, by = nd ? y + nd.dy : y; V.push({ s, q, p, x: bx, y: by, z, d, off: s.act[i + 1], kd });
+          if (big) { push(x, y, 0, hd, 94, 21, 5.5, 0, ORA, 3); push(x, y, 5.5, hd, 86, 20, 7.5, 0, ORA, 3); push(x, y, 13, hd, 40, 9, 4, 0, ORA, 3); } else if (s.kind) { push(x, y, .1, hd, 26, 8, 3, 0, [.93, .94, .95], 3); push(x, y, 3, hd, 17, 6.4, 2.6, 0, [.93, .94, .95], 3); } else push(bx, by, z + .3, hd, 12.2, 2.6, 2.9, h > .5 ? Math.atan2(dz, h) : 0, YEL, 0);
         }
       }
     }
     mv.n = n; g.instanceCount = n; for (const a of A) { a.clearUpdateRanges(); if (n) a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
   };
-  mv.where = (s, q, off, T) => { const p = s.tp[q], t = T + off - s.ts[q]; if (t < 0 || t > s.td[q]) return null; const d = along(s, p, t / s.td[q]), k = s.k; at(s, s.pp[p], d); return { x: P[0], y: P[1], z: P[2], kd: P[3], d, k, p, t, du: s.td[q], n: s.pn[p] }; };
+  mv.at = at; mv.where = (s, q, off, T) => { const p = s.tp[q], t = T + off - s.ts[q]; if (t < 0 || t > s.td[q]) return null; const d = along(s, p, t / s.td[q]), k = s.k; at(s, s.pp[p], d); return { x: P[0], y: P[1], z: P[2], kd: P[3], d, k, p, t, du: s.td[q], n: s.pn[p] }; };
   mv.heading = (s, p, d) => { at(s, s.pp[p], d + 8); const a = P[0], b = P[1]; at(s, s.pp[p], d - 8); return Math.atan2(a - P[0], b - P[1]); };
   mv.draw = (depth, nf, W, H, dt) => { const goal = mv.xOn ? 1 : 0; mv.x += Math.sign(goal - mv.x) * Math.min(Math.abs(goal - mv.x), dt * 2.6); D.uD.value = depth; D.uNF.value.copy(nf); u.uX.value = mv.x > .5 ? 1 : 0; const hi = Math.min(1, cam.position.z / 26000); u.uMinPx.value = mv.x > .5 ? 2.6 : (small ? 1.6 : 1.8) - .75 * hi; lu.uView.value.set(W / 2, H / 2); lu.uA.value = mv.x; if (mv.x > .01 && mv.sub) R.render(lines, cam); if (n) R.render(scene, cam); };
   // nearest vehicle to a tap

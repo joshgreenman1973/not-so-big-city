@@ -87,7 +87,7 @@ void main(){
   if(uFloors>.5&&vF.w>.5&&vF.w<1.5&&vF.z>.9){ float fh=vF.y/vF.z; if(fh>2.2&&fh<7.5){ float q=vF.x/fh, w=fwidth(q); float ln=1.-smoothstep(0.,1.,abs(fract(q+.5)-.5)/max(w,.02)); c*=1.-.32*ln*(1.-smoothstep(.12,.5,w)); } }`}
   float s=uNight<.999?shadow(vW,n):1.; vec3 L=lit(c,n,vW,s);
   if(uDusk>0.&&uMode<.5){ L+=lin(c)*street(vW.xy,vF.x)*(vF.w>1.5?.5:n.z>.5?.05:.62); if(vUse>-.5&&vF.w>.5&&vF.w<1.5&&vF.x>.6&&abs(n.z)<.3){ vec2 q;
-    float fh=vUse>2.5&&vUse<4.5?3.9:3.1; ${far ? `q=vec2(dot(vW.xy,vec2(-n.y,n.x))/3.+5000.,vF.x/fh); int key=int(floor(dot(vW.xy,n.xy)/12.));` : `if(vF.z>.9){ float g=vF.y/vF.z; if(g>2.3&&g<6.5) fh=g; } float w=vP.y>2.?vP.x/vP.y*max(1.,floor(vP.y/2.9)):-1.; q=vec2(w<0.?dot(vW.xy,vec2(-n.y,n.x))/3.+5000.:w,vF.x/fh); int key=vKey+int(floor(vP.y*3.));`}
+    float fh=vUse>2.5&&vUse<4.5?3.9:3.1; ${far ? `q=vec2(dot(vW.xy,vec2(-n.y,n.x))/3.+5000.,vF.x/fh); int key=int(floor(dot(vW.xy,n.xy)/12.));` : `if(vF.z>.9){ float g=vF.y/vF.z; if(g>2.3&&g<6.5) fh=g; } float w=vP.y>2.?clamp(vP.x/vP.y,.0005,.9995)*max(1.,floor(vP.y/2.9)):-1.; q=vec2(w<0.?dot(vW.xy,vec2(-n.y,n.x))/3.+5000.:w,vF.x/fh); int key=vKey+int(floor(vP.y*3.+.03));`}
     if(vUse<1.5&&(q.y-floor(q.y))>=0.&&vF.x>8.5){} else L+=windows(q,key,vUse)*smoothstep(.02,.22,abs(dot(n,normalize(uCam-vW)))); } }
   if(uMode>.5 && vUse>=0.) L=mix(L,lin(c),.49);
   ${far ? '' : 'if(vId>-.5&&abs(vId-uSel)<.5) L+=vec3(.48,.25,.015);'}
@@ -214,7 +214,7 @@ export const leafPick = COMMON + leafNoise + PICKOUT + 'void main(){foliage();pi
 // street fixtures at their recorded points, standard sizes
 export const fixVS = COMMON + `
 in vec3 position, normal; in vec4 aA; in float aR; out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse; flat out int vKey;
-void main(){ vP=vec2(0.); vUse=-1.; vKey=0; vFade=0.; vId=-1.; vF=vec4(0.); int k=int(aA.w+.5); vec3 d=k==1?vec3(.3,.3,.78):k==2?vec3(1.15,.6,.04):k==3?vec3(.9,.28,2.9):k==4?vec3(4.2,1.5,2.5):vec3(1.8,.55,.5); vC=k==1?vec3(.80,.29,.2):k==2?vec3(.27,.29,.3):k==3?vec3(.24,.26,.28):k==4?vec3(.55,.66,.7):vec3(.5,.47,.42); if(uMode>.5) vC=vec3(.4);
+void main(){ vP=vec2(0.); vUse=-1.; vKey=0; vFade=0.; vId=-1.; vF=vec4(0.); int k=int(aA.w+.5); vec3 d=k==2?vec3(1.15,.6,.04):vec3(0.); vC=vec3(.27,.29,.3); if(uMode>.5) vC=vec3(.4);
   float c=cos(aR),s=sin(aR); vec3 q=position*d; vec3 p=aA.xyz+vec3(q.x*c-q.y*s,q.x*s+q.y*c,q.z); vN=vec3(normal.x*c-normal.y*s,normal.x*s+normal.y*c,normal.z); vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.)); }`;
 
 export const ptVS = COMMON + `
@@ -280,15 +280,36 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
 }`;
 export const streetFS = COMMON + LIGHT + HID + `
-in vec3 vW,vN,vC; flat in float vPart,vOn; layout(location=0) out vec4 o;
+uniform float uDusk; in vec3 vW,vN,vC; flat in float vPart,vOn; layout(location=0) out vec4 o;
 void main(){
   if(hid()) discard;
   int part=int(vPart+.5);
+  if(part==12&&ign(gl_FragCoord.xy)>.35) discard;
   vec3 c=part==1?vec3(.13,.21,.27):part==2?vec3(.07,.08,.09):
-    part==3?vec3(.92,.93,.87):part==4?vec3(.75,.12,.09):part==5?vec3(.55,.61,.64):part==6?vec3(.86,.85,.8):vC;
+    part==3?vec3(.92,.93,.87):part==4?vec3(.75,.12,.09):part==5?vec3(.55,.61,.64):part==6?vec3(.86,.85,.8):
+    part==7?vec3(.8,.8,.76):part==8?vec3(.3,.05,.04):part==9?vec3(.32,.24,.04):part==10?vec3(.04,.25,.14):
+    part==11?vec3(.36,.45,.5):part==12?vec3(.72,.82,.85):part==13?vec3(.2,.22,.24):vC;
+  if(part==0&&vC.g==0.&&vC.b==0.) c=vec3(.66,.52,.12); // signal housings
   vec3 n=normalize(vN);
   vec3 light=lit(c,n,vW,uNight>.99?1.:shadow(vW,n));
   light+=lin(c)*(.08+uNight*.13);
   if(part==3 || part==4) light+=vOn*uNight*(part==3?vec3(2.,1.86,1.4):vec3(1.,.025,.005));
+  if(part==7) light+=vOn*mix(vec3(1.7,1.72,1.7),vec3(2.,1.45,.8),step(.68,vC.r));
+  if(part==8&&vC.r<.25) light+=vec3(1.9,.06,.03);
+  if(part==9&&abs(vC.r-.5)<.2) light+=vec3(1.7,.95,.05);
+  if(part==10&&vC.r>.75) light+=vec3(.05,1.45,.62);
+  if(part==11) light+=vec3(.5,.62,.7)*smoothstep(.2,.7,uDusk);
   o=finish(light,vW);
 }`;
+// A street light's reach: read how far away the picture is at this pixel, work out where that is, and brighten what's near the lamp.
+export const poolVS = COMMON + `
+in vec3 position; in vec4 pose; out vec3 vW; flat out vec4 vL;
+void main(){ vL=pose; vW=pose.xyz+position*vec3(15.,15.,10.)-vec3(0.,0.,3.); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
+export const poolFS = COMMON + HID + `
+in vec3 vW; flat in vec4 vL; layout(location=0) out vec4 o;
+void main(){ vec3 p=uCam+(vW-uCam)*(lz(texelFetch(uD,ivec2(gl_FragCoord.xy),0).r)/lz(gl_FragCoord.z)), d=p-vL.xyz; float r=length(d.xy)/14.5; if(r>1.||d.z>.6||d.z<-13.) discard;
+  float k=(1.-r*r)*(1.-r*r)*smoothstep(.6,-3.,d.z); o=vec4(mix(vec3(.92,.95,1.),vec3(1.,.8,.5),step(.68,vL.w))*k*.95,0.); }`;
+export const shadeVS = COMMON + `
+in vec3 position; in vec4 pose,paint; out vec2 vP; void main(){ vP=position.xy*2.; float c=cos(pose.w),s=sin(pose.w); vec2 q=position.xy*paint.xy; gl_Position=projectionMatrix*viewMatrix*vec4(pose.xyz+vec3(q.x*c-q.y*s,q.x*s+q.y*c,q.x*paint.z),1.); }`;
+export const shadeFS = COMMON + HID + `
+in vec2 vP; layout(location=0) out vec4 o; void main(){ if(hid()) discard; vec2 e=1.-smoothstep(.62,1.,abs(vP)); o=vec4(vec3(1.-.55*e.x*e.y),0.); }`;

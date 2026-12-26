@@ -217,3 +217,4 @@ onmessage = async e => {
     postMessage({ id: m.id, r }, m.t === 'json' ? [] : buffers(r));
   } catch (err) { postMessage({ id: m.id, e: String(err) }); }
 };
+postMessage({ up: 1 });
