@@ -64,7 +64,7 @@ export function aircraft({ R, U, cam, work, groundZ, PJ, poke, small, wanted, ch
   me.where = k => { if (k.hex ? !me.live.has(k.hex) : T < k.t0 || T > k.t1) return null; return state(k, k.hex ? clock() : T); };
   const clock = () => Date.now() / 1000 + lag - delay - EPOCH, EPOCH = Math.floor(Date.now() / 1000) - 3600;
   // ---- live reports. A local server can pass on every aircraft; without one, the companion Rotor project's relay has helicopters.
-  let next = 0, busy = false, all = true, fails = 0, got = 0, press = 0, pressAt = 0; const set = s => { if (s !== me.state) { me.state = s; changed(); } };
+  let next = 0, busy = false, all = /^(localhost|127\.|10\.|192\.168\.)/.test(location.hostname) /* only the local server passes on planes */, fails = 0, got = 0, press = 0, pressAt = 0; const set = s => { if (s !== me.state) { me.state = s; changed(); } };
   async function poll() {
     busy = true; const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 12000);
     try {
