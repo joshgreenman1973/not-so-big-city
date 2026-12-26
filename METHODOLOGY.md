@@ -1,6 +1,6 @@
-# How Measured New York was measured
+# How the city was measured
 
-Measured New York is a three-dimensional model of the five boroughs built from public surveys and records. It holds 1,082,840 buildings. Buildings, ground, bridges and trees are measured. Trains, buses and ferries follow published timetables. Most subway tunnel depths are estimates, and which windows are lit is a simulation. This page says where each part comes from, how it was checked and what is missing.
+The (not so) big city is a three-dimensional model of New York City’s five boroughs built from public surveys and records. It holds 1,082,840 buildings. Buildings, ground, bridges and trees are measured. Trains, buses and ferries follow published timetables. Most subway tunnel depths are estimates, and which windows are lit is a simulation. This page says where each part comes from, how it was checked and what is missing.
 
 ## Buildings
 

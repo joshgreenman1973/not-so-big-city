@@ -1,5 +1,10 @@
+import { traffic } from './traffic.js';
+import { canopy, foliageTexture, treeBatch } from './trees.js';
 import * as THREE from './vendor/three.module.min.js';
 import * as S from './shaders.js';
+import { icon } from './start.js';
+import { nyNow, daysIn, crossing, utcOffset } from './time.js';
+import { search, normalize } from './search.js';
 import { movers } from './move.js';
 
 const $ = s => document.querySelector(s), C0 = 24000, RAD = Math.PI / 180, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
@@ -24,13 +29,15 @@ const work = (m, tr = []) => new Promise((ok, no) => { const w = W.reduce((a, b)
 
 // ---------- shared uniforms
 const v3 = (a, b, c) => new THREE.Vector3(a, b, c), P = man.palette;
+const USES = ['Outbuildings & garages','Houses','Apartments & mixed housing','Offices','Shops & other workplaces','Hotels & hospitals','Public & cultural'];
+const useColors = ['#9ba2ac','#f5c762','#ee846a','#70b6ff','#ba91ec','#ee92c2','#53d2b0'];
 const EV = ['#e9e9e6', '#ffd23f', '#3cc8d8', '#ff6a45', '#e9e9e6'];
 const MATC = ['#eeeeec', '#c9998a', '#ab8778', '#ddd6c6', '#c3c0b9', '#d2cfc3', '#e2ddd1', '#b6bbbd', '#c4c3bf', '#a9bac3', '#dac7a6', '#b3aba5', '#f3f2ee', '#d4a98e'];
 const U = {
   uCam: { value: v3() }, uSunDir: { value: v3(0, 0, 1) }, uSunCol: { value: v3() }, uSky: { value: v3() }, uGnd: { value: v3() }, uBg: { value: v3() }, uFog: { value: 0 }, uMode: { value: 0 }, uPx: { value: 1 }, uSel: { value: -9 }, uNight: { value: 0 }, uDusk: { value: 0 }, uClk: { value: 12 }, uSeed: { value: 0 }, uHome: { value: new THREE.Vector4() }, uWork: { value: new THREE.Vector4() }, uGlow: { value: null },
   uMask: { value: null }, uSh0: { value: null }, uSh1: { value: null }, uSM0: { value: new THREE.Matrix4() }, uSM1: { value: new THREE.Matrix4() }, uSI: { value: new THREE.Vector4(1, 1, Q.sh, Q.sh) },
-  uBld: { value: hex(P.building) }, uDeckC: { value: hex('#b3b6b6') }, uMatC: { value: MATC.map(hex) }, uEv: { value: EV.map(hex) }, uFloors: { value: 0 }, uShal: { value: hex(P.shallow) }, uDeep: { value: hex(P.deep) }, uDepthK: { value: P.depth },
-  uTree: { value: ['#8b9d7d', '#6f8571', '#8b9d7d', '#8b9d7d'].map(hex) }, uAll: { value: null }, uC0: { value: null }, uC1: { value: null }, uC2: { value: null }, uCB0: { value: new THREE.Vector4(0, 0, 1, 0) }, uCB1: { value: new THREE.Vector4(0, 0, 1, 0) }, uCB2: { value: new THREE.Vector4(0, 0, 1, 0) }, uPtW: { value: 0 }
+  uBld: { value: hex(P.building) }, uDeckC: { value: hex('#b3b6b6') }, uMatC: { value: MATC.map(hex) }, uEv: { value: EV.map(hex) }, uUses: { value: useColors.map(hex) }, uFloors: { value: 0 }, uShal: { value: hex(P.shallow) }, uDeep: { value: hex(P.deep) }, uDepthK: { value: P.depth },
+  uLeaves: { value: foliageTexture() }, uAll: { value: null }, uC0: { value: null }, uC1: { value: null }, uC2: { value: null }, uCB0: { value: new THREE.Vector4(0, 0, 1, 0) }, uCB1: { value: new THREE.Vector4(0, 0, 1, 0) }, uCB2: { value: new THREE.Vector4(0, 0, 1, 0) }, uPtW: { value: 0 }
 };
 const L = () => ({ uTab: { value: null }, uS: { value: .02 }, uDeck: { value: 0 }, uBlock: { value: new THREE.Vector2() }, uFade: { value: 1 }, uPickTile: { value: 0 }, uPickWhat: Lw, uImg: { value: null }, uImgB: { value: v3() }, uHas: { value: 0 } });
 const Lw = { value: 0 };
@@ -42,8 +49,9 @@ const kinds = {
   box: { color: mat(S.boxVS, S.solidFS(true)), depth: mat(S.boxVS, S.depthFadeFS, sh), pick: mat(S.boxVS, S.pickFS) },
   land: { color: mat(S.terrainVS, S.terrainFS(false)), pick: mat(S.terrainVS, S.pickFS) },
   farland: { color: mat(S.terrainVS, S.terrainFS(true), { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }), pick: mat(S.terrainVS, S.pickFS) },
-  tree: { color: mat(S.treeVS(false), S.solidFS(false)), depth: mat(S.treeVS(false), S.depthFS, sh), pick: mat(S.treeVS(false), S.pickFS) },
-  trunk: { color: mat(S.treeVS(true), S.solidFS(false)), depth: mat(S.treeVS(true), S.depthFS, sh) },
+  tree: { color: mat(S.treeVS(false), S.treeFS(false)), depth: mat(S.treeVS(false), S.leafDepth, sh), pick: mat(S.treeVS(false), S.leafPick) },
+  grove: { color: mat(S.treeVS(false,true), S.treeFS(false,true)), depth: mat(S.treeVS(false,true), S.depthFS, sh), pick: mat(S.treeVS(false,true), S.pickFS) },
+  trunk: { color: mat(S.treeVS(true), S.treeFS(true)), depth: mat(S.treeVS(true), S.depthFS, sh) },
   fix: { color: mat(S.fixVS, S.solidFS(false)), depth: mat(S.fixVS, S.depthFS, sh) },
   pts: { color: mat(S.ptVS, S.ptFS), depth: mat(S.ptVS, S.depthFS, sh), pick: mat(S.ptVS, S.pickFS) },
   tank: { color: mat(S.tankVS, S.solidFS(false)), depth: mat(S.tankVS, S.depthFS, sh), pick: mat(S.tankVS, S.pickFS) },
@@ -69,8 +77,9 @@ const gridIdx = n => { const a = new Uint32Array(n * n * 6), w = n + 1; let k = 
 const G125 = gridIdx(125), G32 = gridIdx(32), G63 = (() => { const c = [...Array(63).keys()].map(i => i * 2).concat(125), a = []; for (let j = 0; j < 63; j++) for (let i = 0; i < 63; i++) { const p = c[j] * 126 + c[i], q = c[j] * 126 + c[i + 1], r = c[j + 1] * 126 + c[i], s = c[j + 1] * 126 + c[i + 1]; a.push(p, q, s, p, s, r); } return attr(new Uint16Array(a), 1); })();
 const boxGeo = (() => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0, .5); const i = [...g.index.array].filter((_, q) => !(q >= 30)); return { p: g.attributes.position, n: g.attributes.normal, i: attr(new Uint16Array(i), 1) }; })();
 // BoxGeometry side order: +x -x +y -y +z -z; the last (underside) is dropped
-const crown = d => { const g = new THREE.IcosahedronGeometry(1, d); return { p: g.attributes.position, n: d ? g.attributes.position : g.attributes.position }; }, CR = [crown(1), crown(0)];
-const TK = (() => { const g = new THREE.CylinderGeometry(.8, 1, 1, 5, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, .5); return { p: g.attributes.position, n: g.attributes.normal, i: g.index }; })();
+const [CR,TK] = canopy();
+const ico = new THREE.IcosahedronGeometry(1,0).attributes.position;
+const trees = {close:canopy(true)[0], mid:CR, far:{p:ico,n:ico}, wood:TK};
 function inst(base, attrs, n) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', base.p); g.setAttribute('normal', base.n); if (base.i) g.setIndex(base.i); for (const k in attrs) g.setAttribute(k, attrs[k]); g.instanceCount = n; return g; }
 
 // ---------- tile mask: which 500 m tiles are drawn in full
@@ -97,10 +106,9 @@ function applyCam() {
 const focus = () => st.walk ? { x: st.ex, y: st.ey, d: 60 } : { x: st.x, y: st.y, d: st.d };
 
 // ---------- sun
-function nyNow() { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date()).map(q => [q.type, +q.value])); return { year: p.year, day: Math.round((Date.UTC(p.year, p.month - 1, p.day) - Date.UTC(p.year, 0, 1)) / 864e5) + 1, min: p.hour * 60 + p.minute + p.second / 60 + (Date.now() % 1000) / 6e4 }; }
 const dow = k => new Date(YEAR, 0, st.day + k).getDay();
-function sun() { // low-precision solar position for City Hall
-  const lat = 40.7128 * RAD, lon = -74.006, dst = st.day >= 67 && st.day < 305, h = st.min / 60 - (dst ? -4 : -5) * 1, n = st.day - 1 + (h) / 24, g = 2 * Math.PI / 365 * (n), dec = .006918 - .399912 * Math.cos(g) + .070257 * Math.sin(g) - .006758 * Math.cos(2 * g) + .000907 * Math.sin(2 * g) - .002697 * Math.cos(3 * g) + .00148 * Math.sin(3 * g), eq = 229.18 * (.000075 + .001868 * Math.cos(g) - .032077 * Math.sin(g) - .014615 * Math.cos(2 * g) - .040849 * Math.sin(2 * g));
+function sun(minutes = st.min) { // low-precision solar position for City Hall
+  const lat = 40.7128 * RAD, lon = -74.006, h = minutes / 60 - utcOffset(YEAR, st.day, minutes), n = st.day - 1 + h / 24, g = 2 * Math.PI / daysIn(YEAR) * n, dec = .006918 - .399912 * Math.cos(g) + .070257 * Math.sin(g) - .006758 * Math.cos(2 * g) + .000907 * Math.sin(2 * g) - .002697 * Math.cos(3 * g) + .00148 * Math.sin(3 * g), eq = 229.18 * (.000075 + .001868 * Math.cos(g) - .032077 * Math.sin(g) - .014615 * Math.cos(2 * g) - .040849 * Math.sin(2 * g));
   const ha = ((h * 60 + eq + 4 * lon) / 4 - 180) * RAD, alt = Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(ha)), az = Math.atan2(-Math.sin(ha), Math.tan(dec) * Math.cos(lat) - Math.sin(lat) * Math.cos(ha)); return { alt, az };
 }
 const curve = (T, h) => { for (let i = 1; i < T.length; i++) if (h <= T[i][0]) { const [a, x] = T[i - 1], [b, y] = T[i]; return x + (y - x) * (h - a) / (b - a); } return T[T.length - 1][1]; };
@@ -112,7 +120,7 @@ function light() {
   const s = sun(); st.sun = s; const al = s.alt / RAD, a = Math.max(s.alt, 2.5 * RAD), up = Math.pow(clamp((al + .8) / 8, 0, 1), .6), w = clamp(al / 28, 0, 1), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, nt = 1 - sm(-8, 3, al), h = st.min / 60, hh = h < 12 ? h + 24 : h, wk = [0, 6].includes(dow(h < 12 && h > 4 ? 0 : h < 12 ? -1 : 0));
   U.uNight.value = nt; U.uDusk.value = clamp((4 - al) / 10, 0, 1); U.uClk.value = hh; U.uSeed.value = h < 12 ? st.day - 1 : st.day; U.uHome.value.set(1 - curve(ASLEEP, hh), curve(HOME, hh), 0, .035); U.uWork.value.set(curve(OFFICE, hh) * (wk ? .22 : 1), curve(STORE, hh), .5, curve(PUBLIC, hh) * (wk ? .3 : 1));
   U.uSunDir.value.set(Math.sin(s.az) * Math.cos(a), Math.cos(s.az) * Math.cos(a), Math.sin(a)); U.uSunCol.value.set(1.02, mix(.68, .97, w), mix(.42, .88, w)).multiplyScalar(up * mix(.75, 1.0, w)); const n = mix(.42, 1, up), k = st.mode ? 0 : nt;
-  U.uSky.value.set(mix(.36 * n, .022, k), mix(.40 * n, .029, k), mix(.46 * n, .050, k)); U.uGnd.value.set(mix(.15 * n, .012, k), mix(.15 * n, .013, k), mix(.155 * n, .019, k)); if (al > -2.2 || st.lit !== 0) shDirty = [2, 2]; st.lit = al > -2.2 ? 1 : 0; st.lm = st.min; st.ld = st.day;
+  U.uSky.value.set(mix(.39 * n, .036, k), mix(.455 * n, .051, k), mix(.56 * n, .093, k)); U.uGnd.value.set(mix(.15 * n, .012, k), mix(.15 * n, .013, k), mix(.155 * n, .019, k)); if (al > -2.2 || st.lit !== 0) shDirty = [2, 2]; st.lit = al > -2.2 ? 1 : 0; st.lm = st.min; st.ld = st.day;
 }
 // ---------- shadows: two maps, one tight to the view and one wide
 const shRT = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(Q.sh, Q.sh, { depthTexture: new THREE.DepthTexture(Q.sh, Q.sh, THREE.UnsignedIntType), generateMipmaps: false }); t.depthTexture.compareFunction = THREE.LessEqualCompare; t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.LinearFilter; return t; });
@@ -154,19 +162,23 @@ async function loadTile(k) {
     if (r.b) { t.tab = tabTex(r.b.tab, r.b.tabh); t.b = A('near', geom(r.b), { uTab: t.tab, uSel: -9 }, lo, r.hi, 330); }
     if (r.t) { const g = geom(r.t); if (!r.t.idx) g.setIndex(G125); const m = A('land', g, {}, lo, r.t.hi + 1); if (!r.t.idx) t.land = m; }
     if (r.s) A('near', geom(r.s), { uDeck: 1, uTab: null, uSel: -9 }, lo, r.hi);
-    if (r.tr) { const n = r.tr.p.length / 4, a = { aA: iattr(r.tr.p, 4), aB: iattr(r.tr.q, 4) }; t.tree = [A('tree', inst(CR[0], a, n), {}, lo, r.hi), A('tree', inst(CR[1], a, n), {}, lo, r.hi), A('trunk', inst(TK, a, n), {}, lo, r.hi)]; t.tree.forEach(m => { m.userData.n = n; }); }
+    if (r.tr) t.tree=treeBatch(r.tr,(kind,mesh,attrs,n)=>
+      A(kind,inst(mesh,attrs,n),{},lo,r.hi),trees,small||touch);
     if (r.p && r.p.length) { const n = r.p.length / 4, k3 = new Float32Array(n); if (r.pr) k3.set(r.pr); t.fix = A('fix', inst(boxGeo, { aA: iattr(r.p, 4), aR: iattr(k3, 1) }, n), {}, lo, r.hi); }
     if (r.g) { const g = new THREE.BufferGeometry(); g.setAttribute('aPos', attr(r.g.pos, 2)); g.setAttribute('aCls', attr(r.g.cls, 4)); g.setIndex(attr(r.g.idx, 1)); const m = new THREE.Mesh(g, gMat); m.frustumCulled = false; m.cx = cx; m.cy = cy; m.onBeforeRender = () => { gMat.uniforms.uOff.value.set(cx, cy); gMat.uniformsNeedUpdate = true; }; gScene.add(m); t.g = m; }
     t.state = 1; touched(t); if (pendBin) trySelectBin(); stats.tiles++;
-  } catch (e) { near.delete(k); if (++fails > 40) return; console.warn(e); } finally { loading--; plan(); poke(); }
+  } catch (e) { near.delete(k); const count = (failedTiles.get(k) || 0) + 1;
+    failedTiles.set(k, count);
+    if (count === 3) notify('Some building details couldn’t load. Reload to retry.');
+    console.warn(e); } finally { loading--; plan(); poke(); }
 }
-let fails = 0; const stats = { sh: 0, tiles: 0, frames: 0 };
+const failedTiles = new Map(); const stats = { sh: 0, tiles: 0, frames: 0 };
 function touched(t) { if (st.walk && !st.go && occ(st.ex, st.ey)) { [st.ex, st.ey] = outdoors(st.ex, st.ey); hashSoon(); poke(); } for (const a of clipAt) if (Math.abs(t.x - a.x) < a.h + 260 && Math.abs(t.y - a.y) < a.h + 260) a.dirty = 1; shAt.forEach((a, i) => { if (Math.hypot(t.x - a.x, t.y - a.y) < a.h * 1.5 + 400) shDirty[i] = shDirty[i] || 1; }); }
 function unload(t) { t.m.forEach(drop); if (t.tab) t.tab.dispose(); if (t.g) { gScene.remove(t.g); t.g.geometry.dispose(); } near.delete(t.k); maskA[t.j * 96 + t.i] = 0; maskT.needsUpdate = true; if (sel && sel.t === t) sel.m = null; }
 function nearR() { return st.walk ? Math.min(Q.near, 1500) : st.d > 7500 ? 0 : clamp(st.d * .62 + 520, 600, Q.near) * (st.d > 5200 ? .8 : 1); }
 function plan() {
   const f = focus(), r = nearR(); want.length = 0; const a = st.az * RAD, now = performance.now(); let px = f.x, py = f.y; if (st.walk) { px += Math.sin(a) * 260; py += Math.cos(a) * 260; }
-  if (r) for (let i = Math.max(0, (px - r) / 500 | 0); i <= (px + r) / 500; i++) for (let j = Math.max(0, (py - r) / 500 | 0); j <= (py + r) / 500; j++) { const k = i + '-' + j; if (!have.has(k)) continue; const dx = i * 500 + 250 - px, dy = j * 500 + 250 - py, d = Math.hypot(dx, dy); if (d > r + 200) continue; const t = near.get(k); if (t) { t.used = now; continue; } want.push([d + (dx * Math.sin(a) + dy * Math.cos(a) < -400 ? 500 : 0), k]); }
+  if (r) for (let i = Math.max(0, (px - r) / 500 | 0); i <= (px + r) / 500; i++) for (let j = Math.max(0, (py - r) / 500 | 0); j <= (py + r) / 500; j++) { const k = i + '-' + j; if (!have.has(k) || failedTiles.get(k) >= 3) continue; const dx = i * 500 + 250 - px, dy = j * 500 + 250 - py, d = Math.hypot(dx, dy); if (d > r + 200) continue; const t = near.get(k); if (t) { t.used = now; continue; } want.push([d + (dx * Math.sin(a) + dy * Math.cos(a) < -400 ? 500 : 0), k]); }
   want.sort((a, b) => a[0] - b[0]); while (loading < (small ? 3 : 7) && want.length) loadTile(want.shift()[1]);
   if (near.size > Q.keep || (r === 0 && near.size > 24)) { const L_ = [...near.values()].filter(t => t.state && t.used < now - 400).sort((a, b) => a.used - b.used); let n = near.size - (r === 0 ? 24 : Q.keep); while (n-- > 0 && L_.length) unload(L_.shift()); }
 }
@@ -178,7 +190,10 @@ async function loadCity() {
     const r = await work({ t: 'far', buf: buf.slice(o, o + n) }), x = i * 2000 + 1000, y = j * 2000 + 1000, b = { i, j, x, y, dem: r.dem, m: [], sb, z0, z1, boxes: [] }; blocks.set(i + '_' + j, b); const B = new THREE.Vector2(i * 4, j * 4 + 0), set = { uS: .05, uDeck: 0, uBlock: B };
     if (r.b) add('far', geom(r.b), x, y, { ...set, uTab: tabTex(r.b.tab, r.b.tabh) }, z0 - 5, z1 + 5, 1100);
     if (r.t) { const g = geom(r.t); if (!r.t.idx) g.setIndex(G32); b.land = add('farland', g, x, y, { ...set, uImg: null, uHas: 0, uImgB: v3(i * 2000 - C0, j * 2000 - C0, 0) }, z0 - 5, z1 + 5, 1010, 5); }
-    if (r.s) add('far', geom(r.s), x, y, { ...set, uDeck: 1, uTab: null }, z0 - 5, Math.max(z1, r.s.hi) + 5, 1100); if (r.x) addBox(b, r.x, 0); cityReady++; if (cityReady % 12 === 0) poke();
+    if (r.s) add('far', geom(r.s), x, y, { ...set, uDeck: 1, uTab: null }, z0 - 5, Math.max(z1, r.s.hi) + 5, 1100); if (r.x) addBox(b, r.x, 0); cityReady++; if (cityReady % 12 === 0) {
+      $('#load').textContent = 'Loading New York · ' + Math.round(cityReady * 100 / man.blocks.length) + '%';
+      poke();
+    }
   })); shDirty = shDirty.map(v => v || 1); poke();
 }
 function addBox(b, x, lv) { const m = add('box', inst(boxGeo, { aA: iattr(x.a, 4), aB: iattr(x.b, 4), aC: iattr(x.c, 4) }, x.n), b.x, b.y, { uS: .05, uBlock: new THREE.Vector2(b.i * 4, b.j * 4) }, b.z0 - 5, Math.max(b.z1, b.z0 + 40), 1050); m.userData.n = x.n; m.userData.lv = lv; b.boxes.push(m); shDirty = shDirty.map(v => v || 1); }
@@ -189,8 +204,8 @@ function farPlan() { // finer ground image and the small buildings, for blocks c
   const L_ = [...blocks.values()].sort((a, b) => a.dist - b.dist);
   for (const b of L_) {
     if (b.dist < Q.img && !b.img && imgLoads < 4) { b.img = 1; imgLoads++; tex(`far/${b.i}_${b.j}.webp`).then(t => { b.img = t; if (b.land) { b.land.set.uImg = t; b.land.set.uHas = 1; } }).catch(() => { b.bad = (b.bad || 0) + 1; if (b.bad < 5) b.img = 0; }).finally(() => { imgLoads--; poke(); }); }
-    else if (b.dist > Q.img * 1.6 && b.img && b.img.dispose) { b.img.dispose(); b.img = 0; if (b.land) { b.land.set.uImg = null; b.land.set.uHas = 0; } }
-    if (b.sb && !b.sl && b.dist < (small ? 9000 : 19000) && boxLoads < 4) { b.sl = 1; boxLoads++; work({ t: 'box', url: `far/${b.i}_${b.j}.bin` }).then(x => addBox(b, x, 1)).catch(() => { b.sl = 0; }).finally(() => { boxLoads--; poke(); }); }
+    else if (b.dist > Q.img * 1.6 && b.img && b.img.dispose) { b.img.dispose(); b.img.image.close(); b.img = 0; if (b.land) { b.land.set.uImg = null; b.land.set.uHas = 0; } }
+    if (b.sb && !b.sl && b.dist < (small ? 9000 : 19000) && boxLoads < 4) { b.sl = 1; boxLoads++; work({ t: 'box', url: `far/${b.i}_${b.j}.bin` }).then(x => addBox(b, x, 1)).catch(() => { b.retries = (b.retries || 0) + 1; if (b.retries < 3) b.sl = 0; }).finally(() => { boxLoads--; poke(); }); }
   }
 }
 function lodBoxes(q) { const k = U.uPx.value; for (const b of blocks.values()) for (const m of b.boxes) { const p = 11 * k / Math.max(b.dist || 1e5, 50) * Q.box * q * (m.userData.lv ? 1 : 3); m.geometry.instanceCount = Math.round(m.userData.n * clamp(p < 1 ? p * p * .9 : 1, .02, 1)); } }
@@ -225,22 +240,31 @@ function size() {
   aoM.uniforms.uD.value = fM.uniforms.uD.value = rt.depthTexture; fM.uniforms.uC.value = rt.texture; fM.uniforms.uA.value = ao.texture; poke();
 }
 let lastPlan = 0, tPrev = 0, lastMv = 0; const mv = movers({ R, U, work, cam, small }), dayType = k => { const d = dow(k); return d === 0 ? 2 : d === 6 ? 1 : 0; };
+const roads=traffic({R,U,work,cam,poke,small:small||touch,notify});
+function updateTraffic() {
+  $('#trafficTime').textContent=hm(st.min);
+  roads.chart(dayType(0),new Date(YEAR,0,st.day).getMonth(),Math.floor(st.min/60));
+}
 function tick(el) { // the clock
-  if (st.now) { const n = nyNow(); st.day = n.day; st.min = n.min; } else if (st.rate) { st.min += el * st.rate / 60; while (st.min >= 1440) { st.min -= 1440; st.day = st.day % 365 + 1; } }
+  if (st.now) { const n = nyNow(); YEAR = n.year; st.day = n.day; st.min = n.min; } else if (st.rate) { st.min += el * st.rate / 60; while (st.min >= 1440) { st.min -= 1440; if (++st.day > daysIn(YEAR)) { st.day = 1; YEAR++; } } }
   const gap = Math.max(1, st.rate / 60 * .45); if (st.ld !== st.day || Math.abs(st.min - st.lm) >= gap) { light(); poke(); } if (Math.floor(st.min) !== st.shown) sunUI(1);
 }
 function frame(t) {
-  requestAnimationFrame(frame); const el = Math.min(1.5, (t - tPrev) / 1000), dt = Math.min(.05, el); tPrev = t; pace(el); tick(el); if (st.fol) ride(el); move(dt, t);
+  requestAnimationFrame(frame); const el = Math.min(1.5, (t - tPrev) / 1000), dt = Math.min(.05, el); tPrev = t; pace(el); tick(el); if (st.fol && (st.rate || st.now)) ride(el); move(dt, t);
   let fading = false, mk = false; for (const k of near.values()) if (k.state && k.fade < 1) { k.fade = Math.min(1, k.fade + el * 3.2); for (const s of k.set) s.uFade = k.fade; maskA[k.j * 96 + k.i] = Math.round(k.fade * 255); mk = fading = true; if (k.fade >= 1) touched(k); } if (mk) maskT.needsUpdate = true; if (fading) poke(); fadeOn = false; for (const k of near.values()) if (k.state && k.fade < 1) fadeOn = true;
-  const pps = 11 * (st.now ? 1 : st.rate) * U.uPx.value / Math.max(60, focus().d), gap = clamp(420 / Math.max(pps, .01), small ? 30 : 0, 320), go = mv.ready && (st.rate || st.now) && t - lastMv >= gap || mv.x !== (mv.xOn ? 1 : 0);
+  const pps = 11 * (st.now ? 1 : st.rate) * U.uPx.value / Math.max(60, focus().d), gap = clamp(420 / Math.max(pps, .01), small ? 30 : 0, 320), go = (mv.ready || roads.ready) && ((st.rate || st.now) && t - lastMv >= gap || mv.ready && mv.x !== (mv.xOn ? 1 : 0));
   if (!dirty) { if (go) { lastMv = t; show(dt); } return; } dirty = false; applyCam(); if (t - lastPlan > 180) { lastPlan = t; plan(); farPlan(); bridges(); } else setTimeout(poke, 200 - (t - lastPlan));
-  const h = st.walk ? 2 : cam.position.z, k = clamp((h - 60) / 900, 0, 1), bg = U.uBg.value; bg.set(mix(.17, .067, k), mix(.18, .075, k), mix(.19, .067, k)).multiplyScalar(st.mode ? 1 : mix(1, .5, U.uNight.value)); U.uFog.value = st.walk ? 1 / 9000 : 1 / Math.max(16000, st.d * 7);
-  { const busy = new Set(); for (const k of near.values()) if (k.state) busy.add((k.i >> 2) + '_' + (k.j >> 2)); for (const [q, b] of blocks) if (b.land) b.land.clear = !busy.has(q); } U.uMode.value = st.mode; shadows(); clips(); lodBoxes(1); const e = cam.position; for (const k of near.values()) if (k.state) { const d = Math.hypot(k.x - C0 - e.x, k.y - C0 - e.y, st.walk ? 0 : e.z), px = 6 * U.uPx.value / Math.max(d, 1); if (k.tree) { k.tree[0].visible = d < 520; k.tree[1].visible = d >= 520; k.tree[2].visible = d < 750; k.tree[1].geometry.instanceCount = Math.round(k.tree[1].userData.n * clamp(px / 2.2, .25, 1)); } if (k.fix) k.fix.visible = d < 900; if (k.land) { const w = d > 1000 ? G63 : G125; if (k.land.geometry.index !== w) k.land.geometry.setIndex(w); } } if (tankM) tankM.visible = st.walk || st.d < 7000;
+  const h = st.walk ? 2 : cam.position.z, k = clamp((h - 60) / 900, 0, 1), bg = U.uBg.value; bg.set(mix(.26, .046, k), mix(.345, .102, k), mix(.44, .15, k)).multiplyScalar(st.mode ? 1 : mix(1, .5, U.uNight.value)); U.uFog.value = st.walk ? 1 / 9000 : 1 / Math.max(16000, st.d * 7);
+  { const busy = new Set(); for (const k of near.values()) if (k.state) busy.add((k.i >> 2) + '_' + (k.j >> 2)); for (const [q, b] of blocks) if (b.land) b.land.clear = !busy.has(q); } U.uMode.value = st.mode; clips(); const e = cam.position; for (const k of near.values()) if (k.state) { const d = Math.hypot(k.x - C0 - e.x, k.y - C0 - e.y, st.walk ? 0 : e.z), px = 6 * U.uPx.value / Math.max(d, 1); if (k.tree) k.tree(e.x + C0 - k.x,e.y + C0 - k.y,e.z,d,clamp(px/2.2,.25,1));
+    if (k.fix) k.fix.visible = d < 900; if (k.land) { const w = d > 1000 ? G63 : G125; if (k.land.geometry.index !== w) k.land.geometry.setIndex(w); } } if (tankM) tankM.visible = st.walk || st.d < 7000;
+  shadows(); lodBoxes(1);
   pass('color'); R.setRenderTarget(rt); R.setClearColor(new THREE.Color(bg.x, bg.y, bg.z), 1); R.clear(); R.render(scene, cam); stats.tri = R.info.render.triangles; stats.calls = R.info.render.calls;
-  NF.value.set(cam.near, cam.far); sz2.value.set(ao.width, ao.height); const th = Math.tan(cam.fov * RAD / 2); aoM.uniforms.uProj.value.set(th * cam.aspect, th, 0, 0); aoM.uniforms.uFull.value.set(rt.width, rt.height); aoM.uniforms.uR.value = st.walk ? .09 : .03; quad.material = aoM; R.setRenderTarget(ao); R.render(qS, gCam); stats.frames++; lastMv = t; show(dt); label(); names();
+  NF.value.set(cam.near, cam.far); sz2.value.set(ao.width, ao.height); const th = Math.tan(cam.fov * RAD / 2); aoM.uniforms.uProj.value.set(th * cam.aspect, th, 0, 0); aoM.uniforms.uFull.value.set(rt.width, rt.height); aoM.uniforms.uR.value = st.walk ? .09 : .03; quad.material = aoM; R.setRenderTarget(ao); R.render(qS, gCam); stats.frames++; lastMv = t; show(dt); label(); names(); updateCameraUI();
 }
 function show(dt) { // the finished city, then everything that moves
-  fM.uniforms.uDim.value = mv.x; quad.material = fM; R.setRenderTarget(null); R.clear(); R.render(qS, gCam); if (mv.ready) { mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate); mv.draw(rt.depthTexture, NF.value, W_, H_, dt); if (vsel) vtick(); if (mv.x > 0 && mv.x < 1) names(); } stats.shows = (stats.shows || 0) + 1;
+  fM.uniforms.uDim.value = mv.x; quad.material = fM; R.setRenderTarget(null); R.clear(); R.render(qS, gCam);
+  if (!mv.xOn && mv.x<.5) roads.draw(focus(),st.min*60,dayType(0),new Date(YEAR,0,st.day).getMonth(),rt.depthTexture,NF.value);
+  if (mv.ready) { mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate); mv.draw(rt.depthTexture, NF.value, W_, H_, dt); if (vsel) vtick(); if (mv.x > 0 && mv.x < 1) names(); } stats.shows = (stats.shows || 0) + 1;
 }
 const bench = n => { const q = window.requestAnimationFrame, b = new Uint8Array(4), g = R.getContext(), T = []; window.requestAnimationFrame = () => 0; for (let i = 0; i < n * 2; i++) { const t = performance.now(); if (i < n) dirty = true; else { dirty = false; lastMv = 0; } if (i < n) frame(t); else show(.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); T.push(performance.now() - t); } window.requestAnimationFrame = q; const md = a => a.sort((x, y) => x - y)[a.length >> 1]; return { full: +md(T.slice(0, n)).toFixed(1), moving: +md(T.slice(n)).toFixed(1), size: [canvas.width, canvas.height] }; };
 // ---------- picking
@@ -260,25 +284,44 @@ function move(dt, t) {
   if (fly) { const u = clamp((t - fly.t0) / fly.ms, 0, 1), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, a = fly.a; st.x = a.x + fly.dx * e; st.y = a.y + fly.dy * e; const l = mix(Math.log(a.d), Math.log(fly.d1), e), hump = Math.sin(Math.PI * u) ** 2 * Math.max(0, Math.log(fly.up) - Math.max(Math.log(a.d), Math.log(fly.d1))); st.d = Math.exp(l + hump); st.az = a.az + fly.da * e; st.tilt = mix(a.tilt, fly.t1, e); lim(); if (u >= 1) { const f = fly.then; fly = null; f && f(); } }
   if (st.go) { const dx = st.go.x - st.ex, dy = st.go.y - st.ey, l = Math.hypot(dx, dy), s = Math.min(l, dt * clamp(l * 1.6, 3, 40)), x = st.ex, y = st.ey; if (l < .4) st.go = null; else { step(dx / l * s, dy / l * s); if (Math.hypot(st.ex - x, st.ey - y) < s * .2) st.go = null; } }
   if (!keys.size) return; const k = c => keys.has(c), f = (k('ArrowUp') || k('KeyW') ? 1 : 0) - (k('ArrowDown') || k('KeyS') ? 1 : 0), s = (k('ArrowRight') || k('KeyD') ? 1 : 0) - (k('ArrowLeft') || k('KeyA') ? 1 : 0), r = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0), a = st.az * RAD;
-  if (st.walk) { const v = (k('ShiftLeft') || k('ShiftRight') ? 22 : 6) * dt; if (r) { st.az += r * 80 * dt; poke(); } if (f || s) { st.go = null; step((Math.sin(a) * f + Math.cos(a) * s) * v, (Math.cos(a) * f - Math.sin(a) * s) * v); } }
+  if (st.walk) { const v = (k('ShiftLeft') || k('ShiftRight') ? 22 : 6) * dt; if (r) { st.az = (st.az + r * 80 * dt + 360) % 360; hashSoon(); poke(); } if (f || s) { st.go = null; step((Math.sin(a) * f + Math.cos(a) * s) * v, (Math.cos(a) * f - Math.sin(a) * s) * v); } }
   else { const v = st.d * .75 * dt; if (f || s || r) { fly = null; if (f || s) st.fol = null; st.x += (Math.sin(a) * f + Math.cos(a) * s) * v; st.y += (Math.cos(a) * f - Math.sin(a) * s) * v; st.az += r * 60 * dt; } if (k('Equal') || k('Minus')) st.d *= Math.exp((k('Minus') ? 1 : -1) * dt * 1.4); lim(); }
 }
-const pts = new Map(); let g0 = null, moved = 0, lastTap = 0;
+const pts = new Map(); let g0 = null, moved = 0, lastTap = null;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
-canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); canvas.focus({ preventScroll: true }); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); fly = null; if (pts.size === 1) { moved = 0; g0 = { rot: e.button === 2 || e.ctrlKey || e.shiftKey || e.metaKey || e.button === 1, t: performance.now() }; if (!st.walk && !g0.rot) { applyCam(); g0.w = planeHit(e.clientX, e.clientY, st.z); } } else g0 = null; closeMenus(); });
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); canvas.focus({ preventScroll: true }); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); fly = null; pendBin = 0; if (pts.size === 1) { moved = 0; g0 = { rot: e.button === 2 || e.ctrlKey || e.shiftKey || e.metaKey || e.button === 1, t: performance.now() }; if (!st.walk && !g0.rot) { applyCam(); g0.w = planeHit(e.clientX, e.clientY, st.z); } } else g0 = null; closeMenus(); });
 canvas.addEventListener('pointermove', e => {
   const p = pts.get(e.pointerId); if (!p) { if (meas) hoverMeas(e); return; } const dx = e.clientX - p.x, dy = e.clientY - p.y;
   if (pts.size === 1) { moved += Math.abs(dx) + Math.abs(dy); if (moved > 5 && g0) { if (st.walk) { st.az -= dx * .16; st.look = clamp(st.look + dy * .14, -80, 80); st.az = (st.az + 360) % 360; hashSoon(); poke(); } else if (g0.rot) { st.az += dx * .28; st.tilt += dy * .22; lim(); } else { if (st.fol) { st.fol = null; vbtn(); } applyCam(); const h = g0.w && planeHit(e.clientX, e.clientY, st.z); if (h) { const mx = clamp(g0.w.x - h.x, -st.d, st.d), my = clamp(g0.w.y - h.y, -st.d, st.d); st.x += mx; st.y += my; } else { const a = st.az * RAD, k = st.d / U.uPx.value; st.x -= (Math.cos(a) * dx + Math.sin(a) * -dy * 1.5) * k; st.y -= (-Math.sin(a) * dx + Math.cos(a) * -dy * 1.5) * k; } const z = st.z; lim(); st.z = z; } } p.x = e.clientX; p.y = e.clientY; }
-  else if (pts.size === 2) { const o = [...pts.entries()].find(([k]) => k !== e.pointerId)[1], d0 = Math.hypot(p.x - o.x, p.y - o.y), a0 = Math.atan2(p.y - o.y, p.x - o.x), my0 = (p.y + o.y) / 2, mx0 = (p.x + o.x) / 2; p.x = e.clientX; p.y = e.clientY; const d1 = Math.hypot(p.x - o.x, p.y - o.y), a1 = Math.atan2(p.y - o.y, p.x - o.x), my = (p.y + o.y) / 2; moved += 9; let da = a1 - a0; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; if (st.walk) { st.az -= (((p.x + o.x) / 2) - mx0) * .2; poke(); return; } st.d *= clamp(d0 / Math.max(d1, 1), .8, 1.25); st.az -= da / RAD; st.tilt += (my - my0) * .34; lim(); }
+  else if (pts.size === 2) { const o = [...pts.entries()].find(([k]) => k !== e.pointerId)[1], d0 = Math.hypot(p.x - o.x, p.y - o.y), a0 = Math.atan2(p.y - o.y, p.x - o.x), my0 = (p.y + o.y) / 2, mx0 = (p.x + o.x) / 2; p.x = e.clientX; p.y = e.clientY; const d1 = Math.hypot(p.x - o.x, p.y - o.y), a1 = Math.atan2(p.y - o.y, p.x - o.x), my = (p.y + o.y) / 2; moved += 9; let da = a1 - a0; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; if (st.walk) { st.az -= (((p.x + o.x) / 2) - mx0) * .2; hashSoon(); poke(); return; } st.d *= clamp(d0 / Math.max(d1, 1), .8, 1.25); st.az -= da / RAD; st.tilt += (my - my0) * .34; lim(); }
 });
 const up = e => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (p && !pts.size && moved <= 6 && e.type === 'pointerup' && g0 && !g0.rot) tap(e.clientX, e.clientY); if (!pts.size) g0 = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (st.walk) { const a = st.az * RAD, v = -clamp(e.deltaY, -120, 120) * .04; step(Math.sin(a) * v, Math.cos(a) * v); return; } fly = null; applyCam(); const k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? .009 : .0016)), h = planeHit(e.clientX, e.clientY, st.z), d = st.d; st.d = clamp(d * k, 45, 92000); const q = 1 - st.d / d; if (h) { st.x += (h.x - st.x) * q; st.y += (h.y - st.y) * q; } lim(); }, { passive: false });
-addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.type !== 'range') return; if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'Escape') { if (meas) setMeas(false); else if (st.walk) setWalk(false); else select(null); return; } if (document.activeElement.type === 'range' && e.code.startsWith('Arrow')) return; if (/^(Arrow|Key[WASDQE]$|Shift|Equal|Minus)/.test(e.code)) { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); } });
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || $('dialog[open]')) return;
+  if (e.key === 'Escape') {
+    if ($('.pan.on')) closeMenus();
+    else if (meas) setMeas(false);
+    else if (!$('#card').hidden) select(null);
+    else if (st.walk) setWalk(false);
+    else if (mv.xOn) $('#bSub').click();
+    return;
+  }
+  if (e.target.matches('input,select,textarea')) return;
+  if (e.key === '/') { e.preventDefault(); $('#q').focus(); return; }
+  if (e.key === '?') return $('#help').click();
+  if (e.code === 'KeyH') return $('#home').click();
+  if (e.code === 'KeyN') return $('#north').click();
+  if (/^(Arrow|Key[WASDQE]$|Shift|Equal|Minus)/.test(e.code)) {
+    keys.add(e.code);
+    if (e.code.startsWith('Arrow')) e.preventDefault();
+  }
+});
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 function tap(x, y) {
-  const now = performance.now(), dbl = now - lastTap < 330; lastTap = now; const h = pick(x, y); if (!meas) { const l = mv.xOn && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); const s = stationAt(x, y); if (s) return scard(s); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
+  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = pick(x, y); if (!meas) { const l = mv.xOn && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); const s = stationAt(x, y); if (s) return scard(s); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
   if (dbl && !st.walk) { flyTo({ x: h.x, y: h.y, d: Math.max(120, st.d * .4) }, 800); return; }
-  if (h.tile && h.tile.info) select(h.tile, h.id, h); else if (st.walk) { st.go = h; } else { select(null); if (st.d > 5200 || !near.size) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
+  if (h.tile?.info && h.id < h.tile.info.bin.length) select(h.tile, h.id, h); else if (st.walk) { st.go = h; } else { select(null); if (st.d > 5200 || !near.size || Math.hypot(h.x-st.x,h.y-st.y)>nearR()) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
 }
 // ---------- a building's record
 let sel = null, pendBin = 0, pendAt = null, vsel = null; const det = new Map();
@@ -288,50 +331,113 @@ const BAD = new Set([1023728, 1025451, 1090495, 4003487, 3329438, 1043902, 10287
 let SHED = null; const sheds = () => SHED ??= fetch('https://joshgreenman1973.github.io/nyc-sidewalk-sheds/data/sheds.json').then(r => r.ok ? r.json() : []).then(a => new Map(a.map(x => [+x.bin, x]))).catch(() => new Map()), apd = s => { const [y, m, d] = s.split('-').map(Number); return `${MO[m - 1]} ${d}, ${y}`; };
 function LL(x, y) { let o = -73.95, a = 40.7; for (let i = 0; i < 6; i++) { const p = PJ(o, a), k = 111120; o += (x - p.x) / (k * Math.cos(a * RAD)); a += (y - p.y) / k; } return [a.toFixed(6), o.toFixed(6)]; } // model metres to latitude and longitude
 async function select(t, id, at) {
-  vsel = null; if (sel && sel.t.b) sel.t.b.set.uSel = -9; poke(); if (!t) { sel = null; $('#card').hidden = true; return; } sel = { t, id }; if (t.b) t.b.set.uSel = id; const I = t.info, i = id; let D = det.get(t.k); if (!D) { D = await work({ t: 'json', url: `d/${t.k}.bin` }).catch(() => []); det.set(t.k, D); } if (!sel || sel.t !== t || sel.id !== id) return;
+  vsel = null; st.fol = null; pendBin = 0; hashSoon(); if (sel && sel.t.b) sel.t.b.set.uSel = -9; poke(); if (!t) { sel = null; $('#card').hidden = true; return; } sel = { t, id, at }; if (t.b) t.b.set.uSel = id; const I = t.info, i = id; let D = det.get(t.k); if (!D) { try {
+    D = await work({ t: 'json', url: `d/${t.k}.bin` });
+    if(det.size >= 24) det.delete(det.keys().next().value);
+    det.set(t.k,D);
+  } catch { D=[]; notify('Only survey details are available for this building.'); } } if (!sel || sel.t !== t || sel.id !== id) return;
   const [addr, nm, mt, arch, style, ld, hd, bbl, units] = D[i] || [], src = I.src[i] & 3, ev = I.src[i] >> 2 & 3, main = I.src[i] >> 4 & 1, top = I.top[i], gr = I.gr[i] / 20, base = I.base[i] / 20, hgt = top - gr, err = I.err[i], cls = man.classes[I.cls[i]] || '', yr = I.year[i], fl = (I.fl[i] & 65535) / 10, T = nm ? tc(nm) : addr ? ord(tc(addr)) : 'Building ' + I.bin[i], rows = [];
   const kind = I.fc[i] === 1 ? 'Garage or outbuilding' : CL[cls[0]]; const sub = [nm && addr ? ord(tc(addr)) : '', kind, yr > 1700 ? (main ? 'built ' : 'lot built ') + yr : ''].filter(Boolean).join('. ').replace(/\. built/, ', built').replace(/\. lot built/, ', lot built');
-  rows.push(['Height', `${ft(hgt)} feet (${hgt.toFixed(1)} m) to its ${src === 2 ? 'highest surveyed point, spires and masts included' : 'highest roof'}`]); rows.push(['Ground', `${ft(base + gr)} feet above sea level`]); if (fl) rows.push(['Floors', String(fl)]); if (mt && !/determin/i.test(mt)) rows.push(['Material', mt.replace(/;.*/, '').toLowerCase().replace(/^./, c => c.toUpperCase()) + ', per the city’s landmarks file']); if (arch && !/determin/i.test(arch)) rows.push(['Architect', arch]); if (I.tank[i]) rows.push(['Water tanks', `${I.tank[i]} on file with the city. The model draws a tank only where the laser scan shows one`]); if (BAD.has(I.bin[i])) rows.push(['Year built', 'Not shown. The recorded year can’t be right']);
+  rows.push(['Height', `${ft(hgt)} feet (${hgt.toFixed(1)} m) to its ${src === 2 ? 'highest surveyed point, spires and masts included' : 'highest roof'}`]); rows.push(['Ground', `${ft(base + gr)} feet above sea level`]); if (fl) rows.push(['Floors', String(fl)]); if (mt && !/determin/i.test(mt)) rows.push(['Material', mt.replace(/;.*/, '').toLowerCase().replace(/^./, c => c.toUpperCase()) + ', per the city’s landmarks file']); if (arch && !/determin/i.test(arch)) rows.push(['Architect', arch]); if (style && !/determin/i.test(style)) rows.push(['Style',style]);
+  if (hd) rows.push(['Landmark',hd]);
+  if (units>0) rows.push(['Homes on lot',units.toLocaleString()]);
+  rows.push(['Building ID',String(I.bin[i])]);
+  if (I.tank[i]) rows.push(['Water tanks', `${I.tank[i]} on file with the city. The model draws a tank only where the laser scan shows one`]); if (BAD.has(I.bin[i])) rows.push(['Year built', 'Not shown. The recorded year can’t be right']);
   const how = src === 1 ? 'Outline from the city’s current building file. It was built or altered after the 2014 survey, so it has a single height, not roof tiers.' : src === 2 ? 'Free-form shape from the city’s 2014 aerial survey.' : 'Roof tiers and walls from the city’s 2014 aerial survey.', how2 = ev === 2 ? ' Roof slope recovered from the 2017 laser scan.' : ev === 1 ? ' Roof height corrected from the 2017 laser scan, which disagreed with the survey.' : '';
   const chk = err === 127 ? 'The laser scan has too few clean readings here to check it.' : Math.abs(err / 20) < .1 ? 'Survey and laser agree within 10 cm.' : `The 2014 survey reads ${Math.abs(err / 20).toFixed(1)} m ${err > 0 ? 'higher' : 'lower'} than the 2017 laser.`;
-  const q = encodeURIComponent, url = `https://github.com/joshgreenman1973/measured-new-york/issues/new?title=${q('Correction: ' + T)}&body=${q(`Building number (BIN): ${I.bin[i]}\nLot (BBL): ${bbl}\n\nWhat is wrong, and how do you know?\n`)}`;
+  const q = encodeURIComponent, url = `https://github.com/joshgreenman1973/measured-new-york/issues/new?title=${q('Correction: ' + T)}&body=${q(`Building number (BIN): ${I.bin[i]}\nLot (BBL): ${bbl || 'Unknown'}\n\nWhat is wrong, and how do you know?\n`)}`;
   const g = at && LL(at.x, at.y), more = g ? `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${g[0]},${g[1]}" target="_blank" rel="noopener">Street View</a><a href="https://joshgreenman1973.github.io/nyc-everything-map/#${g[0]},${g[1]}" target="_blank" rel="noopener">What’s around it</a>` : '';
-  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(T)}</h2><p class="sub">${esc(sub)}</p><dl>${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl><p class="how">${how}${how2} ${chk}</p><p class="links"><a href="https://zola.planning.nyc.gov/bbl/${bbl}" target="_blank" rel="noopener">City property record</a>${more}<a href="${url}" target="_blank" rel="noopener">Report an error</a></p>`; $('#card').hidden = false; $('#card .x').onclick = () => select(null);
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(T)}</h2><p class="sub">${esc(sub)}</p><dl>${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl><p class="how">${how}${how2} ${chk}</p><p class="links">${bbl ? `<a href="https://zola.planning.nyc.gov/bbl/${bbl}" target="_blank" rel="noopener">City property record</a>` : ''}${more}<a href="${url}" target="_blank" rel="noopener">Report an error</a></p>`; $('#card').hidden = false; $('#card').scrollTop=0; $('#card .x').onclick = () => select(null);
   const sh = (await sheds()).get(I.bin[i]); if (sh && sel && sel.t === t && sel.id === id) $('#card dl').insertAdjacentHTML('beforeend', `<dt>Sidewalk shed</dt><dd>${esc(`Under permit since ${apd(sh.first)}. The current permit runs to ${apd(sh.exp)}`)}</dd>`);
 }
-function trySelectBin() { for (const t of near.values()) if (t.info) { const i = t.info.bin.indexOf(pendBin); if (i >= 0) { pendBin = 0; select(t, i, pendAt); return; } } }
+function trySelectBin() {
+  if (!pendBin) return;
+  const candidates = [...near.values()].filter(t=>t.info).sort((a,b)=>
+    Math.hypot(a.x-pendAt.x,a.y-pendAt.y)-Math.hypot(b.x-pendAt.x,b.y-pendAt.y));
+  for (const t of candidates) {
+    if(Math.hypot(t.x-pendAt.x,t.y-pendAt.y)>1000) continue;
+    const i = t.info.bin.indexOf(pendBin);
+    if(i>=0) { select(t,i,pendAt); return; }
+  }
+}
 // ---------- ruler
-let meas = null; function setMeas(on) { meas = on ? [] : null; $('#bMeas').setAttribute('aria-pressed', !!on); $('#ruler').hidden = !on; if (on) { select(null); $('#rt').textContent = 'Click two points.'; } drawMeas(); }
-function addMeas(h) { if (meas.length === 2) meas = []; meas.push(h); drawMeas(); if (meas.length === 2) { const [a, b] = meas, dh = Math.hypot(a.x - b.x, a.y - b.y), dz = b.z - a.z; $('#rt').textContent = `${ft(Math.hypot(dh, dz))} feet (${Math.hypot(dh, dz).toFixed(1)} m). ${ft(dh)} across, ${ft(Math.abs(dz))} ${dz < 0 ? 'down' : 'up'}.`; } else $('#rt').textContent = 'Click the second point.'; }
-const hoverMeas = () => { }; const proj = h => { const v = v3(h.x - C0, h.y - C0, h.z).project(cam); return v.z > 1 ? null : [(v.x * .5 + .5) * W_, (.5 - v.y * .5) * H_]; };
-function drawMeas() { const s = $('#ov'); if (!meas || !meas.length) { s.innerHTML = ''; return; } const p = meas.map(proj); s.innerHTML = p.filter(Boolean).map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="4"/>`).join('') + (p[0] && p[1] ? `<line x1="${p[0][0]}" y1="${p[0][1]}" x2="${p[1][0]}" y2="${p[1][1]}"/>` : ''); }
+let meas = null; function setMeas(on) { meas = on ? [] : null; $('#bMeas').setAttribute('aria-pressed', !!on); $('#ruler').hidden = !on; if (on) { select(null); $('#rt').textContent = 'Select two points.'; } drawMeas(); }
+function addMeas(h) { if (meas.length === 2) meas = []; meas.push(h); drawMeas(); if (meas.length === 2) { const [a, b] = meas, dh = Math.hypot(a.x - b.x, a.y - b.y), dz = b.z - a.z; $('#rt').textContent = `${ft(Math.hypot(dh, dz))} feet (${Math.hypot(dh, dz).toFixed(1)} m). ${ft(dh)} across, ${ft(Math.abs(dz))} ${dz < 0 ? 'down' : 'up'}.`; } else $('#rt').textContent = 'Select the second point.'; }
+$('#undo').onclick = () => {
+  if (!meas?.length) return;
+  meas.pop(); drawMeas();
+  $('#rt').textContent = meas.length ? 'Select the second point.' : 'Select two points.';
+};
+const hoverMeas = e => {
+  if (meas.length !== 1) return;
+  const line=$('#ov .preview');
+  if (line) {line.setAttribute('x2',e.clientX);line.setAttribute('y2',e.clientY);}
+};
+ const proj = h => { const v = v3(h.x - C0, h.y - C0, h.z).project(cam); return v.z > 1 ? null : [(v.x * .5 + .5) * W_, (.5 - v.y * .5) * H_]; };
+function drawMeas() { $('#undo').disabled=!meas?.length; const s = $('#ov'); if (!meas || !meas.length) { s.innerHTML = ''; return; } const p = meas.map(proj); s.innerHTML = (p.length===1 && p[0] ? `<line class="preview" x1="${p[0][0]}" y1="${p[0][1]}" x2="${p[0][0]}" y2="${p[0][1]}"/>` : '') + p.filter(Boolean).map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="4"/>`).join('') + (p[0] && p[1] ? `<line x1="${p[0][0]}" y1="${p[0][1]}" x2="${p[1][0]}" y2="${p[1][1]}"/>` : ''); }
 const label = () => { if (meas) drawMeas(); };
 // ---------- walking
 function outdoors(x, y) { if (!occ(x, y)) return [x, y]; for (let r = 2; r < 90; r += 1.5) for (let a = 0; a < 6.28; a += .3) { const p = x + Math.cos(a) * r, q = y + Math.sin(a) * r; if (!occ(p, q) && !occ(p + 1.5, q) && !occ(p - 1.5, q) && !occ(p, q + 1.5) && !occ(p, q - 1.5)) return faceOpen(p, q), [p, q]; } return [x, y]; }
 // moved out of a building: turn toward the longest clear view
 function faceOpen(x, y) { let best = 0, az = st.az; for (let i = 0; i < 36; i++) { const a = (st.az + i * 10) * RAD; let r = 2; while (r < 160 && !occ(x + Math.sin(a) * r, y + Math.cos(a) * r)) r += 2; if (r > best + 6) { best = r; az = (st.az + i * 10) % 360; } } st.az = az; }
-function setWalk(on, at) { if (on === st.walk) return; if (on) { const h = at || { x: st.x, y: st.y }; [st.ex, st.ey] = outdoors(h.x, h.y); st.look = 6; st.wz = undefined; st.walk = true; } else { st.x = st.ex; st.y = st.ey; st.d = Math.max(st.d > 900 ? 420 : st.d, 200); st.tilt = Math.max(st.tilt, 28); st.walk = false; st.go = null; lim(); } $('#bWalk').setAttribute('aria-pressed', on); $('#bWalk').textContent = on ? 'Fly' : 'Walk'; $('#wh').hidden = !on; shDirty = [2, 2]; clipAt.forEach(a => { a.dirty = 1; }); hashSoon(); poke(); }
-$('#bWalk').onclick = () => { if (st.walk) return setWalk(false); if (st.d > 420) flyTo({ d: 260, tilt: 32, then: () => setWalk(true) }, 1300); else setWalk(true); };
-$('#bMeas').onclick = () => setMeas(!meas); $('#rx').onclick = () => setMeas(false);
+function setWalk(on, at) { if (on === st.walk) return; if (on) { st.fol=null; const h = at || { x: st.x, y: st.y }; [st.ex, st.ey] = outdoors(h.x, h.y); st.look = 6; st.wz = undefined; st.walk = true; } else { st.x = st.ex; st.y = st.ey; st.d = Math.max(st.d > 900 ? 420 : st.d, 200); st.tilt = Math.max(st.tilt, 28); st.walk = false; st.go = null; lim(); } $('#bWalk').setAttribute('aria-pressed', on); $('#bWalk span').textContent = on ? 'Fly' : 'Walk'; $('#wh').hidden = !on; document.body.classList.toggle('walking',on); shDirty = [2, 2]; clipAt.forEach(a => { a.dirty = 1; }); hashSoon(); poke(); }
+$('#bWalk').onclick = () => { closeMenus(); setMeas(false); select(null); if (st.walk) return setWalk(false); if (st.d > 420) flyTo({ d: 260, tilt: 32, then: () => setWalk(true) }, 1300); else setWalk(true); };
+$('#bMeas').onclick = () => { closeMenus(); if(st.walk) setWalk(false); fly=null; setMeas(!meas); }; $('#rx').onclick = () => setMeas(false);
 // ---------- views
 const LEG = [
-  () => `<p>White is unrecorded. Color marks the main material of landmarked buildings, where the city’s landmarks survey names one.</p>`,
+  () => `<p>Color shows the main material where the landmarks survey records one. Other buildings are white.</p>`,
   () => key([[EV[0], '2014 aerial survey, unchanged'], [EV[2], 'Roof slope or deck height from the 2017 laser'], [EV[1], 'Roof height corrected by the laser'], [EV[3], 'Newer than the survey: outline and one height only']]),
   () => `<div class="bar" style="background:linear-gradient(90deg,#4780ff,#ededed 46%,#ededed 54%,#ff5c33)"></div><div class="ends"><span>Survey 3 m lower</span><span>3 m higher</span></div><p>The 2014 survey against the 2017 laser. Dark gray: too few readings to check. ${man.acc.line}</p>`,
-  () => `<div class="bar" style="background:linear-gradient(90deg,#5c4d9e,#339ebd 40%,#fad45c 78%,#fafaf2)"></div><div class="ends"><span>1870</span><span>2025</span></div><p>Year built, from city tax records. Reliable to the decade, not always the year.</p>`];
+  () => `<div class="bar" style="background:linear-gradient(90deg,#5c4d9e,#339ebd 40%,#fad45c 78%,#fafaf2)"></div><div class="ends"><span>1870</span><span>2025</span></div><p>Year built, from city tax records. Years are approximate. Gray means unknown.</p>`,
+  () => `<div class="bar" style="background:linear-gradient(90deg,#3d6e96,#3dc7c4 10%,#ffd455 40%,#ff5238)"></div><div class="ends"><span>0 ft</span><span>200 ft</span><span>500+ ft</span></div><p>Approximate height above the base. Distant buildings use simplified roofs.</p>`,
+  () => key(useColors.map((color,i)=>[color,USES[i]]))+'<p>Estimated from lot classes. Unclassified buildings default to apartments.</p>'];
+
 const key = a => a.map(([c, t]) => `<div class="k"><i style="background:${c}"></i>${t}</div>`).join('');
-function setMode(m) { st.mode = m; light(); document.querySelectorAll('#modes button').forEach((b, i) => b.setAttribute('aria-pressed', i === m)); $('#leg').innerHTML = LEG[m](); hashSoon(); poke(); }
+function setMode(m) { st.mode = m; light(); document.querySelectorAll('#modes button').forEach((b, i) => b.setAttribute('aria-pressed', i === m)); $('#leg').innerHTML = LEG[m]();
+  const legend=$('#key');
+  legend.hidden=!m;
+  const summary=['','Survey sources','Survey vs. laser','Year built','Height','Building use'][m];
+  const shortLabels=['Survey','Laser','Correction','New outline'];
+  const short=m===1 ? key([0,2,1,3].map((i,j)=>[EV[i],shortLabels[j]])) :
+    m===5 ? key(['Other','Houses','Apartments','Offices','Shops','Hotels','Public'].map((v,i)=>[useColors[i],v])) :
+    $('#leg').innerHTML.split('<p>')[0];
+  legend.innerHTML='<b>'+summary+'</b>'+short; hashSoon(); poke(); }
 document.querySelectorAll('#modes button').forEach((b, i) => { b.onclick = () => setMode(i); });
-$('#fl').onchange = e => { U.uFloors.value = +e.target.checked; poke(); };
+$('#fl').onchange = e => { U.uFloors.value = +e.target.checked; hashSoon(); poke(); };
 // ---------- sun controls
 const MO = ['Jan.', 'Feb.', 'March', 'April', 'May', 'June', 'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.'];
-const YEAR = nyNow().year, hm = m => { m = Math.floor(m + 1e-6); const h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'a.m.' : 'p.m.'}`; }, WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-function sunUI(q) { const d = new Date(YEAR, 0, st.day); st.shown = Math.floor(st.min); if (document.activeElement !== $('#sd') || !q) $('#sd').value = st.day; if (!pts.size || !q) $('#sm').value = st.shown; $('#sl').textContent = `${WD[d.getDay()]}, ${MO[d.getMonth()]} ${d.getDate()}, ${hm(st.min)}`; $('#bSun').textContent = hm(st.min).replace(/ ([ap])\.m\./, ' $1.m.'); if (q) return; light(); $('#nw').setAttribute('aria-pressed', st.now); $('#pp').textContent = st.rate || st.now ? 'Pause' : 'Play'; $('#sp').value = st.now ? '1' : String(st.rate || st.was || 60); poke(); }
+let YEAR = nyNow().year; const hm = m => { m = Math.floor(m + 1e-6); const h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'a.m.' : 'p.m.'}`; }, WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function sunUI(ticking) {
+  const d = new Date(YEAR, 0, st.day);
+  st.shown = Math.floor(st.min);
+  $('#sd').max = daysIn(YEAR); $('#sd').value = st.day; $('#sm').value = st.shown;
+  const date = `${WD[d.getDay()]}, ${MO[d.getMonth()]} ${d.getDate()}, ${YEAR}`;
+  $('#sm').setAttribute('aria-valuetext',hm(st.min));
+  $('#sd').setAttribute('aria-valuetext',date);
+  $('#sl').textContent = date + ' · ' + hm(st.min);
+  $('#time').textContent = hm(st.min).replace('a.m.','AM').replace('p.m.','PM');
+  updateTraffic();
+  $('#date').textContent = WD[d.getDay()].slice(0,3)+', '+MO[d.getMonth()].slice(0,3)+' '+d.getDate();
+  $('#bSun').setAttribute('aria-label','New York time, '+$('#sl').textContent);
+  if (!ticking) light();
+  icon($('#sky'), st.sun.alt < 0 ? 'moon':'sun');
+  if (ticking) return;
+  $('#nw').setAttribute('aria-pressed', st.now);
+  $('#pp').textContent = st.rate || st.now ? 'Pause' : 'Play';
+  $('#sp').value = st.now ? '1' : String(st.rate || st.was || 60);
+  poke();
+}
+for (const [id, value] of [['dawn',false],['noon',720],['dusk',true],['night',1320]]) {
+  $('#'+id).onclick = () => {
+    st.min = typeof value === 'number' ? value : crossing(m=>sun(m).alt,value);
+    setT();
+  };
+}
 const setT = () => { st.now = false; sunUI(); hashSoon(); };
 $('#sd').oninput = e => { st.day = +e.target.value; setT(); }; $('#sm').oninput = e => { st.min = +e.target.value; setT(); };
 $('#pp').onclick = () => { if (st.now || st.rate) { st.was = st.now ? 1 : st.rate; st.rate = 0; } else st.rate = st.was || 60; setT(); }; $('#sp').onchange = e => { st.rate = +e.target.value; setT(); }; $('#nw').onclick = () => { st.now = true; st.rate = 1; tick(0); sunUI(); hashSoon(); };
-$('#ck').onchange = e => { mv.showBus = mv.showSub = e.target.checked; poke(); };
-$('#bSub').onclick = () => { mv.xOn = !mv.xOn; $('#bSub').setAttribute('aria-pressed', mv.xOn); if (!mv.xOn && st.fol && vsel && vsel.v.s.kind === 1 && vsel.w && vsel.w.kd === 0) st.fol = null; hashSoon(); poke(); };
+$('#ck').onchange = e => { mv.showBus = mv.showSub = e.target.checked; if (!e.target.checked && vsel) select(null); hashSoon(); poke(); };
+$('#bSub').onclick = () => { closeMenus(); setMeas(false); mv.xOn = !mv.xOn; $('#bSub').setAttribute('aria-pressed', mv.xOn); if (!mv.xOn && st.fol && vsel && vsel.v.s.kind === 1 && vsel.w && vsel.w.kd === 0) st.fol = null; hashSoon(); poke(); };
 // ---------- a train, bus or boat
 const cap = x => x[0].toUpperCase() + x.slice(1);
 const stopName = (s, i) => s.kind === 1 ? s.h.stopname[s.h.stops[i]] : s.h.stops[i];
@@ -343,7 +449,7 @@ function vtick() {
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2><p class="sub">To ${esc(s.heads[s.ph[w.p]])}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">${s.kind === 3 ? 'The ferry’s published timetable and route line set its place.' : 'The MTA timetable sets its place'}${s.kind === 3 ? '' : s.kind ? ', on the MTA’s own track map.' : ', on the MTA’s route line, moved to the right side of the street.'} It isn’t a live report.</p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
 }
 const vbtn = () => { if (vsel) { vsel.key = ''; vtick(); } };
-function follow() { if (st.walk) setWalk(false); const { v, w } = vsel; if (v.s.kind === 1 && w.kd === 0 && !mv.xOn) $('#bSub').click(); if (st.rate > 10) { st.rate = 10; st.now = false; sunUI(); } const tr = v.s.kind === 1, hd = mv.heading(v.s, w.p, w.d) / RAD, off = tr ? 24 : 6; flyTo({ x: w.x, y: w.y, d: tr ? 420 : 170, az: hd + off, tilt: tr ? 26 : 34, then: () => { st.fol = v; st.fz = st.az; st.fo = off; } }, 1200); }
+function follow() { if (st.walk) setWalk(false); const { v, w } = vsel; if (v.s.kind === 1 && w.kd === 0 && !mv.xOn) $('#bSub').click(); if (st.rate > 10) { st.rate = 10; st.now = false; sunUI(); } const tr = v.s.kind === 1, hd = mv.heading(v.s, w.p, w.d) / RAD, off = tr ? 24 : 6; flyTo({ x: w.x, y: w.y, d: tr ? 420 : 170, az: hd + off, tilt: tr ? 26 : 34, then: () => { if (vsel?.v !== v) return; st.fol = v; st.fz = st.az; st.fo = off; } }, 1200); }
 function ride(el) { if (!vsel || !st.fol) { st.fol = null; return; } const w = mv.where(st.fol.s, st.fol.q, st.fol.off, st.min * 60); if (!w) { st.fol = null; return; } st.x = w.x; st.y = w.y; st.z += (w.z - st.z) * .2; if (st.fz !== null) { if (Math.abs(((st.az - st.fz + 540) % 360) - 180) > .01) st.fz = null; else { const g = mv.heading(st.fol.s, w.p, w.d) / RAD + st.fo; st.az += (((g - st.az + 900) % 360) - 180) * Math.min(1, el * 1.4); st.fz = st.az; } } poke(); }
 // ---------- stations, named while the subway shows
 let STA = null, LB = []; const labS = $('#lab'), pool = [];
@@ -356,18 +462,194 @@ function names() {
 function stationAt(x, y) { if (!mv.xOn || !stations()) return null; let b = null, d = 16; for (const s of STA) { const p = mv.project(s.x, s.y, s.z + 2, W_, H_); if (!p) continue; const e = Math.hypot(p[0] - x, p[1] - y); if (e < d) { d = e; b = s; } } return b; }
 function scard(s) { select(null); const T = { Subway: 'Underground', 'Open Cut': 'Open cut' }, G = new Map(); for (const x of s.all) { const dz = x[3] - x[4], k = [T[x[8]] || x[8], x[5] === 0 ? (x[9] ? `Platform ${x[9]} feet below the street, as published` : `Drawn ${ft(-dz)} feet below the street. No measured depth is published`) : dz > 2 ? `${ft(dz)} feet above the street, from the laser scan` : dz < -2 ? `${ft(-dz)} feet below the street, in the open` : 'At street level'].join('|'); G.set(k, [...(G.get(k) || []), ...x[6].split(' ')]); }
   const blocks = [...G].map(([k, l]) => { const [a, b] = k.split('|'); return `<dl>${G.size > 1 ? `<dt>Lines</dt><dd>${esc(l.join(', '))}</dd>` : ''}<dt>Type</dt><dd>${esc(a)}</dd><dt>Tracks</dt><dd>${esc(b)}</dd></dl>`; }).join('');
-  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(s.n)}</h2><p class="sub">Station for the ${esc(s.r.split(' ').join(', '))}</p>${blocks}<p class="how">The white outline is the MTA’s own drawing of the station’s extent.</p>`; $('#card').hidden = false; $('#card .x').onclick = () => select(null); }
-const menus = { bSun: '#sun', bView: '#view' }; function closeMenus(x) { for (const b in menus) if (b !== x) { $(menus[b]).classList.remove('on'); $('#' + b).setAttribute('aria-expanded', false); } } for (const b in menus) $('#' + b).onclick = () => { closeMenus(b); const on = $(menus[b]).classList.toggle('on'); $('#' + b).setAttribute('aria-expanded', on); };
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(s.n)}</h2><p class="sub">Station for the ${esc(s.r.split(' ').join(', '))}</p>${blocks}<p class="how">The white outline is the MTA’s own drawing of the station’s extent.</p>`; $('#card').hidden = false; $('#card').scrollTop=0; $('#card .x').onclick = () => select(null); }
+const menus = { bTraffic: '#traffic', bSun: '#sun', bView: '#view' }; function closeMenus(x) { for (const b in menus) if (b !== x) { $(menus[b]).classList.remove('on'); $('#' + b).setAttribute('aria-expanded', false); } } for (const b in menus) $('#' + b).onclick = () => { closeMenus(b); const on = $(menus[b]).classList.toggle('on'); $('#' + b).setAttribute('aria-expanded', on); };
 // ---------- places and search
 const PJ = (() => { const a = 6378137, f = 1 / 298.257222101, e = Math.sqrt(2 * f - f * f), m = p => Math.cos(p) / Math.sqrt(1 - e * e * Math.sin(p) ** 2), t = p => Math.tan(Math.PI / 4 - p / 2) / Math.pow((1 - e * Math.sin(p)) / (1 + e * Math.sin(p)), e / 2), p1 = (41 + 2 / 60) * RAD, p2 = (40 + 40 / 60) * RAD, p0 = (40 + 10 / 60) * RAD, n = Math.log(m(p1) / m(p2)) / Math.log(t(p1) / t(p2)), F = m(p1) / (n * t(p1) ** n), r = p => a * F * t(p) ** n; return (lon, lat) => { const th = n * (lon + 74) * RAD, q = r(lat * RAD); return { x: 300000 + q * Math.sin(th) - 912000 * .3048006096, y: r(p0) - q * Math.cos(th) - 119000 * .3048006096 }; }; })();
-const PL = man.places; $('#places').innerHTML = PL.map((p, i) => `<button data-i="${i}">${p.n}</button>`).join(''); $('#places').onclick = e => { const p = PL[e.target.dataset.i]; if (!p) return; if (st.walk) setWalk(false); select(null); $('#q').blur(); $('#find').classList.remove('on'); flyTo({ x: p.x, y: p.y, d: p.d, az: p.az, tilt: p.t }); };
-let qt, hits = []; const q = $('#q'); q.onfocus = () => { closeMenus(); $('#find').classList.add('on'); }; document.addEventListener('pointerdown', e => { if (!e.target.closest('#find')) $('#find').classList.remove('on'); });
-q.oninput = () => { clearTimeout(qt); const v = q.value.trim(); $('#places').hidden = v.length > 2; if (v.length < 3) { $('#res').innerHTML = ''; return; } qt = setTimeout(async () => { try { const j = await (await fetch('https://geosearch.planninglabs.nyc/v2/autocomplete?size=6&text=' + encodeURIComponent(v))).json(); hits = j.features; $('#res').innerHTML = hits.map((f, i) => `<button data-i="${i}">${esc(f.properties.name)}<span>${esc(f.properties.borough || '')}</span></button>`).join('') || '<p>No match in the city’s address file.</p>'; } catch { $('#res').innerHTML = '<p>The city’s address service isn’t answering.</p>'; } }, 220); };
-const goHit = f => { const c = PJ(...f.geometry.coordinates); if (st.walk) setWalk(false); $('#find').classList.remove('on'); q.blur(); q.value = f.properties.name; pendBin = +(f.properties.addendum?.pad?.bin || 0); pendAt = c; flyTo({ x: c.x, y: c.y, d: 420, tilt: 38, then: () => { if (pendBin) trySelectBin(); } }); };
-$('#res').onclick = e => { const b = e.target.closest('button'); if (b) goHit(hits[b.dataset.i]); }; $('#find').onsubmit = e => { e.preventDefault(); if (hits[0]) goHit(hits[0]); };
-// ---------- address bar keeps the view
-let ht; function hashSoon() { clearTimeout(ht); ht = setTimeout(() => { const f = n => n.toFixed(0); history.replaceState(null, '', '#' + [f(st.walk ? st.ex : st.x), f(st.walk ? st.ey : st.y), f(st.d), f(st.az), f(st.walk ? st.look : st.tilt), st.mode, st.now ? 'now' : st.day, st.now ? 0 : Math.floor(st.min), (st.walk ? 'w' : 'f') + (mv.xOn ? 's' : '')].join(',')); }, 400); }
-function fromHash() { const a = location.hash.slice(1).split(','); if (a.length < 9 || a.slice(0, 6).some(v => !isFinite(+v))) return false; [st.x, st.y, st.d, st.az, st.tilt, st.mode] = a.slice(0, 6).map(Number); st.now = !(isFinite(+a[6]) && isFinite(+a[7])); if (!st.now) { st.day = clamp(+a[6] | 0, 1, 365); st.min = clamp(+a[7], 0, 1439); } if (a[8][1] === 's') { mv.xOn = true; $('#bSub').setAttribute('aria-pressed', true); } st.mode = clamp(st.mode | 0, 0, 3); if (a[8][0] === 'w') { st.ex = st.x; st.ey = st.y; st.look = st.tilt; st.tilt = 30; st.walk = true; $('#bWalk').textContent = 'Fly'; $('#bWalk').setAttribute('aria-pressed', true); $('#wh').hidden = false; } return true; }
-// ---------- go
-addEventListener('resize', size); if (!fromHash()) Object.assign(st, man.start, W_ < H_ || innerWidth < innerHeight ? man.startTall : {}); size(); if (st.now) { const n = nyNow(); st.day = n.day; st.min = n.min; } sunUI(); setMode(st.mode); applyCam(); window.__m = { st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, bench, sunUI, poke, select, clipAt, shAt, cam };
-U.uAll.value = await tex('far/all.webp'); U.uGlow.value = await tex('glow.png'); U.uGlow.value.generateMipmaps = false; U.uGlow.value.minFilter = THREE.LinearFilter; requestAnimationFrame(frame); plan(); edge(); await loadCity(); $('#load').remove(); if (st.walk) lim(); else st.z = groundZ(st.x, st.y); poke(); await mv.load(); poke(); tankM = await tanks(); shDirty = shDirty.map(v => v || 1); poke();
+const areas = ['Manhattan','Manhattan','East River','Manhattan','Brooklyn','Brooklyn','Queens','Queens','Bronx','Bronx','Staten Island','Brooklyn','The Narrows','New York Harbor'];
+const places = man.places.map((p,i)=>({...p,name:p.n,meta:areas[i],match:normalize(p.n+' '+areas[i])}));
+places.unshift({name:'All five boroughs',match:'all five boroughs new york city nyc',meta:'Overview',x:24000,y:23500,d:83000,az:0,t:90});
+const start = () => ({...man.start,...(innerWidth<innerHeight ? man.startTall : {})});
+function leaveTools() {
+  closeMenus(); setMeas(false); select(null); fly=null;
+  if(st.walk) setWalk(false);
+}
+function visit(hit) {
+  leaveTools();
+  if (hit.station) {
+    const s=hit.station;
+    if (!mv.xOn) $('#bSub').click();
+    flyTo({x:s.x,y:s.y,d:750,az:0,tilt:55,then:()=>scard(s)});
+  } else if (hit.d) {
+    flyTo({x:hit.x,y:hit.y,d:hit.d,az:hit.az,tilt:hit.t});
+  } else {
+    const point=hit.coords ? PJ(...hit.coords) : {x:hit.x,y:hit.y};
+    const d=clamp((hit.h||0)*1.39,310,2400);
+    flyTo({...point,d,tilt:38,then:()=>{
+      if(hit.bin) {pendBin=hit.bin;pendAt=point;trySelectBin();}
+    }});
+  }
+}
+places.splice(3,0,
+  {name:'Central Park',meta:'Manhattan',match:'central park manhattan trees',x:24460,y:31100,d:290,az:345,t:36},
+  {name:'Times Square',meta:'Manhattan',match:'times square times sq manhattan',...PJ(-73.98513,40.758),d:610,az:28,t:44},
+  {name:'One World Trade Center',meta:'Manhattan',match:'one world trade center 1 world trade center freedom tower wtc',x:20909,y:24397,h:1408,bin:1088469},
+  {name:'Prospect Park',meta:'Brooklyn',match:'prospect park brooklyn',...PJ(-73.968,40.66),d:1530,az:11,t:42});
+const finder = search({places,stations,work,format:s=>ord(tc(s)),visit});
+$('#q').addEventListener('focus',()=>{closeMenus();keys.clear();});
+for(const [button, panel] of Object.entries(menus)) {
+  $(panel+' .x').onclick=()=>{closeMenus();$('#'+button).focus();};
+  $('#'+button).addEventListener('click',()=>{ if(meas) setMeas(false); });
+}
+document.addEventListener('pointerdown', e=>{
+  if(!e.target.closest('.pan,#bar')) closeMenus();
+});
+
+function streetMode() {
+  if(mv.xOn) { $('#bSub').click(); $('#bTraffic').click(); }
+}
+for (const id of roads.options) $('#'+id).onchange=()=>{streetMode();hashSoon();poke();};
+$('#activity').onclick=e=>{
+  const bar=e.target.closest('button');
+  if(bar) { streetMode(); st.min=Number(bar.dataset.hour)*60; setT(); }
+};
+$('#streetDemo').onclick=()=>{
+  leaveTools(); finder.clear();
+  if(mv.xOn) $('#bSub').click();
+  setMode(0); flyTo({...PJ(-73.98198,40.76445),d:148,tilt:46,az:28});
+};
+// ---------- camera controls and locator
+let toastTimer;
+function notify(message) {
+  clearTimeout(toastTimer); $('#toast').textContent=message; $('#toast').hidden=false;
+  toastTimer=setTimeout(()=>$('#toast').hidden=true,3000);
+}
+$('#home').onclick=()=>{
+  leaveTools(); finder.clear();
+  if(mv.xOn) $('#bSub').click();
+  setMode(0); flyTo(start());
+};
+$('#north').onclick=()=>{
+  if(st.walk){st.az=0;hashSoon();poke();}
+  else flyTo({az:0},460);
+};
+$('#plus').onclick=()=>flyTo({d:Math.max(45,st.d*.59)},320);
+$('#minus').onclick=()=>flyTo({d:Math.min(92000,st.d*1.7)},320);
+let priorTilt=34;
+$('#flat').onclick=()=>{
+  if (st.walk) setWalk(false);
+  const flat = st.tilt>=89;
+  if(!flat) priorTilt=st.tilt;
+  flyTo({tilt:flat?priorTilt:90},620);
+};
+$('#full').hidden=!document.fullscreenEnabled;
+$('#full').onclick=async()=>{
+  try {
+    if(document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch { notify('Full screen is unavailable in this browser.'); }
+};
+document.addEventListener('fullscreenchange',()=>{
+  const b=$('#full');
+  b.title=document.fullscreenElement?'Exit full screen':'Full screen'; b.setAttribute('aria-label',b.title);
+});
+$('#locator').onclick=e=>{
+  finder.clear();
+  if(e.detail===0) return visit(places[0]);
+  const rect=$('#locator').getBoundingClientRect();
+  leaveTools();
+  flyTo({x:(e.clientX-rect.left)/rect.width*48000,y:(rect.bottom-e.clientY)/rect.height*48000,d:3200,tilt:38});
+};
+let lastCamera='';
+function updateCameraUI() {
+  const f=focus(), key=[f.x,f.y,f.d,st.az,st.tilt,W_,H_,st.walk].join();
+  if(key===lastCamera) return;
+  lastCamera=key;
+  $('#needle').style.transform='rotate('+(-st.az)+'deg)';
+  const pin=$('#pin');
+  pin.style.left=(f.x/480)+'%'; pin.style.top=(100-f.y/480)+'%';
+  pin.style.setProperty('--az',st.az+'deg');
+  const flat=$('#flat'), top=!st.walk&&st.tilt>=89;
+  flat.textContent=top?'3D':'2D';
+  flat.title=top?'Return to angled view':'Look straight down'; flat.setAttribute('aria-label',flat.title);
+  $('#plus').disabled=st.d<=45; $('#minus').disabled=st.d>=92000;
+  const scale=$('#scale'); scale.hidden=st.walk;
+  if(st.walk) return;
+  const pxPerFoot=U.uPx.value/st.d*.3048;
+  const target=118/pxPerFoot, power=10**Math.floor(Math.log10(target));
+  const feet=power*([5,2,1].find(v=>v*power<=target)||1);
+  scale.style.width=(feet*pxPerFoot)+'px';
+  scale.innerHTML='<span>'+feet.toLocaleString()+' ft</span>';
+}
+
+// ---------- URLs. The first nine fields retain the original link format.
+let ht;
+function viewHash(snapshot=false) {
+  const f=focus(), live=st.now&&!snapshot;
+  const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+
+    roads.options.map((id,i)=>$('#'+id).checked?'':String(i)).join('');
+  const round=x=>Math.round(x*10)/10;
+  const fields=[round(f.x),round(f.y),round(st.d),round(st.az),round(st.walk?st.look:st.tilt),st.mode,
+    live?'now':st.day,live?0:Math.floor(st.min*1000)/1000,flags, YEAR, snapshot?0:st.rate];
+  if (sel?.at) fields.push(sel.t.info.bin[sel.id],round(sel.at.x),round(sel.at.y));
+  else if(pendBin && pendAt) fields.push(pendBin,round(pendAt.x),round(pendAt.y));
+  return '#'+fields.join(',');
+}
+function hashSoon() {
+  clearTimeout(ht);
+  ht=setTimeout(()=>history.replaceState(null,'',viewHash()),400);
+}
+$('#share').onclick=async()=>{
+  const link=new URL(location.href);
+  link.hash=viewHash(true);
+  try {
+    await navigator.clipboard.writeText(link.href);
+    notify('Link copied with this view and time.');
+  } catch {
+    $('#copy input').value=link.href; $('#copy').showModal(); $('#copy input').select();
+  }
+};
+function fromHash() {
+  const a=location.hash.slice(1).split(',');
+  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slh0-4]*$/.test(a[8])) return false;
+  st.x=clamp(+a[0],200,47600); st.y=clamp(+a[1],-1200,47000); st.d=clamp(+a[2],45,92000);
+  st.az=((+a[3]%360)+360)%360; st.tilt=clamp(+a[4],4,90); st.mode=clamp(+a[5]|0,0,LEG.length-1);
+  st.now=!(Number.isFinite(+a[6]) && Number.isFinite(+a[7]));
+  if(!st.now) {
+    if(Number.isInteger(+a[9]) && +a[9]>=2007 && +a[9]<=9999) YEAR=+a[9];
+    st.day=clamp(+a[6]|0,1,daysIn(YEAR)); st.min=clamp(+a[7],0,1439.999);
+    st.rate=[0,1,10,60,600].includes(+a[10])?+a[10]:1;
+  }
+  mv.xOn=a[8].includes('s'); $('#bSub').setAttribute('aria-pressed',mv.xOn);
+  U.uFloors.value=+($('#fl').checked=a[8].includes('l'));
+  mv.showBus=mv.showSub=$('#ck').checked=!a[8].includes('h');
+  roads.options.forEach((id,i)=>$('#'+id).checked=!a[8].includes(String(i)));
+  if(a[8].startsWith('w')) {
+    st.tilt=30; setWalk(true); st.look=clamp(+a[4],-80,80);
+  }
+  if(Number.isInteger(+a[11]) && +a[11]>0 && Number.isFinite(+a[12]) && Number.isFinite(+a[13])) {
+    pendBin=+a[11]; pendAt={x:+a[12],y:+a[13]};
+  }
+  return true;
+}
+// ---------- start
+addEventListener('resize', size);
+if(!fromHash()) Object.assign(st,start());
+size();
+if(st.now) Object.assign(st,nyNow());
+sunUI(); setMode(st.mode); applyCam();
+window.__m = { st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
+[U.uAll.value,U.uGlow.value]=await Promise.all([tex('far/all.webp'),tex('glow.png')]);
+U.uGlow.value.generateMipmaps=false; U.uGlow.value.minFilter=THREE.LinearFilter;
+const city=loadCity();
+requestAnimationFrame(frame); plan();
+edge().catch(()=>notify('City boundary unavailable.'));
+await city;
+$('#load').hidden=true;
+st.z=groundZ(st.x,st.y); poke();
+tanks().then(m=>{tankM=m;shDirty=shDirty.map(v=>v||1);poke();}).catch(()=>notify('Water tank details unavailable.'));
+roads.load().then(updateTraffic).catch(()=>{notify('Street details couldn’t load.');$('#bTraffic').disabled=true;});
+await mv.load();
+if(!mv.sub) { $('#bSub').disabled=true; mv.xOn=false; $('#bSub').setAttribute('aria-pressed',false); }
+if(!mv.sub || !mv.bus || !mv.fer) notify('Some transit schedules couldn’t load.');
+poke();

@@ -3,55 +3,110 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Measured New York</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%23111311%27/%3E%3Cpath d=%27M3 13V6h3v7zM7 13V2h3v11zM11 13V8h2v5z%27 fill=%27%23ffd23f%27/%3E%3C/svg%3E">
-<meta name="description" content="A measured model of all five boroughs: 1,082,840 buildings from the city’s survey, checked against a laser scan.">
-<meta name="theme-color" content="#111311">
-<link href="https://fonts.googleapis.com/css2?family=Gloock&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#111311;--bg2:#1b1e1b;--fg:#f2f3ef;--fg2:#a9afa8;--line:#3a3f3a;--sun:#ffd23f;--sans:'Helvetica Neue',Helvetica,Arial,sans-serif;color-scheme:dark}
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:15px/1.4 var(--sans);-webkit-text-size-adjust:100%}
-[hidden]{display:none!important}
-canvas{position:fixed;inset:0;display:block;touch-action:none;outline:0;cursor:grab}canvas:active{cursor:grabbing}
-#lab,#ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#lab text{font:500 13px var(--sans);fill:#fff;stroke:#0b0d0b;stroke-width:3px;paint-order:stroke;stroke-linejoin:round}#lab .r{font-weight:700;fill:#c9cfc8}#ov circle{fill:var(--sun)}#ov line{stroke:var(--sun);stroke-width:2}
-button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}a{color:inherit;text-underline-offset:3px}
-:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
-.box{background:var(--bg)}
-#head{position:fixed;left:0;top:0;width:340px;padding:18px 20px 16px}
-h1{font:400 30px/1.05 Gloock,Georgia,serif;margin:0 0 6px}#head p{margin:0 0 12px;color:var(--fg2);font-size:14px;text-wrap:pretty}#head p a{color:var(--fg)}
-#find{position:relative}#q{width:100%;height:40px;font:16px var(--sans);color:var(--fg);background:var(--bg2);border:1px solid var(--line);border-radius:0;padding:0 11px;-webkit-appearance:none;appearance:none}#q::placeholder{color:var(--fg2)}
-#drop{display:none;position:absolute;left:0;right:0;top:40px;background:var(--bg);border:1px solid var(--line);border-top:0;max-height:min(420px,60vh);overflow:auto;z-index:3}#find.on #drop{display:block}
-#drop button{display:block;width:100%;padding:8px 11px;font-size:15px}#drop button:hover{background:var(--bg2)}#drop span{color:var(--fg2);margin-left:8px}#drop p{margin:0;padding:10px 11px}
-#bar{position:fixed;left:0;bottom:0;display:flex;padding:0 6px}#bar>button{height:46px;padding:0 14px;font-size:15px;font-weight:500;color:var(--fg)}#bar>button:hover{color:var(--sun)}#bar>button[aria-pressed=true],#bar>button[aria-expanded=true]{color:var(--sun)}
-.pan{position:fixed;left:0;bottom:46px;width:340px;padding:16px 20px 12px;display:none}.pan.on{display:block}
-#modes button{display:block;padding:5px 0;color:var(--fg2);font-size:15px}#modes button:hover{color:var(--fg)}#modes button[aria-pressed=true]{color:var(--fg);font-weight:700}
-#leg{margin:10px 0 8px;font-size:13px;color:var(--fg2)}#leg p{margin:4px 0 0;text-wrap:pretty}.k{display:flex;gap:9px;margin:5px 0;color:var(--fg)}.k i{flex:none;width:13px;height:13px;margin-top:3px}.bar{height:11px}.ends{display:flex;justify-content:space-between;color:var(--fg);margin-top:3px}
-label.ck{display:flex;gap:8px;align-items:center;font-size:14px;padding:5px 0}input[type=checkbox]{accent-color:var(--sun);width:16px;height:16px;margin:0}
-input[type=range]{width:100%;height:26px;margin:0;accent-color:var(--sun)}#sl{font-weight:700}#sun label{display:block;font-size:13px;color:var(--fg2);margin-top:8px}.row{display:flex;gap:16px;align-items:center;margin:10px 0 8px}.row button{font-weight:500}.row button:hover,.row button[aria-pressed=true],.links button:hover{color:var(--sun)}select{font:15px var(--sans);color:var(--fg);background:var(--bg2);border:1px solid var(--line);border-radius:0;height:32px;padding:0 6px;flex:1;min-width:0}#sa{color:var(--fg2);font-size:13px;margin:0;text-wrap:pretty}.links button{text-decoration:underline;text-underline-offset:3px}#bSun{min-width:92px}
-#card{position:fixed;right:0;top:0;width:330px;max-height:100%;overflow:auto;padding:18px 20px}#card h2{font-size:20px;line-height:1.2;margin:0 60px 4px 0;font-weight:700;text-wrap:balance}#card .x{position:absolute;right:20px;top:20px;color:var(--fg2);font-size:14px}#card .x:hover{color:var(--fg)}.sub{margin:0 0 12px;color:var(--fg2);font-size:14px}
-dl{display:grid;grid-template-columns:92px 1fr;gap:5px 10px;margin:0 0 12px;font-size:14px}dt{color:var(--fg2)}dd{margin:0}.how{font-size:14px;margin:0 0 12px}.links{margin:0;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 16px}
-#ruler,#wh{position:fixed;left:50%;transform:translateX(-50%);bottom:60px;padding:10px 16px;font-size:15px;white-space:nowrap}#ruler button{color:var(--fg2);margin-left:14px}#wh{color:var(--fg2);font-size:14px}
-#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--fg2)}
-@media(max-width:700px){#head{width:100%;padding:calc(12px + env(safe-area-inset-top)) 14px 10px}h1{font-size:25px}#head p{display:none}#q{height:38px}
-#bar{width:100%;justify-content:space-around;padding:0 2px env(safe-area-inset-bottom)}#bar>button{padding:0 10px;height:48px}.pan{width:100%;bottom:calc(48px + env(safe-area-inset-bottom));padding:14px 14px 10px}
-#card{top:auto;bottom:calc(48px + env(safe-area-inset-bottom));width:100%;max-height:46%;padding:14px}#card .x{right:14px;top:15px}#ruler,#wh{bottom:calc(58px + env(safe-area-inset-bottom));white-space:normal;width:calc(100% - 28px);text-align:center}}
-@media(max-width:700px){#wh .kb{display:none}}@media(min-width:701px){#wh .tc{display:none}}
-</style>
+<title>The (not so) big city: New York City in 3D</title>
+<link rel="icon" href="mark.svg">
+<meta name="description" content="Explore all five boroughs of New York City in 3D. Look up a building, watch the shadows move, walk a block or follow a subway train.">
+<meta name="theme-color" content="#101922">
+<link rel="preload" href="fonts/gloock.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="viewer.css">
 </head>
 <body>
-<canvas id="c" tabindex="0" aria-label="Three-dimensional model of New York City. Drag to move, right-drag to turn, scroll to zoom."></canvas>
+<canvas id="c" tabindex="0" aria-label="3D map. Drag to pan, right-drag to rotate, scroll to zoom. Press the question mark key for controls."></canvas>
 <svg id="lab" aria-hidden="true"></svg><svg id="ov" aria-hidden="true"></svg>
-<header id="head" class="box">
-<h1>Measured New York</h1>
-<p>All five boroughs, measured: 1,082,840 buildings, the ground beneath them and the harbor floor, with trains, buses and ferries on their timetables. <a href="method.html" style="white-space:nowrap">How it was measured</a></p>
-<form id="find" role="search"><input id="q" type="search" autocomplete="off" placeholder="Address or place" aria-label="Address or place"><div id="drop"><div id="res"></div><div id="places"></div></div></form>
+<header id="head">
+  <div class="brand"><img src="mark.svg" alt=""><h1>The (not so) big city</h1></div>
+  <form id="find" role="search">
+    <div class="field box"><svg class="icon" data-icon="search"></svg>
+      <input id="q" type="search" role="combobox" aria-expanded="false" aria-controls="res" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Address, place or station" aria-label="Search addresses, places and stations">
+      <kbd>/</kbd>
+    </div>
+    <div id="drop" class="box"><div id="res" role="listbox" aria-label="Search results"></div><p id="feedback" role="status"></p></div>
+  </form>
 </header>
-<div id="view" class="pan box"><div id="modes"><button>Model</button><button>How each part is known</button><button>Survey against laser</button><button>Year built</button></div><div id="leg"></div><label class="ck"><input type="checkbox" id="fl">Floor lines, spaced from recorded floor counts</label><label class="ck"><input type="checkbox" id="ck" checked>Trains, buses and ferries</label></div>
-<div id="sun" class="pan box"><div id="sl"></div><label>Time of day<input type="range" id="sm" min="0" max="1439" step="1"></label><label>Day of the year<input type="range" id="sd" min="1" max="365"></label><div class="row"><button id="pp">Pause</button><select id="sp" aria-label="Speed"><option value="1">Real time</option><option value="10">10 times faster</option><option value="60">A minute a second</option><option value="600">Ten minutes a second</option></select><button id="nw">Now</button></div><p id="sa">Trains, buses and ferries keep to their timetables. Which windows are lit is simulated, each on its own schedule.</p></div>
-<nav id="bar" class="box"><button id="bView" aria-expanded="false">View</button><button id="bSun" aria-expanded="false" aria-label="Time of day">Time</button><button id="bSub" aria-pressed="false">Subway</button><button id="bWalk" aria-pressed="false">Walk</button><button id="bMeas" aria-pressed="false">Measure</button></nav>
+<nav id="actions" aria-label="About and sharing">
+  <button id="help" class="box" aria-label="Guide to the model" title="Guide (?)"><svg class="icon" data-icon="help"></svg><span>Guide</span></button>
+  <button id="share" class="box" title="Copy link to this view" aria-label="Share this view"><svg class="icon" data-icon="share"></svg><span>Share</span></button>
+</nav>
+<div id="maptools" role="group" aria-label="Camera controls">
+  <button id="north" class="box" title="Face north (N)" aria-label="Face north"><svg viewBox="0 0 44 44" aria-hidden="true"><g id="needle"><path fill="#ffce44" d="M22 11 16 27 22 24 28 27Z"/><path fill="#cdd4d8" d="M22 36 16 27 22 24 28 27Z"/><text x="22" y="9.5" text-anchor="middle" fill="currentColor">N</text></g></svg></button>
+  <div class="box">
+    <button id="plus" aria-label="Zoom in" title="Zoom in (+)"><svg class="icon" data-icon="plus"></svg></button>
+    <button id="minus" aria-label="Zoom out" title="Zoom out (−)"><svg class="icon" data-icon="minus"></svg></button>
+    <button id="flat" aria-label="Look straight down" title="Look straight down">2D</button>
+  </div>
+  <div class="box">
+    <button id="home" title="Starting view (H)" aria-label="Starting view"><svg class="icon" data-icon="home"></svg></button>
+    <button id="full" title="Full screen" aria-label="Full screen"><svg class="icon" data-icon="full"></svg></button>
+  </div>
+</div>
+<button class="box" id="locator" aria-label="Overview of the five boroughs. Click a location to go there or press Enter for the whole city." title="Jump to a location · Enter for the whole city">
+  <img src="city.svg" alt="" draggable="false"><span id="pin"></span>
+</button>
+<div id="scale" title="Horizontal distance at the center of the view"></div>
+
+<section id="view" class="pan box" aria-label="Map layers">
+  <h2>Buildings</h2><button class="x" aria-label="Close layers">Close</button>
+  <div id="modes">
+    <button>Model</button><button>Survey sources</button><button>Survey vs. laser</button><button>Year built</button><button>Height</button><button>Building use</button>
+  </div>
+  <div id="leg"></div>
+  <label class="ck"><input type="checkbox" id="fl">Estimated floor lines</label>
+  <label class="ck"><input type="checkbox" id="ck" checked>Trains, buses and ferries</label>
+  <a class="method" href="method.html" target="_blank" rel="noopener">How it was measured ↗</a>
+</section>
+<section id="sun" class="pan box" aria-label="New York time">
+  <h2>New York time</h2><button class="x" aria-label="Close time controls">Close</button>
+  <p id="sl"></p>
+  <label>Time of day<input type="range" id="sm" min="0" max="1439" step="1"></label>
+  <div class="presets"><button id="dawn">Sunrise</button><button id="noon">Noon</button><button id="dusk">Sunset</button><button id="night">Night</button></div>
+  <label>Day of the year<input type="range" id="sd" min="1" max="365"></label>
+  <div class="row"><button id="pp">Pause</button><select id="sp" aria-label="Speed"><option value="1">Real time</option><option value="10">10× speed</option><option value="60">1 min per second</option><option value="600">10 min per second</option></select><button id="nw">Now</button></div>
+  <p class="note">Transit follows published schedules. Window lights are simulated.</p>
+</section>
+<section id="traffic" class="pan box" aria-label="Street traffic">
+  <h2>Street traffic</h2><button class="x" aria-label="Close traffic controls">Close</button>
+  <p class="note">Simulated trips follow typical patterns from city counts. Buses run on MTA schedules.</p>
+  <div class="charthead"><span>Motor traffic</span><span>Bikes</span><b id="trafficTime"></b></div>
+  <div id="activity" role="group" aria-label="Hourly activity relative to each mode’s average. Choose an hour."></div>
+  <div class="ends"><span>Midnight</span><span>6 AM</span><span>Noon</span><span>6 PM</span></div>
+  <p class="note">Each series is relative to its own average. Select a bar to set the hour.</p>
+  <div class="checks">
+    <label class="ck"><input type="checkbox" id="cars" checked>Cars &amp; taxis</label>
+    <label class="ck"><input type="checkbox" id="trucks" checked>Trucks</label>
+    <label class="ck"><input type="checkbox" id="cycles" checked>Bikes</label>
+    <label class="ck"><input type="checkbox" id="parked" checked>Parked cars</label>
+    <label class="ck"><input type="checkbox" id="fixtures" checked>Bike racks &amp; litter baskets</label>
+  </div>
+  <button id="streetDemo">See a street up close ↗</button>
+  <a class="method" href="method.html#street-traffic" target="_blank" rel="noopener">Sources ↗</a>
+</section>
+<div id="key" class="box" hidden></div>
+<nav id="bar" class="box" aria-label="Map tools">
+  <button id="bView" aria-expanded="false" aria-controls="view"><svg class="icon" data-icon="layers"></svg>Layers</button>
+  <button id="bTraffic" aria-expanded="false" aria-controls="traffic"><svg class="icon" data-icon="car"></svg>Traffic</button>
+  <button id="bSub" aria-pressed="false"><svg class="icon" data-icon="train"></svg>Subway</button>
+  <button id="bWalk" aria-pressed="false"><svg class="icon" data-icon="walk"></svg><span>Walk</span></button>
+  <button id="bMeas" aria-pressed="false"><svg class="icon" data-icon="ruler"></svg>Measure</button>
+  <div class="divider"></div>
+  <button id="bSun" aria-expanded="false" aria-controls="sun"><svg id="sky" class="icon" data-icon="sun"></svg><span><strong id="time">Time</strong><small id="date"></small></span><svg class="icon chevron" data-icon="chevron"></svg></button>
+</nav>
 <aside id="card" class="box" hidden aria-live="polite"></aside>
-<div id="ruler" class="box" hidden><span id="rt"></span><button id="rx">Done</button></div>
-<div id="wh" class="box" hidden><span class="kb">Arrow keys or W A S D to walk, drag to look</span><span class="tc">Tap the ground to walk there, drag to look</span></div>
-<div id="load">Loading the city</div>
-<script type="module" src="app.js"></script>
+<div id="ruler" class="box" hidden><span id="rt" role="status"></span><button id="undo">Undo</button><button id="rx">Done</button></div>
+<div id="wh" class="box" hidden><span class="kb">Walk with WASD or the arrow keys. Drag to look around.</span><span class="tc">Tap the ground to walk. Drag to look around.</span></div>
+<div id="toast" role="status" class="box" hidden></div>
+<dialog id="guide" class="box" aria-labelledby="about">
+  <button class="x" aria-label="Close guide" autofocus>Close</button>
+  <h2 id="about">The (not so) big city</h2>
+  <p>Explore 1,082,840 buildings across New York City’s five boroughs, from the harbor floor to the rooftops. Select a building to see its height, history and survey record.</p>
+  <dl class="kb"><dt>Move</dt><dd>Drag or use the arrow keys</dd><dt>Turn and tilt</dt><dd>Right-drag or Shift-drag</dd><dt>Zoom</dt><dd>Scroll, double-click or press + / −</dd><dt>Search</dt><dd>Press / and type a name or address</dd><dt>Reset</dt><dd>H for home, N for north, Esc to exit a tool</dd></dl>
+  <dl class="tc"><dt>Move</dt><dd>Drag with one finger</dd><dt>Turn and tilt</dt><dd>Twist or slide two fingers up and down</dd><dt>Zoom</dt><dd>Pinch or double-tap</dd></dl>
+  <p>Open <b>Layers</b> to compare buildings. Use <b>Traffic</b> to see simulated road activity by hour. Zoom in for parked cars and street fixtures. Choose <b>Subway</b> to see underground. Select a train, bus or ferry to follow its scheduled trip. Use the <b>clock</b> to change the light or speed up time.</p>
+  <p class="note">The city comes from public surveys. Most tunnel depths are estimates. The lights in windows are simulated.</p>
+  <a class="method" href="method.html" target="_blank" rel="noopener">How it was measured ↗</a>
+</dialog>
+<dialog id="copy" class="box"><button class="x" aria-label="Close">Close</button><label>Link to this view<input readonly aria-label="Link to this view"></label></dialog>
+<div id="load" role="status" class="box">Loading New York…</div>
+<noscript>This map needs JavaScript. <a href="method.html">Read about the model</a></noscript>
+<script type="module" src="start.js"></script>
 </body>
 </html>

@@ -1,0 +1,109 @@
+// Small, independently compressed address shards keep search off the initial load.
+const boroughs = ['', 'Manhattan', 'Bronx', 'Brooklyn', 'Queens', 'Staten Island'];
+const aliases = {street:'st',avenue:'av',ave:'av',road:'rd',boulevard:'blvd',place:'pl',drive:'dr',lane:'ln',court:'ct',east:'e',west:'w',north:'n',south:'s',parkway:'pkwy',square:'sq'};
+export function normalize(s) {
+  return s.toLowerCase().replace(/(\d+)(st|nd|rd|th)\b/g,'$1').replace(/[.’']/g,'')
+    .replace(/[^a-z0-9]+/g,' ').trim().split(' ').map(w=>Object.hasOwn(aliases,w)?aliases[w]:w).join(' ');
+}
+export function search({places, stations, work, format, visit}) {
+  const form = document.querySelector('#find'), q = form.querySelector('input');
+  const results = form.querySelector('#res'), feedback = form.querySelector('#feedback');
+  let hits = [], current = -1, generation = 0, timer, remote;
+  const cache = new Map();
+  function shard(key) {
+    if (!cache.has(key)) {
+      if(cache.size >= 6) cache.delete(cache.keys().next().value);
+      cache.set(key, work({t:'json',url:'search/'+key+'.bin'}).then(rows => rows.map(([label,x,y,bin,h,address])=>{
+        const borough = boroughs[Math.floor(bin/1e6)] || '';
+        const name = format(label);
+        return {name,x,y,bin,h,meta:borough,match:normalize(name+' '+borough),address};
+      })).catch(e=>{cache.delete(key);throw e;}));
+    }
+    return cache.get(key);
+  }
+  function highlight(index) {
+    results.querySelector('[aria-selected=true]')?.setAttribute('aria-selected','false');
+    current=index;
+    const el=document.getElementById('hit-'+index);
+    if (!el) return q.removeAttribute('aria-activedescendant');
+    el.setAttribute('aria-selected','true');
+    el.scrollIntoView({block:'nearest'});
+    q.setAttribute('aria-activedescendant',el.id);
+  }
+  function draw(groups, note='') {
+    const active=hits[current];
+    hits=[]; results.replaceChildren();
+    for (const [title,rows] of groups) {
+      if(!rows.length) continue;
+      const h=document.createElement('div'); h.className='group'; h.textContent=title; h.setAttribute('role','presentation'); results.append(h);
+      for(const item of rows) {
+        const b=document.createElement('button'), span=document.createElement('span'), small=document.createElement('small');
+        b.id='hit-'+hits.length; b.type='button'; b.tabIndex=-1; b.setAttribute('role','option'); b.setAttribute('aria-selected','false');
+        span.textContent=item.name; small.textContent=item.meta||''; b.append(span,small);
+        b.onclick=()=>choose(item); results.append(b); hits.push(item);
+      }
+    }
+    highlight(hits.indexOf(active)); feedback.textContent=note;
+  }
+  function cancel() { generation++; clearTimeout(timer); remote?.abort(); }
+  function close() { cancel(); form.classList.remove('on'); q.setAttribute('aria-expanded','false'); highlight(-1); }
+  function choose(hit) { close(); q.value=hit.name; q.blur(); visit(hit); }
+  async function find() {
+    cancel(); current=-1;
+    const id=generation, value=q.value.trim(), term=normalize(value);
+    form.classList.add('on'); q.setAttribute('aria-expanded','true');
+    form.querySelector('#drop').scrollTop=0;
+    if(!term) return draw([['Explore the city',places]]);
+    const matches = items => items.filter(x => x.match.includes(term)).sort((a,b)=>a.match.indexOf(term)-b.match.indexOf(term));
+    const local=matches(places).slice(0,5);
+    const stops=(stations()||[]).map(s=>({name:s.n,meta:s.r,station:s,match:normalize(s.n)}));
+    const train=matches(stops).slice(0,4);
+    const groups=[['Places',local],['Subway stations',train]];
+    if(term.length<2) return draw(groups);
+    draw(groups,'Searching…');
+    let failed=false;
+    const number=/^(\d+)/.exec(term);
+    try {
+      const rows=await shard(number ? Number(number[1])%100 : 'names');
+      if(id!==generation) return;
+      const found=(number ? rows.filter(x=>x.match.startsWith(term)) : matches(rows));
+      const seen=new Set();
+      const list=found.filter(x=>!seen.has(x.bin)&&seen.add(x.bin)).slice(0,6);
+      groups.splice(1,0,[number?'Tax lot addresses':'Buildings',list]);
+    } catch { failed=true; }
+    if(id!==generation) return;
+    draw(groups);
+    if(value.length<3 || local.length || (!number && hits.length) || hits.length>=6) {
+      if(!hits.length) feedback.textContent=failed?'Local index unavailable.':'Keep typing to narrow your search.';
+      return;
+    }
+    feedback.textContent='Checking NYC addresses…';
+    timer=setTimeout(async()=>{
+      remote=new AbortController();
+      try {
+        const r=await fetch('https://geosearch.planninglabs.nyc/v2/autocomplete?size=6&text='+encodeURIComponent(value),{signal:remote.signal});
+        if(!r.ok) throw new Error(r.status);
+        const j=await r.json(); if(id!==generation)return;
+        const rows=j.features.map(f=>({name:f.properties.name,meta:f.properties.borough,coords:f.geometry.coordinates,bin:Number(f.properties.addendum?.pad?.bin)||0}))
+          .filter(a=>!hits.some(h=>(a.bin && a.bin===h.bin)||normalize(h.name+' '+h.meta)===normalize(a.name+' '+a.meta)));
+        draw([...groups,['NYC addresses',rows]]);
+        if(!hits.length) feedback.textContent='No match. Try a street number and name.';
+      } catch {
+        if(id===generation) feedback.textContent=hits.length?'':'NYC address service unavailable. Try a building or station name.';
+      }
+    },280);
+  }
+  q.onfocus=()=>{q.select(); find();};
+  q.oninput=find;
+  q.onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();q.blur();return;}
+    if(!hits.length||!['ArrowDown','ArrowUp'].includes(e.key))return;
+    e.preventDefault();
+    highlight(e.key==='ArrowDown'?(current+1)%hits.length:current<=0?hits.length-1:current-1);
+  };
+  form.onsubmit=e=>{e.preventDefault();if(hits.length)choose(hits[Math.max(0,current)]);};
+  results.onmousedown=e=>e.preventDefault();
+  form.onfocusout=e=>{if(!form.contains(e.relatedTarget))close();};
+  document.addEventListener('pointerdown',e=>{if(!form.contains(e.target))close();});
+  return {close,clear(){close();q.value='';}};
+}

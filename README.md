@@ -1,4 +1,4 @@
-# Measured New York
+# The (not so) big city
 
 A three-dimensional model of the five boroughs that runs in a web browser: 1,082,840 buildings, the ground beneath them and the harbor floor, with subway trains, buses and ferries on their timetables and lights that come on and off through the night.
 

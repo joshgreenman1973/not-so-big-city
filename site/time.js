@@ -1,0 +1,28 @@
+// Wall time in New York, including leap days. The simulator samples the first
+// occurrence of the repeated fall hour and the daylight offset from 2 in spring.
+const clock = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: 'numeric',
+  day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric'
+});
+export const daysIn = year => new Date(Date.UTC(year, 1, 29)).getUTCDate() === 29 ? 366 : 365;
+export function nyNow(date = new Date()) {
+  const p = Object.fromEntries(clock.formatToParts(date).map(q => [q.type, +q.value]));
+  return {year:p.year, day:(Date.UTC(p.year,p.month-1,p.day)-Date.UTC(p.year,0,1))/864e5+1,
+    min:p.hour*60+p.minute+p.second/60+date.getMilliseconds()/60000};
+}
+export function utcOffset(year, day, minutes) {
+  const march = new Date(Date.UTC(year, 2, 8)), november = new Date(Date.UTC(year, 10, 1));
+  const sunday = d => (d - Date.UTC(year,0,1))/864e5 + 1 + (7-d.getUTCDay())%7;
+  const today = day + (minutes >= 120 ? 0 : -1);
+  return today >= sunday(march) && today < sunday(november) ? -4 : -5;
+}
+export function crossing(altitude, evening) {
+  // Search the morning or evening half of the local day, allowing for refraction.
+  let lo = evening ? 720 : 0, hi = lo+720;
+  while (hi-lo > 1) {
+    const mid = (lo+hi)>>1;
+    if ((altitude(mid) > -.833*Math.PI/180) === evening) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}

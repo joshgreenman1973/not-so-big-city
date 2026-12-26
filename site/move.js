@@ -14,7 +14,7 @@ export function movers({ R, U, work, cam, small }) {
   const YEL = [1, .824, .247], ORA = [.96, .50, .17];
   mv.load = async () => {
     const prep = (s, kind) => { s.kind = kind; s.act = new Int32Array(9000 * 2); s.na = 0; s.at = -1e9; s.key = -1; s.heads = s.h.heads; return s; };
-    await Promise.all([
+    await Promise.allSettled([
       work({ t: 'svc', url: 'sub.bin' }).then(s => { const col = s.h.colors.map(c => lift(hexv(c))); s.col = s.h.routes.map(r => lift(hexv(r[1]))); lineMesh(s.seg, col); lineMesh(s.out, col); s.seg = s.out = null; mv.sub = prep(s, 1); }),
       work({ t: 'svc', url: 'bus.bin' }).then(s => { mv.bus = prep(s, 0); }), work({ t: 'svc', url: 'ferry.bin' }).then(s => { mv.fer = prep(s, 3); }).catch(() => { })]); mv.ready = true;
   };
