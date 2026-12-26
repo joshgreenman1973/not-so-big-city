@@ -141,9 +141,15 @@ def flows(d,lines):
     t['boro']=where.reindex(t.index); tot=t.drop(columns='boro').sum(axis=1); lorry=(t['Heavy Truck']+t['Medium Truck']); share=float(lorry.sum()/tot.sum())
     m=t.boro=='Manhattan'; cab=[float(t.Taxi[x].sum()/tot[x].sum()) for x in (m,t.boro.notna()&~m)]
     truck=np.where(np.isfinite(truck),truck/100,share)
+    # Some highway counts land on a ramp beside the highway, and some lane counts are missing. A ramp given more than 700 vehicles a lane in the average hour gets the usual ramp's volume.
+    lanes=d.lanes.to_numpy().copy(); rw=d.rw_type.to_numpy(); stray=(rw==9)&(day/24/lanes>700); day=np.where(stray,6000,day)
+    blank=(np.isin(rw,[2,3]))&(d.number_travel_lanes.fillna(0)==0).to_numpy()&(day/24/lanes>1100)&(d.trafdir!='TW').to_numpy(); more=np.clip(np.ceil(day/24/1100),1,5).astype(int); lanes=np.where(blank,more,lanes)
+    d['lanes']=lanes; d.loc[blank,'w']=3.35; d.loc[blank,'first']=-(lanes[blank]-1)/2*3.35
+    most=np.where(np.isin(rw,[2,9])|(d.posted_speed>=40).to_numpy(),1250,700)*24*lanes; capped=day>most; day=np.minimum(day,most)    # about what a lane can carry, allowing for the busiest hours
+    print('ramps with a highway\'s volume',int(stray.sum()),'lanes filled in',int(blank.sum()),'volumes capped',int(capped.sum()),flush=True)
     d['flow']=day/24/d.lanes; d['truckshare']=truck
     print('streets with a state volume',known.sum(),'of',len(d),'| city vs state',check,'| truck share',round(share,3),'| taxi share Manhattan, elsewhere',np.round(cab,3),t.boro.notna().sum(),flush=True)
-    return dict(listed=int(known.sum()),streets=int(len(d)),fill=round(fill),check=check,truck=round(share,4),taxi=[round(x,4) for x in cab],classStreets=int(len(t)),taxiStreets=int(t.boro.notna().sum()))
+    return dict(listed=int(known.sum()),rampReset=int(stray.sum()),capped=int(capped.sum()),streets=int(len(d)),fill=round(fill),check=check,truck=round(share,4),taxi=[round(x,4) for x in cab],classStreets=int(len(t)),taxiStreets=int(t.boro.notna().sum()))
 
 def mix():
     """Shares of each vehicle type: the city's classification counts for trucks, vans and school buses, state registrations for the rest."""
@@ -263,6 +269,103 @@ def signals(lines):
     e=json.load(open('raw/traffic/osm_signals.json'))['elements']; xy=model(np.array([(q['lon'],q['lat']) for q in e],float))
     return xy
 
+def steady(E,run):
+    """Lane counts on highways sometimes flicker over a short piece. A dip of less than 150 metres takes the count on either side, and so does a bump of less than 80."""
+    for _ in range(3):
+        G=[]
+        for i in run:
+            if G and G[-1][0]==(E[i]['kind']==3 and E[i]['lanes']): G[-1][1].append(i)
+            else: G.append([E[i]['kind']==3 and E[i]['lanes'],[i]])
+        for a,b,c in zip(G,G[1:],G[2:]):
+            if not(a[0] and b[0] and c[0]):continue
+            L=sum(E[i]['L'] for i in b[1]); n=min(a[0],c[0]) if b[0]<min(a[0],c[0]) and L<150 else max(a[0],c[0]) if b[0]>max(a[0],c[0]) and L<80 else None
+            if n is None:continue
+            o=E[a[1][-1] if a[0]==n else c[1][0]]
+            for i in b[1]: E[i].update(lanes=n,first=o['first'],w=o['w'])
+            break
+        else: return
+
+def chainline(E,run):
+    """One chain's line, with the distance along it of every corner. Highway curves are eased, because the city draws them as short straight pieces with corners."""
+    P=[E[run[0]]['p'][:1]]; own=[]; at_=[0]
+    for i in run:
+        q=E[i]['p'][1:]; P.append(q); own+=[i]*len(q); at_.append(at_[-1]+len(q))
+    P=np.concatenate(P).astype(float); own=np.array(own); fast=np.array([E[i]['kind']==3 for i in own])
+    if fast.any() and len(P)>2:
+        s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P[:,:2],axis=0),axis=1))]; g=np.arange(0,s[-1]+4,4.); g[-1]=s[-1]; G=np.c_[[np.interp(g,s,P[:,k]) for k in range(3)]].T; pad=6
+        X=np.r_[2*G[0]-G[pad:0:-1],G,2*G[-1]-G[-2:-pad-2:-1]] if len(G)>pad+1 else None
+        if X is not None:
+            k=np.exp(-.5*(np.arange(-pad,pad+1)*4/9.)**2); k/=k.sum(); Y=np.c_[[np.convolve(X[:,q],k,'valid') for q in range(3)]].T; Q=np.c_[[np.interp(s,g,Y[:,q]) for q in range(3)]].T
+            ok=np.r_[fast,fast[-1]]&np.r_[fast[0],fast]; P[ok]=Q[ok]
+    s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P[:,:2],axis=0),axis=1))]
+    return dict(run=run,P=P,s=s,own=own,node=[float(s[k]) for k in at_],at=at_,cut0=0.,head=0.,total=float(s[-1]),headlink=False,taillink=False,parts=[(E[i],P[a:b+1]) for i,a,b in zip(run,at_,at_[1:])])
+
+def junctions(E,runs,crossing,turn):
+    """Where ramps meet highways, and streets without a traffic light. The city's ramp lines run to the middle of the road they join. Here each one eases into the outside lane, or into a lane of its own where the highway gains or loses one, and the two are tied together so that traffic merges and exits."""
+    spot={}; first={}; last={}
+    for c,C in enumerate(runs):
+        first[C['run'][0]]=c; last[C['run'][-1]]=c
+        for t in range(1,len(C['run'])): spot.setdefault(E[C['run'][t]]['a'],[]).append((c,t))
+    links=defaultdict(list); tally=dict(merges=0,exits=0,ownlane=0); ident=1000000; jobs=[]
+    def lat(e,k): return e['first']+e['w']*min(max(k,0),e['lanes']-1)
+    def solve(R,tail,M,t,ramp):
+        up,dn=E[M['run'][t-1]],E[M['run'][t]]; xN=M['node'][t]; o=-1 if tail else 1; wide,slim=(dn,up) if tail else (up,dn); own=int(np.clip(wide['lanes']-slim['lanes'],0,ramp['lanes'])); keep=own or 1
+        P=R['P'][::-1] if tail else R['P']; s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P[:,:2],axis=0),axis=1))]; far=min(320.,s[-1]*(.55 if R['headlink'] or R['taillink'] or R['double'] else .94))
+        if far<14: return None
+        g=np.arange(0,far+.1,2.); q=np.c_[[np.interp(g,s,P[:,k]) for k in range(3)]].T
+        a,b=max(0,xN-400),min(M['s'][-1],xN+400); ms=np.unique(np.r_[a,M['s'][(M['s']>a)&(M['s']<b)],b]); mp=np.c_[[np.interp(ms,M['s'],M['P'][:,k]) for k in range(3)]].T; line=sh.linestrings(mp[:,:2])
+        base=lambda x:np.c_[[np.interp(x,M['s'],M['P'][:,k]) for k in range(3)]].T
+        def normal(x):
+            v=base(np.minimum(x+7,M['s'][-1]))-base(np.maximum(x-7,0)); v=v[:,:2]/np.maximum(1e-6,np.linalg.norm(v[:,:2],axis=1))[:,None]; return np.c_[v[:,1],-v[:,0]]
+        x=a+sh.line_locate_point(line,sh.points(q[:,:2])); y=((q-base(x))[:,:2]*normal(x)).sum(1); out=o*(x-xN)
+        near=(g>6)&(g<70); side=1 if np.median(y[near if near.any() else slice(None)])>=0 else -1
+        lane=(slim['lanes'] if side>0 else 0) if own else None
+        if own: tau=max(lat(wide,wide['lanes']-own),lat(slim,99)+3.2) if side>0 else min(lat(wide,0),lat(slim,0)-3.2-(keep-1)*ramp['w'])
+        else: e_=slim if not own else wide; tau=lat(e_,99 if side>0 else 0)
+        tau-=ramp['first']; ex=(y-tau)*side; m=np.clip(np.gradient(ex,2.)/np.maximum(.25,np.abs(np.gradient(out,2.))),.03,1.1); m=np.convolve(np.pad(m,3,'edge'),np.ones(7)/7,'valid') if len(m)>7 else m
+        good=np.flatnonzero((ex>=m*np.clip(45*m,9,24))&(out>4)); k=int(good[0]) if len(good) else len(g)-1
+        if out[k]<4: return None
+        e0,m0=float(ex[k]),float(m[k]); L=float(np.clip(2*max(e0,.3)/m0,24,170)); end=out[k]-L
+        if own: end=min(end,-12.)
+        end=max(end,-90.); x1=xN+o*end
+        if not 8<x1<M['s'][-1]-8:
+            end=0.; x1=xN
+        L=out[k]-end; m0=min(m0,3*max(e0,0)/L) if e0>0 else 0.
+        n=max(3,int(np.ceil(L/5))); u=np.linspace(0,1,n+1); e=e0*(2*u**3-3*u**2+1)-m0*L*(u**3-2*u**2+u); X=xN+o*(out[k]-L*u); B=base(X); N=normal(X); z=B[:,2]+(q[k,2]-base(np.array([x[k]]))[0,2])*(1-u*u*(3-2*u)); pts=np.c_[B[:,:2]+N*(tau+side*e)[:,None],z]; pts[0]=q[k]
+        return dict(cut=float(g[k]),pts=pts if tail else pts[::-1],x1=float(x1),xN=float(xN),side=side,own=own,keep=keep)
+    for c,C in enumerate(runs):
+        i,j=C['run'][0],C['run'][-1]; h=lambda k,n:E[k]['kind']==3 and n in spot and n not in crossing
+        C['double']=h(i,E[i]['a']) and h(j,E[j]['b'])
+        if h(j,E[j]['b']): jobs.append((c,True,E[j]['b'],j))
+        if h(i,E[i]['a']): jobs.append((c,False,E[i]['a'],i))
+    done=[]
+    for c,tail,n,i in jobs:
+        R=runs[c]; best=None
+        for q,t in spot[n]:
+            M=runs[q]; a,b=E[M['run'][t-1]],E[M['run'][t]]
+            if q==c or not a['kind'] or not b['kind'] or 4 in (a['kind'],b['kind']):continue
+            v=turn(E[i]['h1'],b['h0']) if tail else turn(E[i]['h0'],a['h1'])
+            if v<(1.3 if a['kind']==b['kind']==3 else .9) and (best is None or v<best[0]): best=(v,q,t)
+        if not best:continue
+        q,t=best[1:]; J=solve(R,tail,runs[q],t,E[i])
+        if not J:continue
+        ident+=1; M=runs[q]; a,b=E[M['run'][t-1]],E[M['run'][t]]; fr=E[i]['flow']*E[i]['lanes']; fd=b['flow']*b['lanes']; p=float(np.clip(fr/max(1,fr+fd),.02,.7)); R['taillink' if tail else 'headlink']=True; done.append((c,tail,J,E[i]))
+        links[c].append((0,ident,int(J['side']>0),J['own'],0,3 if tail else 4)); links[q].append((J['x1'],ident,int(J['side']>0),J['own'],0 if tail else round(p*1000),5 if tail else 6))
+        if J['own'] and J['side']<0: links[q].append((J['xN'],ident,0,J['own'],1 if tail else -1,7))
+        tally['merges' if tail else 'exits']+=1; tally['ownlane']+=bool(J['own'])
+    for c in {q[0] for q in done}:
+        C=runs[c]; T=[q for q in done if q[0]==c and q[1]]; H=[q for q in done if q[0]==c and not q[1]]; a=H[0][2]['cut'] if H else 0.; b=C['s'][-1]-(T[0][2]['cut'] if T else 0.); parts=[]
+        slim=lambda e,J:{**e,'lanes':J['keep'],'bike':0}
+        size=lambda p:float(np.linalg.norm(np.diff(p[:,:2],axis=0),axis=1).sum())
+        if H: parts.append((slim(H[0][3],H[0][2]),H[0][2]['pts'])); C['head']=size(H[0][2]['pts'])
+        for i,u,v in zip(C['run'],C['node'],C['node'][1:]):
+            u,v=max(u,a),min(v,b)
+            if v-u<.05:continue
+            x=np.unique(np.r_[u,C['s'][(C['s']>u+.05)&(C['s']<v-.05)],v]); parts.append((E[i],np.c_[[np.interp(x,C['s'],C['P'][:,k]) for k in range(3)]].T))
+        if T: parts.append((slim(T[0][3],T[0][2]),T[0][2]['pts']))
+        C['parts']=parts; C['cut0']=a; C['total']=sum(size(p) for _,p in parts)
+    return links,tally
+
 def paths(d,lines,lights):
     # Heights come from the ground, or from surveyed decks on bridges and upper levels.
     lines=sh.segmentize(sh.simplify(lines,.34),12)
@@ -310,6 +413,45 @@ def paths(d,lines,lights):
     for e in E:
         p=e['p'][:,:2]; v=p[min(len(p)-1,2)]-p[0]; e['h0']=np.arctan2(v[1],v[0]); v=p[-1]-p[max(0,len(p)-3)]; e['h1']=np.arctan2(v[1],v[0])
     turn=lambda a,b:abs((a-b+np.pi)%(2*np.pi)-np.pi)
+    # Two highway pieces can fail to connect because the file changes the level code where they meet, or because their ends miss by a few metres. Pieces that end and start at about the same spot, height and direction are one road.
+    fast=[i for i,e in enumerate(E) if e['kind']==3]; byA=cKDTree(np.array([E[i]['p'][0,:2] for i in fast])); byB=cKDTree(np.array([E[i]['p'][-1,:2] for i in fast])); move=[]
+    def match(e,end):
+        k0,k1=(-1,0) if end else (0,-1); own=e['p'][k0]; best=None
+        for k in (byA if end else byB).query_ball_point(own[:2],7):
+            f=E[fast[k]]; q=f['p'][k1]; gap=float(np.linalg.norm(q[:2]-own[:2])); bend=turn(e['h1'],f['h0']) if end else turn(e['h0'],f['h1'])
+            if f['seg']==e['seg'] or abs(q[2]-own[2])>4 or bend>(1. if gap<1.5 else .5): continue
+            v=bend+gap/12-(.3 if f['name']==e['name'] else 0)
+            if best is None or v<best[0]: best=(v,f['a'] if end else f['b'])
+        return best and best[1]
+    for end,key,other in((True,'b','a'),(False,'a','b')): # ends first, then any start still left hanging
+        has={e[other] for e in E}; found=[(i,match(E[i],end)) for i in fast if E[i][key] not in has]
+        for i,n in found:
+            if n is not None: E[i][key]=n; move.append(i)
+    # A few one-way highway pieces are listed as two-way. The stray direction starts or ends nowhere, while the real one connects.
+    into=defaultdict(list); out=defaultdict(list)
+    for e in E: into[e['b']].append(e); out[e['a']].append(e)
+    twin=defaultdict(list)
+    for i in fast: twin[E[i]['seg']].append(i)
+    loose=lambda e:(not any(f['seg']!=e['seg'] and turn(f['h1'],e['h0'])<1.2 for f in into[e['a']]))+(not any(f['seg']!=e['seg'] and turn(e['h1'],f['h0'])<1.2 for f in out[e['b']])); stray=set()
+    for q in twin.values():
+        if len(q)==2:
+            u,v=(loose(E[k]) for k in q)
+            if u!=v and (max(u,v)==2 or min(u,v)==0): stray.add(q[0] if u>v else q[1])
+    E=[e for i,e in enumerate(E) if i not in stray]
+    # And a few highways have a real hole in them, up to 90 metres, mostly at rebuilt bridges. A straight piece fills it when the far side is directly ahead and heads the same way.
+    begins={e['a'] for e in E}; ends_={e['b'] for e in E}; stop=[e for e in E if e['kind']==3 and e['b'] not in begins]; go=[e for e in E if e['kind']==3 and e['a'] not in ends_]; offers=[]
+    heads_=cKDTree(np.array([e['p'][0,:2] for e in go]))
+    for u,e in enumerate(stop):
+        for v in heads_.query_ball_point(e['p'][-1,:2],90):
+            f=go[v]; q=f['p'][0]-e['p'][-1]; gap=float(np.hypot(q[0],q[1])); bend=turn(e['h1'],f['h0'])
+            if gap<2 or f['seg']==e['seg'] or abs(q[2])>.08*gap+1 or bend>.4 or turn(np.arctan2(q[1],q[0]),e['h1'])>.25+3/gap or abs(f['lanes']-e['lanes'])>1: continue
+            offers.append((gap+60*bend-(20 if e['name']==f['name'] else 0),u,v,gap))
+    filled=0; usedU=set(); usedV=set()
+    for _,u,v,gap in sorted(offers):
+        if u in usedU or v in usedV: continue
+        usedU.add(u); usedV.add(v); e,f=stop[u],go[v]; q=np.array([e['p'][-1],f['p'][0]]); h=float(np.arctan2(*(q[1]-q[0])[1::-1])); E.append(dict(e,p=q,L=gap,a=e['b'],b=f['a'],lanes=min(e['lanes'],f['lanes']),first=(e if e['lanes']<=f['lanes'] else f)['first'],bike=0,h0=h,h1=h)); filled+=1
+    print('highway holes filled',filled,flush=True)
+    print('highway pieces rejoined',len(move),'stray directions dropped',len(stray),flush=True)
     outs=defaultdict(list); ins=defaultdict(list)
     for i,e in enumerate(E): outs[e['a']].append(i); ins[e['b']].append(i)
     # A street carries on through a corner along its straightest continuation, by name where the name carries on.
@@ -319,16 +461,22 @@ def paths(d,lines,lights):
         for i in arr:
             for j in outs.get(n,[]):
                 if E[i]['seg']==E[j]['seg'] or (E[i]['kind']==0)!=(E[j]['kind']==0):continue
-                t=turn(E[i]['h1'],E[j]['h0']); same=E[i]['name']==E[j]['name']
-                if t<(.9 if same else .5):c.append((t-(.7 if same else 0),i,j))
+                t=turn(E[i]['h1'],E[j]['h0']); same=E[i]['name']==E[j]['name']; fast=E[i]['kind']==E[j]['kind']==3; only=fast and len(arr)==1 and len(outs[n])==1
+                if t<(2.2 if only else .9 if same or fast else .5):c.append((t-(.7 if same else 0)-(.12*min(E[i]['lanes'],E[j]['lanes']) if fast else 0),i,j))
+        kept=[]
         for _,i,j in sorted(c):
-            if i not in nxt and j not in prev:nxt[i]=j;prev[j]=i
+            if i in nxt or j in prev:continue
+            # On a highway one road carries on each way. Any other leg is a ramp that joins it or leaves it, which junctions() handles.
+            if E[i]['kind']==E[j]['kind']==3:
+                if any(turn(E[i]['h1'],h)<1.6 for h in kept):continue
+                kept.append(E[i]['h1'])
+            nxt[i]=j;prev[j]=i
     # ---- lights: join each mapped light to the nearest corner where streets meet, then treat corners under 35 m apart as one crossing
     motor=[i for i,e in enumerate(E) if e['kind']]; meet=defaultdict(set)
     for i in motor: meet[E[i]['a']].add(E[i]['seg']); meet[E[i]['b']].add(E[i]['seg'])
     place={}
     for i in motor: place[E[i]['a']]=E[i]['p'][0,:2]; place[E[i]['b']]=E[i]['p'][-1,:2]
-    busy=[n for n in place if len(meet[n])>=3]; tree=cKDTree(np.array([place[n] for n in busy])); dist,k=tree.query(lights); lit=sorted({busy[q] for q,x in zip(k,dist) if x<32})
+    street={n for i in motor if E[i]['kind']<3 for n in (E[i]['a'],E[i]['b'])}; busy=[n for n in place if len(meet[n])>=3 and n in street]; tree=cKDTree(np.array([place[n] for n in busy])); dist,k=tree.query(lights); lit=sorted({busy[q] for q,x in zip(k,dist) if x<32})
     XY=np.array([place[n] for n in lit]); root=list(range(len(lit)))
     def find(q):
         while root[q]!=q: root[q]=root[root[q]]; q=root[q]
@@ -388,35 +536,60 @@ def paths(d,lines,lights):
     for (x,y),zz,(a,q,g,o) in zip(P,hz,M):
         if np.isfinite(zz): blocks[int(x//2000),int(y//2000)]['heads'].extend((round(x*10),round(y*10),round(zz*10),round(a*1000),q,g,o))
     stats['heads']=len(P)
-    # ---- chains, cut into tiles
-    seen=set(); chain=0; joined=len(nxt); total=0
+    # ---- chains: each street or highway from end to end
+    seen=set(); runs=[]; joined=len(nxt); total=0
     for start in [i for i in range(len(E)) if i not in prev]+list(range(len(E))):
         if start in seen:continue
         run=[]; i=start
         while i is not None and i not in seen: seen.add(i); run.append(i); i=nxt.get(i)
-        chain+=1; off=0.; marks=[]; last=(None,-99)
+        steady(E,run); runs.append(chainline(E,run))
+    links,tally=junctions(E,runs,crossing,turn); stats.update(tally)
+    # where a ramp or street leaves or joins one that carries on, traffic can turn off or on without a crossing
+    branch={E[C['run'][0]]['a'] for C in runs if not C['headlink'] and E[C['run'][0]]['kind']}|{E[C['run'][-1]]['b'] for C in runs if not C['taillink'] and E[C['run'][-1]]['kind']}
+    # Where two roads cross at different levels but the ground gives them the same height, the lower one is out of sight for the width of the upper one.
+    spotkey={v:k for k,v in corner.items()}; at_=defaultdict(dict)
+    for i in motor:
+        for n,h,z in ((E[i]['a'],E[i]['h0'],E[i]['p'][0,2]),(E[i]['b'],E[i]['h1'],E[i]['p'][-1,2])):
+            k=spotkey[n]; at_[k[:2]].setdefault(k[2],[]).append((h,float(z),E[i]['half']))
+    def beneath(n,h):
+        k=spotkey[n]; z=[q[1] for q in at_[k[:2]].get(k[2],[])]; best=0.
+        for level,arr in at_[k[:2]].items():
+            if level<=k[2] or not z: continue
+            for hh,zz,half in arr:
+                a=abs(np.sin(h-hh))
+                if a>.3 and abs(zz-z[0])<3.8: best=max(best,min(28.,half/a+3.))
+        return best
+    veiled=0
+    # ---- cut into tiles
+    for chain,C in enumerate(runs,1):
+        run=C['run']; marks=[]; last=(None,-99); place_=lambda x:min(max(x-C['cut0'],0.)+C['head'],C['total'])
         for t,i in enumerate(run+[None]):
-            e=E[i] if i is not None else E[run[-1]]; n=e['a'] if i is not None else e['b']; h=e['h0'] if i is not None else e['h1']
+            e=E[i] if i is not None else E[run[-1]]; n=e['a'] if i is not None else e['b']; h=e['h0'] if i is not None else e['h1']; off=C['node'][t]
+            if (t==0 and C['headlink']) or (t==len(run) and C['taillink']):continue
+            under=beneath(n,h) if e['kind'] and 0<t<len(run) else 0
+            if under: marks.append((max(0.,place_(off)-under),0,0.,0,round(under*20),8)); veiled+=1
             w=where(n,h)
             if w and not (w[0]==last[0] and off-last[1]<45 and 0<t<len(run)):
                 q,g,ng,o=w
-                if ng>1 or n in crossing or t in (0,len(run)):
+                if ng>1 or n in crossing or n in branch or t in (0,len(run)):
                     others=[x['half'] for _,hh,_,x in arms[q] if min(abs(h%np.pi-hh),np.pi-abs(h%np.pi-hh))>.42 and (x['a']==n or x['b']==n)]
                     back=min(24.,(max(others) if others else 2.)+3.6)
                     if t and n in crossing: back=stopline(E[run[t-1]],True,back)
-                    marks.append((off,crossId.setdefault(q,len(crossId)),back,g*10+min(3,ng),o,1 if t==0 else 2 if t==len(run) else 0)); last=(q,off)
-            if i is not None: off+=e['L']
-        off=0.; m=0
-        for t,i in enumerate(run):
-            e=E[i]; pts=e['p']; D=np.r_[0,np.cumsum(np.linalg.norm(np.diff(pts[:,:2],axis=0),axis=1))]
+                    marks.append((place_(off),crossId.setdefault(q,len(crossId)),back,g*10+min(3,ng),o,1 if t==0 else 2 if t==len(run) else 0)); last=(q,off)
+        for x,id_,side,own,extra,role in links.get(chain-1,[]):
+            marks.append((0. if role==4 else C['total'] if role==3 else place_(x),id_,0.,side*10+own,extra,role))
+        marks.sort(key=lambda q:q[0]); m=0; off=0.
+        for t,(e,pts) in enumerate(C['parts']):
+            D=np.r_[0,np.cumsum(np.linalg.norm(np.diff(pts[:,:2],axis=0),axis=1))]
             for first in range(0,len(pts)-1,32):
-                part=pts[first:first+33]; s0,s1=off+D[first],off+D[min(len(pts)-1,first+32)]; final=t==len(run)-1 and first+33>=len(pts); mine=[]
+                part=pts[first:first+33]; s0,s1=off+D[first],off+D[min(len(pts)-1,first+32)]; final=t==len(C['parts'])-1 and first+33>=len(pts); mine=[]
                 while m<len(marks) and (marks[m][0]<s1-.01 or final): mine.append(marks[m]); m+=1
                 key=tuple((part.mean(axis=0)[:2]//2000).astype(int)); total+=1
                 head=[chain,round(s0*10),e['kind'],e['lanes'],round(e['first']*100),round(e['w']*100),round(e['flow']),round(e['truck']*1000),e['bike'],round(e['side']*100),e['boro'],round(e['v']*10),len(mine)]
-                for s,q,b,g,o,f in mine: head+=[round((s-s0)*10),q,round(b*10),g,round(o),f]
+                for x,q,b,g,o,f in mine: head+=[round((x-s0)*10),q,round(b*10),g,round(o),f]
                 blocks[key]['paths'].append(head+np.rint(part*10).astype(int).ravel().tolist())
-            off+=e['L']
+            off+=D[-1]
+    chain=len(runs); print('hidden beneath another road',veiled,flush=True)
     print('directed segments',len(E),'joined',joined,'chains',chain,'records',total,stats,flush=True)
     return stats
 

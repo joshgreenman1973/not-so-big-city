@@ -438,6 +438,19 @@ void main(){ vec3 p=uCam+(vW-uCam)*(lz(texelFetch(uD,ivec2(gl_FragCoord.xy),0).r
   float k=(1.-r*r)*(1.-r*r)*smoothstep(.6,-3.,d.z); o=vec4((vL.w>1.5?vL.w>2.5?vL.w>3.5?vec3(.75):vec3(.12,.26,1.):vec3(1.,.10,.06):mix(vec3(.92,.95,1.),vec3(1.,.8,.5),step(.68,vL.w))*.95)*k,0.); }`;
 export const shadeVS = COMMON + `
 in vec3 position; in vec4 pose,paint; out vec2 vP; void main(){ vP=position.xy*2.; float c=cos(pose.w),s=sin(pose.w); vec2 q=position.xy*paint.xy; gl_Position=projectionMatrix*viewMatrix*vec4(pose.xyz+vec3(q.x*c-q.y*s,q.x*s+q.y*c,q.x*paint.z),1.); }`;
+// painted lines on the road. way is the direction across the line, tone is the distance along it, the style and half its width in metres
+export const stripeVS = COMMON + `
+in vec3 position,tone; in vec2 way; out vec3 vW; out float vS,vA; flat out float vK;
+void main(){ vec4 q=viewMatrix*vec4(position,1.); float w=max(-q.z,1.), half_=max(tone.z,.6*w/uPx); vA=tone.z/half_; vW=position+vec3(way*half_,.05); vS=tone.x; vK=tone.y; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
+export const stripeFS = COMMON + LIGHT + HID + `
+in vec3 vW; in float vS,vA; flat in float vK; layout(location=0) out vec4 o;
+float wear(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec4 h=fract(sin(vec4(dot(i,vec2(12.99,78.23)),dot(i+vec2(1.,0.),vec2(12.99,78.23)),dot(i+vec2(0.,1.),vec2(12.99,78.23)),dot(i+1.,vec2(12.99,78.23))))*43758.5); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
+void main(){
+  float a=lz(gl_FragCoord.z),b=lz(texelFetch(uD,ivec2(gl_FragCoord.xy),0).r); if(a>b+.42+.002*b) discard;
+  float on=1.; if(vK>.5&&vK<1.5){ float e=max(fwidth(vS),.02), u=mod(vS,12.); on=mix(smoothstep(-e,e,u)*(1.-smoothstep(3.-e,3.+e,u)),.25,smoothstep(2.,7.,e)); }
+  float k=on*min(vA*1.25,1.)*smoothstep(.07,.16,vA)*(1.-.92*uSnow)*(.62+.3*wear(vW.xy*1.7)); if(k<.01) discard;
+  vec3 n=vec3(0.,0.,1.); o=finish(wx(lit(vK>1.5?vec3(.93,.70,.20):vec3(.95,.95,.93),n,vW,shadow(vW,n)),n,1.),vW); o.a=k;
+}`;
 export const shadeFS = COMMON + HID + `
 in vec2 vP; layout(location=0) out vec4 o; void main(){ if(hid()) discard; vec2 e=1.-smoothstep(.62,1.,abs(vP)); o=vec4(vec3(1.-.55*e.x*e.y),0.); }`;
 

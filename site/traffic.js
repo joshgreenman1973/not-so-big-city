@@ -1,6 +1,6 @@
 // The street: moving and parked vehicles, street lights, traffic lights, hydrants and other fixtures near the view.
 import * as THREE from './vendor/three.module.min.js';
-import { streetVS, streetFS, poolVS, poolFS, shadeVS, shadeFS } from './shaders.js';
+import { streetVS, streetFS, poolVS, poolFS, shadeVS, shadeFS, stripeVS, stripeFS } from './shaders.js';
 import { model } from './props.js';
 import { shape, DETAIL } from './fleet.js';
 import { flow, unpack, isGreen, LONG, WIDE } from './flow.js';
@@ -42,8 +42,30 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
   const pool = batch(flat(2, 2, 2), raw({ vertexShader: poolVS, fragmentShader: poolFS, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), small ? 60 : 170, under, ['pose']);
   const shade = batch(new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1)), raw({ vertexShader: shadeVS, fragmentShader: shadeFS, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), small ? 900 : 2600, under);
   const all = [...Object.values(batches), pool, shade];
+  const paint = raw({ vertexShader: stripeVS, fragmentShader: stripeFS, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+  // Lane lines for one block of the map: dashes between lanes, solid edges on highways, a yellow line down the middle of two-way streets, stop lines at traffic lights.
+  function stripe(data) {
+    const P = [], W = [], T = [], I = [], links = new Map(); for (const r of data.paths) if (r.links.length) links.set(r.chain, [...(links.get(r.chain) || []), ...r.links]);
+    const point = (x, y, z, nx, ny, s, k, h) => { P.push(x - C0, y - C0, z, x - C0, y - C0, z); W.push(nx, ny, -nx, -ny); T.push(s, k, h, s, k, h); return P.length / 3 - 2; };
+    const line = (r, lat, style, a, b, half = .07) => { // along the road at one distance from its center, from a to b metres
+      const D = r.distances, p = r.points; a = Math.max(a, r.start); b = Math.min(b, r.start + r.length); if (b - a < .6) return; let last = -1; const at = s => { const u = s - r.start; let k = 1; while (k < D.length - 1 && D[k] <= u) k++; const j = k * 3, L = D[k] - D[k - 1] || 1, f = (u - D[k - 1]) / L, dx = (p[j] - p[j - 3]) / L, dy = (p[j + 1] - p[j - 2]) / L; const i = point(p[j - 3] + (p[j] - p[j - 3]) * f + dy * lat, p[j - 2] + (p[j + 1] - p[j - 2]) * f - dx * lat, p[j - 1] + (p[j + 2] - p[j - 1]) * f, dy, -dx, s, style, half); if (last >= 0) I.push(last, last + 1, i, last + 1, i + 1, i); last = i; };
+      at(a); for (let k = 1; k < D.length - 1; k++) if (r.start + D[k] > a + .3 && r.start + D[k] < b - .3) at(r.start + D[k]); at(b);
+    };
+    for (const r of data.paths) {
+      const fast = r.kind === 3, both = r.first > 1 && !fast; if (!r.kind || r.kind > 3 || !fast && r.lanes < 2 && !(both && r.kind > 1)) continue;
+      const end = r.start + r.length, mine = links.get(r.chain) || [], left = r.first - r.w / 2, right = r.first + (r.lanes - .5) * r.w, gaps = r.marks.filter(m => m.n > 1 || !fast).map(m => [m.s - m.back, m.s + m.back]); for (const q of r.veils) gaps.push([q.s, q.e]);
+      const runs = more => { let a = r.start, out = []; for (const [p, q] of [...gaps, ...more].sort((x, y) => x[0] - y[0])) { if (p > a) out.push([a, p]); a = Math.max(a, q); } if (a < end) out.push([a, end]); return out; };
+      const joint = mine.filter(l => l.role === 3).map(l => [l.s - 38, l.s + 5]).concat(mine.filter(l => l.role === 4).map(l => [l.s - 5, l.s + 38])), mouth = side => mine.filter(l => (l.role === 5 || l.role === 6) && l.right === side).map(l => l.role === 5 ? [l.s - 60, l.s + 12] : [l.s - 12, l.s + 60]);
+      for (let L = 1; L < r.lanes; L++) for (const [a, b] of runs(joint)) line(r, left + L * r.w, 1, a, b);
+      if (fast) { for (const [a, b] of runs([...joint, ...mouth(true)])) line(r, right + .12, 0, a, b); for (const [a, b] of runs([...joint, ...mouth(false)])) line(r, left - .12, 2, a, b); }
+      else if (both) for (const [a, b] of runs([])) line(r, .13, 2, a, b, .055);
+      for (const m of r.marks) if (m.n > 1 && m.s - m.back > r.start + 1 && m.s - m.back < end) { const s = m.s - m.back + .4, D = r.distances, p = r.points, u = s - r.start; let k = 1; while (k < D.length - 1 && D[k] <= u) k++; const j = k * 3, L = D[k] - D[k - 1] || 1, f = Math.min(1, (u - D[k - 1]) / L), dx = (p[j] - p[j - 3]) / L, dy = (p[j + 1] - p[j - 2]) / L, x = p[j - 3] + (p[j] - p[j - 3]) * f, y = p[j - 2] + (p[j + 1] - p[j - 2]) * f, z = p[j - 1] + (p[j + 2] - p[j - 1]) * f, i = point(x + dy * left, y - dx * left, z, dx, dy, 0, 0, .17); point(x + dy * right, y - dx * right, z, dx, dy, 0, 0, .17); I.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('way', new THREE.BufferAttribute(new Float32Array(W), 2)); g.setAttribute('tone', new THREE.BufferAttribute(new Float32Array(T), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1));
+    const mesh = new THREE.Mesh(g, paint); mesh.renderOrder = -1; mesh.visible = I.length > 0; mesh.frustumCulled = false; under.add(mesh); return mesh;
+  }
   let own = [[1, 'car']], urgent = null, meta, tiles, paths = [], last = '', lastChart = '', cx, cy, radius = 0, fresh = false, ex, ey, ez, leap = 0;
-  const F = flow({ colors: colors.length }), points = [], heads = [], drawn = [];
+  const F = flow({ colors: colors.length }); F.budget = small ? 9 : 12; const points = [], heads = [], drawn = [];
   const api = { counts: {}, soft: [], moving: [], sirens: 0, ready: false, options: ['cars', 'trucks', 'cycles', 'sirens', 'parked', 'fixtures', 'lights', 'signals', 'hydrants'], sim: F };
   api.load = async () => { const res = await fetch('roads/index.json'); if (!res.ok) throw Error('Street data missing'); meta = await res.json(); tiles = new Set(meta.blocks); F.cab = [meta.volumes.taxi[0], meta.volumes.taxi[1]]; F.mix = meta.mix; { let t = 0; own = Object.entries(meta.mix.own).map(([k, v]) => [t += v, k === 'sedan' ? 'car' : k === 'motorcycle' ? 'moto' : k]); } api.ready = true; poke(); fetch('sirens.json').then(r => r.ok ? r.json() : null).then(d => { if (!d) return; const g = new Uint8Array(d.n * d.n); let k = 0; for (let i = 0; i < d.grid.length; i += 2) { g.fill(d.grid[i], k, k + d.grid[i + 1]); k += d.grid[i + 1]; } urgent = { ...d, g }; poke(); }).catch(() => {}); };
   // how many vehicles are answering urgent calls per square km, by police precinct and hour
@@ -52,14 +74,14 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     const range = f.d > 5500 ? 0 : clamp(f.d * .74 + 440, 650, small ? 1000 : 1650), key = [Math.round(f.x / 60), Math.round(f.y / 60), Math.round(range / 80), cache.size].join(); if (last === key) return;
     last = key; cx = f.x; cy = f.y; radius = range; paths = []; points.length = heads.length = 0; fresh = true; if (!range) return; const wanted = [];
     for (let i = Math.floor((cx - range - 200) / 2000); i <= (cx + range + 200) / 2000; i++) for (let j = Math.floor((cy - range - 200) / 2000); j <= (cy + range + 200) / 2000; j++) if (tiles.has(i + '_' + j)) wanted.push(i + '_' + j);
-    for (const q of cache.keys()) if (!wanted.includes(q)) cache.delete(q);
+    for (const q of cache.keys()) if (!wanted.includes(q)) { const m = cache.get(q).mesh; if (m) { under.remove(m); m.geometry.dispose(); } cache.delete(q); }
     for (const q of wanted) {
       const data = cache.get(q);
       if (!data) {
         if (loading.has(q) || bad.get(q) > 2 || loading.size >= 3) continue; loading.add(q);
         work({ t: 'json', url: 'roads/' + q + '.bin' }).then(r => cache.set(q, unpack(r))).catch(() => { bad.set(q, (bad.get(q) || 0) + 1); if (bad.get(q) === 3) notify('Some street details couldn’t load.'); }).finally(() => { loading.delete(q); last = ''; poke(); }); continue;
       }
-      for (const p of data.paths) if ((p.x - cx) ** 2 + (p.y - cy) ** 2 < (range + p.length) ** 2) paths.push(p);
+      data.mesh ||= stripe(data); for (const p of data.paths) if ((p.x - cx) ** 2 + (p.y - cy) ** 2 < (range + p.length) ** 2) paths.push(p);
       const near = (a, n, f) => { for (let j = 0; j < a.length; j += n) { const x = a[j] * .1, y = a[j + 1] * .1; if ((x - cx) ** 2 + (y - cy) ** 2 < 640000) f(x, y, a[j + 2] * .1, a[j + 3] * .001, a[j] * 97 + a[j + 1], j); } };
       near(data.curb, 4, (x, y, z, angle, id) => points.push({ parked: true, x, y, z, angle, id })); for (const field in FIX) near(data[field] || [], 4, (x, y, z, angle, id) => points.push({ field, x, y, z, angle: field === 'docks' ? angle + Math.PI / 2 : angle, id }));
       near(data.heads || [], 7, (x, y, z, angle, id, j) => heads.push({ x, y, z, angle, node: data.heads[j + 4], g: data.heads[j + 5] / 10 | 0, n: data.heads[j + 5] % 10, off: data.heads[j + 6] }));
@@ -105,7 +127,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     if (flags.signals) for (const a of heads) { const d2 = (ex - a.x) ** 2 + (ey - a.y) ** 2 + (ez - a.z) ** 2; if (d2 > 144400 || !visible(a.x, a.y, a.z, 6)) continue; const q = F.nodes.get(a.node), held = q && q.preTill > seconds && F.time !== null, go = held ? q.pre === a.g : isGreen(a.g, a.n, a.off, seconds), amber = !go && !held && isGreen(a.g, a.n, a.off, seconds - 4); put(batches.head, a.x, a.y, a.z, a.angle, go ? 1 : amber ? .5 : 0, 0, 0, 1); if (d2 < 40000) drawn.push(a); }
     for (const c of api.soft) put(shade, c.x, c.y, c.z + .04, c.h, .62, .7, 0, 0);
     depth.value = tex; nf.value = nearFar; for (const b of all) { b.mesh.visible = b.n > 0; if (!b.n) continue; b.g.instanceCount = b.n; for (const a of b.values) { a.clearUpdateRanges(); a.addUpdateRange(0, b.n * 4); a.needsUpdate = true; } }
-    if (pool.n || shade.n) R.render(under, cam); const lampsUp = flags.lights && pool.n > 0 ? 1 : 0; if (U.uPool.value !== lampsUp) { U.uPool.value = lampsUp; poke(); } R.render(scene, cam);
+    if (under.children.length) R.render(under, cam); const lampsUp = flags.lights && pool.n > 0 ? 1 : 0; if (U.uPool.value !== lampsUp) { U.uPool.value = lampsUp; poke(); } R.render(scene, cam);
   };
   // the fixture under a tap, if nothing stands in front of it
   api.hit = (px, py, W, H, far) => {
