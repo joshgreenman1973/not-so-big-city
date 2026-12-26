@@ -1,9 +1,33 @@
 import * as THREE from './vendor/three.module.min.js';
 
+// Index identical Float32 positions AND normals, including branch girth.
+// Keep the original triangle order and all seams for shadows and picking.
+// Only these small template meshes are indexed, once at startup.
+function indexTree(p, n) {
+  const stride = p.itemSize, indices = new Uint16Array(p.count);
+  const pos = new Uint32Array(p.array.buffer), norm = new Uint32Array(n.array.buffer);
+  const map = new Map(), vertices = [], normals = [];
+  for (let i = 0; i < p.count; i++) {
+    const j = i * stride, k = i * 3;
+    const key = pos[j]+','+pos[j+1]+','+pos[j+2]+','+(stride===4?pos[j+3]:0)+','+
+      norm[k]+','+norm[k+1]+','+norm[k+2];
+    let id = map.get(key);
+    if (id === undefined) {
+      id = map.size;
+      map.set(key,id);
+      for (let a=0;a<stride;a++) vertices.push(p.array[j+a]);
+      normals.push(n.array[k],n.array[k+1],n.array[k+2]);
+    }
+    indices[i] = id;
+  }
+  return { p:new THREE.Float32BufferAttribute(vertices,stride),
+    n:new THREE.Float32BufferAttribute(normals,3), i:new THREE.BufferAttribute(indices,1) };
+}
+
 // Two shared meshes for all nearby trees. Coordinates are in crown radii
 // horizontally and fractions of tree height vertically. W stores branch girth.
 export function canopy(detailed=false) {
-  const leaves=[], normals=[], wood=[], bark=[];
+  const leaves=[], normals=[], wood=[], bark=[], faces=[];
   const V=(...xyz)=>new THREE.Vector3(...xyz);
   function limb(a,b,base,end,sides=5) {
     const axis=b.clone().sub(a).normalize();
@@ -23,8 +47,17 @@ export function canopy(detailed=false) {
   limb(V(0,0,.035),fork,1.02,.85,9);
   limb(fork,crotch,.88,.6,7);
   limb(crotch,V(.08,0,.83),.62,.08);
-  const ball=new THREE.IcosahedronGeometry(1,detailed?1:0).getAttribute('position');
-  const bud=new THREE.IcosahedronGeometry(1,0).getAttribute('position');
+  // Every spray uses the same sphere. Index it once, before making the
+  // hundreds of copies, so we only transform each unique vertex once.
+  function sphere(detail) {
+    const p=new THREE.IcosahedronGeometry(1,detail).attributes.position;
+    return indexTree(p,p);
+  }
+  const ball=sphere(detailed?1:0), bud=detailed?sphere(0):null;
+  function addFaces(mesh) {
+    const base=leaves.length/3;
+    for(const i of mesh.i.array) faces.push(base+i);
+  }
   function cluster(center,r,depth) {
     if(detailed) {
       // Scatter smaller sprays over the main lobes. The spiral gives a
@@ -33,16 +66,18 @@ export function canopy(detailed=false) {
         const a=2.39996*j+center.y*11, z=(j+.5)/8.5-1;
         const k=Math.sqrt(1-z*z), u=Math.cos(a)*k, v=Math.sin(a)*k;
         const radius=.22+.1*Math.sin(j*14.3+center.x*51);
-        for(let i=0;i<bud.count;i++) {
-          const x=bud.getX(i), y=bud.getY(i), w=bud.getZ(i);
+        addFaces(bud);
+        for(let i=0;i<bud.p.count;i++) {
+          const x=bud.p.getX(i), y=bud.p.getY(i), w=bud.p.getZ(i);
           leaves.push(center.x+r*(u*.94+x*radius),center.y+r*(v*.94+y*radius),
             Math.min(1,center.z+depth*(z*.94+w*radius)));
           normals.push(x+.4*u,y+.4*v,w+.4*z);
         }
       }
     }
-    for(let i=0;i<ball.count;i++) {
-      const x=ball.getX(i), y=ball.getY(i), z=ball.getZ(i);
+    addFaces(ball);
+    for(let i=0;i<ball.p.count;i++) {
+      const x=ball.p.getX(i), y=ball.p.getY(i), z=ball.p.getZ(i);
       leaves.push(center.x+x*r,center.y+y*r,Math.min(1,center.z+z*depth));
       normals.push(x,y,z);
     }
@@ -63,7 +98,9 @@ export function canopy(detailed=false) {
     cluster(side,.34,.18);
   }
   const attr=(data,size)=>new THREE.Float32BufferAttribute(data,size);
-  return [{p:attr(leaves,3),n:attr(normals,3)}, {p:attr(wood,4),n:attr(bark,3)}];
+  const Index=leaves.length/3>65535?Uint32Array:Uint16Array;
+  return [{p:attr(leaves,3),n:attr(normals,3),i:new THREE.BufferAttribute(new Index(faces),1)},
+    indexTree(attr(wood,4),attr(bark,3))];
 }
 
 // A lighter crown for trees a few blocks off: one ball pushed into lobes, smooth-shaded, with the same ragged leaf edges.
@@ -80,13 +117,13 @@ export function crown(detail) {
     const a=at(V.clone().addScaledVector(u,H)).sub(c), b=at(V.clone().addScaledVector(w,H)).sub(c), m=a.cross(b).normalize();
     if(m.dot(V)<0) m.negate(); p.push(c.x,c.y,c.z); n.push(m.x,m.y,m.z);
   }
-  return {p:new THREE.Float32BufferAttribute(p,3),n:new THREE.Float32BufferAttribute(n,3)};
+  return indexTree(new THREE.Float32BufferAttribute(p,3),new THREE.Float32BufferAttribute(n,3));
 }
 // and a plain three-sided trunk to stand it on
 export function stick() {
   const p=[],n=[],v=(i,z,w)=>{const a=i*2.0944;p.push(.02,0,z,w);n.push(Math.cos(a),Math.sin(a),0);};
   for(let i=0;i<3;i++){v(i,-.02,1.1);v(i+1,-.02,1.1);v(i,.55,.5);v(i,.55,.5);v(i+1,-.02,1.1);v(i+1,.55,.5);}
-  return {p:new THREE.Float32BufferAttribute(p,4),n:new THREE.Float32BufferAttribute(n,3)};
+  return indexTree(new THREE.Float32BufferAttribute(p,4),new THREE.Float32BufferAttribute(n,3));
 }
 
 // A tiled noise volume gives foliage stable detail as the camera turns.
@@ -126,6 +163,9 @@ export function treeBatch({p,q}, make, meshes, small) {
     [make('trunk',meshes.wood,{aA:wood.aA,aB:wood.aB},count),wood]
   ];
   const groups=[far,soft,mid,close,wood];
+  // The source order never changes. If all group memberships are unchanged,
+  // every instance buffer is already correct, even after a camera move.
+  const membership = new Uint8Array(count);
   let lastX=Infinity,lastY=Infinity,lastZ=Infinity, allFar=false;
   function append(group,i) {
     const k=4*group.count++;
@@ -139,20 +179,26 @@ export function treeBatch({p,q}, make, meshes, small) {
     const distant=d>softRadius+410;
     if(!(distant && allFar) && (Math.abs(x-lastX)+Math.abs(y-lastY)+Math.abs(z-lastZ)>7)) {
       allFar=distant; lastX=x; lastY=y; lastZ=z;
-      for(const g of groups) g.count=0;
-      for(let i=0;i<p.length;i+=4) {
-        const distance2=(p[i]-x)**2+(p[i+1]-y)**2+(p[i+2]+p[i+3]*.6-z)**2;
-        if(distant || distance2>softRadius**2) append(far,i);
-        else if(distance2>nearRadius**2) append(soft,i);
-        else {
-          append(distance2>closeRadius**2 ? mid : close, i);
-          append(wood,i);
-        }
+      let changed = false;
+      for(let i=0;i<count;i++) {
+        const j=i*4;
+        const d2=(p[j]-x)**2+(p[j+1]-y)**2+(p[j+2]+p[j+3]*.6-z)**2;
+        const level=distant || d2>softRadius**2 ? 1 : d2>nearRadius**2 ? 2 : d2>closeRadius**2 ? 3 : 4;
+        if(membership[i]!==level) { membership[i]=level; changed=true; }
       }
-      for(const [mesh,g] of draws) {
-        mesh.visible=g.count>0;
-        mesh.geometry.instanceCount=g.count;
-        if(g.count) g.aA.needsUpdate=g.aB.needsUpdate=true;
+      if(changed) {
+        for(const g of groups) g.count=0;
+        for(let i=0;i<count;i++) {
+          append(groups[membership[i]-1],i*4);
+          if(membership[i]>=3) append(wood,i*4);
+        }
+        for(const [mesh,g] of draws) {
+          mesh.visible=g.count>0;
+          mesh.geometry.instanceCount=g.count;
+        }
+        for(const g of groups) if(g.count) for(const a of [g.aA,g.aB]) {
+          a.clearUpdateRanges(); a.addUpdateRange(0,g.count*4); a.needsUpdate=true;
+        }
       }
     }
     draws[0][0].geometry.instanceCount=Math.round(far.count*fraction);

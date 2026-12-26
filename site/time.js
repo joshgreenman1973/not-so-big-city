@@ -5,10 +5,19 @@ const clock = new Intl.DateTimeFormat('en-US', {
   day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric'
 });
 export const daysIn = year => new Date(Date.UTC(year, 1, 29)).getUTCDate() === 29 ? 366 : 365;
+// Live playback asks for the time every frame. Cache the local calendar
+// fields by absolute second, even during the repeated hour in November.
+let lastSecond, year, day, minute;
 export function nyNow(date = new Date()) {
-  const p = Object.fromEntries(clock.formatToParts(date).map(q => [q.type, +q.value]));
-  return {year:p.year, day:(Date.UTC(p.year,p.month-1,p.day)-Date.UTC(p.year,0,1))/864e5+1,
-    min:p.hour*60+p.minute+p.second/60+date.getMilliseconds()/60000};
+  const second = Math.floor(date.getTime() / 1000);
+  if (second !== lastSecond) {
+    const p = Object.fromEntries(clock.formatToParts(date).map(q => [q.type, +q.value]));
+    year = p.year;
+    day = (Date.UTC(year,p.month-1,p.day)-Date.UTC(year,0,1))/864e5+1;
+    minute = p.hour*60+p.minute+p.second/60;
+    lastSecond = second;
+  }
+  return {year, day, min:minute+date.getMilliseconds()/60000};
 }
 export function utcOffset(year, day, minutes) {
   const march = new Date(Date.UTC(year, 2, 8)), november = new Date(Date.UTC(year, 10, 1));

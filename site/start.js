@@ -46,12 +46,13 @@ function failure(message) {
   el.append(retry);
 }
 document.querySelector('#c').addEventListener('webglcontextlost', () => failure('The graphics connection was interrupted.'));
-// Fetch the code a few files at a time, trying again when a connection drops, so the import below finds everything ready.
+// On a retry, warm the cache a few files at a time to help connections
+// that dropped a request. A normal visit can load the module graph directly.
 const files = ['app.js', 'vendor/three.module.min.js', 'vendor/three.core.min.js', 'vendor/earcut.js', 'shaders.js', 'worker.js', 'traffic.js', 'flow.js', 'props.js', 'move.js', 'live.js', 'trees.js', 'search.js', 'time.js'];
 const pause = ms => new Promise(r => setTimeout(r, ms));
 async function warm() { for (let f; (f = files.shift());) for (let i = 0; i < 5; i++) { try { const r = await fetch('./' + f); if (r.ok) { await r.arrayBuffer(); break; } if (r.status === 404) break; } catch { } await pause(250 * 2 ** i); } }
 const tries = () => { try { return +sessionStorage.getItem('tries') || 0; } catch { return 9; } };
-await Promise.all([warm(), warm(), warm()]);
+if (tries()) await Promise.all([warm(), warm(), warm()]);
 import('./app.js').then(() => { try { sessionStorage.removeItem('tries'); } catch { } }).catch(async error => {
   console.error(error); const gl = error.message === 'no webgl2', n = tries();
   if (!gl && n < 2) { try { sessionStorage.setItem('tries', n + 1); await pause(400); location.reload(); return; } catch { } } // a dropped connection usually clears on the next try

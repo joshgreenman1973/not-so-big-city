@@ -303,7 +303,7 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
     for (const road of roads.values()) { road.next = []; for (const D of road.drops) taper(road, D, t); if (road.gone.length) road.gone = road.gone.filter(q => q.c.turn && q.c.turn.u < .5); for (let L = road.lanes.length - 1; L >= 0; L--) if (road.lanes[L].length) drive(road, L, road.lanes[L], t, h, false); if (road.bikes.length) drive(road, 0, road.bikes, t, h, true); road.over = road.next; }
   }
   me.jump = (t, rate, bikeRate, warm = 40) => { for (let i = warm; i > 0; i--) tick(t - i * .8, .8, rate, bikeRate); me.time = t; };
-  me.reset = () => { me.list = []; roads.clear(); nodes.clear(); joins.clear(); me.time = null; };
+  me.reset = () => { me.list = []; me.grid = null; roads.clear(); nodes.clear(); joins.clear(); me.time = null; };
   // bring everything up to t. Returns false when the clock leapt and the streets should be filled afresh.
   me.step = (t, rate, bikeRate) => {
     if (me.time === null) { me.time = t; return true; } let d = t - me.time; if (d < -43200) d += 86400; if (d < 0 || d > 45) return false; if (!d) return true;

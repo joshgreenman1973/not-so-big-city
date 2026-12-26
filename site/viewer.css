@@ -210,3 +210,38 @@ body:has(.pan.on,#card:not([hidden]),#ruler:not([hidden])) #yrb{display:none}
 @media(max-width:760px),(max-height:540px){#sign{top:calc(var(--top) + 102px);max-width:82vw}#sign>b{font-size:16px;padding:4px 12px 5px}}
 @media(max-height:540px){#sign{top:var(--top);left:61%;max-width:40vw}}
 @media(max-width:900px) and (min-height:541px){body:has(#yrb:not([hidden])) #maptools{bottom:calc(var(--above) + 162px)}body:has(#wh:not([hidden])) #maptools{bottom:calc(var(--above) + 72px)}}
+/* the hidden opening */
+body.filming>:not(#c,#film,script){opacity:0!important;pointer-events:none!important;transition:opacity .5s}
+#film{position:fixed;inset:auto 0 max(26px,env(safe-area-inset-bottom)) 0;z-index:20;display:flex;flex-direction:column;align-items:center;gap:14px;pointer-events:none;text-align:center;padding:0 20px}#film[hidden]{display:none}#film p{margin:0;max-width:520px;font-size:15px;line-height:1.45;color:#eef2f5;text-shadow:0 1px 3px #02101c,0 0 14px #02101c;opacity:0;transform:translateY(6px);transition:opacity .7s,transform .7s;text-wrap:balance}#film p.in{opacity:1;transform:none}#film i{position:fixed;inset:0;background:#02070c;opacity:0;animation:dip 1.1s ease-out}@keyframes dip{0%,20%{opacity:1}}#film b{display:block;font-size:22px;font-weight:400;font-family:Gloock,serif;line-height:1.25;margin-bottom:3px}#film button{pointer-events:auto;font-size:13px;padding:7px 14px;border-radius:12px;background:#101922cc;border:1px solid #ffffff2e;color:#fff}
+@media(prefers-reduced-motion:reduce){#film p{transition:none}}
+
+/* The two bright edges of the clock track move with the season. */
+#sm{--daylight:linear-gradient(90deg,#333b66,#655889 calc(var(--dawn) - 5%),#ffa16e var(--dawn),#92c6df calc(var(--dawn) + 6%),#92c6df calc(var(--dusk) - 6%),#ffa16e var(--dusk),#655889 calc(var(--dusk) + 5%),#333b66);appearance:none;background:transparent}
+#sm::-webkit-slider-runnable-track{height:8px;background:var(--daylight);border-radius:8px}
+#sm::-moz-range-track{height:8px;background:var(--daylight);border-radius:8px}
+#sm::-webkit-slider-thumb{appearance:none;height:17px;width:17px;margin-top:-4.5px;background:var(--sun);border-radius:50%;box-shadow:0 0 0 2px var(--bg)}
+#sm::-moz-range-thumb{height:17px;width:17px;background:var(--sun);border-radius:50%;border:2px solid var(--bg)}
+#watchSunset{display:flex;align-items:center;gap:9px;width:100%;padding:8px 11px;border-radius:7px;background:linear-gradient(105deg,#fa9c4e20,#b88bef14);border:1px solid #ffbf8440;color:#ffe4c6;font-size:14px}
+#watchSunset svg{width:23px;fill:none;stroke:#ffc476;stroke-width:1.65;stroke-linecap:round}
+#watchSunset small{margin-left:auto;color:#d8cfd4;font-weight:450}
+#watchSunset:hover{border-color:#ffbf84}
+body:has(#evening[open])>:not(#c,#evening,script){visibility:hidden}
+#evening{position:fixed;inset:0;margin:0;max-width:none;max-height:none;width:100%;height:100%;background:none;border:0;padding:0;overflow:hidden}
+#evening::backdrop{background:linear-gradient(transparent 61%,#020915c9);backdrop-filter:none}
+.reel{position:absolute;width:min(480px,100% - 40px);left:50%;transform:translateX(-50%);bottom:max(22px,env(safe-area-inset-bottom));text-shadow:0 1px 6px #000}
+.reelTitle,.reelButtons{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.reelTitle strong{font:400 28px var(--serif)}
+.reelTitle span{font-size:14px;font-weight:550}
+.reelTrack{position:relative;margin:5px 0 8px}
+.reelTrack:before{content:"";position:absolute;left:calc(60% - 1.5px);top:2px;height:24px;width:2px;background:#ffcf46;pointer-events:none}
+.reelTrack input{position:relative}
+.reelButtons button{min-height:40px;padding:6px 15px;border-radius:20px;border:1px solid #ffffff52;font-size:14px;background:#0b121fc7}
+.reelButtons button:hover,.reelButtons button[aria-pressed=true]{background:#384048}
+.reelButtons .play{width:40px;padding:0;display:grid;place-items:center;background:var(--fg);color:var(--bg)}
+.reelButtons .play:hover{background:var(--sun)}
+.reelButtons svg{width:17px;fill:currentColor}
+.reelButtons .still{display:grid;place-items:center;width:40px;padding:0;margin-left:auto}
+.reelButtons .still svg{fill:none;width:20px}
+.reel output:not(:empty){display:block;text-align:center;margin-bottom:10px;font-size:13px}
+@media(max-width:350px){.reel{width:calc(100% - 20px)}.reelButtons{gap:4px}.reelButtons .face{padding-inline:7px}}
+@media(max-width:420px){.reelTitle strong{font-size:22px}.reelTitle span{font-size:12px}.reelButtons button{padding-inline:11px}}

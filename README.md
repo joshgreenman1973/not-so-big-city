@@ -30,7 +30,7 @@ The data comes from public files. `bake/fetch.sh` downloads the city, MTA and fe
 8. `residents.py` (always after `tiles.py`) estimates how many people live in each building and writes it onto the building records. It needs 2020 census counts by block (`raw/census/pl_005.json` and so on, from the Census Bureau's P.L. 94-171 file, with a free key) and the city's 2020 census block map (`raw/census/blocks.geojson`, NYC Open Data wmsu-5muw).
 9. `people.py` (after `traffic.py`) packs MIT's foot-traffic model, which has to be downloaded by hand from the [City Form Lab](https://cityform.mit.edu/projects/nycwalks) into `raw/ped/`. `node bake/walkcheck.mjs x y radius seconds hour` tests how the simulated crowds behave.
 10. `fetch_911.py` downloads a year of dispatch totals and `sirens.py` turns them into emergency vehicles on the road.
-11. `stars.py`, `seasons.py` and `names.py` write the stars, the trees' calendar and the street names.
+11. `stars.py`, `seasons.py` and `names.py` write the stars, the trees' calendar and the street names. `unisphere.py` (always after `tiles.py`) builds the Unisphere from its landmark report and Natural Earth's land outlines (`raw/land/ne_110m_land.geojson`).
 12. `explore.py` builds the search index and the overview map. `tour.py` makes the Explore list from screenshots of the views in `tour_views.json`.
 13. `method.py` writes the methodology, reading its figures from the build.
 

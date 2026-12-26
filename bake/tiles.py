@@ -27,7 +27,8 @@ def planez(p,x,y):
     return p[7]+p[8]*f
 def init():
     global C,ro,F,A,M,cl,tr,PL,US
-    C={k:v for k,v in np.load('work/city.npz').items()}; ro=np.r_[0,np.cumsum(C['rn'].astype(np.int64))]; F=np.load('work/roof_fit.npy'); A=pd.read_pickle('work/attrs.pkl'); M=pickle.load(open('work/city_mesh.pkl','rb')); cl={c:i for i,c in enumerate(json.load(open('work/classes.json')))}; US=use(A); A['year']=np.where(np.isin(A.bin.values,BADYEAR),0,A.year.values)
+    C={k:v for k,v in np.load('work/city.npz').items()}; ro=np.r_[0,np.cumsum(C['rn'].astype(np.int64))]; F=np.load('work/roof_fit.npy'); F[(F[:,17]>480)|(F[:,7]>480),0]=-1  # the 2017 scan has stray points near 600 m over central Queens; no roof is higher than 473 m
+    A=pd.read_pickle('work/attrs.pkl'); M=pickle.load(open('work/city_mesh.pkl','rb')); cl={c:i for i,c in enumerate(json.load(open('work/classes.json')))}; US=use(A); A['year']=np.where(np.isin(A.bin.values,BADYEAR),0,A.year.values)
     A={c:A[c].values for c in ('bin','year','cls','floors','units','mat','tanks','src','height_roof','ground_elevation','feature_code','addr','matname','arch','style','ldate','hd','lname','name','bbl','area_ft','main','construction_year')}
 def building(i):
     """-> dict of rings with final heights. Decides, tier by tier, whether survey or laser sets the roof."""
@@ -143,7 +144,7 @@ if __name__=='__main__':
     t=time.time(); os.makedirs(OUT,exist_ok=True); os.makedirs('site/d',exist_ok=True); A0=pd.read_pickle('work/attrs.pkl'); json.dump(['']+sorted(c for c in A0.cls.unique() if c),open('work/classes.json','w'))
     fp=shapely.from_wkb(np.load('work/fp_model.npy',allow_pickle=True)); ce=shapely.centroid(fp); bx=np.floor(shapely.get_x(ce)/T).astype(int); by=np.floor(shapely.get_y(ce)/T).astype(int); np.save('work/btile.npy',np.c_[bx,by]); J={}
     for i,(a,b) in enumerate(zip(bx,by)): J.setdefault((a,b),[]).append(i)
-    G=pickle.load(open('work/ground_tiles.pkl','rb')); tz=np.load('work/trees.npz'); TR={}; ta=np.c_[tz['x'],tz['y'],tz['h'],tz['r'],tz['src'],tz['con'],tz['sp'],tz['dbh']]; k=(np.floor(ta[:,0]/T)*1000+np.floor(ta[:,1]/T)).astype(int); o=np.argsort(k); u,s=np.unique(k[o],return_index=True); 
+    G=pickle.load(open('work/ground_tiles.pkl','rb')); tz=np.load('work/trees.npz'); TR={}; ta=np.c_[tz['x'],tz['y'],tz['h'],tz['r'],tz['src'],tz['con'],tz['sp'],tz['dbh']]; ta=ta[np.hypot(ta[:,0]-35115.25,ta[:,1]-28116.42)>30]; k=(np.floor(ta[:,0]/T)*1000+np.floor(ta[:,1]/T)).astype(int); o=np.argsort(k); u,s=np.unique(k[o],return_index=True); 
     for a,b,c in zip(u,s,np.r_[s[1:],len(o)]): TR[(a//1000,a%1000)]=ta[o[b:c]]
     pt=np.load('work/points.npy'); PT={}; k=(np.floor(pt[:,0]/T)*1000+np.floor(pt[:,1]/T)).astype(int); o=np.argsort(k); u,s=np.unique(k[o],return_index=True)
     for a,b,c in zip(u,s,np.r_[s[1:],len(o)]): PT[(a//1000,a%1000)]=pt[o[b:c]]

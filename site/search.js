@@ -53,7 +53,7 @@ export function search({places, stations, work, format, visit}) {
     const id=generation, value=q.value.trim(), term=normalize(value);
     form.classList.add('on'); q.setAttribute('aria-expanded','true');
     form.querySelector('#drop').scrollTop=0;
-    if(!term) return draw([['Explore the city',places]]);
+    if(!term) return draw([['Explore the city',places.filter(p=>!p.secret)]]);
     const matches = items => items.filter(x => x.match.includes(term)).sort((a,b)=>a.match.indexOf(term)-b.match.indexOf(term));
     const local=matches(places).slice(0,5);
     const stops=(stations()||[]).map(s=>({name:s.n,meta:s.r,station:s,match:normalize(s.n)}));
