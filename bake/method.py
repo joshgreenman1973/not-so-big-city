@@ -14,18 +14,21 @@ The (not so) big city is a three-dimensional model of New York City’s five bor
 
 ## Why do this
 
-Records about New York City sit in separate files. Building heights are in one, flood maps in another, train timetables in a third. A model puts them in the same place, at the same scale, so anyone can stand on a corner and see them together.
+New York City is too big to see. Most of us know a few neighborhoods, a couple of train lines and whatever is outside the window. We take the rest on faith, or from the news.
 
-Cities, universities and engineers build models like this for practical reasons.
+So people keep making small versions of it. Robert Moses had one built for the 1964 World's Fair, and it's [still at the Queens Museum](https://queensmuseum.org/2013/10/panorama-of-the-city-of-new-york): all five boroughs in 9,335 square feet, 895,000 buildings, 100 feet to the inch. Most visitors probably look for home first.
 
-- **Shade.** The city's environmental review manual calls for a [shadow assessment](https://www.nyc.gov/assets/oec/technical-manual/08_Shadows_2021.pdf) when a project under review would add a structure 50 feet or taller, or would sit next to a park or other place that depends on sunlight. The city lists shadow and wind studies among the uses of the [3D building file](https://github.com/CityOfNewYork/nyc-geo-metadata/blob/main/Metadata/Metadata_3DBuildingModel.md) that this model starts from.
-- **Water.** The city's [stormwater flood maps](https://data.cityofnewyork.us/d/9i7c-xyvv) come from a computer model of rain, streets and sewers. They mark the places likely to flood, ahead of any storm.
-- **People on foot.** Researchers at MIT modeled foot traffic on New York City's sidewalks. They say the model could help planners decide [where to spend on sidewalks and public space](https://news.mit.edu/2026/new-model-maps-foot-traffic-new-york-city-0206).
-- **Air.** Cornell engineers built a model of carbon dioxide in Manhattan, published in July 2026, that could help planners [find hot spots and weigh changes before making them](https://news.cornell.edu/stories/2026/08/cornell-researchers-build-digital-twin-model-manhattan-air-quality).
+This is the same idea with today's records. It has the buildings and the bridges, and some things a tabletop can't hold: trains on their schedules, buses where they are right now, the reach of a storm, the lights at 2 a.m.
 
-Each of those covers one subject in depth. This model covers many subjects in less depth, and it runs in a browser. A resident can see how a block sits above the harbor. A student can watch the city fill in by year built. A reporter can find a place worth asking about, then go to the original records.
+A city works all at once. One street carries buses, deliveries, ambulances, rainwater and people walking home. But the job of running it is split among dozens of agencies, and so are the records. One office counts the trees, another counts the cars, another maps the floods. Put them on the same ground and people can ask questions that no single file answers. Who lives on the low blocks? How far are they from a train? Which sidewalks get no sun in January?
 
-It has limits. It can't yet test a change, such as a new tower or a closed street. The parts that are estimated or simulated are there to give a sense of the city, and nobody should count them as evidence. For decisions about safety, insurance, property or construction, use the official records linked on this page.
+The public paid for those surveys, scans and counts. Very few people will ever open a file of a million building outlines. But anyone can fly over their own roof.
+
+Specialists already work this way. The city's environmental review rules call for studying [the shade that large new buildings would cast](https://www.nyc.gov/assets/oec/technical-manual/08_Shadows_2021.pdf). The city uses a computer model of rain, streets and sewers to map [where water would collect](https://data.cityofnewyork.us/d/9i7c-xyvv). MIT researchers have estimated [how many people walk on each sidewalk](https://news.mit.edu/2026/new-model-maps-foot-traffic-new-york-city-0206), and Cornell engineers have modeled [carbon dioxide across Manhattan](https://news.cornell.edu/stories/2026/08/cornell-researchers-build-digital-twin-model-manhattan-air-quality). The rest of us argue about the same subjects, at community board meetings and at dinner. We should have something to look at, too.
+
+And some of it is curiosity. It's fun to see the whole place at once, find your own window and watch the lights come on.
+
+A model leaves out most of what makes the city worth knowing. This one can say about how many people live in a building. It can't say who they are, what they pay in rent or whether the elevator works. Some of what it does include is estimated or simulated, and labeled that way. For decisions about safety, insurance, property or construction, use the official records linked on this page.
 
 ## Buildings
 

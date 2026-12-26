@@ -8,7 +8,7 @@ Buildings, ground, bridges and trees are measured. Hydrants, traffic lights and 
 
 ## Why do this
 
-Records about New York City sit in separate files: building heights in one, flood maps in another, train timetables in a third. This puts them in one place, for anyone who wants to look around and ask questions. [METHODOLOGY.md](METHODOLOGY.md#why-do-this) says more about what city models are used for and what this one can't do.
+New York City is too big to see, so people keep making small versions of it. This one puts the city's public records in one place, where anyone can look around. [METHODOLOGY.md](METHODOLOGY.md#why-do-this) says more.
 
 ## Run it
 
