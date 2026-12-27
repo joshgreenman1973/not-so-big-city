@@ -24,6 +24,7 @@ const icons = {
   ruler: '<path d="M2 16 16 2l6 6L8 22Zm4-4 2 2m1-5 3 3m0-6 2 2"/>',
   sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.3 2.3m11.4 11.4L20 20M4 20l2.3-2.3M17.7 6.3 20 4"/>',
   moon: '<path d="M21 14A9.4 9.4 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/>',
+  sound: '<path d="M3 9v6h4l6 5V4L7 9z"/><path class="waves" d="M16.5 8.5a5 5 0 0 1 0 7M19.3 5.7a9 9 0 0 1 0 12.6"/><path class="mute" d="m16.5 9 6 6m0-6-6 6"/>',
   chevron: '<path d="m6 15 6-6 6 6"/>',
   plus: '<path d="M4 12h16M12 4v16"/>', minus: '<path d="M4 12h16"/>',
   home: '<path d="m2 11 10-9 10 9m-17-2v12h5v-7h4v7h5V9"/>',

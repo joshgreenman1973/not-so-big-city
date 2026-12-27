@@ -389,6 +389,18 @@ The last column is the share of flooded ground where the estimated depth agrees 
 
 - **Street sensors.** The {n(len(SE['list']))} markers are [FloodNet](https://www.floodnet.nyc/) sensors, from its [list of sensors](https://data.cityofnewyork.us/d/kb2e-tjy3) and its [record of floods](https://data.cityofnewyork.us/d/aq7i-eu5q), as updated Dec. 15, 2026. The latest flood in it was on Nov. 30. The model shows that checked record, not live readings, because raw readings can mistake a parked car, trash or snow for water. Sensors go where flooding is expected, so they don't stand for the whole city.
 
+## Sound
+
+Sound is off until the speaker button is pressed. None of it is recorded. The browser makes each sound from noise and tones, and the model decides when, how loud and from which side.
+
+- **Trains** are heard within about 2,300 feet. The beat of the wheels speeds up and slows down with the train.
+- **Traffic** grows with the number of moving vehicles nearby and how fast they're going. Under it is a steady city hum that follows the hourly traffic counts.
+- **Ferries** sound one long blast when they leave a dock, as [federal navigation rules](https://www.ecfr.gov/current/title-33/chapter-I/subchapter-E/part-83/subpart-D/section-83.34) call for.
+- **Gulls** call where the model has gulls nearby. The calls imitate gulls in general, not one species.
+- **Rain, wind, planes and sirens** follow the weather button, the height of the view and what is passing. Snow muffles everything.
+
+Loudness falls with distance in a rough way and isn't a measurement of noise at any place. Moving things go quiet when the clock is stopped or running fast.
+
 ## Weather and tide
 
 With the clock at the current time, the model shows the kind of weather in the National Weather Service's latest hourly report from [Central Park](https://www.weather.gov/wrh/timeseries?site=KNYC), or from LaGuardia Airport when that one is missing or more than about two hours old. The report's wind sets the size of the waves and the slant of rain and snow. One report stands for the whole city.

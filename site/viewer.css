@@ -265,3 +265,5 @@ body:has(#evening[open])>:not(#c,#evening,script){visibility:hidden}
 @media(max-width:900px){#intro{width:308px}}
 @media(max-width:760px){#intro{top:auto;bottom:var(--above);left:10px;width:min(338px,100vw - 78px);padding:11px 12px 9px}#intro h2{font-size:16px}#intro p{font-size:13px}.tries button{font-size:14px}}
 @media(max-height:540px){#intro{display:none}}
+
+#sound .waves,#sound[aria-pressed=true] .mute{display:none}#sound[aria-pressed=true] .waves{display:inline}#sound[aria-pressed=true]{background:#fff;color:var(--bg)}

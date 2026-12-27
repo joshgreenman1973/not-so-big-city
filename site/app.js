@@ -1,3 +1,4 @@
+import { sound } from './sound.js';
 import { restriction } from './curbs.js';
 import { aircraft, PORTS } from './air.js';
 import { billboards } from './boards.js';
@@ -1175,7 +1176,14 @@ if(!fromHash()) Object.assign(st,start(),arrive());
 size();
 if(st.now) Object.assign(st,nyNow());
 sunUI(); setMode(st.mode); applyCam();
-window.__m = { boards: boards_, PJ, fleet: fleet_, roads, occ, fauna, shop, sign, tool, go, folk, wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
+// ---------- sound, off until asked for: what is near the point being looked at, or near the walker
+const quiet = sound({ button: $('#sound'), look: () => {
+  const f = focus(), w = st.walk, ear = w ? { x: cam.position.x + C0, y: cam.position.y + C0, z: cam.position.z, az: st.az * Math.PI / 180 } : { x: f.x, y: f.y, z: Math.max(2, st.d * Math.sin(Math.max(5, st.tilt) * Math.PI / 180) * .45), az: st.az * Math.PI / 180 }, still = past() || mv.xOn || painted(), pick = q => still ? [] : q;
+  const s = roads.near.find(q => q[4].siren), g = fauna.groups;
+  return { ear, speed: st.now ? 1 : st.rate, busy: Math.min(1, (roads.level || .5) / 1.7), rain: sky.id === 'rain' ? 1 : 0, snow: sky.id === 'snow', cars: pick(roads.moving), siren: !still && s, gulls: !still && ear.z < 500 && g && [...g.values()].some(q => q && /gull/i.test(q.name || q.birds?.[0]?.name || '')),
+    moving: pick(mv.vis).map(v => ({ id: v.s.kind + ':' + v.q, x: v.x, y: v.y, z: v.z, train: v.s.kind === 1 || v.s.kind === 2, boat: v.s.kind === 3 })), planes: pick(air.vis).map(v => v.s) };
+} });
+window.__m = { quiet,  boards: boards_, PJ, fleet: fleet_, roads, occ, fauna, shop, sign, tool, go, folk, wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
 // The base meshes can download and decode while the ground textures load.
 // Start painting as soon as the textures are ready, as before.
 async function startMap() {
