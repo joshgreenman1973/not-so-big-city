@@ -1123,8 +1123,7 @@ if ($('#intro') && !$('#intro').hidden) {
   for(const e of ['pointerdown','wheel']) $('#c').addEventListener(e,done,{once:true,passive:true});
   addEventListener('keydown',e=>{ if(e.target===$('#c')||e.key==='Escape') done(); });
   $('#find').addEventListener('focusin',done); $('#bar').addEventListener('click',done); $('#actions').addEventListener('click',done);
-  const under=v=>v.x>22000&&v.x<25300&&v.y>22600&&v.y<25500; // on the Manhattan and Williamsburg bridges, where the roads and steel hide them
-  const train=()=>mv.vis.filter(v=>v.s?.kind===1 && !under(v) && v.z-groundZ(v.x,v.y)>4).sort((a,b)=>Math.hypot(a.x-st.x,a.y-st.y)-Math.hypot(b.x-st.x,b.y-st.y))[0];
+  const train=()=>mv.vis.filter(v=>v.s?.kind===1 && v.z-groundZ(v.x,v.y)>4).map(v=>[Math.hypot(v.x-30600,v.y-28100),v]).filter(q=>q[0]<2600).sort((a,b)=>a[0]-b[0])[0]?.[1]; // along the 7 line in Queens
   box.onclick=async e=>{
     const what=e.target.closest('[data-try]')?.dataset.try; if(!what) return; done();
     if(what==='find') $('#q').focus();
@@ -1132,7 +1131,7 @@ if ($('#intro') && !$('#intro').hidden) {
     if(what==='flood') go('#20900,20300,1000,25,26,0,303,1000,fc~sandy,2026,1');
     if(what==='train') {
       let v=train();
-      if(!v) { flyTo({x:29285,y:27842,d:1500,az:284,tilt:24}); for(let i=0;i<14&&!v;i++) { await new Promise(r=>setTimeout(r,500)); v=train(); } }
+      if(!v) { flyTo({x:30400,y:28050,d:1300,az:284,tilt:24}); for(let i=0;i<14&&!v;i++) { await new Promise(r=>setTimeout(r,500)); v=train(); } }
       if(!v) return notify('No train is above ground nearby right now. Try again in a minute.');
       vcard(v); follow(); vsel.key=''; vtick(); poke();
     }

@@ -80,7 +80,7 @@ Where two roadways are stacked, only the upper one is drawn, and traffic on the 
 ## Railroads
 
 - **Tracks.** Those of the railroads, PATH and AirTrain, about 600 miles in and just outside the city with yards and freight lines, are from [OpenStreetMap](https://www.openstreetmap.org/copyright) as it stood on Dec. 26, 2026. In the open, their height is read from the 2017 laser scan. Depths in tunnels are estimated the same way as the subway's. One station is set by a published depth: Grand Central Madison, at [about 140 feet](https://www.trains.com/pro/passenger/new-yorks-grand-central-navigating-between-terminal-and-madison/).
-- **Trains.** Each railroad and PATH train is where its published timetable puts it. The model uses the timetables for Wednesday, Jan. 13, 2027, and for Jan. 9 and 10, a Saturday and Sunday. PATH's is the latest one found, which was good through Nov. 14, 2026. The table counts trips that touch the city. This shows scheduled service, without delays or track work. With the clock at the current time, [live reports](#live-trains) replace it for the Long Island Rail Road and Metro-North.
+- **Trains.** Each railroad and PATH train is where its published timetable puts it. The model takes an ordinary weekday, Saturday and Sunday from each timetable, which is [downloaded again every week](#how-current-it-is). PATH's is the latest one found, which was good through Nov. 14, 2026. The table counts trips that touch the city, as of December 2026. This shows scheduled service, without delays or track work. With the clock at the current time, [live reports](#live-trains) replace it for the Long Island Rail Road and Metro-North.
 
 | Railroad | Weekday | Saturday | Sunday |
 |---|---|---|---|
@@ -106,7 +106,7 @@ Where two roadways are stacked, only the upper one is drawn, and traffic on the 
 ## Buses and ferries
 
 - **Live buses.** With the clock at the current time, each bus is drawn where the MTA's [Bus Time feed](https://bustime.mta.info/wiki/Developers/Index) last reported it. The page asks for new positions every 30 seconds, or every 60 on a phone. A report is moved onto the bus's own route line if that line is within 45 meters and runs the way the bus is pointing. Otherwise the bus is drawn where it was reported. It then glides from one report to the next, so it usually runs up to about a minute behind the real bus. Reports more than five minutes old are dropped. The feed is large, so on phones it runs only when zoomed in, and it stops when the page sits untouched.
-- **Scheduled buses.** At any other time, or if the feed fails, buses follow the timetable: 55,159 weekday trips, from the MTA's six bus timetables for the week of Dec. 7, 2026. Each bus was moved from the route line to the right-hand side of the street. Depending on the timetable, 95% to 99.8% of points checked along the routes fall on a mapped roadway. Express buses disappear in tunnels and outside the city.
+- **Scheduled buses.** At any other time, or if the feed fails, buses follow the timetable: an ordinary weekday, Saturday and Sunday from the MTA's six bus timetables, [downloaded again every week](#how-current-it-is). Each bus was moved from the route line to the right-hand side of the street. Depending on the timetable, 95% to 99.8% of points checked along the routes fall on a mapped roadway. Express buses disappear in tunnels and outside the city.
 - **Timing.** To keep the files small, trips with the same stops share one pattern of running times. Half of stop times are within 23 seconds of the timetable for buses and 15 seconds for trains. Ninety percent are within 93 and 75 seconds.
 - **Ferries.** [NYC Ferry](https://www.ferry.nyc/developer-tools/) and the [Staten Island Ferry](https://www.nyc.gov/html/dot/html/about/datafeeds.shtml), on the route lines in their timetables.
 - **Boats and buses** have the general shape, size and colors of the real ones, drawn from photographs. The Staten Island Ferry is the [Ollis class](https://www.workboat.com/shipbuilding/closer-look-at-the-newly-delivered-staten-island-ferry), 320 feet by 70. NYC Ferry boats are the [smaller](https://www.marinelink.com/news/ferries-water-nycs425631) or [larger](https://www.marinelink.com/news/two-tier-newbuilds-delivered-nyc-ferry-477687) of its two sizes, 85 or 97 feet long. Which boat works which trip isn't published, so that is a guess.
@@ -132,7 +132,7 @@ The city records which buildings have [rooftop tanks](https://data.cityofnewyork
 
 ## Sidewalk sheds
 
-- **Which buildings.** 6,128 buildings had an active sidewalk shed permit in the [Department of Buildings' permit file](https://data.cityofnewyork.us/d/rbx6-tga4) as of Dec. 26, 2026, by way of the [sidewalk shed map](https://joshgreenman1973.github.io/nyc-sidewalk-sheds/). The model draws sheds at 5,577 of them. Another 529 have no matching building outline. The rest have no wall near a street.
+- **Which buildings.** The model draws sheds at buildings with an active sidewalk shed permit in the [Department of Buildings' permit file](https://data.cityofnewyork.us/d/rbx6-tga4), by way of the [sidewalk shed map](https://joshgreenman1973.github.io/nyc-sidewalk-sheds/). The list is [updated every week](#how-current-it-is). Of 6,120 on the list in late December 2026, 528 had no matching building outline and could not be drawn, and some others had no wall near a street.
 - **Where they stand is an estimate.** A permit names the building. It almost never says which walls the shed covers or how long it is. The model puts one along every wall that faces a street across a sidewalk, up to 3 meters deep, and stops it 18 inches short of the curb. That comes to 188 miles. Where a real shed covers only part of a building's front, the model shows too much.
 - **Permits aren't sheds.** Some permitted sheds aren't up yet, and some have come down before the permit ran out. The height, the green panels and the posts are standard shapes.
 
@@ -449,6 +449,21 @@ Fire escapes are drawn on 51,420 buildings. For 36,446 of them, a city housing i
 The other 14,974 are estimates. Apartment buildings of three to seven floors were grouped by class, height and era. A group gets fire escapes if at least 35% of its buildings have such a violation. That share understates how common they are, because many buildings with a fire escape were never cited for one. Violations are common on five- and six-story walk-ups from before 1948 and rare on buildings finished after 1968, so no estimate falls on a building dated later than that.
 
 Many violations say whether the fire escape is at the front or the rear, and the model follows that. Otherwise it goes on the front. How many a building has, where they sit along the wall and how they look are all approximate. Tap a building to see whether its fire escape is on record or estimated.
+
+## How current it is
+
+Trains, buses, weather and the tide are live when the clock is set to now. The files below are downloaded again every Monday morning. If a download fails, or its size changes more than expected, the model keeps the last good copy, and the date here stays the same.
+
+| What | Last updated | Size |
+|---|---|---|
+| [Subway timetable](https://www.mta.info/developers) | Dec. 27, 2026 | 8,498 weekday trips |
+| [Bus timetables](https://www.mta.info/developers) | Dec. 27, 2026 | 55,159 weekday trips |
+| [NYC Ferry and Staten Island Ferry timetables](https://www.ferry.nyc/developer-tools/) | Dec. 27, 2026 | 428 weekday trips |
+| [Railroad timetables](https://www.mta.info/developers) | Dec. 27, 2026 | 3,534 weekday trips in the city |
+| [Sidewalk shed permits](https://data.cityofnewyork.us/d/rbx6-tga4) | Dec. 27, 2026 | 5,570 buildings with sheds drawn |
+| [Plazas, open streets and outdoor dining](https://data.cityofnewyork.us/d/fpeh-f7ci) | Dec. 27, 2026 | 2,369 cafes drawn |
+
+Everything else is as of the date given in its own section, mostly December 2026. That includes buildings, shops, street signs, parking signs, traffic counts and billboards, which don't update by themselves.
 
 ## What isn't here
 

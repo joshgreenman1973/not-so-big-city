@@ -5,7 +5,7 @@ from dem_check import at
 SRC=dict(plazas='k5k6-6jex.geojson',open_streets='uiay-nctu.geojson',dining='fpeh-f7ci.csv')
 if '--fetch' in sys.argv:
     os.makedirs('raw/places',exist_ok=True)
-    for k,f in SRC.items(): subprocess.run(['curl','-fsS','-m','120',f'https://data.cityofnewyork.us/resource/{f}?$limit=20000','-o',f'raw/places/{k}.{f.split(".")[1]}'],check=True)
+    for k,f in SRC.items(): subprocess.run(['curl','-fsS','--retry','4','--retry-all-errors','--retry-delay','5','-m','120',f'https://data.cityofnewyork.us/resource/{f}?$limit=20000','-o',f'raw/places/{k}.{f.split(".")[1]}'],check=True)
 from doors import *
 rng=np.random.default_rng(11); M=lambda c:planim.model(np.array(c,float)[:,:2])[:,:2]; feats=lambda k:json.load(open(f'raw/places/{k}.geojson'))['features']; dm=lambda a:np.round(np.asarray(a)*10).astype(int).ravel().tolist()
 def geom(g): return sh.make_valid(sh.transform(sh.geometry.shape(g),lambda p:planim.model(p)[:,:2]))
@@ -35,7 +35,7 @@ for f in feats('open_streets'):
     for l in (c if f['geometry']['type']=='MultiLineString' else [c]): O.append(dict(p=dm(M(l)),d=d,s=0 if long else [doy(a),doy(b)],k={'approvedFull':0,'approvedLimited':1,'approvedFullSchools':2}[p['reviewstat']],n=p['appronstre'].title(),by=p.get('orgname') or ''))
 print('open streets',len(O),'km',round(sum(np.hypot(*np.diff(np.array(o['p']).reshape(-1,2)/10,axis=0).T).sum() for o in O)/1000,1))
 # licensed cafes: roadway ones in the parking lane, sidewalk ones against the building
-D=[d for d in csv.DictReader(open('raw/places/dining.csv')) if d['license_status']=='Issued' and d['latitude'] and d['license_expiration_date'][:10]>='2026-12-27' and d['borough']]
+D=[d for d in csv.DictReader(open('raw/places/dining.csv')) if d['license_status']=='Issued' and d['latitude'] and d['license_expiration_date'][:10]>=datetime.date.today().isoformat() and d['borough']]
 XY=M([(d['longitude'],d['latitude']) for d in D]); i_=door(XY,k=30,far=55); C_=[]; lost=collections.Counter(); seen=set(); W=sh.STRtree(G)
 for d,p,i in zip(D,XY,i_):
     road=d['license_type']=='Roadway'; name=(d['assumed_name_s'] or '').split(',')[0].strip()

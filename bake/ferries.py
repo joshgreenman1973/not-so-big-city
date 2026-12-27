@@ -18,5 +18,6 @@ def feed(G,days,trim=0):
             for n in on[sv]: S_.append(x[0]); D_.append(d); K_.append(n); cnt[n]+=1
         h=v.trip_headsign.iloc[0]; O.append(dict(ri=ix[r],head=str(h) if isinstance(h,str) else sp.stop_name[stops[-1]],F=np.c_[c,np.zeros(len(c))],k=np.zeros(len(c),int),sh=s,sd=np.array(sd),stops=[sp.stop_name[x] for x in stops],prof=np.array([A,B]),start=np.array(S_),dur=np.array(D_),svc=np.array(K_)))
         if max(off)>150: print(r,s,'stop off line m',np.round(off))
-feed('raw/ferry/e7cdaf/',('20261230','20261226','20261227')); feed('raw/ferry/si/',('20261209','20261212','20261213'),48.)
+import days
+for g,trim in (('raw/ferry/e7cdaf/',0),('raw/ferry/si/',48.)): feed(g,tuple(days.pick(g).values()),trim)
 P=tiles.Pack(); m=service(P,O,lambda o:o['sh'],True,1); print('ferry patterns',len(O),dict(cnt),P.out('site/ferry.bin',**m,routes=RT)//1000,'KB'); json.dump(cnt,open('work/ferrycount.json','w'))

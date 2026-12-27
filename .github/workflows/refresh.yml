@@ -1,0 +1,28 @@
+name: Refresh timetables and permits
+on:
+  schedule: [{ cron: '17 10 * * 1' }]
+  workflow_dispatch:
+permissions: { contents: write, actions: write }
+concurrency: { group: refresh }
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12', cache: pip, cache-dependency-path: bake/refresh-requirements.txt }
+      - run: pip install -r bake/refresh-requirements.txt
+      # The measured tracks, roads, ground and building outlines the timetables are matched to. bake/refresh.py says how to remake them.
+      - run: gh release download refresh-kit -p refresh-kit.tar.gz && tar xzf refresh-kit.tar.gz && rm refresh-kit.tar.gz
+      - id: go
+        continue-on-error: true
+        run: python bake/refresh.py
+      - name: Save and publish what changed
+        run: |
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site METHODOLOGY.md
+          if git diff --cached --quiet; then echo 'Nothing changed'; else git commit -qm 'Weekly refresh of timetables and permits' && git pull -q --rebase && git push -q && gh workflow run pages.yml; fi
+      - if: steps.go.outcome == 'failure'
+        run: echo 'Some files could not be refreshed. See the step above.' && exit 1

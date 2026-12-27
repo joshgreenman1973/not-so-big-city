@@ -43,12 +43,12 @@ class Road:
         for k in range(1,n): lo[k]=min(lo[k],lo[k-1]+q_);up[k]=max(up[k],up[k-1]-q_)
         for k in range(n-2,-1,-1): lo[k]=min(lo[k],lo[k+1]+q_);up[k]=max(up[k],up[k+1]-q_)
         return np.where(kd==0,np.where(np.abs(up-lo)>.8,(lo+up)/2,h),(lo+up)/2),d_,kd
-DAYS=dict(Weekday='20261209',Saturday='20261212',Sunday='20261213'); FE=['b','bx','m','q','si','busco']
+import days; FE=['b','bx','m','q','si','busco']
 def feed(z):
     G=f'raw/bus/gtfs_{z}/'; C=pd.read_csv(G+'calendar.txt',dtype=str); X=pd.read_csv(G+'calendar_dates.txt',dtype=str); tr=pd.read_csv(G+'trips.txt',dtype=str); R=pd.read_csv(G+'routes.txt',dtype=str); out=[]
     k,w,f,s=pickle.load(open('work/pl_roadbed.pkl','rb')); rd=shapely.from_wkb(w); RT=shapely.STRtree(rd)
     RD=Road(); on={}; js=[]
-    for n,d in DAYS.items():
+    for n,d in days.pick(G).items():
         dow=pd.Timestamp(d).day_name().lower(); a=set(C.service_id[(C[dow]=='1')&(C.start_date<=d)&(C.end_date>=d)]); a|=set(X.service_id[(X.date==d)&(X.exception_type=='1')]); a-=set(X.service_id[(X.date==d)&(X.exception_type=='2')])
         for i in a: on.setdefault(i,[]).append(n)
     tr=tr[tr.service_id.isin(on)].set_index('trip_id'); st=pd.read_csv(G+'stop_times.txt',usecols=['trip_id','arrival_time','departure_time','stop_id','stop_sequence'],dtype={'trip_id':str,'stop_id':str}); st=st[st.trip_id.isin(tr.index)]
@@ -83,5 +83,5 @@ if __name__=='__main__':
     t=time.time(); O=[];RR=[]
     with Pool(6) as p:
         for z,o,R,m,f,n,jp,dk in p.imap_unordered(feed,sorted(FE,key=lambda z:z!='b')): O+=o; RR.append(R); print(z,'patterns',len(o),'shapes',n,'trips lost',m,'inside roadway %.3f'%f,'biggest jump m',jp,'on a deck %.3f'%dk,round(time.time()-t),flush=True)
-    R=pd.concat(RR).drop_duplicates('route_id').reset_index(drop=True); s=np.concatenate([o['svc'] for o in O]); print('trips',{k:int((s==k).sum()) for k in DAYS},'timetable rounding s',np.percentile(np.concatenate([o['err'] for o in O]),[50,90,99]).round(),'vertices',sum(len(o['F']) for o in {o['sh']:o for o in O}.values())); 
+    R=pd.concat(RR).drop_duplicates('route_id').reset_index(drop=True); s=np.concatenate([o['svc'] for o in O]); print('trips',{k:int((s==k).sum()) for k in ('Weekday','Saturday','Sunday')},'timetable rounding s',np.percentile(np.concatenate([o['err'] for o in O]),[50,90,99]).round(),'vertices',sum(len(o['F']) for o in {o['sh']:o for o in O}.values())); 
     a=np.concatenate([o['start'][o['svc']=='Weekday'] for o in O]); b=a+np.concatenate([o['dur'][o['svc']=='Weekday'] for o in O]); print('weekday buses running at',{h:int(((a<=h*3600)&(b>h*3600)).sum()) for h in(3,5,8,12,15,17,20,23)}); pickle.dump(dict(out=O,routes=R),open('work/buses.pkl','wb'))

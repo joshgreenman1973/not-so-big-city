@@ -7,7 +7,7 @@ from scipy.spatial import cKDTree
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 from multiprocessing import Pool
-DAY={'Weekday':'20270113','Saturday':'20270109','Sunday':'20270110'}; ST=15.
+import days; DAY=('Weekday','Saturday','Sunday'); ST=15.
 CITY=shapely.buffer(tiles.CITY,150); shapely.prepare(CITY)
 sec=lambda s:s.str.split(':',expand=True).astype(int)@[3600,60,1]
 class Line:
@@ -24,7 +24,7 @@ def feed(k):
         for d in DAY: x=tr[tr.service_id.str.contains(f'AllLines-{d}')].copy(); x['day']=d; sv.append(x)
     else:
         cal=rd('calendar') if os.path.exists(G+'calendar.txt') else None; cd=rd('calendar_dates') if os.path.exists(G+'calendar_dates.txt') else None
-        for d,q in DAY.items():
+        for d,q in days.pick(G).items():
             on=set()
             if cal is not None: w=['monday','tuesday','wednesday','thursday','friday','saturday','sunday'][pd.Timestamp(q).weekday()]; on|=set(cal.service_id[(cal[w]=='1')&(cal.start_date<=q)&(cal.end_date>=q)])
             if cd is not None: c=cd[cd.date==q]; on|=set(c.service_id[c.exception_type=='1']); on-=set(c.service_id[c.exception_type=='2'])
