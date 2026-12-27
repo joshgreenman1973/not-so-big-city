@@ -314,6 +314,13 @@ export const edgeVS = COMMON + `in vec3 position; in vec3 aE; uniform float uLif
 export const apronVS = COMMON + `in vec3 position; uniform float uLift; out vec3 vW; out float vD; void main(){ vD=position.z; vec4 w=modelMatrix*vec4(position.xy,uLift-.03,1.); vW=w.xyz; gl_Position=projectionMatrix*(viewMatrix*w); }`;
 export const apronFS = COMMON + LIGHT + `in vec3 vW; in float vD; uniform vec3 uShal,uDeep; uniform float uDepthK; layout(location=0) out vec4 o;
 void main(){ vec3 n=vec3(0.,0.,1.), c=mix(uShal,uDeep,1.-exp(-max(vD,.1)/uDepthK)); if(uMode>.5) c=mix(c,vec3(dot(c,vec3(.3,.6,.1)))*.55,.85); float s=uNight<.999?shadow(vW,n):1.; vec3 L=lit(c,n,vW,mix(s,1.,.55)); if(uSkyOn<.5) L+=uSunCol*.03*pow(1.-max(normalize(uCam-vW).z,0.),4.); o=finish(L,vW); o.a=0.; }`;
+// Little Island and the High Line: painted surfaces, some of them planted. Plants turn with the seasons.
+export const placeVS = COMMON + `in vec4 aPos, aNrm, aCol; out vec3 vW,vN,vC; flat out float vK; void main(){ vN=aNrm.xyz/127.; vC=aCol.rgb/255.; vK=aCol.a; vec4 w=modelMatrix*vec4(aPos.xyz*.02,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(aPos.xyz*.02,1.)); }`;
+export const placeFS = COMMON + LIGHT + `in vec3 vW,vN,vC; flat in float vK; uniform float uDay; uniform highp sampler3D uLeaves; layout(location=0) out vec4 o;
+void main(){ vec3 n=normalize(vN), c=vC; float g=texture(uLeaves,vW*.045).r-.5, f=texture(uLeaves,vW*.31).r-.5;
+  if(vK>.5&&uMode<.5){ float warm=smoothstep(95.,135.,uDay)*(1.-smoothstep(285.,330.,uDay)), fall=smoothstep(262.,300.,uDay)*(1.-smoothstep(325.,345.,uDay)); vec3 dry=vK>1.5?vec3(.60,.52,.38):vec3(.52,.55,.38); c=mix(dry,c,vK>1.5?warm:.45+.55*warm); if(vK>1.5) c=mix(c,vec3(.66,.42,.24),fall*.6); c*=1.+(vK>1.5?.75:.3)*g+(vK>1.5?.5:.15)*f; }
+  else c*=1.+.14*g+.06*f;
+  if(uMode>.5) c=vec3(.33); c=wx(c,n,1.); float s=uNight<.999?shadow(vW,n):1.; o=finish(lit(c,n,vW,s),vW); }`;
 export const edgeFS = COMMON + LIGHT + `in vec3 vW,vE; uniform vec3 uShal,uDeep; uniform float uDepthK; layout(location=0) out vec4 o; void main(){ vec3 n=normalize(cross(dFdx(vW),dFdy(vW))); float z=vE.x-vW.z; bool wat=z<vE.y; vec3 c=wat?mix(uShal,uDeep,1.-exp(-z/uDepthK)):mix(vec3(.34,.33,.31),vec3(.15,.15,.15),smoothstep(0.,160.,z-vE.y)); o=finish(lin(c)*(uSky*.8+uSunCol*max(dot(n,uSunDir),0.)*.5),vW); }`;
 
 export const quadVS = `precision highp float; in vec3 position; out vec2 vU; void main(){ vU=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
@@ -435,6 +442,7 @@ void main(){
   if(part==41){ float u=vQ.x*.6+vQ.y; vec2 q=abs(fract(vec2(u+vQ.z,u-vQ.z)*8.)-.5); float px=fwidth(u)*8.+fwidth(vQ.z)*8.; if(mix(step(.41,max(q.x,q.y)),.24,smoothstep(.12,.5,px))<ign(gl_FragCoord.xy)*.98+.01) discard; c=vec3(.50,.53,.54); } // chain-link
   if(part==42){ vec2 q=abs(fract(vec2(vQ.x+vQ.y,vQ.z)*(vC.r>.5?8.:16.))-.5); float px=(fwidth(vQ.x+vQ.y)+fwidth(vQ.z))*(vC.r>.5?8.:16.); if(mix(step(.43,max(q.x,q.y)),.30,smoothstep(.12,.5,px))<ign(gl_FragCoord.xy)*.98+.01) discard; c=vC; } // a net
   if(part==43) c=mix(vC.gbr,vec3(.93,.74,.30),.35);
+  if(part==48) c=vec3(.20,.35,.14); // leaves in a planter
   if(part==37){ c=vec3(.10,.22,.36); glow=vec3(.16,.42,.75)*(.5+.6*uNight); }
 #endif
   vec3 n=normalize(vN);
@@ -500,7 +508,7 @@ void main(){
   float px=max(fwidth(vS),.004); vec3 tint=vK>1.5&&vK<2.5||vK>5.5&&vK<6.5?vec3(.98,.74,.18):vK>3.5&&vK<4.5?vec3(.24,.50,.29):vK>7.5&&vK<8.5?vec3(.60,.20,.15):vec3(.95,.95,.93);
   if(vK>3.5&&vK<4.5||vK>7.5&&vK<8.5) on=.9;
   if(vK>8.5&&vK<9.5){ float far=step(3.5,vS), y=(vS-far*3.9)/2.9; on=y<0.||y>1.?0.:texture(uSheet,vec2(722.+far*150.+(vA0*.5+.5)*146.,194.+(1.-y)*156.)/vec2(1024.,512.)).a; on*=1.-smoothstep(.25,.7,px); }
-  if(vK>9.5){ const vec3 Q[7]=vec3[7](vec3(.655,.705,.665),vec3(.55,.62,.55),vec3(.76,.76,.74),vec3(.86,.80,.68),vec3(.30,.32,.33),vec3(.80,.52,.36),vec3(.682,.733,.690)); tint=Q[int(vK-9.5)]; on=1.; } // a court's surface where the city's map has none: painted asphalt, clay, concrete, sand, play surface, infield dirt, the city map's own court color
+  if(vK>9.5){ const vec3 Q[8]=vec3[8](vec3(.655,.705,.665),vec3(.55,.62,.55),vec3(.76,.76,.74),vec3(.86,.80,.68),vec3(.30,.32,.33),vec3(.80,.52,.36),vec3(.682,.733,.690),vec3(.80,.73,.60)); tint=Q[int(vK-9.5)]; on=1.; } // a court's surface where the city's map has none: painted asphalt, clay, concrete, sand, play surface, infield dirt, the city map's own court color
   if(vK>4.5&&vK<5.5){ float u=fract((vS+vA0*.5)/2.4)*2.4, e=max(px,.02); on=mix(smoothstep(-e,e,u-.1)*(1.-smoothstep(-e,e,u-.42)),.16,smoothstep(.5,2.,px)); }
   if(vK>5.5&&vK<6.5){ float u=mod(vS,3.); on=mix(step(u,1.2),.4,smoothstep(.6,2.5,px)); }
   if(vK>6.5&&vK<7.5){ // a bicycle and an arrow, stretched along the lane the way the city paints them

@@ -12,6 +12,7 @@ import { search, normalize } from './search.js';
 import { liveBuses } from './live.js';
 import { liveRail } from './liverail.js';
 import { nowcast } from './nowcast.js';
+import { places as gardens } from './places.js';
 import { weather, WX } from './weather.js';
 import { heavens, julian } from './sky.js';
 import { people } from './people.js';
@@ -79,6 +80,7 @@ const kinds = {
   grove: { color: mat(S.treeVS(false,true), S.treeFS(false,true)), depth: mat(S.treeVS(false,true), S.depthFS, sh), pick: mat(S.treeVS(false,true), S.pickFS) },
   bush: { color: mat(S.treeVS(false,true), S.treeFS(false)), depth: mat(S.treeVS(false,true), S.depthFS, sh), pick: mat(S.treeVS(false,true), S.pickFS) },
   trunk: { color: mat(S.treeVS(true), S.treeFS(true)), depth: mat(S.treeVS(true), S.depthFS, sh) },
+  place: { color: mat(S.placeVS, S.placeFS, { side: THREE.DoubleSide }), depth: mat(S.placeVS, S.depthFS, sh) },
   fix: { color: mat(S.fixVS, S.solidFS(false)), depth: mat(S.fixVS, S.depthFS, sh) },
   pts: { color: mat(S.ptVS, S.ptFS), depth: mat(S.ptVS, S.depthFS, sh), pick: mat(S.ptVS, S.pickFS) },
   tank: { color: mat(S.tankVS, S.solidFS(false)), depth: mat(S.tankVS, S.depthFS, sh), pick: mat(S.tankVS, S.pickFS) },
@@ -347,6 +349,7 @@ const tide = sea({ R, U, cam, small: small || touch });
 const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge;
 const shop = shops({ U, R, inst }); kinds.sign.color.uniforms.uGlyph = U.uGlyph; shop.ready.then(() => poke()).catch(() => { $('#shopOn').disabled = true; });
 const folk = people({ R, U, work, cam, poke, small: small || touch, roads, blocked: (x, y) => occ(x, y), on: () => $('#walkers').checked && !mv.xOn && !mv.x && U.uYr.value > 2500, weather: () => sky.id }); roads.sim.walkers = folk.sim.busy; roads.weather = () => sky.id;
+const parks_ = gardens({ add, inst, trees, treeBatch, small: small || touch, poke, dirty: () => { shDirty = [2, 2]; } }); roads.more = parks_.draw;
 const fauna = wild({ R, U, cam, poke, small: small || touch, roads, folk, groundZ, blocked: (x, y) => occ(x, y), walking: () => st.walk, on: () => $('#wild').checked && !mv.xOn && !mv.x && !st.mode && U.uYr.value > 2500, weather: () => sky.id }); roads.wild = fauna.about;
 const past = () => U.uYr.value < 2500;
 // ---------- a hidden opening: the city as the Panorama in the Queens Museum
@@ -408,7 +411,7 @@ function frame(t) {
     planTimer = setTimeout(() => { planTimer = 0; poke(); }, 200 - (t - lastPlan));
   }
   const h = st.walk ? st.pz ?? 2 : cam.position.z, k = clamp((h - 60) / 900, 0, 1), bg = U.uBg.value; bg.set(mix(.26, .046, k), mix(.345, .102, k), mix(.44, .15, k)).multiplyScalar(st.mode ? 1 : mix(1, .5, U.uNight.value)); U.uFog.value = st.walk ? st.pz == null ? 1 / 9000 : 1 / 20000 : 1 / Math.max(16000, st.d * 7); dome.light(st.sun, dome.jd || 0); dome.air(st.mode ? null : sky.w.air); sky.air(st.walk ? 60 : st.d, !!st.mode);
-  { const busy = new Set(); for (const k of near.values()) if (k.state) busy.add((k.i >> 2) + '_' + (k.j >> 2)); for (const [q, b] of blocks) if (b.land) b.land.clear = !busy.has(q); } U.uMode.value = st.mode; clips(); const e = cam.position; for (const k of near.values()) if (k.state) { const d = Math.hypot(k.x - C0 - e.x, k.y - C0 - e.y, st.walk ? 0 : e.z), px = 6 * U.uPx.value / Math.max(d, 1); if (k.tree) k.tree(e.x + C0 - k.x,e.y + C0 - k.y,e.z,d,clamp(px/2.2,.25,1));
+  { const busy = new Set(); for (const k of near.values()) if (k.state) busy.add((k.i >> 2) + '_' + (k.j >> 2)); for (const [q, b] of blocks) if (b.land) b.land.clear = !busy.has(q); } U.uMode.value = st.mode; clips(); const e = cam.position; parks_.near(st.x, st.y, st.d); for (const g of parks_.groves) { const x = e.x + C0 - g.x, y = e.y + C0 - g.y; g.see(x, y, e.z, Math.hypot(x, y, e.z), 1); } { const now = U.uYr.value > 2500; for (const m of parks_.parts) m.visible = now; } for (const k of near.values()) if (k.state) { const d = Math.hypot(k.x - C0 - e.x, k.y - C0 - e.y, st.walk ? 0 : e.z), px = 6 * U.uPx.value / Math.max(d, 1); if (k.tree) k.tree(e.x + C0 - k.x,e.y + C0 - k.y,e.z,d,clamp(px/2.2,.25,1));
     if (!k.shop && shop.on && shopOn && !st.mode && k.fade >= 1 && d < (small ? 520 : 1000) && shop.has(k.k)) shopTile(k); shopSee(k, d); if (k.fix) k.fix.visible = d < 900; if (k.land) { const w = d > 1000 ? G63 : G125; if (k.land.geometry.index !== w) k.land.geometry.setIndex(w); } } if (tankM) tankM.visible = (st.walk || st.d < 7000) && U.uYr.value > 2500;
   shadows(); lodBoxes(1);
   pass('color'); R.setRenderTarget(rt); R.setClearColor(new THREE.Color(bg.x, bg.y, bg.z), 1); R.clear(); dome.draw(); R.render(scene, cam); stats.tri = R.info.render.triangles; stats.calls = R.info.render.calls;
