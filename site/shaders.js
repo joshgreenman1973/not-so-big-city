@@ -316,7 +316,7 @@ in vec3 position, normal; in vec4 aA; in vec2 aB; out vec3 vW,vN,vC; out vec4 vF
 void main(){ vMt=-1.; vAge=.45; vFade=0.; vId=-1.; vP=vec2(0.); vUse=-1.; vKey=0; vF=vec4(40.,0.,0.,0.); float ev=aA.w-aB.x*aB.y, bt=max(aA.z+.6,ev-min(4.2,aB.x*1.75)); float z=position.z<.5?aA.z:position.z<1.5?bt:position.z<2.5?ev:aA.w; vec3 p=vec3(aA.xy+position.xy*aB.x,z); vN=normal.z>.1?normalize(vec3(normal.xy*aB.y,1.)):normal; vAge=.55+.5*fract(aA.x*.37); vC=uMode<.5?(position.z>1.9&&normal.z>.1?vec3(.68,.64,.58):vec3(.58,.52,.45)):vec3(.5); vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.)); }`;
 
 // trains, buses and boats, drawn over the finished picture and hidden by comparing with its depth
-const HID = `uniform sampler2D uD; uniform vec2 uNF; float lz(float z){ z=z*2.-1.; return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x)); }
+export const HID = `uniform sampler2D uD; uniform vec2 uNF; float lz(float z){ z=z*2.-1.; return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x)); }
 bool hid(){ float a=lz(gl_FragCoord.z),b=lz(texelFetch(uD,ivec2(gl_FragCoord.xy),0).r); return a>b+.12+.0008*b; }
 `;
 export const moveVS = COMMON + `
@@ -366,8 +366,10 @@ void main(){
   vW=pose.xyz+vec3(turn*position.xy,position.z+grade*position.x);
   vN=vec3(turn*normal.xy,normal.z); vC=paint.rgb; vPart=part;
   gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
+#ifndef FIXTURE
   // on foot, a vehicle that drives over the viewer isn't drawn from inside
   if(uCam.z-pose.z<3.6&&uCam.z>pose.z){ vec2 v=(uCam.xy-pose.xy)*turn; if(abs(v.x)<7.5&&abs(v.y)<1.7) gl_Position=vec4(2.,2.,2.,1.); }
+#endif
 }`;
 export const streetFS = COMMON + LIGHT + HID + `
 uniform float uDusk,uBlink; in vec3 vW,vN,vC,vQ; flat in float vPart,vOn; layout(location=0) out vec4 o;
@@ -450,8 +452,14 @@ float wear(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec4 h=fract(si
 void main(){
   float a=lz(gl_FragCoord.z),b=lz(texelFetch(uD,ivec2(gl_FragCoord.xy),0).r); if(a>b+.42+.002*b) discard;
   float on=1.; if(vK>.5&&vK<1.5){ float e=max(fwidth(vS),.02), u=mod(vS,12.); on=mix(smoothstep(-e,e,u)*(1.-smoothstep(3.-e,3.+e,u)),.25,smoothstep(2.,7.,e)); }
-  float k=on*min(vA*1.25,1.)*smoothstep(.07,.16,vA)*(1.-.92*uSnow)*(.62+.3*wear(vW.xy*1.7)); if(k<.01) discard;
-  vec3 n=vec3(0.,0.,1.); o=finish(wx(lit(vK>1.5?vec3(.93,.70,.20):vec3(.95,.95,.93),n,vW,shadow(vW,n)),n,1.),vW); o.a=k;
+  if(vK>2.5){
+    float e=max(fwidth(vS),.01), u=abs(mod(vS,1.15)-.575);
+    on=mix(1.-smoothstep(.245-e*.5,.245+e*.5,u),.42,smoothstep(.4,1.1,e))*(1.-smoothstep(230.,430.,a));
+  }
+  // Snow sticks unevenly on travelled pavement. Let the paint show through.
+  float cover=uSnow*(.30+.43*wear(vW.xy*.41));
+  float k=on*min(vA*1.35,1.)*smoothstep(.07,.16,vA)*(1.-cover)*(.71+.27*wear(vW.xy*1.7)); if(k<.01) discard;
+  vec3 n=vec3(0.,0.,1.); o=finish(wx(lit(vK>1.5&&vK<2.5?vec3(.98,.74,.18):vec3(.95,.95,.93),n,vW,shadow(vW,n)),n,.35),vW); o.a=k;
 }`;
 export const shadeFS = COMMON + HID + `
 in vec2 vP; layout(location=0) out vec4 o; void main(){ if(hid()) discard; vec2 e=1.-smoothstep(.62,1.,abs(vP)); o=vec4(vec3(1.-.55*e.x*e.y),0.); }`;

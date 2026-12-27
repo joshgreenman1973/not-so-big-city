@@ -41,7 +41,7 @@ export function shops({ U, R, inst }) {
     const n = D.b.length, A = new Float32Array(n * 4), B = new Float32Array(n * 4), C = new Float32Array(n * 4), S = new Float32Array(n * 4), E = new Float32Array(n), list = [], L = [];
     for (let i = 0; i < n; i++) {
       const code = D.k[i], kind = KIND[code & 31], name = D.n[i], corner = !!(code & 64), shed = !!(code & 128), own = hash(D.b[i] + '|' + name + '|' + (name || corner ? '' : i)), style = name ? hash(name) : own, r = k => frac(own, k), c = k => frac(style, k), w = D.w[i] / 20, h = D.h[i] / 20, x = D.x[i] / 50 - 250, y = D.y[i] / 50 - 250, z = D.z[i] / 50, a = D.a[i] / 1000;
-      const s = { i, kind, name, corner, bin: D.b[i], src: D.s[i], t: D.t[i], r, all: r(23) < (ALLDAY[kind] || 0), g: r(24) < (GATE[kind] || 0) ? kind === 'auto' || r(25) < .42 ? 1 : 2 : 0 }; list.push(s);
+      const s = { i, kind, name, corner, store:true, x:t.x+x, y:t.y+y, a,w,h, bin: D.b[i], src: D.s[i], t: D.t[i], r, all: r(23) < (ALLDAY[kind] || 0), g: r(24) < (GATE[kind] || 0) ? kind === 'auto' || r(25) < .42 ? 1 : 2 : 0 }; list.push(s);
       const awn = !shed && h > 2.95 && kind !== 'auto' && c(1) < (AWN[kind] || 0), group = kind === 'deli' || kind === 'produce' || kind === 'market' || kind === 'quick' ? 'deli' : kind === 'restaurant' || kind === 'cafe' || kind === 'bar' ? 'food' : 'rest', cloth = CLOTH[group][Math.floor(c(2) * CLOTH[group].length)], stripe = awn && group !== 'rest' && c(3) < (group === 'food' ? .28 : .18), pal = SIGN[kind] || PLAIN, [bg, fg] = pal[Math.floor(c(4) * pal.length)], barber = kind === 'salon' && /barber/i.test(name), light = (group === 'deli' || pal === LOUD || pal === COOL) && c(5) < .7;
       const blade = !shed && w > 3.4 && (barber || h * (awn ? 1 : .8) - (awn ? .14 : 0) > 3.1) && (barber || kind === 'pharmacy' && c(6) < .7 || group === 'food' && c(6) < .3) && !corner, door = w < 4.4 ? r(7) < .5 ? 0 : 2 : Math.floor(r(7) * 3), stand = !!(code & 32) && !corner && w > 3.6, band = awn ? .14 : clampN(h * .19, .42, .95), hs = h - band;
       A.set([x, y, z, a], i * 4); B.set([w, h, hs, (awn ? 1 : 0) | (stripe ? 2 : 0) | (stand ? 4 : 0) | (blade ? 8 : 0) | (corner ? 1 : door) << 4 | (light ? 256 : 0)], i * 4); C.set([bg, cloth, code & 31, r(8)], i * 4); E[i] = ids.get(D.b[i]) ?? -99;
@@ -57,7 +57,20 @@ export function shops({ U, R, inst }) {
     const m = L.length, a = n => new Float32Array(m * n), gA = a(4), gB = a(4), gC = a(4), gF = a(4), gL = a(2), ref = new Int32Array(m), how = new Uint8Array(m); L.forEach((q, i) => { gA.set(q.slice(0, 4), i * 4); gB.set(q.slice(4, 8), i * 4); gC.set(q.slice(8, 12), i * 4); gF.set(q.slice(12, 16), i * 4); ref[i] = q[16]; how[i] = q[17]; });
     const I = (v, k) => new THREE.InstancedBufferAttribute(v, k), aD = I(S, 4), aL = I(gL, 2), at = { aA: I(A, 4), aB: I(B, 4), aC: I(C, 4), aD, aE: I(E, 1) };
     const T = { list, front: inst(FRONT, at, n), glow: inst(FLAT, { aA: at.aA, aB: at.aB, aC: at.aC, aD }, n), sign: m ? inst(FLAT, { aA: I(gA, 4), aB: I(gB, 4), aC: I(gC, 4), aF: I(gF, 4), aL }, m) : null };
-    T.set = (min, d) => { for (const s of list) { const o = isOpen(s, min, d), i = s.i * 4; s.open = o; const late = min > 990 || min < 150; S[i] = o ? 1 : 0; S[i + 1] = s.kind === 'vacant' ? 0 : o ? 1 : late && s.r(26) < .45 ? .85 : 0; S[i + 2] = o ? 0 : s.kind === 'vacant' ? s.r(27) < .4 ? 1 : 0 : s.g; S[i + 3] = o ? 1 : s.kind === 'vacant' ? 0 : s.r(28) < .3 ? .16 : .02; } for (let i = 0; i < m; i++) { const j = ref[i] * 4; gL[i * 2] = how[i] > 1 ? 1 : S[j + 1]; gL[i * 2 + 1] = how[i] > 1 ? S[j] : 1; } aD.needsUpdate = aL.needsUpdate = true; };
+    let previousLate;
+    T.set = (min, d) => {
+      const late = min > 990 || min < 150;
+      let changed = false;
+      for (const s of list) {
+        const o = isOpen(s, min, d), i = s.i * 4;
+        if (s.open===o && late===previousLate) continue;
+        changed = true;
+        s.open = o;
+        S[i] = o ? 1 : 0; S[i + 1] = s.kind === 'vacant' ? 0 : o ? 1 : late && s.r(26) < .45 ? .85 : 0; S[i + 2] = o ? 0 : s.kind === 'vacant' ? s.r(27) < .4 ? 1 : 0 : s.g; S[i + 3] = o ? 1 : s.kind === 'vacant' ? 0 : s.r(28) < .3 ? .16 : .02;
+      }
+      previousLate=late;
+      if (!changed) return;
+      for (let i = 0; i < m; i++) { const j = ref[i] * 4; gL[i * 2] = how[i] > 1 ? 1 : S[j + 1]; gL[i * 2 + 1] = how[i] > 1 ? S[j] : 1; } aD.needsUpdate = aL.needsUpdate = true; };
     return T;
   }
   const clampN = (v, a, b) => Math.max(a, Math.min(b, v));

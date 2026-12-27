@@ -60,7 +60,12 @@ void main(){
   if(vPart==1){ // sign band
     c=sg; float e=min(min(vL.x,w-vL.x),min(vL.y-hs,vB.y-vL.y)); c*=mix(1.,.72,1.-edge(e-.045,px)); c*=1.-.10*dirt; L=lit(wx(c,n,.6),n,vW,s)+lin(c)*street(vW.xy,vL.y)*.6*pooled(vW);
     if(vD.y>0.) L+=(fl&256)>0?lin(sg)*vec3(1.,.98,.94)*1.5*vD.y*uDusk:lin(sg+.02)*lamp*1.5*vD.y*uDusk*exp(-(vB.y-vL.y)*1.2)*(.35+.9*exp(-pow((fract(vL.x/1.35)-.5)*2.6,2.)));
-  } else if(vPart==2){ c=aw; if((fl&2)>0) c=mix(c,vec3(.90,.88,.82),step(.5,fract(vL.x/.62))); c*=1.-.14*dirt; float up=abs(n.z)>.2?1.:0.; c*=1.-.12*edge(.012-abs(fract(vL.x/1.4+.5)-.5)*1.4,px)*up; bool under=vN.z*n.z<0.||up<.5&&dot(vN,n)<0.; if(under) c*=.55; L=lit(wx(c,n,.8),n,vW,s)+lin(c)*street(vW.xy,vL.y)*.6*pooled(vW)+lin(c)*(uSunCol*.10*s+(under?.5:.16)*vD.w*uDusk*vec3(1.,.86,.66)); }
+  } else if(vPart==2){ c=aw; if((fl&2)>0){
+      // Leave a strip of unpatterned cloth under the lettering.
+      float drop=min(.85,vB.y-2.5), band=abs(vL.y-(vB.y-.04-drop*.54));
+      float label=edge(drop*.25-band,px)*edge(w*.465-abs(vL.x-w*.5),px);
+      c=mix(c,vec3(.95,.92,.83),max(label,step(.5,fract(vL.x/.62))));
+    } c*=1.-.14*dirt; float up=abs(n.z)>.2?1.:0.; c*=1.-.12*edge(.012-abs(fract(vL.x/1.4+.5)-.5)*1.4,px)*up; bool under=vN.z*n.z<0.||up<.5&&dot(vN,n)<0.; if(under) c*=.55; L=lit(wx(c,n,.8),n,vW,s)+lin(c)*street(vW.xy,vL.y)*.6*pooled(vW)+lin(c)*(uSunCol*.10*s+(under?.5:.16)*vD.w*uDusk*vec3(1.,.86,.66)); }
   else if(vPart==4){ if(k==9){ float t=fract((vL.y*2.6+vL.x*2.+vL.z*2.)); c=t<.25?vec3(.72,.10,.10):t>.5&&t<.75?vec3(.12,.2,.5):vec3(.93); L=lit(c,n,vW,s)+lin(c)*.8*uDusk*vD.x; } else if(k==7){ float y=vB.z-.08; vec2 q=abs(vec2(vL.z-.675,vL.y-y+.4)); float x=min(max(q.x-.1,q.y-.29),max(q.y-.1,q.x-.29)); c=mix(vec3(.94),vec3(.05,.55,.27),edge(-x,px)); L=lit(c,n,vW,s)+lin(c)*(.25+1.2*uDusk)*vD.x; } else { c=sg; L=lit(c,n,vW,s)+lin(c)*(.9*uDusk*vD.y+street(vW.xy,3.)*.6); } }
   else if(vPart==5){ if(vN.z>.3){ vec2 q=vec2(vL.x/.52,vL.z/.34), g=floor(q), f=fract(q); float r=spot(g+sd*13.); vec3 fr=r<.16?vec3(.93,.55,.10):r<.3?vec3(.78,.10,.10):r<.42?vec3(.95,.82,.25):r<.6?vec3(.22,.45,.14):r<.7?vec3(.45,.65,.2):r<.8?vec3(.38,.16,.35):r<.9?vec3(.9,.35,.3):vec3(.62,.44,.24); vec2 b=fract(f*vec2(6.,4.)+vec2(.5*mod(floor(f.y*4.),2.),0.))-.5; c=fr*mix(1.,1.18-1.5*dot(b,b),1.-smoothstep(.02,.09,px)); c=mix(c,vec3(.46,.33,.2),1.-edge(min(min(f.x,1.-f.x)*.52,min(f.y,1.-f.y)*.34)-.025,px)); } else c=vec3(.42,.33,.23)*(.85+.3*step(.5,fract(vL.y/.24))); L=lit(c,n,vW,s)+lin(c)*(street(vW.xy,1.)*.6*pooled(vW)+vec3(.95,.97,1.)*.6*vD.w*uDusk); }
   else if(vPart==3){ c=vec3(.3); L=lit(c,n,vW,s)+lin(c)*street(vW.xy,vL.y)*.6*pooled(vW); }

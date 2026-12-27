@@ -1,3 +1,4 @@
+import { restriction } from './curbs.js';
 import { aircraft, PORTS } from './air.js';
 import { traffic } from './traffic.js';
 import { canopy, crown, stick, foliageTexture, treeBatch } from './trees.js';
@@ -142,7 +143,7 @@ const ASLEEP = [[12, .05], [18.5, .027], [19.5, .031], [20.5, .061], [21.5, .172
   HOME = [[12, .3], [15, .36], [16, .43], [17, .53], [18, .65], [19, .76], [20, .84], [21, .9], [22, .95], [24, 1], [29, 1], [30, .97], [31, .87], [32, .67], [33, .5], [36, .3]], OFFICE = [[12, .9], [16, .92], [17, .86], [18, .63], [19, .43], [20, .31], [21, .23], [22, .17], [24, .09], [27, .06], [29, .08], [30, .16], [31, .42], [32, .72], [33, .9], [36, .9]],
   STORE = [[12, .92], [19, .9], [20, .76], [21, .54], [22, .36], [24, .17], [27, .1], [30, .16], [32, .45], [34, .88], [36, .92]], PUBLIC = [[12, .7], [16, .5], [18, .3], [20, .2], [22, .1], [24, .06], [29, .06], [30, .15], [32, .55], [36, .7]];
 function light() {
-  const s = sun(); st.sun = s; dome.light(s, julian(YEAR, st.day, st.min, utcOffset(YEAR, st.day, st.min))); U.uSkyOn.value = st.mode ? 0 : 1; U.uDay.value = st.day; if (shop.clock(st.min, dow(0))) poke(); const al = s.alt / RAD, a = Math.max(s.alt, 2.5 * RAD), up = Math.pow(clamp((al + .8) / 8, 0, 1), .6), w = clamp(al / 28, 0, 1), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, nt = 1 - sm(-8, 3, al), h = st.min / 60, hh = h < 12 ? h + 24 : h, wk = [0, 6].includes(dow(h < 12 && h > 4 ? 0 : h < 12 ? -1 : 0));
+  const s = sun(); st.sun = s; dome.light(s, julian(YEAR, st.day, st.min, utcOffset(YEAR, st.day, st.min))); U.uSkyOn.value = st.mode ? 0 : 1; U.uDay.value = st.day; if (shop.clock(st.min, dow(0))) { refreshShops(); poke(); } const al = s.alt / RAD, a = Math.max(s.alt, 2.5 * RAD), up = Math.pow(clamp((al + .8) / 8, 0, 1), .6), w = clamp(al / 28, 0, 1), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, nt = 1 - sm(-8, 3, al), h = st.min / 60, hh = h < 12 ? h + 24 : h, wk = [0, 6].includes(dow(h < 12 && h > 4 ? 0 : h < 12 ? -1 : 0));
   U.uNight.value = nt; U.uDusk.value = clamp((4 - al) / 10, 0, 1); U.uClk.value = hh; U.uSeed.value = h < 12 ? st.day - 1 : st.day; U.uHome.value.set(1 - curve(ASLEEP, hh), curve(HOME, hh), 0, .035); U.uWork.value.set(curve(OFFICE, hh) * (wk ? .22 : 1), curve(STORE, hh), .5, curve(PUBLIC, hh) * (wk ? .3 : 1));
   U.uSunDir.value.set(Math.sin(s.az) * Math.cos(a), Math.cos(s.az) * Math.cos(a), Math.sin(a)); U.uSunCol.value.set(1.02, mix(.68, .97, w), mix(.42, .88, w)).multiplyScalar(up * mix(.75, 1.0, w)); const n = mix(.42, 1, up), k = st.mode ? 0 : nt;
   U.uSky.value.set(mix(.39 * n, .036, k), mix(.455 * n, .051, k), mix(.56 * n, .093, k)); U.uGnd.value.set(mix(.15 * n, .012, k), mix(.15 * n, .013, k), mix(.155 * n, .019, k)); sky.light(!!st.mode); if (al > -2.2 || st.lit !== 0) shDirty = [2, 2]; st.lit = al > -2.2 ? 1 : 0; st.lm = st.min; st.ld = st.day;
@@ -209,7 +210,7 @@ function touched(t) { if (st.walk && !st.go && occ(st.ex, st.ey)) { [st.ex, st.e
 // storefronts, for the tiles close enough to read them
 async function shopTile(t) {
   t.shop = 1; try { const D = await work({ t: 'json', url: `shops/${t.k}.bin` }); if (near.get(t.k) !== t || !t.set) return; const ids = new Map(); t.info.bin.forEach((b, i) => { if (!ids.has(b)) ids.set(b, i); }); const T = shop.add(D, t, ids, st.min, dow(0)), z = D.z.map(v => v / 50), lo = Math.min(...z) - 1, hi = Math.max(...z) + 6, set = { uFade: t.fade, uSel: sel && sel.t === t ? sel.id : -9, uPickTile: t.i * 96 + t.j }; T.uni = set; t.set.push(set); t.shop = T; T.m = [];
-    for (const k of ['front', 'glow', 'sign']) if (T[k]) { const m = add(k === 'front' ? 'shop' : k, T[k], t.x, t.y, k === 'front' ? set : { uFade: 1 }, lo, hi, 262); t.m.push(m); T.m.push(m); } shopSee(t); touched(t); poke(); } catch { t.shop = (t.tries = (t.tries || 0) + 1) < 3 ? 0 : 2; }
+    for (const k of ['front', 'glow', 'sign']) if (T[k]) { const m = add(k === 'front' ? 'shop' : k, T[k], t.x, t.y, k === 'front' ? set : { uFade: 1 }, lo, hi, 262); t.m.push(m); T.m.push(m); } shopSee(t); if(sel?.t===t) refreshShops(); touched(t); poke(); } catch { t.shop = (t.tries = (t.tries || 0) + 1) < 3 ? 0 : 2; }
 }
 function shopSee(t, d = 0) { const T = t.shop; if (!T?.m) return; const on = shopOn && !st.mode && U.uYr.value > 2500 && !film?.on, far = small ? .6 : 1; T.m.forEach(m => { m.visible = on && t.fade >= 1 && (m.kind === 'shop' ? d < 1300 * far : m.kind === 'sign' ? d < 620 * far : d < 950 * far && U.uDusk.value > .01); }); }
 let shopOn = true;
@@ -458,7 +459,7 @@ function tap(x, y) {
 // ---------- a building's record
 let sel = null, pendBin = 0, pendAt = null, vsel = null; const det = new Map();
 const CL = { A: 'One-family house', B: 'Two-family house', C: 'Walk-up apartments', D: 'Elevator apartments', E: 'Warehouse', F: 'Factory or industrial', G: 'Garage or gas station', H: 'Hotel', I: 'Hospital or health', J: 'Theater', K: 'Store', L: 'Loft building', M: 'House of worship', N: 'Asylum or home', O: 'Office building', P: 'Indoor public assembly', Q: 'Outdoor recreation', R: 'Condominium', S: 'Homes with stores', T: 'Transportation', U: 'Utility', V: 'Vacant land', W: 'School or college', Y: 'Government', Z: 'Miscellaneous' };
-const ft = m => Math.round(m * 3.28084).toLocaleString(), tc = s => s && s.toLowerCase().replace(/(^|[\s\-/.(])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/(\d)(St|Nd|Rd|Th)\b/g, (m, a, b) => a + b.toLowerCase()), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), ord = s => s.replace(/\b(\d+)(?= (Street|Avenue|Road|Drive|Place|Lane|Terrace|Court)\b)/g, (m, n) => +n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'));
+const ft = m => Math.round(m * 3.28084).toLocaleString(), tc = s => s && s.toLowerCase().replace(/(^|[\s\-/.(])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/(\d)(St|Nd|Rd|Th)\b/g, (m, a, b) => a + b.toLowerCase()), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), ord = s => s.replace(/\b(\d+)(?= (Street|Avenue(?! Of )|Road|Drive|Place|Lane|Terrace|Court)\b)/g, (m, n) => +n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'));
 const BAD = new Set([1023728, 1025451, 1090495, 4003487, 3329438, 1043902, 1028714, 1082634, 1000811, 1016046, 1085493, 1022577, 1043853, 1035406, 1023455, 1085588, 1081693, 1085695, 3000250, 3392981, 1087080, 1013572]);
 let SHED = null; const sheds = () => SHED ??= fetch('https://joshgreenman1973.github.io/nyc-sidewalk-sheds/data/sheds.json').then(r => r.ok ? r.json() : []).then(a => new Map(a.map(x => [+x.bin, x]))).catch(() => new Map()), apd = s => { const [y, m, d] = s.split('-').map(Number); return `${MO[m - 1]} ${d}, ${y}`; };
 function LL(x, y) { let o = -73.95, a = 40.7; for (let i = 0; i < 6; i++) { const p = PJ(o, a), k = 111120; o += (x - p.x) / (k * Math.cos(a * RAD)); a += (y - p.y) / k; } return [a.toFixed(6), o.toFixed(6)]; } // model metres to latitude and longitude
@@ -482,13 +483,24 @@ async function select(t, id, at) {
   const q = encodeURIComponent, url = `https://github.com/joshgreenman1973/not-so-big-city/issues/new?title=${q('Correction: ' + T)}&body=${q(`Building number (BIN): ${I.bin[i]}\nLot (BBL): ${bbl || 'Unknown'}\n\nWhat is wrong, and how do you know?\n`)}`;
   const g = at && LL(at.x, at.y), more = g ? `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${g[0]},${g[1]}" target="_blank" rel="noopener">Street View</a><a href="https://joshgreenman1973.github.io/nyc-everything-map/#${g[0]},${g[1]}" target="_blank" rel="noopener">What’s around it</a>` : '';
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(T)}</h2><p class="sub">${esc(sub)}</p><dl>${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl><p class="how">${how}${how2} ${chk}</p>${folks ? `<p class="how">The number of people is an estimate. ${fk === 1 ? 'It multiplies the building’s homes by the people per home nearby in the 2020 census.' : 'The 2020 census counts people by block, and this model shares each block’s count among its buildings, mostly by number of homes.'} <a href="method.html#residents">How it works</a></p>` : ''}<p class="links">${bbl ? `<a href="https://zola.planning.nyc.gov/bbl/${bbl}" target="_blank" rel="noopener">City property record</a>` : ''}${g && yr > 1700 && yr <= 1940 ? `<a href="https://1940s.nyc/map#18/${(+g[0]).toFixed(5)}/${(+g[1]).toFixed(5)}" target="_blank" rel="noopener">This block in 1940s tax photos</a>` : ''}${more}<a href="${url}" target="_blank" rel="noopener">Report an error</a></p>`; if (at?.n) { $('#card dl').insertAdjacentHTML('beforebegin', `<p class="acts"><button>${at.n.z > .6 ? 'View from this roof' : 'View from this window'}</button></p>`); $('#card .acts button').onclick = () => tool.perch(at, { tile: t, id }); } if (I.bin[i] === QM) { let p = $('#card .acts'); if (!p) { $('#card dl').insertAdjacentHTML('beforebegin', '<p class="acts"></p>'); p = $('#card .acts'); } const b = document.createElement('button'); b.textContent = 'Look inside'; b.onclick = () => backOut(5.6); p.append(b); } $('#card').hidden = false; $('#card').scrollTop=0; $('#card .x').onclick = () => select(null);
-  const S = (t.shop?.list || []).filter(s => s.bin === I.bin[i]); if (S.length && shopOn && !past()) {
-    const today = dow(0), seen = new Set(), named = S.filter(s => s.name && !seen.has(s.name) && seen.add(s.name)), empty = S.filter(s => s.kind === 'vacant' && !s.name), rest = S.filter(s => !s.name && s.kind !== 'vacant' && !s.corner), when = m => { const q = ((m % 1440) + 1440) % 1440; return q === 0 ? 'midnight' : q === 720 ? 'noon' : hm(q); };
-    const line = s => { const a = s.t && shop.span(s, today), k = shop.kind(s); return `<li><b>${esc(s.name)}</b><span>${esc([k && k[0].toUpperCase() + k.slice(1), s.kind === 'vacant' ? 'vacant' : s.t ? !a ? 'posted hours: closed today' : a[1] - a[0] >= 1440 ? 'posted hours: open all day' : `posted hours today: ${when(a[0])} to ${when(a[1])}` : ''].filter(Boolean).join(', '))}</span></li>`; };
-    const n = empty.length + rest.length, more = [named.length > 8 && `${named.length - 8} more with names`, empty.length && `${empty.length} vacant at the end of 2025`, rest.length && `${rest.length} with no name on record`].filter(Boolean).join(', '), from = [...new Set(S.filter(s => s.kind !== 'vacant' || s.name).map(s => s.src))].sort((a, b) => a - b).map(q => shop.SRC[q]);
-    $('#card dl').insertAdjacentHTML('afterend', `<h3>At street level</h3><ul class="shops">${named.slice(0, 8).map(line).join('')}${more ? `<li><span>${esc(more[0].toUpperCase() + more.slice(1))}</span></li>` : ''}</ul><p class="how">From ${esc((from.length ? from : ['the storefront registry']).join(', ').replace(/, ([^,]*)$/, ' and $1'))}. Listings can be out of date. The signs, colors and window displays are invented to suit each kind of shop. <a href="method.html#storefronts">How it works</a></p>`);
-  }
+  sel.cardReady=true;
+  refreshShops();
   const bk = I.shed?.[i], iso = d => new Date(Date.UTC(2000, 0, 1 + d)).toISOString().slice(0, 10), sh = (await sheds()).get(I.bin[i]) || bk && { first: iso(bk[0]), exp: iso(bk[1]) }; if (sh && sel && sel.t === t && sel.id === id && !$('#card .shed')) $('#card dl').insertAdjacentHTML('beforeend', `<dt class="shed">Sidewalk shed</dt><dd>${esc(`Under permit since ${apd(sh.first)}. The current permit runs to ${apd(sh.exp)}${bk ? '. The permit names the building, not the walls, so where the model puts it is an estimate' : ''}`)}</dd>`);
+}
+function refreshShops() {
+  if(!sel?.cardReady || $('#card').hidden) return;
+  const {t,id:i}=sel;
+  $('#shopDetails')?.remove();
+  const S = (t.shop?.list || []).filter(s => s.bin === t.info.bin[i]); if (S.length && shopOn && !past()) {
+    const today = dow(0), seen = new Set(), named = S.filter(s => s.name && !seen.has(s.name) && seen.add(s.name)), empty = S.filter(s => s.kind === 'vacant' && !s.name), rest = S.filter(s => !s.name && s.kind !== 'vacant' && !s.corner), when = m => { const q = ((m % 1440) + 1440) % 1440; return q === 0 ? 'midnight' : q === 720 ? 'noon' : hm(q); };
+    const line = (s,index) => { const a = s.t && shop.span(s, today), k = shop.kind(s); return `<li><button type="button" data-shop="${index}" title="See this storefront">${esc(s.name)}</button><span>${esc([k && k[0].toUpperCase() + k.slice(1), s.kind==='vacant'?'vacant':s.open?'open in model':'closed in model', s.t ? !a ? s.open ? 'open from yesterday' : 'closed today' : a[1] - a[0] >= 1440 ? 'posted hours: open all day' : `posted hours today: ${when(a[0])} to ${when(a[1])}${a[1]>1440?' next day':''}` : ''].filter(Boolean).join(', '))}</span></li>`; };
+    const n = empty.length + rest.length, more = [named.length > 8 && `${named.length - 8} more with names`, empty.length && `${empty.length} vacant at the end of 2025`, rest.length && `${rest.length} with no name on record`].filter(Boolean).join(', '), from = [...new Set(S.filter(s => s.kind !== 'vacant' || s.name).map(s => s.src))].sort((a, b) => a - b).map(q => shop.SRC[q]);
+    $('#card dl').insertAdjacentHTML('afterend', `<section id="shopDetails"><h3>At street level</h3><ul class="shops">${named.slice(0, 8).map(line).join('')}${more ? `<li><span>${esc(more[0].toUpperCase() + more.slice(1))}</span></li>` : ''}</ul><p class="how">From ${esc((from.length ? from : ['the storefront registry']).join(', ').replace(/, ([^,]*)$/, ' and $1'))}. Listings can be out of date. The signs, colors and window displays are invented to suit each kind of shop. <a href="method.html#storefronts">How it works</a></p></section>`);
+    for(const b of document.querySelectorAll('#shopDetails [data-shop]')) {
+      const item=named[+b.dataset.shop];
+      b.onclick=()=>visit(item);
+    }
+  }
 }
 // ---------- the ground, flooding and flood sensors
 const BAND = [, '4 inches to a foot', 'A foot or more', 'Under water'], rain = () => wet.now?.kind === 'rain', FLOOD = {
@@ -635,7 +647,7 @@ $('#pp').onclick = () => { if (st.now || st.rate) { st.was = st.now ? 1 : st.rat
 $('#ck').onchange = e => { mv.showBus = mv.showSub = e.target.checked; if (!e.target.checked && vsel) select(null); hashSoon(); poke(); };
 function setWeather(id) { sky.set(id); for (const b of $('#wxs').children) b.setAttribute('aria-pressed', b.dataset.w === sky.id); light(); if (st.sun) icon($('#sky'), sky.w.icon || (st.sun.alt < 0 ? 'moon' : 'sun')); poke(); }
 $('#wxs').onclick = e => { const w = e.target.dataset.w; if (!w) return; setWeather(w); sunUI(); hashSoon(); };
-$('#shopOn').onchange = e => { shopOn = e.target.checked; for (const t of near.values()) shopSee(t); hashSoon(); poke(); };
+$('#shopOn').onchange = e => { shopOn = e.target.checked; for (const t of near.values()) shopSee(t); refreshShops(); hashSoon(); poke(); };
 $('#shedOn').onchange = e => { U.uShed.value = +e.target.checked; shDirty.fill(1); hashSoon(); poke(); };
 $('#elev').onchange = e => { U.uElev.value = +e.target.checked; $('#elevLeg').hidden = !e.target.checked; hashSoon(); poke(); };
 $('#flood').onchange = e => { wet.want = e.target.value; if (mv.xOn) $('#bSub').click(); if (!$('#card').hidden && !sel) select(null); wet.set(wet.want).catch(() => notify('That flood map couldn’t load.')); hashSoon(); };
@@ -645,7 +657,23 @@ $('#bSub').onclick = () => { closeMenus(); setMeas(false); mv.xOn = !mv.xOn; $('
 // ---------- a train, bus or boat
 const cap = x => x[0].toUpperCase() + x.slice(1);
 const stopName = (s, i) => s.kind === 1 ? s.h.stopname[s.h.stops[i]] : s.h.stops[i];
-function ocard(o) { select(null); const [name, how] = roads.about(o); $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2><p class="how">${esc(how)}</p>`; $('#card').hidden = false; $('#card .x').onclick = () => select(null); }
+function ocard(o) {
+  select(null);
+  const [name,how,extra] = roads.about(o);
+  let detail='';
+  if(extra?.rules) {
+    const items=extra.rules.map(rule=>{
+      const [heading,hours]=restriction(rule);
+      return `<li><b>${esc(heading)}</b>${esc(hours)}</li>`;
+    });
+    detail=`<ul class="curb-rules">${items.join('')}</ul>`;
+  }
+  if(extra?.routes) detail=`<ul class="stop-routes" aria-label="Scheduled routes">${extra.routes.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`;
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2>${detail}<p class="how">${esc(how)}</p>`;
+  $('#card').hidden=false;
+  $('#card').scrollTop=0;
+  $('#card .x').onclick=()=>select(null);
+}
 function vcard(v) { select(null); vsel = { v, key: '' }; vtick(); poke(); }
 const vwhere = v => v.rider ? roads.rider(v.rider) : v.air ? air.where(v.air) : v.live ? (live.good() ? live.where(v.live) : null) : mv.where(v.s, v.q, v.off, st.min * 60), vhead = (v, w) => (v.live || v.air || v.rider ? Math.PI / 2 - w.h : mv.heading(v.s, w.p, w.d)) / RAD;
 const KEEP = { gw: 'GW', lga: 'LGA', jfk: 'JFK', wtc: 'WTC', les: 'LES', si: 'SI', nypd: 'NYPD', qns: 'Queens', bklyn: 'Brooklyn' }, tidy = s => String(s).toLowerCase().replace(/^select bus /, '').replace(/[a-z0-9']+/g, (q, i) => KEEP[q] || (i && /^(via|to|and|of|at|the)$/.test(q) ? q : q[0].toUpperCase() + q.slice(1))), busName = r => /-SBS$/.test(r) ? r.replace('-SBS', ' Select Bus') : r + ' bus';
@@ -702,7 +730,19 @@ function leaveTools() {
 function visit(hit) {
   if (hit.film) return backOut();
   leaveTools();
-  if (hit.station) {
+  if (hit.store) {
+    if (past()) $('#yrx').click();
+    if (mv.xOn) $('#bSub').click();
+    if (st.mode) setMode(0);
+    shopOn=$('#shopOn').checked=true;
+    // A little room either side of the facade, with the sign above eye level.
+    const fov=W_<H_?72:58;
+    const d=clamp(hit.w*.59*H_/(W_*Math.tan(fov*RAD/2)),4.5,W_<H_?10:8);
+    setWalk(true,{x:hit.x+Math.sin(hit.a)*d,y:hit.y-Math.cos(hit.a)*d,exact:true});
+    st.az=(360-hit.a/RAD)%360;
+    st.look=clamp(Math.atan2(hit.h*.57-1.68,d)/RAD,3,12);
+    hashSoon(); poke();
+  } else if (hit.station) {
     const s=hit.station;
     if (!mv.xOn) $('#bSub').click();
     flyTo({x:s.x,y:s.y,d:750,az:0,tilt:55,then:()=>scard(s)});
@@ -723,7 +763,7 @@ places.splice(3,0,
   {name:'The Unisphere',meta:'Flushing Meadows Corona Park',match:'unisphere flushing meadows corona park worlds world’s fair globe queens',x:35115,y:28116,d:250,az:293,t:19},
   {name:'One World Trade Center',meta:'Manhattan',match:'one world trade center 1 world trade center freedom tower wtc',x:20909,y:24397,h:1408,bin:1088469},
   {name:'Prospect Park',meta:'Brooklyn',match:'prospect park brooklyn',...PJ(-73.968,40.66),d:1530,az:11,t:42});
-const finder = search({places,stations,work,format:s=>ord(tc(s)),visit});
+const finder = search({places,stations,work,focus,format:s=>ord(tc(s)),visit});
 $('#q').addEventListener('focus',()=>{closeMenus();keys.clear();});
 for(const [button, panel] of Object.entries(menus)) {
   $(panel+' .x').onclick=()=>{closeMenus();$('#'+button).focus();};

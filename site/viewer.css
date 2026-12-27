@@ -40,7 +40,7 @@ kbd{font:500 14px var(--sans);border:1px solid var(--line);border-radius:5px;min
 #find.on #drop{display:block}
 #res button{display:flex;align-items:center;justify-content:space-between;width:100%;gap:9px;padding:10px;font-size:14px;border-radius:7px;line-height:1.3}
 #res button[aria-selected=true],#res button:hover{background:var(--hover);color:var(--sun)}
-#res small{font-size:12px;color:var(--muted);text-align:right;flex-shrink:0;max-width:45%}
+#res button span{min-width:0;overflow-wrap:anywhere;text-align:left}#res small{font-size:12px;color:var(--muted);text-align:right;flex-shrink:0;max-width:45%}
 .group{color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;padding:9px 10px 6px}
 #feedback:not(:empty){padding:10px;color:var(--muted);font-size:13px}
 #actions{position:fixed;top:var(--top);right:var(--space);display:flex;gap:8px}
@@ -248,4 +248,10 @@ body:has(#evening[open])>:not(#c,#evening,script){visibility:hidden}
 /* shops on a building's card */
 #card h3{margin:0 0 8px;font-size:15px}
 .shops{list-style:none;margin:0 0 10px;padding:0;font-size:14px;display:grid;gap:7px}
-.shops b{display:block;font-weight:600;overflow-wrap:anywhere}.shops span{color:var(--muted)}
+.shops button{display:block;text-align:left;color:var(--sun);font:inherit;font-weight:600;overflow-wrap:anywhere;padding:2px 0}.shops button:is(:hover,:focus-visible){text-decoration:underline}.shops span{color:var(--muted)}
+
+.curb-rules,.stop-routes{list-style:none;padding:0;margin:14px 0;font-size:14px}
+.curb-rules li{margin:10px 0;line-height:1.45;overflow-wrap:anywhere}
+.curb-rules b{display:block;color:var(--sun);font-size:15px}
+.stop-routes{display:flex;flex-wrap:wrap;gap:6px}
+.stop-routes li{border-radius:5px;background:#1753a7;color:white;font-weight:700;padding:4px 9px}

@@ -193,6 +193,48 @@ const lerpDem = (dem, x, y) => { const u = Math.max(0, Math.min(124.999, (x + 25
 
 const buffers = o => { const s = new Set(); const w = x => { if (ArrayBuffer.isView(x)) s.add(x.buffer); else if (x && typeof x === 'object') Object.values(x).forEach(w); }; w(o); return [...s]; };
 
+// Vehicles and utility hardware in the laser survey can look like small crowns.
+// Rasterize the tile's painted road polygons once in the worker. Keep every surveyed
+// tree, and err on the side of keeping canopy at curbs, islands and tile seams.
+let roadPixels;
+function roadMask(g) {
+  const gc=g.get('gc');
+  if (!gc || !(gc.includes(8) || gc.includes(10))) return null;
+  const gn=g.get('gn'), gh=g.get('gh'), v=g.get('gv'), mask=roadPixels ||= new Uint8Array(500*500);
+  mask.fill(0);
+  let offset=0;
+  for (let r=0; r<gc.length;) {
+    const first=r, start=offset;
+    do { offset+=(gn[r++]&W)*2; } while (r<gc.length && gh[r]);
+    const c=gc[first];
+    if (c<8) continue;
+    let lo=12500, hi=-12500;
+    for(let i=start+1;i<offset;i+=2){ lo=Math.min(lo,v[i]); hi=Math.max(hi,v[i]); }
+    const xs=[];
+    for(let row=Math.max(0,Math.ceil(lo/50+249.5));row<500 && row<hi/50+249.5;row++){
+      const y=(row-249.5)*50;
+      xs.length=0;
+      let a=start;
+      for(let ring=first;ring<r;ring++){
+        const end=a+(gn[ring]&W)*2;
+        for(let i=a,j=end-2;i<end;j=i,i+=2) {
+          if((v[i+1]>y)!==(v[j+1]>y)) xs.push(v[i]+(v[j]-v[i])*(y-v[i+1])/(v[j+1]-v[i+1]));
+        }
+        a=end;
+      }
+      xs.sort((a,b)=>a-b);
+      for(let i=1;i<xs.length;i+=2) mask.fill(+(c===8||c===10),
+        row*500+Math.max(0,Math.ceil(xs[i-1]/50+249.5)),row*500+Math.min(500,Math.ceil(xs[i]/50+249.5)));
+    }
+  }
+  return (x,y)=>{
+    const i=Math.floor(x+250), j=Math.floor(y+250);
+    if(i<2||j<2||i>=498||j>=498) return false;
+    const k=j*500+i;
+    return mask[k]&&mask[k-2]&&mask[k+2]&&mask[k-1000]&&mask[k+1000];
+  };
+}
+
 async function near(url) {
   const [res, shed] = await Promise.all([get(url), sheds()]), [ti, tj] = url.match(/(\d+)-(\d+)\.bin/).slice(1).map(Number); if (!res.ok) throw new Error(res.status + ' ' + url);
   const g = open(await gunzip(await res.arrayBuffer())), out = {};
@@ -201,7 +243,22 @@ async function near(url) {
   const t = terrain(g, 125, 4, .02, 250); if (t) { out.t = { pos: t.pos, nrm: t.nrm, idx: t.idx, lo: t.lo, hi: t.hi }; out.dem = t.dem; }
   out.g = ground(g); const s = decks(g, .02); if (s) out.s = s;
   const tx = g.get('tx'), dem = out.dem;
-  if (tx && dem) { const n = tx.length / 2, p = new Float32Array(n * 4), q = new Uint8Array(n * 4), th = g.get('th'), tr = g.get('tr'), ts = g.get('ts'), tp = g.get('tp'), td = g.get('td'), sp = new Uint8Array(n * 2); for (let i = 0; i < n; i++) { const x = tx[i * 2] * .05, y = tx[i * 2 + 1] * .05; p[i * 4] = x; p[i * 4 + 1] = y; p[i * 4 + 2] = lerpDem(dem, x, y); p[i * 4 + 3] = th[i] / 5; q[i * 4] = tr[i]; { let k = KIND[tp[i]] || 0; if (ts[i] & 4 && k !== 16) k = 15; q[i * 4 + 1] = ts[i] | k << 3; } /* how it looks through the year */ q[i * 4 + 2] = td[i]; q[i * 4 + 3] = (i * 73) & 255; sp[i * 2] = tp[i]; } out.tr = { p, q }; }
+  if (tx && dem) {
+    const n=tx.length/2, p=new Float32Array(n*4), q=new Uint8Array(n*4);
+    const th=g.get('th'), tr=g.get('tr'), ts=g.get('ts'), tp=g.get('tp'), td=g.get('td');
+    const road=ts.some(v=>(v&3)===2) ? roadMask(g) : null;
+    let count=0;
+    for(let i=0;i<n;i++) {
+      const x=tx[i*2]*.05, y=tx[i*2+1]*.05;
+      if((ts[i]&3)===2 && road?.(x,y)) continue;
+      const j=count++*4;
+      p[j]=x; p[j+1]=y; p[j+2]=lerpDem(dem,x,y); p[j+3]=th[i]/5;
+      let k=KIND[tp[i]]||0;
+      if(ts[i]&4 && k!==16) k=15;
+      q[j]=tr[i]; q[j+1]=ts[i]|k<<3; q[j+2]=td[i]; q[j+3]=(i*73)&255;
+    }
+    if(count) out.tr={p:p.subarray(0,count*4), q:q.subarray(0,count*4)};
+  }
   const px = g.get('px');
   if (px && dem) { const pk = g.get('pk'), pa = g.get('pa'), n = px.length / 2, p = new Float32Array(n * 4), an = new Float32Array(n); let c = 0; for (let i = 0; i < n; i++) { if (pk[i] === 6) continue; const x = px[i * 2] * .02, y = px[i * 2 + 1] * .02; p[c * 4] = x; p[c * 4 + 1] = y; p[c * 4 + 2] = lerpDem(dem, x, y); p[c * 4 + 3] = pk[i]; an[c] = pa[i] / 1e4; c++; } out.p = p.slice(0, c * 4); out.pr = an.slice(0, c); }
   out.hi = Math.max(t ? t.hi : 0, s ? s.hi : 0, b ? Math.max(...Array.from(b.top, (h, i) => h + b.base[i] / 20)) : 0) + 30; return out;

@@ -5,7 +5,36 @@ export function normalize(s) {
   return s.toLowerCase().replace(/(\d+)(st|nd|rd|th)\b/g,'$1').replace(/[.’']/g,'')
     .replace(/[^a-z0-9]+/g,' ').trim().split(' ').map(w=>Object.hasOwn(aliases,w)?aliases[w]:w).join(' ');
 }
-export function search({places, stations, work, format, visit}) {
+export function businessName(s) {
+  return s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+    .replace(/[.’']/g,'').replace(/[^a-z0-9]+/g,' ').replace(/ and(?= |$)/g,'').trim();
+}
+export function businessKey(word) {
+  return (word.charCodeAt(0)*961+word.charCodeAt(1)*31+word.charCodeAt(2))%96;
+}
+export function search({places, stations, work, format, visit, focus}) {
+  const stores=new Map();
+  async function storefronts(value) {
+    const query=businessName(value), word=query.split(' ').find(w=>w.length>=3);
+    if(!word || /^\d+$/.test(word)) return [];
+    const key=businessKey(word);
+    if(!stores.has(key)) {
+      if(stores.size>=4) stores.delete(stores.keys().next().value);
+      stores.set(key,work({t:'json',url:'storesearch/'+key+'.bin'}).then(rows=>
+        rows.map(([name,bin,x,y,a,w,h,address])=>({
+          name,bin,x:x/50,y:y/50,a:a/1000,w:w/20,h:h/20,store:true,match:businessName(name),
+          meta:[address && format(address),boroughs[Math.floor(bin/1e6)]].filter(Boolean).join(' · ')
+        }))).catch(e=>{stores.delete(key);throw e;}));
+    }
+    const rows=await stores.get(key), pos=focus();
+    const distance=r=>(r.x-pos.x)**2+(r.y-pos.y)**2;
+    const score=r=>r.match===query?0:r.match.startsWith(query)?1:2;
+    const seen=new Set();
+    return rows.filter(r=>(' '+r.match).includes(' '+query))
+      .sort((a,b)=>score(a)-score(b)||distance(a)-distance(b))
+      .filter(r=>{ const k=r.bin+'|'+r.match; if(seen.has(k)) return false; seen.add(k); return true; })
+      .slice(0,5);
+  }
   const form = document.querySelector('#find'), q = form.querySelector('input');
   const results = form.querySelector('#res'), feedback = form.querySelector('#feedback');
   let hits = [], current = -1, generation = 0, timer, remote;
@@ -62,6 +91,7 @@ export function search({places, stations, work, format, visit}) {
     if(term.length<2) return draw(groups);
     draw(groups,'Searching…');
     let failed=false;
+    const shops=storefronts(value).catch(()=>[]);
     const number=/^(\d+)/.exec(term);
     try {
       const rows=await shard(number ? Number(number[1])%100 : 'names');
@@ -71,6 +101,8 @@ export function search({places, stations, work, format, visit}) {
       const list=found.filter(x=>!seen.has(x.bin)&&seen.add(x.bin)).slice(0,6);
       groups.splice(1,0,[number?'Tax lot addresses':'Buildings',list]);
     } catch { failed=true; }
+    const businesses=await shops;
+    groups.splice(number?2:1,0,['Storefronts',businesses]);
     if(id!==generation) return;
     draw(groups);
     if(value.length<3 || local.length || (!number && hits.length) || hits.length>=6) {
