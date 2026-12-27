@@ -7,7 +7,9 @@ def geo(f,cols=()):
     t=pq.read_table(f'raw/nj/{f}.parquet'); g=sh.transform(sh.from_wkb(t['geometry'].to_numpy(zero_copy_only=False)),planim.model); return g,{c:np.array(t[c].to_pylist(),object) for c in cols}
 def region():
     C=sh.from_wkb(open('work/city.wkb','rb').read()); s=sh.transform(sh.make_valid(sh.geometry.shape(json.load(open('raw/nj/state.json'))['features'][0]['geometry'])),planim.model)
-    b=gzip.open('site/apron.bin').read(); near=sh.simplify(sh.buffer(sh.simplify(C,40),FAR),60); r=sh.intersection(sh.buffer(s,40),near).intersection(sh.box(-6000,-3000,40000,47500)); r=sh.difference(r,sh.buffer(C,-2.5)); return C,s,r
+    b=gzip.open('site/apron.bin').read(); near=sh.simplify(sh.buffer(sh.simplify(C,40),FAR),60); r=sh.intersection(sh.buffer(s,40),near).intersection(sh.box(-6000,-3000,40000,47500)); r=sh.difference(r,sh.buffer(C,-2.5))
+    # the state's outline and the city limits don't quite meet in the harbor, so fill the slivers between them
+    u=sh.union(r,C); hole=[g for g in sh.get_parts(sh.difference(sh.buffer(sh.buffer(u,260,quad_segs=4),-260.5,quad_segs=4),u)) if 40<g.area<2e5 and g.distance(r)<2 and g.distance(C)<2]; print('slivers filled',[round(g.area) for g in hole if g.area>1000]); r=sh.union_all([r,*[sh.buffer(g,2.5) for g in hole]]); r=sh.difference(r,sh.buffer(C,-2.5)); return C,s,r
 def merc(lo,la,z=13): n=2**z*256; return (lo+180)/360*n,(1-np.arcsinh(np.tan(np.radians(la)))/np.pi)/2*n
 class Dem:
     def __init__(s):
@@ -58,10 +60,10 @@ if __name__=='__main__':
             r=0
             for a in sh.get_parts(sh.simplify(bg[i],1.)):
                 if a.geom_type!='Polygon' or a.area<25: continue
-                for ring in [a.exterior,*[z for z in a.interiors if sh.Polygon(z).area>60]]:
+                for q_,ring in enumerate([a.exterior,*[z for z in a.interiors if sh.Polygon(z).area>60]]):
                     v=np.asarray(ring.coords)[:-1]
                     if len(v)<3: continue
-                    V.append(np.round((v-[mx,my])*20)); RN.append(len(v)); RK.append(0 if ring is a.exterior else 16); RZ.append(min(65000,round(h[i]*100))); LO.append(0); r+=1
+                    V.append(np.round((v-[mx,my])*20)); RN.append(len(v)); RK.append(16 if q_ else 0); RZ.append(min(65000,round(h[i]*100))); LO.append(0); r+=1
             if r: NR.append(r); keepb.append(i)
         if keepb: e=np.array(keepb); p.add('nr',NR,1); p.add('rn',RN,1); p.add('rk',np.array(RK,np.uint8)); p.add('rz',RZ,1); p.add('rl',LO,1); p.add('v',np.concatenate(V),2); p.add('base',np.round((base[e]-.6)*20).astype(int),1); p.add('year',np.zeros(len(e),int),1); p.add('mat',col[e].astype(np.uint8)); p.add('ev',np.zeros(len(e),np.uint8)); p.add('err',np.full(len(e),127,np.int8)); p.add('loc',np.zeros(len(e),np.uint8)); p.add('us',us[e].astype(np.uint8))
         if len(s_): p.add('bx',np.round((ec[s_]-[mx,my])*20),2); p.add('bw',np.clip(np.round(np.c_[w*k,d*k][s_]*4),1,255).astype(np.uint8).ravel()); p.add('ba',(np.round(an[s_]/np.pi*256)%256).astype(np.uint8)); p.add('bh',np.clip(np.round(h[s_]*8),8,255).astype(np.uint8)); p.add('bb',np.round((base[s_]-.4)*20),1); p.add('by',np.zeros(len(s_),np.uint8)); p.add('bm',col[s_].astype(np.uint8)); p.add('be',np.zeros(len(s_),np.uint8)); p.add('br',np.full(len(s_),127,np.int8)); p.add('bl',np.zeros(len(s_),np.uint8)); p.add('bu',us[s_].astype(np.uint8))
