@@ -26,7 +26,8 @@ def planez(p,x,y):
     f=v if k==1 else -np.abs(v-p[6]) if k==2 else -np.maximum(np.abs(v),np.abs(u)-p[6]) if k==3 else 0*u
     return p[7]+p[8]*f
 def init():
-    global C,ro,F,A,M,cl,tr,PL,US
+    global C,ro,F,A,M,cl,tr,PL,US,PO
+    PO=pickle.load(open('work/pools.pkl','rb'))   # buildings mapped on top of an open-air pool
     C={k:v for k,v in np.load('work/city.npz').items()}; ro=np.r_[0,np.cumsum(C['rn'].astype(np.int64))]; F=np.load('work/roof_fit.npy'); F[(F[:,17]>480)|(F[:,7]>480),0]=-1  # the 2017 scan has stray points near 600 m over central Queens; no roof is higher than 473 m
     A=pd.read_pickle('work/attrs.pkl'); M=pickle.load(open('work/city_mesh.pkl','rb')); cl={c:i for i,c in enumerate(json.load(open('work/classes.json')))}; US=use(A); A['year']=np.where(np.isin(A.bin.values,BADYEAR),0,A.year.values)
     A={c:A[c].values for c in ('bin','year','cls','floors','units','mat','tanks','src','height_roof','ground_elevation','feature_code','addr','matname','arch','style','ldate','hd','lname','name','bbl','area_ft','main','construction_year')}
@@ -35,6 +36,9 @@ def building(i):
     a,b=C['br'][i],C['br'][i+1]; src=C['src'][i]; yr=A['construction_year'][i]; gz=C['gz'][i]/100.
     laser_ok=src!=1 or (np.isfinite(yr) and yr<=2016)
     R=[];chk=[]
+    if i in PO['cut']:   # a new building whose outline includes its pool: keep the building, open up the pool
+        X=np.asarray(shapely.from_wkb(PO['cut'][i]).exterior.coords)[:-1]; z=C['rz'][a]/100.; R.append(dict(X=X,z=z,zz=np.full(len(X),z),hole=0,lo=np.full(len(X),-888888),k=0,p=None,fl=0)); b=a
+    if i in PO['gone']: b=a
     for r in range(a,b):
         X=C['xy'][ro[r]:ro[r+1]]/500.; z=C['rz'][r]/100.; hole=C['rh'][r]; lo=C['lo'][ro[r]:ro[r+1]]; f=F[r]; k=0; fl=0; p=None
         nexthole=r+1<b and C['rh'][r+1]

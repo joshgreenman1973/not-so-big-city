@@ -8,8 +8,11 @@ from PIL import Image
 B=2000.; N=32; PAL=json.load(open('bake/palette.json')); OUT='site/far'
 def hexc(h): return np.array([int(h[i:i+2],16) for i in (1,3,5)],float)
 def init():
-    global BA,GT,TREES,FP,FPT,HW,HT
-    BA=np.load('work/bath8.npy'); GT=pickle.load(open('work/ground_tiles.pkl','rb')); FP=shapely.from_wkb(np.load('work/fp_model.npy',allow_pickle=True)); FPT=shapely.STRtree(FP)
+    global BA,GT,TREES,FP,FPT,HW,HT,GONE
+    PO=pickle.load(open('work/pools.pkl','rb')); GONE=set(PO['gone'])
+    BA=np.load('work/bath8.npy'); GT=pickle.load(open('work/ground_tiles.pkl','rb')); FP=shapely.from_wkb(np.load('work/fp_model.npy',allow_pickle=True)); 
+    for j,g in PO['cut'].items(): FP[j]=shapely.from_wkb(g)
+    FPT=shapely.STRtree(FP)
     hs=pickle.load(open('work/pl_hydro.pkl','rb')); HW=shapely.from_wkb(pickle.load(open('work/water.pkl','rb'))); HT=shapely.STRtree(HW)
     z=np.load('work/trees.npz'); TREES=np.c_[z['x'],z['y'],z['r']].astype(np.float32); TREES=TREES[np.argsort(TREES[:,0])]
 def elev(x,y):
@@ -39,7 +42,7 @@ def block(a):
     if hg: C=np.where((rasterize(hg,out_shape=(R,R),transform=t,fill=0,dtype='uint8')>0)&(C==0),15,C)
     yy=y0+np.arange(R)+.5
     if y0<600: d_=np.repeat(np.repeat(sf*0+dp,1,0),1,1); from scipy.ndimage import zoom; dd=zoom(dp,R/(N+1),order=1)[:R,:R]; C=np.where((C==0)&(dd>.3)&(yy[:,None]<600),15,C)
-    i=FPT.query(shapely.box(x0,y0,x0+B,y0+B)); F=rasterize([(FP[j],1) for j in i],out_shape=(R,R),transform=t,fill=0,dtype='uint8') if len(i) else np.zeros((R,R),'uint8')
+    i=FPT.query(shapely.box(x0,y0,x0+B,y0+B)); F=rasterize([(FP[j],1) for j in i if j not in GONE],out_shape=(R,R),transform=t,fill=0,dtype='uint8') if len(i) else np.zeros((R,R),'uint8')
     lut=np.array([hexc(PAL['ground'][str(c)]) for c in range(28)]); rgb=lut[C]; a0,a1=np.searchsorted(TREES[:,0],[x0-8,x0+B+8]); tr=TREES[a0:a1]; tr=tr[(tr[:,1]>y0-8)&(tr[:,1]<y0+B+8)]
     if len(tr):
         K=rasterize([(shapely.buffer(shapely.Point(x,y),float(r),quad_segs=2),1) for x,y,r in tr],out_shape=(R,R),transform=t,fill=0,dtype='uint8').astype(bool)&(C!=15); rgb[K]=rgb[K]*.35+hexc(PAL['canopy'])*.65
@@ -74,8 +77,9 @@ if __name__=='__main__':
     t=time.time(); F=pickle.load(open('work/far.pkl','rb')); A=pd.read_pickle('work/attrs.pkl'); bt=np.load('work/btile.npy'); fp=shapely.from_wkb(np.load('work/fp_model.npy',allow_pickle=True)); en=shapely.oriented_envelope(fp); c=shapely.centroid(en); ex,ey=shapely.get_x(c),shapely.get_y(c); ar=shapely.area(fp)
     n=shapely.get_num_coordinates(en); st=np.r_[0,np.cumsum(n)]; xy=shapely.get_coordinates(en); ok=n==5; p0=xy[st[:-1]];p1=xy[np.minimum(st[:-1]+1,len(xy)-1)];p2=xy[np.minimum(st[:-1]+2,len(xy)-1)]; w=np.hypot(*(p1-p0).T);d=np.hypot(*(p2-p1).T);an=np.arctan2(*(p1-p0).T[::-1])%np.pi; k=np.sqrt(np.clip(ar/np.maximum(w*d,1e-3),.3,1)); w*=k;d*=k; print('rects',ok.mean(),round(time.time()-t))
     yr=A.year.values.copy();yr[np.isin(A.bin.values,tiles.BADYEAR)]=0;mt=A.mat.values;us=tiles.use(A); J={}
+    gone=set(pickle.load(open('work/pools.pkl','rb'))['gone'])
     for i,base,top,ev,e,big in F:
-        if not ok[i] and not big: continue
+        if i in gone or not ok[i] and not big: continue
         a,b=bt[i]; J.setdefault((a//4,b//4),[]).append((i,base,top,ev,e,yr[i],mt[i],big,a,b,ex[i],ey[i],w[i],d[i],an[i],us[i]))
     DK={}
     for r in pickle.load(open('work/decks.pkl','rb')):

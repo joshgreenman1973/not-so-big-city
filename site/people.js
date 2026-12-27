@@ -36,7 +36,7 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
     let t = 0; const n = g => (g.v[W[0] * 3] * W[1] + g.v[W[0] * 3 + 1] * W[2] + g.v[W[0] * 3 + 2] * W[3]) * g.L / 4752; for (const g of list) t += n(g); if (t > MAX * .9) { list.sort((a, b) => a.m - b.m); t = 0; let k = 0; while (k < list.length && (t += n(list[k])) < MAX * .9) k++; list.length = k; }
   }
   const M = new THREE.Matrix4(); function seen(x, y, z) { const m = M.elements; x -= C0; y -= C0; const w = m[3] * x + m[7] * y + m[11] * z + m[15]; return w > -1 && Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]) < w + 6 && Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]) < w + 6; }
-  const put = (b, c, x, y, z, w) => { if (b.n >= b.max) return; const i = b.n++ * 4, p = b.a[0].array, q = b.a[1].array; p[i] = c.x - C0; p[i + 1] = c.y - C0; p[i + 2] = c.z + .02; p[i + 3] = c.h; q[i] = x; q[i + 1] = y; q[i + 2] = z; q[i + 3] = w; };
+  const put = (b, c, x, y, z, w) => { if (b.n >= b.max) return; const i = b.n++ * 4, p = b.a[0].array, q = b.a[1].array; p[i] = c.x - C0 + (c.ox || 0); p[i + 1] = c.y - C0 + (c.oy || 0); p[i + 2] = c.z + .02; p[i + 3] = c.h; q[i] = x; q[i + 1] = y; q[i + 2] = z; q[i + 3] = w; };
   // move everyone up to the clock. Runs before the traffic is drawn, so shadows underfoot go down with the cars'.
   me.move = (f, seconds, weekend) => {
     roads.soft.length = 0; me.on = me.ready && on(); if (!me.on) { if (sim.time !== null) { sim.clear(); last = ''; } return; }
@@ -46,15 +46,15 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
   };
   me.draw = (month, tex, near) => {
     if (!me.on || !R0) return; M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); for (const b of all) b.n = 0; const ex = cam.position.x + C0, ey = cam.position.y + C0, ez = cam.position.z, T = COATS[month < 2 || month > 10 ? 0 : month > 4 && month < 9 ? 2 : 1], warm = month > 4 && month < 9, w = weather(), share = w === 'rain' ? .72 : w === 'snow' ? .16 : 0;
-    for (const c of sim.all) {
-      const d2 = (c.x - ex) ** 2 + (c.y - ey) ** 2 + (c.z - ez) ** 2; if (d2 < .8 || !seen(c.x, c.y, c.z + 1) || blocked(c.x, c.y)) continue; const k = c.k * 9973, a = k % 1, b = k * 7.31 % 1, e = k * 3.77 % 1, g = k * 11.9 % 1, child = b < .07, tall = child ? .62 + .3 * e : .92 + .15 * e;
+    for (const c of roads.carts.folk.length ? sim.all.concat(roads.carts.folk) : sim.all) {
+      const d2 = (c.x - ex) ** 2 + (c.y - ey) ** 2 + (c.z - ez) ** 2; if (d2 < .8 || !seen(c.x, c.y, c.z + 1) || !c.still && blocked(c.x, c.y)) continue; if (d2 < 40000 && !c.still) { const q = roads.carts.around(c.x, c.y), k = .12; c.ox = (c.ox || 0) + ((q ? q[0] : 0) - (c.ox || 0)) * k; c.oy = (c.oy || 0) + ((q ? q[1] : 0) - (c.oy || 0)) * k; } const k = c.k * 9973, a = k % 1, b = k * 7.31 % 1, e = k * 3.77 % 1, g = k * 11.9 % 1, child = b < .07, tall = child ? .62 + .3 * e : .92 + .15 * e;
       const skin = Math.floor(a * 6), hair = g > .9 ? 4 : g > .84 ? 5 : Math.min(3, Math.floor(g * 5)), legs = warm && e < .38 ? 7 : Math.floor(e * 7), bare = warm && b > .25 ? 1 : 0;
       put(d2 < (small ? 900 : 3600) ? close : far, c, T[Math.floor(b * T.length)], legs + skin * 8 + hair * 64 + bare * 512, c.go ? c.ph % 6.2832 : -1, tall);
       if (share && g * 1.7 % 1 < share && !child && d2 < 62500) put(cover, c, [0x15171b, 0x15171b, 0x20304a, 0x5b1f28, 0xb7bdc2, 0x2f5d50, 0xc9a23a][Math.floor(a * 7)], 0, -1, tall);
     }
     depth.value = tex; nf.value = near; me.drawn = close.n + far.n; for (const b of all) { b.mesh.visible = b.n > 0; if (!b.n) continue; b.g.instanceCount = b.n; for (const q of b.a) { q.clearUpdateRanges(); q.addUpdateRange(0, b.n * 4); q.needsUpdate = true; } } R.render(scene, cam);
   };
-  me.shadows = () => { if (!me.on || !R0) return; const ex = cam.position.x + C0, ey = cam.position.y + C0, ez = cam.position.z; for (const c of sim.all) if ((c.x - ex) ** 2 + (c.y - ey) ** 2 + (c.z - ez) ** 2 < 4900) roads.soft.push(c); };
+  me.shadows = () => { if (!me.on || !R0) return; const ex = cam.position.x + C0, ey = cam.position.y + C0, ez = cam.position.z; for (const c of sim.all) if ((c.x - ex) ** 2 + (c.y - ey) ** 2 + (c.z - ez) ** 2 < 4900) roads.soft.push(c); for (const c of roads.carts.folk) roads.soft.push(c); };
   // people an hour passing the nearest walkway, at this hour
   me.about = (x, y, weekend, seconds) => { if (!me.ready) return null; const W = mix(weekend, seconds); let best = null, bd = 9; for (const g of sim.segs.size ? sim.segs : []) { const D = Math.hypot(g.x - x, g.y - y); if (D > g.L + 12) continue; const p = g.p; for (let j = 3; j < p.length; j += 3) { const dx = p[j] - p[j - 3], dy = p[j + 1] - p[j - 2], u = clamp(((x - p[j - 3]) * dx + (y - p[j - 2]) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.max(0, Math.hypot(x - p[j - 3] - dx * u, y - p[j - 2] - dy * u) - g.hw); if (d < bd) { bd = d; best = g; } } } if (!best) return null; const v = best.v.slice(W[0] * 3, W[0] * 3 + 3); return { now: v[0] * W[1] + v[1] * W[2] + v[2] * W[3], peaks: v, kind: best.kind, peak: Math.max(W[1], W[2], W[3]) > .98 && [510, 780, 1050].some(m => Math.abs(m - seconds / 60) < 45) }; };
   me.flood = over => { sim.wet = over; sim.flood(); };

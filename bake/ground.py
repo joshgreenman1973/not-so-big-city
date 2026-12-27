@@ -3,6 +3,7 @@ import pickle, numpy as np, shapely, time, pandas as pd, sys, os
 from multiprocessing import Pool
 T=500.; ORDER=['openspace','park','shore','parking','sidewalk','plaza','boardwalk','roadbed','median','water','hydrostruct','pools','railstruct']   # water goes over roads, so bridge decks and tunnels aren't painted on the harbor
 PK={490000:14,490010:13,490020:14,491000:13,491010:13,491020:13,491030:13,491040:13,491050:13,491060:13,491070:13,492000:14,493000:14,494000:25,495000:19,496000:26,497000:13,498000:27,498500:1}
+sys.path.insert(0,'bake')
 def cut(n):
     if n=='water': g=shapely.from_wkb(pickle.load(open('work/water.pkl','rb'))); k=np.full(len(g),15); f=s=k
     else: k,w,f,s=pickle.load(open(f"work/pl_{'hydro' if n=='shore' else n}.pkl",'rb')); g=shapely.from_wkb(w)
@@ -15,9 +16,16 @@ def cut(n):
             c=shapely.union_all([*b[tb.query(o,'intersects')],*pr[tp.query(o,'intersects')]]); bad[i]=o.difference(shapely.buffer(c,1)).area>.5*o.area
         print(n,'tunnel pieces dropped',int(bad.sum()),'area',round(float(shapely.area(g[bad]).sum())),flush=True); k=np.where(bad,0,k)
     if n=='park': k=np.array([PK.get(int(x),1) for x in s])
+    if n in('park','pools'):   # swimming pools as the Parks Department lists them; other park basins are fountains
+        Q=pickle.load(open('work/pools.pkl','rb')); k=np.array(k); k[Q['drop'][n]]=1 if n=='park' else 0
+        if n=='park': k[Q['fount']]=15
+        else: e=shapely.from_wkb(Q['add']); d=shapely.from_wkb(Q['deck']); g=np.r_[d,g,e]; k=np.r_[np.full(len(d),6),k,np.full(len(e),19)]   # each pool's concrete deck, then the pools
+    if n=='park':   # the city's map says nothing about the ground at the Bronx Zoo; it lies inside Bronx Park, as the Parks Department outlines it
+        import json,planim; e=[shapely.make_valid(shapely.transform(shapely.from_geojson(json.dumps(q['geometry'])),planim.model)) for q in json.load(open('raw/bronx_park.geojson'))['features']]; g=np.r_[np.array(e,object),g]; k=np.r_[np.ones(len(e),int),k]
     if n=='openspace': k=pd.Series(np.asarray(f).astype(int)).map({2500:23,2510:2,2520:0}).fillna(0).astype(int).values
     if n=='median': k=np.where(np.asarray(s)==360010,0,np.where(np.asarray(s)==360050,27,12))
-    q=k>0; g=g[q];k=k[q]; o=np.argsort(k!=1,kind='stable') if n=='park' else np.arange(len(k)); g=g[o];k=k[o]; g=np.where(shapely.is_valid(g),g,shapely.make_valid(g)); b=shapely.bounds(g); out={}
+    # paint order in parks: whole parks, then lawns, then the courts, fields and pools on them
+    q=k>0; g=g[q];k=k[q]; o=np.argsort(np.where(k==1,0,np.where(k==27,1,2)),kind='stable') if n=='park' else np.arange(len(k)); g=g[o];k=k[o]; g=np.where(shapely.is_valid(g),g,shapely.make_valid(g)); b=shapely.bounds(g); out={}
     i0=np.floor(b/T).astype(int); one=(i0[:,0]==i0[:,2])&(i0[:,1]==i0[:,3])
     def put(a,c,cc,gg):
         L=out.setdefault((a,c),([],[],[],[]))
@@ -29,8 +37,8 @@ def cut(n):
                 v=np.asarray(r.coords)[:-1]
                 if len(v)<3: continue
                 L[0].append(cc);L[1].append(len(v));L[2].append(min(h,1));L[3].append(v)
-    for j in np.flatnonzero(one): put(i0[j,0],i0[j,1],k[j],g[j])
-    for j in np.flatnonzero(~one):
+    for j in range(len(g)):   # in order, so a pool or court isn't painted over by the lawn around it
+        if one[j]: put(i0[j,0],i0[j,1],k[j],g[j]); continue
         for a in range(max(0,i0[j,0]),min(95,i0[j,2])+1):
             for c in range(max(0,i0[j,1]),min(95,i0[j,3])+1):
                 e=shapely.clip_by_rect(g[j],a*T,c*T,a*T+T,c*T+T)

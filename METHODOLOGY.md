@@ -38,6 +38,9 @@ A model leaves out most of what makes the city worth knowing. This one can say a
 - **Harbor and rivers.** The floor is from [NOAA's topobathymetric grid](https://coast.noaa.gov/htdata/raster2/elevation/NCEI_ninth_Topobathy_2014_8483/), which combines depth soundings and coastal scans, sampled every 8 meters. The laser grid was not used over tidal water because it records the water's surface there. Water stands at 0, in the national vertical datum (NAVD 88). Ponds and reservoirs show their surveyed surface, with no depth.
 - **The water's surface.** Waves, reflections, sparkle and boat wakes are for looks. They don't come from wind, tide or current readings.
 - **Streets, sidewalks, parks, piers and rail.** Outlines are from the city's [planimetric database](https://github.com/CityOfNewYork/nyc-planimetrics), traced from 2022 aerial photographs. They are kept to within 6 centimeters.
+- **Courts, fields and pools.** The same database maps 5,518 courts, fields, tracks and golf areas in parks. They're drawn as flat color without their lines or nets.
+- **Land with no type.** The database doesn't say what covers private yards, airfields, many marshes and some institutions' grounds. They show as pale gray, though much of that land is grass. The Bronx Zoo is one of those gaps, so its grounds are colored as parkland, using the Parks Department's [outline of Bronx Park](https://data.cityofnewyork.us/d/enfh-gkve).
+- **Swimming pools.** All 78 outdoor pools on the Parks Department's [map of its pools](https://data.cityofnewyork.us/d/y5rm-wagw), plus the backyard pools in the city's database. 71 of the 78 were already in that database; the other 7, and a few that were roughly drawn, use the Parks Department's outlines. The strip of paving around each is drawn, not surveyed. Pools are filled from June 27 to Sept. 13, the city's [dates for 2026](https://www.nyc.gov/mayors-office/news/2026/06/mayor-mamdani-kicks-off-outdoor-pool-season--celebrates-90-years), even ones that were closed for repairs. They're shown empty the rest of the year, which is an assumption. The Gottesman Pool in Central Park [turns into an ice rink in winter and a lawn in spring and fall](https://www.centralparknyc.org/press/new-davis-center-at-the-harlem-meer-officially-unveiled-following-160-million-transformation), so the model does the same. Fountains and memorial pools stay filled.
 - **The edge.** The model is cut at the [city limits](https://data.cityofnewyork.us/d/wh2p-dxnf), including water. The block beneath the city is a base for the model and says nothing about geology.
 
 ## Bridges and elevated lines
@@ -172,6 +175,32 @@ The restaurants are real. The riders and their trips are made up.
 - **Where each person goes is made up.** Walkers choose their way at each corner in proportion to the lab's numbers, wait for lights, and turn back at flooded blocks. In a test in four areas, the resulting crowds matched the lab's numbers with a correlation of 0.92 or better. In tests in two areas, no more than 2% of the people crossing at a light were on a red hand.
 - **What they look like is made up.** Clothes, heights, skin and hair are random and say nothing about who lives or works in a place.
 
+## Food carts and trucks
+
+2,609 carts and trucks. Only 109 of them are at a recorded spot.
+
+- **Recorded spots.** 64 come from the Parks Department's [permits](https://data.cityofnewyork.us/d/53m8-jdtg) for food vendors in parks and 45, most with their real names, were mapped by OpenStreetMap volunteers.
+- **The rest are placed at random.** No public list says where street vendors set up. Carts go mostly where the most people walk, going by the same MIT figures as the crowds. Six ZIP codes, three in Queens and three on the West Side of Manhattan, get the shares found in a [study](https://arxiv.org/abs/2406.00527) based on a Street Vendor Project survey taken during the pandemic.
+- **How many.** The city has issued [more than 5,800 permits](https://www.nyc.gov/site/doh/about/press/pr2026/mobile-food-vending-waiting-list-for-veterans-people-with-disabilities.page), the Health Department said in March 2026, and that study put the number of mobile food vendors at about 20,500. Not all are out at once. The number here is a guess.
+- **Where on the sidewalk.** By the [Health Department's rules](https://www.nyc.gov/assets/doh/downloads/pdf/rii/regulations-for-mobile-food-vendors.pdf), a cart needs a sidewalk at least 12 feet wide and has to keep 10 feet from crosswalks and subway entrances. The carts placed at random do. The rule that they stay 20 feet from a building's entrance isn't applied, because the model doesn't know where doors are.
+- **What they sell, their hours and their customers are made up.** Coffee carts pack up by late morning, ice cream trucks and ices come out in warm months and fewer carts work in rain and snow.
+
+## Birds and rats
+
+- **Which birds, and when.** 33 kinds, in proportion to how often people photographed each in the city month by month, from 288,167 observations on [iNaturalist](https://www.inaturalist.org). Photographs favor birds that are easy to see. White-throated sparrows, shovelers and brant are here in the cold months, and catbirds and laughing gulls in the warm ones.
+- **Where.** Hawks, ospreys, herons and egrets are where someone photographed one between Nov. 29, 2025, and Nov. 29, 2026. Every other flock is on a random sidewalk, lawn, ballfield, pond or shore of the right kind. The size of each flock is a judgment. There are far fewer pigeons than in life.
+- **Migration.** On spring and fall nights, points of light cross the sky at the average number for that borough and half-month. The averages come from [BirdCast](https://birdcast.org) radar estimates collected for [Night Flight](https://joshgreenman1973.github.io/experiments/nyc-night-flight/). Real birds aloft are too high and dark to see.
+- **Rats.** They come out after dark at 7,767 spots near the 17,013 places where people reported rats to 311 from September 2025 through August 2026, more often in months with more reports. Reports show where people complain, which isn't the same as where rats are. No precise address is given.
+- **What they do is made up.** Pigeons scatter if you walk into them, birds roost at dusk and everything stays off flooded ground.
+
+## Zoo animals
+
+260 animals in 59 yards and pools at the Bronx, Central Park, Queens, Prospect Park and Staten Island zoos and the New York Aquarium.
+
+- **Which animals.** The ones each zoo's own site listed outdoors on Dec. 26, 2026: [Bronx](https://bronxzoo.com/things-to-do/exhibits/), [Central Park](https://centralparkzoo.com/things-to-do/exhibits/), [Queens](https://queenszoo.com/things-to-do/exhibits/), [Prospect Park](https://prospectparkzoo.com/things-to-do/exhibits/), the [aquarium](https://nyaquarium.com/things-to-do/exhibits/sea-cliffs) and [Staten Island](https://www.statenislandzoo.org/meet-the-animals). Animals kept indoors are left out. Those a zoo keeps in for the winter aren't shown then.
+- **Where they live.** Most yards are from OpenStreetMap. Where volunteers mapped only a point, the yard is a circle around it. Six aren't mapped at all, so their place is approximate, and at the aquarium and in the Bronx Zoo's African Plains the map doesn't say which animals have which yard. Each animal's card says so.
+- **What's made up.** How many of each you see, what they're doing, and every fence. Real exhibits often use moats, glass or netting.
+
 ## Emergency vehicles
 
 - **How many.** From a year of dispatch records, July 1, 2025, to June 30, 2026: the Fire Department's for [ambulances](https://data.cityofnewyork.us/d/76xm-jjuj) and [fire companies](https://data.cityofnewyork.us/d/8m42-w767), and the Police Department's [911 calls](https://data.cityofnewyork.us/d/n2zq-pubd). They give an average for each precinct and hour, on weekdays and weekends.
@@ -274,14 +303,15 @@ The typical gap is the median, ignoring direction. For roofs it is weighted by t
 
 On 589,055 sloped tiers, the share of held-back laser points within half a meter of the roof rose from 57% with a flat roof to 81% with the fitted slope. The typical miss fell from 0.36 meters to 0.09 meters, leaving out the worst fifth of points on each tier, which are often chimneys, dormers and overhanging trees.
 
-The Survey against laser view shows the gap for every building that could be checked, 1,008,094 of 1,082,840. It shows the difference before any correction.
+The Survey against laser view shows the gap for every building that could be checked, 1,008,050 of 1,082,840. It shows the difference before any correction.
 
 ## What isn't here
 
 - Real windows, doors, cornices, fire escapes and shop signs. No citywide survey records them.
 - Sewers and water mains. NYC Open Data has no map of them.
 - Trains of the Long Island Rail Road, Metro-North, Amtrak, New Jersey Transit and PATH, the AirTrain and the Roosevelt Island tram.
-- Ballfields, playground equipment, speed humps, curb ramps, trash at the curb and street vendors.
+- What covers the ground in private yards, on airfields and in many marshes.
+- Playground equipment, court and field markings, speed humps, curb ramps, trash at the curb and vendors who sell things other than food.
 - Pedestrian plazas and open streets as places closed to cars.
 - Mezzanines and passages inside subway stations.
 - Columns under elevated lines, and the lower roadways of two-level bridges and highways.

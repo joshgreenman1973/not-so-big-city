@@ -13,6 +13,7 @@ import { liveBuses } from './live.js';
 import { weather, WX } from './weather.js';
 import { heavens, julian } from './sky.js';
 import { people } from './people.js';
+import { wild } from './wild.js';
 import { sea, seaUniforms } from './sea.js';
 import { tools } from './tools.js';
 import { signs } from './signs.js';
@@ -53,7 +54,7 @@ const useColors = ['#9ba2ac','#f5c762','#ee846a','#70b6ff','#ba91ec','#ee92c2','
 const EV = ['#e9e9e6', '#ffd23f', '#3cc8d8', '#ff6a45', '#e9e9e6'];
 const MATC = ['#eeeeec', '#c9998a', '#ab8778', '#ddd6c6', '#c3c0b9', '#d2cfc3', '#e2ddd1', '#b6bbbd', '#c4c3bf', '#a9bac3', '#dac7a6', '#b3aba5', '#f3f2ee', '#d4a98e'];
 const U = {
-  uZen: { value: v3() }, uHor: { value: v3() }, uAft: { value: v3() }, uSunT: { value: v3(0, 0, 1) }, uSkyOn: { value: 1 }, uYr: { value: 9999 }, uPool: { value: 0 }, uWin: { value: 1 }, uDay: { value: 172 },
+  uZen: { value: v3() }, uHor: { value: v3() }, uAft: { value: v3() }, uSunT: { value: v3(0, 0, 1) }, uSkyOn: { value: 1 }, uYr: { value: 9999 }, uPool: { value: 0 }, uSwim: { value: new THREE.Vector2() }, uWin: { value: 1 }, uDay: { value: 172 },
   uPh: { value: YEAR_OF.map(k => new THREE.Vector4(k[0], k[1], k[2] || -99, k[3] || -90)) }, uFc: { value: YEAR_OF.map(k => hex(k[4])) }, uBc: { value: YEAR_OF.map(k => hex(k[5])) },
   uShed: { value: 1 }, uRain: { value: 0 }, uSnow: { value: 0 }, ...wetUniforms(),
   uCam: { value: v3() }, uSunDir: { value: v3(0, 0, 1) }, uSunCol: { value: v3() }, uSky: { value: v3() }, uGnd: { value: v3() }, uBg: { value: v3() }, uFog: { value: 0 }, uMode: { value: 0 }, uPx: { value: 1 }, uSel: { value: -9 }, uNight: { value: 0 }, uDusk: { value: 0 }, uClk: { value: 12 }, uSeed: { value: 0 }, uHome: { value: new THREE.Vector4() }, uWork: { value: new THREE.Vector4() }, uGlow: { value: null },
@@ -132,6 +133,8 @@ function applyCam() {
 const focus = () => st.walk ? { x: st.ex, y: st.ey, d: st.pz == null ? 60 : clamp((st.pz - groundZ(st.ex, st.ey)) * 3, 60, 1100) } : { x: st.x, y: st.y, d: st.d };
 
 // ---------- sun
+// Swimming pools are filled June 27 to Sept. 13, the city's dates in 2026. The one in Central Park is a rink from mid-November to March 8, last winter's dates, and a lawn in between.
+const season = d => d >= 178 && d <= 256 ? 1 : d >= 319 || d <= 67 ? 2 : 3;
 const dow = k => new Date(YEAR, 0, st.day + k).getDay();
 function sun(minutes = st.min, day = st.day) { // low-precision solar position for City Hall
   const lat = 40.7128 * RAD, lon = -74.006, h = minutes / 60 - utcOffset(YEAR, day, minutes), n = day - 1 + h / 24, g = 2 * Math.PI / daysIn(YEAR) * n, dec = .006918 - .399912 * Math.cos(g) + .070257 * Math.sin(g) - .006758 * Math.cos(2 * g) + .000907 * Math.sin(2 * g) - .002697 * Math.cos(3 * g) + .00148 * Math.sin(3 * g), eq = 229.18 * (.000075 + .001868 * Math.cos(g) - .032077 * Math.sin(g) - .014615 * Math.cos(2 * g) - .040849 * Math.sin(2 * g));
@@ -143,7 +146,7 @@ const ASLEEP = [[12, .05], [18.5, .027], [19.5, .031], [20.5, .061], [21.5, .172
   HOME = [[12, .3], [15, .36], [16, .43], [17, .53], [18, .65], [19, .76], [20, .84], [21, .9], [22, .95], [24, 1], [29, 1], [30, .97], [31, .87], [32, .67], [33, .5], [36, .3]], OFFICE = [[12, .9], [16, .92], [17, .86], [18, .63], [19, .43], [20, .31], [21, .23], [22, .17], [24, .09], [27, .06], [29, .08], [30, .16], [31, .42], [32, .72], [33, .9], [36, .9]],
   STORE = [[12, .92], [19, .9], [20, .76], [21, .54], [22, .36], [24, .17], [27, .1], [30, .16], [32, .45], [34, .88], [36, .92]], PUBLIC = [[12, .7], [16, .5], [18, .3], [20, .2], [22, .1], [24, .06], [29, .06], [30, .15], [32, .55], [36, .7]];
 function light() {
-  const s = sun(); st.sun = s; dome.light(s, julian(YEAR, st.day, st.min, utcOffset(YEAR, st.day, st.min))); U.uSkyOn.value = st.mode ? 0 : 1; U.uDay.value = st.day; if (shop.clock(st.min, dow(0))) { refreshShops(); poke(); } const al = s.alt / RAD, a = Math.max(s.alt, 2.5 * RAD), up = Math.pow(clamp((al + .8) / 8, 0, 1), .6), w = clamp(al / 28, 0, 1), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, nt = 1 - sm(-8, 3, al), h = st.min / 60, hh = h < 12 ? h + 24 : h, wk = [0, 6].includes(dow(h < 12 && h > 4 ? 0 : h < 12 ? -1 : 0));
+  const s = sun(); st.sun = s; dome.light(s, julian(YEAR, st.day, st.min, utcOffset(YEAR, st.day, st.min))); U.uSkyOn.value = st.mode ? 0 : 1; U.uDay.value = st.day; { const S = season(st.day); U.uSwim.value.set(S === 1 ? 1 : 0, S); } if (shop.clock(st.min, dow(0))) { refreshShops(); poke(); } const al = s.alt / RAD, a = Math.max(s.alt, 2.5 * RAD), up = Math.pow(clamp((al + .8) / 8, 0, 1), .6), w = clamp(al / 28, 0, 1), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, nt = 1 - sm(-8, 3, al), h = st.min / 60, hh = h < 12 ? h + 24 : h, wk = [0, 6].includes(dow(h < 12 && h > 4 ? 0 : h < 12 ? -1 : 0));
   U.uNight.value = nt; U.uDusk.value = clamp((4 - al) / 10, 0, 1); U.uClk.value = hh; U.uSeed.value = h < 12 ? st.day - 1 : st.day; U.uHome.value.set(1 - curve(ASLEEP, hh), curve(HOME, hh), 0, .035); U.uWork.value.set(curve(OFFICE, hh) * (wk ? .22 : 1), curve(STORE, hh), .5, curve(PUBLIC, hh) * (wk ? .3 : 1));
   U.uSunDir.value.set(Math.sin(s.az) * Math.cos(a), Math.cos(s.az) * Math.cos(a), Math.sin(a)); U.uSunCol.value.set(1.02, mix(.68, .97, w), mix(.42, .88, w)).multiplyScalar(up * mix(.75, 1.0, w)); const n = mix(.42, 1, up), k = st.mode ? 0 : nt;
   U.uSky.value.set(mix(.39 * n, .036, k), mix(.455 * n, .051, k), mix(.56 * n, .093, k)); U.uGnd.value.set(mix(.15 * n, .012, k), mix(.15 * n, .013, k), mix(.155 * n, .019, k)); sky.light(!!st.mode); if (al > -2.2 || st.lit !== 0) shDirty = [2, 2]; st.lit = al > -2.2 ? 1 : 0; st.lm = st.min; st.ld = st.day;
@@ -319,7 +322,8 @@ let wetSeen = 0; const wet = water({ R, U, cam, work, tex: (u, a) => tex(u, a), 
 const tide = sea({ R, U, cam, small: small || touch });
 const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge;
 const shop = shops({ U, R, inst }); kinds.sign.color.uniforms.uGlyph = U.uGlyph; shop.ready.then(() => poke()).catch(() => { $('#shopOn').disabled = true; });
-const folk = people({ R, U, work, cam, poke, small: small || touch, roads, blocked: (x, y) => occ(x, y), on: () => $('#walkers').checked && !mv.xOn && !mv.x && U.uYr.value > 2500, weather: () => sky.id }); roads.sim.walkers = folk.sim.busy;
+const folk = people({ R, U, work, cam, poke, small: small || touch, roads, blocked: (x, y) => occ(x, y), on: () => $('#walkers').checked && !mv.xOn && !mv.x && U.uYr.value > 2500, weather: () => sky.id }); roads.sim.walkers = folk.sim.busy; roads.weather = () => sky.id;
+const fauna = wild({ R, U, cam, poke, small: small || touch, roads, folk, groundZ, blocked: (x, y) => occ(x, y), walking: () => st.walk, on: () => $('#wild').checked && !mv.xOn && !mv.x && !st.mode && U.uYr.value > 2500, weather: () => sky.id }); roads.wild = fauna.about;
 const past = () => U.uYr.value < 2500;
 // ---------- a hidden opening: the city as the Panorama in the Queens Museum
 let film = null; const QM = 4458851;
@@ -346,7 +350,7 @@ async function backOut(from = 0) {
 }
 const sign = signs({ U, poke });
 const tool = tools({ R, U, st, scene, objs, Lw, pass, lodBoxes, applyCam, groundZ, setWalk: (a, b) => setWalk(a, b), select: (...a) => select(...a), notify, hashSoon: () => hashSoon(), closeMenus: () => closeMenus(), poke, esc: s => esc(s), ft: m => ft(m), hm: m => hm(m), sunOn: (d, m) => sun(m, d), YEAR: () => YEAR, clock: { today: () => st.now }, canvas, small, go: h => go(h), leave: () => { leaveTools(); if (mv.xOn) $('#bSub').click(); }, show: dt => show(dt), redraw: () => { shDirty = [2, 2]; }, pastMode: on => { U.uShed.value = on ? 0 : +$('#shedOn').checked; if (vsel) select(null); } });
-function streetNote() { const f = focus(), r = folk.on ? folk.range(f) : 0, n = r ? folk.sim.expect() : 0, k = n < 100 ? Math.round(n) : n < 1000 ? Math.round(n / 10) * 10 : Math.round(n / 100) * 100; $('#walkNote').textContent = !r ? 'Zoom in to see people on the sidewalks.' : `About ${k.toLocaleString()} people are on foot around here at this hour, by an estimate built on MIT’s model.`; { const D = roads.delivery, n = D.info && D.on && roads.range(f) ? Math.round(D.want) : 0; $('#riderNote').textContent = n > 1 ? `About ${n < 20 ? n : Math.round(n / 10) * 10} delivery riders are out near here, going by the city’s count of app orders.` : ''; } $('#sirenNote').textContent = !roads.sim.urgent || !roads.range(f) ? '' : roads.sirens ? `${roads.sirens} emergency ${roads.sirens === 1 ? 'vehicle is' : 'vehicles are'} on an urgent call nearby.` : 'No emergency vehicles are on an urgent call nearby.'; }
+function streetNote() { $('#wildNote').textContent = fauna.on ? fauna.note(focus()) : ''; const f = focus(), r = folk.on ? folk.range(f) : 0, n = r ? folk.sim.expect() : 0, k = n < 100 ? Math.round(n) : n < 1000 ? Math.round(n / 10) * 10 : Math.round(n / 100) * 100; $('#walkNote').textContent = !r ? 'Zoom in to see people on the sidewalks.' : `About ${k.toLocaleString()} people are on foot around here at this hour, by an estimate built on MIT’s model.`; { const D = roads.delivery, n = D.info && D.on && roads.range(f) ? Math.round(D.want) : 0; $('#riderNote').textContent = n > 1 ? `About ${n < 20 ? n : Math.round(n / 10) * 10} delivery riders are out near here, going by the city’s count of app orders.` : ''; } $('#sirenNote').textContent = !roads.sim.urgent || !roads.range(f) ? '' : roads.sirens ? `${roads.sirens} emergency ${roads.sirens === 1 ? 'vehicle is' : 'vehicles are'} on an urgent call nearby.` : 'No emergency vehicles are on an urgent call nearby.'; }
 setInterval(() => { if (!$('#traffic').hidden && !document.hidden) streetNote(); }, 1000);
 function updateTraffic() {
   $('#trafficTime').textContent=hm(st.min);
@@ -390,11 +394,12 @@ function show(dt) { const past = U.uYr.value < 2500; // the city by year shows b
   // the finished city, then everything that moves
   fM.uniforms.uDim.value = mv.x; quad.material = fM; R.setRenderTarget(null); R.clear(); R.render(qS, gCam); if (!st.mode && mv.x < .5) tide.draw(rt, NF.value, past ? [] : mv.boats);
   roads.clock = st.min * 60; if (past) mv.vis.length = 0; else if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate);
-  if (!past && !mv.xOn && mv.x<.5) { folk.move(focus(), st.min * 60, dayType(0) > 0); folk.shadows(); }
-  if (!past && !mv.xOn && mv.x<.5) roads.dow=dow(0), roads.draw(focus(),st.min*60,dayType(0),new Date(YEAR,0,st.day).getMonth(),rt.depthTexture,NF.value);
+  if (!past && !mv.xOn && mv.x<.5) { folk.move(focus(), st.min * 60, dayType(0) > 0); folk.shadows(); fauna.move(focus(), st.sun.alt, new Date(YEAR,0,st.day).getMonth(), st.day, st.min); }
+  if (!past && !mv.xOn && mv.x<.5) roads.dow=dow(0), roads.day=st.day, roads.draw(focus(),st.min*60,dayType(0),new Date(YEAR,0,st.day).getMonth(),rt.depthTexture,NF.value);
   if (!past && !mv.xOn && mv.x<.5) folk.draw(new Date(YEAR,0,st.day).getMonth(), rt.depthTexture, NF.value);
+  if (!past && !mv.xOn && mv.x<.5) fauna.draw(focus(), rt.depthTexture, NF.value);
   if (mv.ready && !past) { mv.draw(rt.depthTexture, NF.value, W_, H_, dt); if (!evening && vsel && !vsel.v.air) vtick(); if (mv.x > 0 && mv.x < 1) names(); }
-  if (!mv.xOn && mv.x < .5) { const f = focus(), r = roads.ready ? roads.range(f) : 0; wet.draw(f, r, rt.depthTexture, NF.value); if (wet.version !== wetSeen) { wetSeen = wet.version; const on = !!wet.id; roads.flood(on ? wet.over : null); folk.flood(on ? wet.over : null); mv.wet = on ? wet.over : null; mv.sea = wet.now?.sea ? wet.level : null; } } if (!mv.xOn && mv.x < .5) { if (!past) { air.draw(st.min * 60, rt.depthTexture, NF.value, vsel?.v.air); if (!evening && vsel?.v.air) vtick(); } if (!st.mode) sky.draw(st.walk ? 45 : st.d, rt.depthTexture, NF.value); } stats.shows = (stats.shows || 0) + 1;
+  if (!mv.xOn && mv.x < .5) { const f = focus(), r = roads.ready ? roads.range(f) : 0; wet.draw(f, r, rt.depthTexture, NF.value); if (wet.version !== wetSeen) { wetSeen = wet.version; const on = !!wet.id; roads.flood(on ? wet.over : null); folk.flood(on ? wet.over : null); fauna.flood(on ? wet.over : null); mv.wet = on ? wet.over : null; mv.sea = wet.now?.sea ? wet.level : null; } } if (!mv.xOn && mv.x < .5) { if (!past) { air.draw(st.min * 60, rt.depthTexture, NF.value, vsel?.v.air); if (!evening && vsel?.v.air) vtick(); } if (!st.mode) sky.draw(st.walk ? 45 : st.d, rt.depthTexture, NF.value); } stats.shows = (stats.shows || 0) + 1;
 }
 const bench = n => { const q = window.requestAnimationFrame, b = new Uint8Array(4), g = R.getContext(), T = []; window.requestAnimationFrame = () => 0; for (let i = 0; i < n * 2; i++) { const t = performance.now(); if (i < n) dirty = true; else { dirty = false; lastMv = 0; } if (i < n) frame(t); else show(.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); T.push(performance.now() - t); } window.requestAnimationFrame = q; const md = a => a.sort((x, y) => x - y)[a.length >> 1]; return { full: +md(T.slice(0, n)).toFixed(1), moving: +md(T.slice(n)).toFixed(1), size: [canvas.width, canvas.height] }; };
 // ---------- picking
@@ -512,9 +517,19 @@ async function wetWalls(t, id) {
   const R = t.info.rim, X = [], x0 = t.i * 500, y0 = t.j * 500; let a = 1e9, b = 1e9, c = -1e9, d = -1e9, band = 0, deep = 0; for (let i = 0; i < R.length; i += 3) if (R[i] === id) { const x = R[i + 1] / 20 + x0, y = R[i + 2] / 20 + y0; X.push([x, y]); a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } if (!X.length) return null;
   await wet.whole(a, b, c, d); for (const [x, y] of X) { const w = wet.at(x, y); if (!w) continue; band = Math.max(band, w.band); deep = Math.max(deep, w.z - groundZ(x, y)); } return ['Flooding', !band ? 'None mapped at its walls' : band === 3 ? `Water at its walls, up to ${inch(Math.max(.03, deep))} by this model’s estimate` : `Water at its walls, ${band === 2 ? 'a foot or more' : BAND[1]} by the city’s model`];
 }
+let POOLS = null; // the city's outdoor pools
+const pools = () => POOLS ??= fetch('pools.json').then(r => r.json()).catch(() => []);
+async function poolAt(x, y) {
+  const inside = (r, a, b) => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > b !== r[j + 1] > b && a < (r[j] - r[i]) * (b - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; };
+  return (await pools()).find(p => p[3].some(r => inside(r, x * 10, y * 10)));
+}
+function poolRows([name, type, area]) {
+  const S = season(st.day), cp = name === 'Gottesman Pool', size = { Mini: 'Mini', Intermediate: 'Intermediate', Large: 'Large', Olympic: 'Olympic', Wading: 'Wading pool', Diving: 'Diving pool' }[type.split(' &')[0]] + (type.includes('&') ? ', with a diving pool' : '');
+  return [['Outdoor pool', size], ['Water', `About ${(Math.round(area * 10.764 / 50) * 50).toLocaleString('en-US')} square feet`], cp ? ['Through the year', 'A pool in summer, an ice rink in winter and a lawn in between'] : ['Season', `June 27 to ${type === 'Mini' ? 'Sept. 7' : 'Sept. 13'} in 2026`], ...(cp ? [] : [['Now', S === 1 ? 'Shown filled' : 'Shown empty, which is a guess: the city doesn’t say how it leaves each pool in the off-season']])];
+}
 async function gcard(h) {
-  select(null); await wet.whole(h.x, h.y, h.x, h.y); const z = groundZ(h.x, h.y), q = wet.id && wet.at(h.x, h.y), rows = [['Height', `${ft(z)} feet above sea level (${z.toFixed(1)}\u00a0m)`]]; if (wet.id) rows.push(wetRow(q, z)); const w = !past() && folk.about(h.x, h.y, dayType(0) > 0, st.min * 60), tidy = n => n < 20 ? 'fewer than 20' : 'about ' + (n < 200 ? Math.round(n / 10) * 10 : n < 1000 ? Math.round(n / 50) * 50 : Math.round(n / 100) * 100).toLocaleString(); if (w) rows.push([w.kind === 1 ? 'People crossing' : 'People walking by', `${tidy(w.now)} an hour now`], [dayType(0) > 0 ? 'Weekend peaks' : 'Weekday peaks', `${['8 a.m.', '12:30 p.m.', '5 p.m.'].map((n, i) => `${n}: ${tidy(w.peaks[i]).replace('about ', '')}`).join(', ')}`]);
-  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>The ground here</h2>${wet.id ? `<p class="sub">${esc(FLOOD[wet.id][0])}</p>` : ''}<dl>${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl><p class="how">Height from the 2017 laser survey, measured from the national sea-level datum.${wet.id ? rain() ? ' The city’s flood map covers ponds of about a quarter acre or more and doesn’t give an exact depth for any spot.' : ' The map gives the flooded area. The depth is this model’s estimate from the ground and the water’s edge.' : ''}${w ? ' Foot traffic is an estimate, not a count: hourly volumes from the <a href="https://cityform.mit.edu/projects/nycwalks" target="_blank" rel="noopener">City Form Lab at MIT</a>, built on 2018 and 2019 counts. Other hours are this model’s guess.' : ''}</p>`; $('#card dl').insertAdjacentHTML('beforebegin', '<p class="acts"><button>Sun here</button><button>Stand here</button></p>'); { const [a, b] = $('#card').querySelectorAll('.acts button'); a.onclick = () => tool.sunCard({ x: h.x, y: h.y, z: z + 1.5 }, 'here'); b.onclick = () => { select(null); setWalk(true, { x: h.x, y: h.y }); }; }
+  select(null); const pl = await poolAt(h.x, h.y); await wet.whole(h.x, h.y, h.x, h.y); const z = groundZ(h.x, h.y), q = wet.id && wet.at(h.x, h.y), rows = [...(pl ? poolRows(pl) : []), ['Height', `${ft(z)} feet above sea level (${z.toFixed(1)}\u00a0m)`]]; if (wet.id) rows.push(wetRow(q, z)); const w = !past() && folk.about(h.x, h.y, dayType(0) > 0, st.min * 60), tidy = n => n < 20 ? 'fewer than 20' : 'about ' + (n < 200 ? Math.round(n / 10) * 10 : n < 1000 ? Math.round(n / 50) * 50 : Math.round(n / 100) * 100).toLocaleString(); if (w) rows.push([w.kind === 1 ? 'People crossing' : 'People walking by', `${tidy(w.now)} an hour now`], [dayType(0) > 0 ? 'Weekend peaks' : 'Weekday peaks', `${['8 a.m.', '12:30 p.m.', '5 p.m.'].map((n, i) => `${n}: ${tidy(w.peaks[i]).replace('about ', '')}`).join(', ')}`]);
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${pl ? esc(pl[0]) : 'The ground here'}</h2>${wet.id ? `<p class="sub">${esc(FLOOD[wet.id][0])}</p>` : ''}<dl>${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl><p class="how">${pl ? 'Outline and size class from the Parks Department’s <a href="https://data.cityofnewyork.us/d/y5rm-wagw" target="_blank" rel="noopener">map of its pools</a>. ' : ''}Height from the 2017 laser survey, measured from the national sea-level datum.${wet.id ? rain() ? ' The city’s flood map covers ponds of about a quarter acre or more and doesn’t give an exact depth for any spot.' : ' The map gives the flooded area. The depth is this model’s estimate from the ground and the water’s edge.' : ''}${w ? ' Foot traffic is an estimate, not a count: hourly volumes from the <a href="https://cityform.mit.edu/projects/nycwalks" target="_blank" rel="noopener">City Form Lab at MIT</a>, built on 2018 and 2019 counts. Other hours are this model’s guess.' : ''}</p>`; $('#card dl').insertAdjacentHTML('beforebegin', '<p class="acts"><button>Sun here</button><button>Stand here</button></p>'); { const [a, b] = $('#card').querySelectorAll('.acts button'); a.onclick = () => tool.sunCard({ x: h.x, y: h.y, z: z + 1.5 }, 'here'); b.onclick = () => { select(null); setWalk(true, { x: h.x, y: h.y }); }; }
   $('#card').hidden = false; $('#card').scrollTop = 0; $('#card .x').onclick = () => select(null);
 }
 function qcard(s) {
@@ -756,6 +771,8 @@ function visit(hit) {
     }});
   }
 }
+places.push(...[['Bronx Zoo','Bronx',32153,39352,170,20,52],['Central Park Zoo','Manhattan',24406,30485,120,30,50],['Queens Zoo','Queens',34787,27975,190,20,50],['Prospect Park Zoo','Brooklyn',24986,19095,150,20,50],['New York Aquarium','Brooklyn',24158,8970,120,350,52],['Staten Island Zoo','Staten Island',12240,14607,150,20,52]].map(([name,meta,x,y,d,az,t])=>({name,meta,match:normalize(name+' '+meta+' animals'),x,y,d,az,t,secret:1})));
+setTimeout(() => pools().then(L => { for (const [n, , a, r] of L) if (!/Wading|Diving/.test(n)) { const X = r[0].filter((_, i) => !(i % 2)), Y = r[0].filter((_, i) => i % 2), m = v => (Math.min(...v) + Math.max(...v)) / 20; places.push({ name: n, meta: 'Outdoor pool', match: normalize(n + ' swimming outdoor'), x: m(X), y: m(Y), d: a > 900 ? 230 : 120, az: 20, t: 50, secret: 1 }); } }), 6000);
 places.push({name:'The Panorama',meta:'Queens Museum',match:'panorama of the city of new york queens museum',film:1,secret:1});
 places.splice(3,0,
   {name:'Central Park',meta:'Manhattan',match:'central park manhattan trees',x:24460,y:31100,d:290,az:345,t:36},
@@ -776,7 +793,7 @@ document.addEventListener('pointerdown', e=>{
 function streetMode() {
   if(mv.xOn) { $('#bSub').click(); $('#bTraffic').click(); }
 }
-for (const id of roads.options) $('#'+id).onchange=()=>{streetMode();hashSoon();poke();};
+for (const id of [...roads.options,'wild']) $('#'+id).onchange=()=>{streetMode();hashSoon();poke();};
 $('#activity').onclick=e=>{
   const bar=e.target.closest('button');
   if(bar) { streetMode(); st.min=Number(bar.dataset.hour)*60; setT(); }
@@ -856,10 +873,11 @@ function updateCameraUI() {
 
 // ---------- URLs. The first nine fields retain the original link format.
 let ht;
+const optKey=i=>i>9?'v':String(i);
 function viewHash(snapshot=false) {
   const f=focus(), live=st.now&&!snapshot;
   const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+sky.w.key+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+
-    roads.options.map((id,i)=>$('#'+id).checked?'':String(i)).join('')+(tool.past?'y'+Math.floor(tool.past):'')+(st.walk&&st.pz!=null?'p'+Math.round(st.pz*10):'')+(wet.want?'~'+wet.want:'');
+    roads.options.map((id,i)=>$('#'+id).checked?'':optKey(i)).join('')+($('#wild').checked?'':'z')+(tool.past?'y'+Math.floor(tool.past):'')+(st.walk&&st.pz!=null?'p'+Math.round(st.pz*10):'')+(wet.want?'~'+wet.want:'');
   const round=x=>Math.round(x*10)/10;
   const fields=[round(f.x),round(f.y),round(st.d),round(st.az),round(st.walk?st.look:st.tilt),st.mode,
     live?'now':st.day,live?0:Math.floor(st.min*1000)/1000,flags, YEAR, snapshot?0:st.rate];
@@ -884,7 +902,7 @@ $('#share').onclick=async()=>{
 };
 function fromHash() {
   const a=location.hash.slice(1).split(',');
-  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrng0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]+)?$/.test(a[8])) return false;
+  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrngvz0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]+)?$/.test(a[8])) return false;
   const [flags,flood]=a[8].split('~'), year=flags.match(/y(\d{4})/), high=flags.match(/p(-?\d+)/); a[8]=flags.replace(/[yp].*/,'');
   st.x=clamp(+a[0],200,47600); st.y=clamp(+a[1],-1200,47000); st.d=clamp(+a[2],45,92000);
   st.az=((+a[3]%360)+360)%360; st.tilt=clamp(+a[4],4,90); st.mode=clamp(+a[5]|0,0,LEG.length-1);
@@ -899,7 +917,7 @@ function fromHash() {
   mv.showBus=mv.showSub=$('#ck').checked=!a[8].includes('h');
   air.on=$('#planes').checked=!a[8].includes('a'); U.uShed.value=+($('#shedOn').checked=!a[8].includes('k')); shopOn=$('#shopOn').checked=!a[8].includes('b'); setWeather(Object.keys(WX).find(k=>WX[k].key&&a[8].includes(WX[k].key))||'clear');
   U.uElev.value=+($('#elev').checked=a[8].includes('e')); $('#elevLeg').hidden=!U.uElev.value; if(a[8].includes('q')) $('#sensors').click(); wet.want=flood||'';
-  roads.options.forEach((id,i)=>$('#'+id).checked=!a[8].includes(String(i)));
+  roads.options.forEach((id,i)=>$('#'+id).checked=!a[8].includes(optKey(i))); $('#wild').checked=!a[8].includes('z');
   if(a[8].startsWith('w')) {
     const az=st.az; st.tilt=30; setWalk(true,{x:st.x,y:st.y,exact:true,...(high?{z:+high[1]/10}:{})}); st.az=az; st.look=clamp(+a[4],-80,80);
   }
@@ -925,7 +943,7 @@ if(!fromHash()) Object.assign(st,start());
 size();
 if(st.now) Object.assign(st,nyNow());
 sunUI(); setMode(st.mode); applyCam();
-window.__m = { shop, sign, tool, go, folk, wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
+window.__m = { occ, fauna, shop, sign, tool, go, folk, wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
 // The base meshes can download and decode while the ground textures load.
 // Start painting as soon as the textures are ready, as before.
 async function startMap() {
