@@ -309,6 +309,7 @@ async function points(url) {
   const res = await get(url); if (!res.ok) throw new Error(res.status + ' ' + url); const g = open(await gunzip(await res.arrayBuffer())), v = g.get('v'), q = g.get('q'), n = v.length / 3, p = new Int16Array(n * 4); for (let i = 0; i < n; i++) { p[i * 4] = v[i * 3]; p[i * 4 + 1] = v[i * 3 + 1]; p[i * 4 + 2] = v[i * 3 + 2]; p[i * 4 + 3] = q ? q[i] : 0; } return { p, n };
 }
 async function apron(url) { const g = open(await gunzip(await (await get(url)).arrayBuffer())); return Object.fromEntries(['xy', 'd', 'i', 'ex', 'ed'].map(k => [k, g.get(k)])); }
+async function jersey(url) { const g = open(await gunzip(await (await get(url)).arrayBuffer())); return Object.fromEntries(['xy', 'z', 'i', 'ih', 'd', 'e', 'ez'].map(k => [k, g.get(k)])); }
 async function edge(url) { const g = open(await gunzip(await (await get(url)).arrayBuffer())); return { xy: g.get('xy'), z: g.get('z'), d: g.get('d'), n: g.get('n') }; }
 
 // variable-length whole numbers, stored as differences unless plain
@@ -333,7 +334,7 @@ async function tanks(url) { const g = open(await gunzip(await (await get(url)).a
 onmessage = async e => {
   const m = e.data; try {
     const r = m.t === 'blocks' ? (await import('./blockdata.js')).unpackBlocks((await gunzip(await (await get(m.url)).arrayBuffer())).buffer) :
-      m.t === 'near' ? await near(m.url) : m.t === 'far' ? await far(m.buf) : m.t === 'pts' ? await points(m.url) : m.t === 'edge' ? await edge(m.url) : m.t === 'apron' ? await apron(m.url) : m.t === 'svc' ? await service(m.url) : m.t === 'wet' ? await wet(m.url) : m.t === 'tanks' ? await tanks(m.url) : m.t === 'box' ? boxes(open(await gunzip(await (await get(m.url)).arrayBuffer()))) : m.t === 'json' ? JSON.parse(new TextDecoder().decode(await gunzip(await (await get(m.url)).arrayBuffer()))) : null;
+      m.t === 'near' ? await near(m.url) : m.t === 'far' ? await far(m.buf) : m.t === 'pts' ? await points(m.url) : m.t === 'edge' ? await edge(m.url) : m.t === 'apron' ? await apron(m.url) : m.t === 'nj' ? await jersey(m.url) : m.t === 'svc' ? await service(m.url) : m.t === 'wet' ? await wet(m.url) : m.t === 'tanks' ? await tanks(m.url) : m.t === 'box' ? boxes(open(await gunzip(await (await get(m.url)).arrayBuffer()))) : m.t === 'json' ? JSON.parse(new TextDecoder().decode(await gunzip(await (await get(m.url)).arrayBuffer()))) : null;
     postMessage({ id: m.id, r }, m.t === 'json' ? [] : buffers(r));
   } catch (err) { postMessage({ id: m.id, e: String(err) }); }
 };

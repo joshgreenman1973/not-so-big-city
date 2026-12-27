@@ -56,7 +56,7 @@ A model leaves out most of what makes the city worth knowing. This one can say a
 - **Courts, fields and pools.** The same database maps 5,518 courts, fields, tracks and golf areas in parks. Their outlines and base color come from there. Lines, nets, hoops and play equipment are described under [Courts, fields and playgrounds](#courts-fields-and-playgrounds).
 - **Yards, airfields, marshes and other land.** The planimetric database doesn't say what covers land outside streets, parks and the like. There the model uses the city's [2017 land cover survey](https://data.cityofnewyork.us/d/he6d-2qns), which sorted the whole city into eight kinds of surface at 6-inch detail from the 2017 laser scan and 2016 aerial photographs. The model keeps one reading per square meter. By that survey, those areas hold about 28,700 acres of grass and shrubs, 35,400 of paving, 1,700 of marsh, 1,200 of track bed and 1,200 of bare soil, not counting land under buildings. The survey looks down from above, so it can't see beneath trees. Ground there takes the nearest visible surface. Marshes come from the Parks Department's [wetlands map](https://data.cityofnewyork.us/d/p48c-iqtu). Paths, paving, bare soil and water inside parks and cemeteries come from the survey too, and so does the dirt on ballfields. In parks, ground hidden by trees stays green, except in playgrounds that are mostly paved where the survey could see them. The Bronx Zoo's grounds use the Parks Department's [outline of Bronx Park](https://data.cityofnewyork.us/d/enfh-gkve). Anything planted, paved or built since 2017 won't show.
 - **Swimming pools.** All 78 outdoor pools on the Parks Department's [map of its pools](https://data.cityofnewyork.us/d/y5rm-wagw), plus the backyard pools in the city's database. 71 of the 78 were already in that database; the other 7, and a few that were roughly drawn, use the Parks Department's outlines. The strip of paving around each is drawn, not surveyed. Pools are filled from June 27 to Sept. 13, the city's [dates for 2026](https://www.nyc.gov/mayors-office/news/2026/06/mayor-mamdani-kicks-off-outdoor-pool-season--celebrates-90-years), except three. [Haffen in the Bronx and Tony Dapolito in Manhattan](https://www.yahoo.com/news/us/articles/nyc-swimming-pools-set-open-151015099.html) didn't open in 2026, and [Red Hook](https://www.brooklynpaper.com/red-hook-pool-reopen-july-18-2026/) opened July 18. All are shown empty the rest of the year, which is an assumption. The Gottesman Pool in Central Park [turns into an ice rink in winter and a lawn in spring and fall](https://www.centralparknyc.org/press/new-davis-center-at-the-harlem-meer-officially-unveiled-following-160-million-transformation), so the model does the same. Fountains and memorial pools stay filled.
-- **The edge.** The model is cut at the [city limits](https://data.cityofnewyork.us/d/wh2p-dxnf), including water. The one exception is a stretch of New Jersey's side of the harbor, added so Liberty and Ellis Islands stand in water. It shows no New Jersey land. The block beneath the city is a base for the model and says nothing about geology.
+- **The edge.** New York City is modeled to the [city limits](https://data.cityofnewyork.us/d/wh2p-dxnf), including water. To the west the model carries on about three miles into New Jersey in much less detail, described under [New Jersey](#new-jersey). Nassau and Westchester Counties aren't shown. The block beneath the land is a base for the model and says nothing about geology.
 
 ## Bridges and elevated lines
 
@@ -66,6 +66,16 @@ Outlines are from the planimetric database. Deck heights are the 35th percentile
 - **Tower legs.** Under the decks of the Manhattan and Williamsburg bridges the laser missed most of the towers. The model repeats the outline of each tower just above the deck down to its pier.
 
 Where two roadways are stacked, only the upper one is drawn, and traffic on the lower one is left out of view. On the Manhattan Bridge, subway trains run on the lower level, on either side of the lower roadway, as they do on the real one. Readings from below a deck, such as the water's surface, are set aside.
+
+## New Jersey
+
+The far side of the Hudson, the Kill Van Kull and the Arthur Kill is there so the city has its real surroundings. It's built from open data in simple shapes, with none of the detail on the New York side.
+
+- **Buildings.** 175,282 buildings within about three miles of the city limits, from the [Overture Maps](https://overturemaps.org/) release of Nov. 18, 2026, which combines OpenStreetMap with outlines and shapes Microsoft drew from aerial pictures. 150,784 have a height in that file. Microsoft estimated most of those from aerial pictures, and the U.S. Geological Survey measured some by laser. For 891 the height comes from a count of floors. The other 23,607 have no height anywhere and are guessed from the size of the building. Wall colors are estimates, and tapping a building does nothing because the model has no records for it.
+- **Ground.** Elevation is from the U.S. Geological Survey, by way of the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) open dataset. Water, parks and roads are from Overture Maps and painted on.
+- **Bridges.** The city's bridge outlines stop at the state line, near the middle of each river. The New Jersey halves of the George Washington, Goethals, Bayonne, Outerbridge and Arthur Kill rail bridges are the New York halves turned around. That is close to true for the main spans and less so for the approaches. The George Washington Bridge's main cables were only partly measured, so they're carried across on a curve fitted to the part that was.
+- **The Goethals Bridge.** Its second span was still being built when the laser scan was flown in 2017, so the scan has no reading of its deck. It's drawn at the height of its finished twin.
+- **What's missing.** Trees, traffic, people, trains, shops and street furniture. In views that color buildings by a record, New Jersey stays gray. Floods aren't modeled there.
 
 ## Subway
 
@@ -484,6 +494,7 @@ Everything else is as of the date given in its own section, mostly December 2026
 
 - Real windows, doors, cornices and shop signs. No citywide survey records them.
 - Sewers and water mains. NYC Open Data has no map of them.
+- Anything in New Jersey beyond the simple version of its nearest three miles, and anything in Nassau and Westchester Counties.
 - Freight trains, and the JFK AirTrain's and railroads' third rails, overhead wires, switches and signals.
 - Benches in playgrounds, sandboxes, seesaws and other small play equipment, speed humps, curb ramps, trash at the curb and vendors who sell things other than food.
 - Mezzanines and passages inside subway stations.

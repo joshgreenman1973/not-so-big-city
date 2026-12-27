@@ -80,12 +80,14 @@ const U = {
   uCam: { value: v3() }, uSunDir: { value: v3(0, 0, 1) }, uSunCol: { value: v3() }, uSky: { value: v3() }, uGnd: { value: v3() }, uBg: { value: v3() }, uFog: { value: 0 }, uMode: { value: 0 }, uPx: { value: 1 }, uSel: { value: -9 }, uNight: { value: 0 }, uDusk: { value: 0 }, uClk: { value: 12 }, uSeed: { value: 0 }, uHome: { value: new THREE.Vector4() }, uWork: { value: new THREE.Vector4() }, uGlow: { value: null },
   uMask: { value: null }, uSh0: { value: null }, uSh1: { value: null }, uSM0: { value: new THREE.Matrix4() }, uSM1: { value: new THREE.Matrix4() }, uSI: { value: new THREE.Vector4(1, 1, Q.sh, Q.sh) },
   uBld: { value: hex(P.building) }, uDeckC: { value: hex('#b3b6b6') }, uMatC: { value: MATC.map(hex) }, uWall: { value: [...WALLS, ...Array(60 - WALLS.length).fill('#cccccc')].map(hex) }, uEv: { value: EV.map(hex) }, uUses: { value: useColors.map(hex) }, uFloors: { value: 0 }, uPav: { value: v3(.87, .49, 0) }, uShal: { value: hex(P.shallow) }, uDeep: { value: hex(P.deep) }, uDepthK: { value: P.depth },
-  ...seaUniforms(), uLeaves: { value: foliageTexture() }, uAll: { value: null }, uC0: { value: null }, uC1: { value: null }, uC2: { value: null }, uCB0: { value: new THREE.Vector4(0, 0, 1, 0) }, uCB1: { value: new THREE.Vector4(0, 0, 1, 0) }, uCB2: { value: new THREE.Vector4(0, 0, 1, 0) }, uPtW: { value: 0 }
+  uPic: { value: null }, uRect: { value: new THREE.Vector4(0, 0, 1, 1) }, ...seaUniforms(), uLeaves: { value: foliageTexture() }, uAll: { value: null }, uC0: { value: null }, uC1: { value: null }, uC2: { value: null }, uCB0: { value: new THREE.Vector4(0, 0, 1, 0) }, uCB1: { value: new THREE.Vector4(0, 0, 1, 0) }, uCB2: { value: new THREE.Vector4(0, 0, 1, 0) }, uPtW: { value: 0 }
 };
 const L = () => ({ uLift: { value: 0 }, uCut: { value: new THREE.Vector2(-9, 0) }, uTab: { value: null }, uS: { value: .02 }, uDeck: { value: 0 }, uBlock: { value: new THREE.Vector2() }, uFade: { value: 1 }, uPickTile: { value: 0 }, uPickWhat: Lw, uImg: { value: null }, uImgB: { value: v3() }, uHas: { value: 0 } });
 const Lw = { value: 0 };
 const mat = (vs, fs, o = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...U, ...L() }, ...o });
 const sh = { side: THREE.DoubleSide, colorWrite: false };
+// New Jersey's buildings are scenery with no records behind them, so every view that colors buildings by a record leaves them gray
+function nj(m) { const g = n => ({ value: Array.from({ length: n }, () => hex('#7d7c78')) }); m.uniforms = Object.assign({}, m.uniforms, { uBk: { value: 0 }, uEv: g(9), uUses: g(7), uFl: { value: BLOCKS.map((c, i) => hex(i < 7 ? '#b9b2a3' : c)) } }); return m; }
 const kinds = {
   near: { color: mat(S.solidVS(false), S.solidFS(false)), depth: mat(S.solidVS(false), S.depthFS, sh), pick: mat(S.solidVS(false), S.pickFS) },
   far: { color: mat(S.solidVS(true), S.solidFS(true)), depth: mat(S.solidVS(true), S.depthFadeFS, sh), pick: mat(S.solidVS(true), S.pickFS) },
@@ -102,6 +104,7 @@ const kinds = {
   door: { color: mat(FR.doorVS, FR.doorFS, { side: THREE.DoubleSide }), depth: mat(FR.doorVS, S.depthFS, sh) }, cornice: { color: mat(FR.corniceVS, FR.corniceFS, { side: THREE.DoubleSide }), depth: mat(FR.corniceVS, S.depthFS, sh) },
   pts: { color: mat(S.ptVS, S.ptFS), depth: mat(S.ptVS, S.depthFS, sh), pick: mat(S.ptVS, S.pickFS) },
   tank: { color: mat(S.tankVS, S.solidFS(false)), depth: mat(S.tankVS, S.depthFS, sh), pick: mat(S.tankVS, S.pickFS) },
+  njland: { color: mat(S.njVS, S.njFS) }, nj: { color: nj(mat(S.solidVS(true), S.solidFS(true))), depth: mat(S.solidVS(true), S.depthFadeFS, sh) }, njbox: { color: nj(mat(S.boxVS, S.solidFS(true))), depth: mat(S.boxVS, S.depthFadeFS, sh) },
   edge: { color: mat(S.edgeVS, S.edgeFS, { side: THREE.DoubleSide }) }, apron: { color: mat(S.apronVS, S.apronFS) },
   shop: { color: mat(F.frontVS, F.frontFS, { side: THREE.DoubleSide }), depth: mat(F.frontVS, S.depthFS, sh), pick: mat(F.frontVS, S.pickFS, { side: THREE.DoubleSide }) },
   glow: { color: mat(F.glowVS, F.glowFS, { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }) },
@@ -109,7 +112,7 @@ const kinds = {
 };
 // The dithered fade needs "discard", which stops the graphics chip from skipping hidden surfaces. Once every tile has faded in, plain versions are used.
 let fadeOn = true; const FADES = ['if(ign(gl_FragCoord.xy)<vFade) discard;', 'if(ign(gl_FragCoord.xy)>=uFade) discard;', 'if(vFade>.5) discard;', 'if(ign(gl_FragCoord.xy)<m) discard;', S.OPENED];
-for (const k in kinds) for (const p of ['color', 'depth']) { const a = kinds[k][p]; if (!a) continue; const f = FADES.reduce((t, d) => t.replace(d, ''), a.fragmentShader); if (f !== a.fragmentShader) kinds[k][p + '0'] = mat(a.vertexShader, f, { side: a.side, colorWrite: a.colorWrite, polygonOffset: a.polygonOffset, polygonOffsetFactor: a.polygonOffsetFactor, polygonOffsetUnits: a.polygonOffsetUnits }); }
+for (const k in kinds) for (const p of ['color', 'depth']) { const a = kinds[k][p]; if (!a) continue; const f = FADES.reduce((t, d) => t.replace(d, ''), a.fragmentShader); if (f !== a.fragmentShader) kinds[k][p + '0'] = (k.startsWith('nj') && p === 'color' && k !== 'njland' ? nj : m => m)(mat(a.vertexShader, f, { side: a.side, colorWrite: a.colorWrite, polygonOffset: a.polygonOffset, polygonOffsetFactor: a.polygonOffsetFactor, polygonOffsetUnits: a.polygonOffsetUnits })); }
 const scene = new THREE.Scene(); scene.matrixAutoUpdate = false; const objs = new Set();
 function add(kind, geo, x, y, set, z0, z1, r, order = 0) {
   geo.boundingSphere = new THREE.Sphere(v3(0, 0, (z0 + z1) / 2), Math.hypot(r * Math.SQRT2, (z1 - z0) / 2));
@@ -309,7 +312,7 @@ async function loadCity() {
     if (away([i, j]) < 5500 && ++got === near_) reveal();
   };
   for (;;) { const { done, value } = await rd.read(); if (done) break; if (have + value.length > size) throw new Error('city0'); buf.set(value, have); have += value.length; while (next < man.blocks.length && man.blocks[next][2] + man.blocks[next][3] <= have) jobs.push(one(man.blocks[next++])); }
-  if (next < man.blocks.length) throw new Error('city0'); await Promise.all(jobs); reveal(); shDirty = shDirty.map(v => v || 1); poke();
+  if (next < man.blocks.length) throw new Error('city0'); await Promise.all(jobs); reveal(); jersey().catch(e => console.error('New Jersey', e)); shDirty = shDirty.map(v => v || 1); poke();
 }
 function addBox(b, x, lv) { const m = add('box', inst(boxGeo, { aA: iattr(x.a, 4), aB: iattr(x.b, 4), aC: iattr(x.c, 4) }, x.n), b.x, b.y, { uS: .05, uBlock: new THREE.Vector2(b.i * 4, b.j * 4) }, b.z0 - 5, Math.max(b.z1, b.z0 + 40), 1050); m.userData.n = x.n; m.userData.lv = lv; b.boxes.push(m); shDirty = shDirty.map(v => v || 1); }
 let boxLoads = 0, imgLoads = 0;
@@ -369,6 +372,17 @@ async function edge() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', attr(p, 3)); g.setAttribute('aE', attr(a, 3)); g.setIndex(attr(new Uint32Array(I), 1)); add('edge', g, C0, C0, { uLift: 0 }, -300, 200, 40000);
 }
 // New Jersey's stretch of harbor around Liberty and Ellis Islands. It rises with the rest of the harbor in a flood.
+// New Jersey across the water, in simple shapes. bake/nj.py. Loaded once the city itself is up
+async function jersey() {
+  const [J, pic, r, buf] = await Promise.all([fetch('nj.json').then(r => r.json()), new THREE.TextureLoader().loadAsync('nj.webp'), work({ t: 'nj', url: 'njland.bin' }), fetch('nj.bin').then(r => r.arrayBuffer())]);
+  pic.colorSpace = THREE.NoColorSpace; pic.anisotropy = 8; pic.generateMipmaps = true; pic.minFilter = THREE.LinearMipmapLinearFilter; U.uPic.value = pic; U.uRect.value.set(...J.rect);
+  const n = r.z.length, p = new Float32Array(n * 3), g = new THREE.BufferGeometry(); for (let i = 0; i < n; i++) p.set([r.xy[i * 2], r.xy[i * 2 + 1], r.z[i] / 10], i * 3); g.setAttribute('position', attr(p, 3)); g.setAttribute('aD', attr(Float32Array.from(r.d, v => v / 10), 1)); g.setIndex(attr(Uint32Array.from(r.ih, (h, i) => h * 65536 + (r.i[i] & 65535)), 1)); g.computeVertexNormals(); add('njland', g, C0, C0, lift, -5, 210, 26000);
+  const m = r.ez.length / 2, q = new Float32Array(m * 12), e = new Float32Array(m * 12), I = []; for (let i = 0; i < m; i++) { const o = i * 4; I.push(o, o + 1, o + 3, o, o + 3, o + 2); for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++) { const z = r.ez[i * 2 + j] / 10; q.set([r.e[i * 4 + j * 2], r.e[i * 4 + j * 2 + 1], k ? z : -260], (o + j * 2 + k) * 3); e.set([z, z < .2 ? 6 : 0, 0], (o + j * 2 + k) * 3); } }
+  const w = new THREE.BufferGeometry(); w.setAttribute('position', attr(q, 3)); w.setAttribute('aE', attr(e, 3)); w.setIndex(attr(new Uint32Array(I), 1)); add('edge', w, C0, C0, lift, -300, 210, 26000);
+  await Promise.all(J.blocks.map(async ([i, j, o, len, z0, z1]) => { const c = buf.slice(o, o + len), b = await work({ t: 'far', buf: c }, [c]), x = i * 2000 + 1000, y = j * 2000 + 1000, set = { uS: .05, uDeck: 0, uBlock: new THREE.Vector2(-9, -9) };
+    if (b.b) add('nj', geom(b.b), x, y, { ...set, uTab: tabTex(b.b.tab, b.b.tabh) }, z0 - 5, z1 + 5, 1100); if (b.s) add('far', geom(b.s), x, y, { ...set, uDeck: 1, uTab: null }, z0 - 5, Math.max(z1, b.s.hi) + 5, 1100); if (b.x) add('njbox', inst(boxGeo, { aA: iattr(b.x.a, 4), aB: iattr(b.x.b, 4), aC: iattr(b.x.c, 4) }, b.x.n), x, y, set, z0 - 5, Math.max(z1, z0 + 40), 1050); }));
+  shDirty = shDirty.map(v => v || 1); poke();
+}
 const lift = { uLift: 0 }; async function apron() {
   const r = await work({ t: 'apron', url: 'apron.bin' }), n = r.d.length, p = new Float32Array(n * 3), m = r.ed.length, q = new Float32Array(m * 6), e = new Float32Array(m * 6), I = []; for (let i = 0; i < n; i++) p.set([r.xy[i * 2] / 4, r.xy[i * 2 + 1] / 4, r.d[i] / 20], i * 3);
   for (let i = 0; i < m; i++) { const k = (i + 1) % m; I.push(i * 2, k * 2, k * 2 + 1, i * 2, k * 2 + 1, i * 2 + 1); for (let j = 0; j < 2; j++) { q.set([r.ex[i * 2] / 4, r.ex[i * 2 + 1] / 4, j ? -.03 : -260], (i * 2 + j) * 3); e[(i * 2 + j) * 3 + 1] = r.ed[i] / 20; } }
