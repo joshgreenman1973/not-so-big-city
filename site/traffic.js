@@ -10,6 +10,9 @@ import { signs as roadsigns } from './roadsigns.js';
 import { entrances } from './entrances.js';
 import { riders } from './riders.js';
 import { vendors } from './vendors.js';
+import { parks } from './parks.js';
+// courts and playgrounds: most of each piece drawn at once
+const PARK = { hoop: 160, hwall: 420, tnet: 90, vnet: 16, backstop: 30, sgoal: 30, fgoal: 16, pdeck: 420, proof: 260, pslide: 160, psteps: 170, pclimb: 80, plow: 160, swing: 130, swingtot: 24, spray: 30, pingpong: 16 };
 const NAMES = ['car', 'truck', 'cycle', 'suv', 'van', 'pickup', 'tractor', 'moto', 'school', 'ambulance', 'engine', 'ladder', 'police'], BODY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0xf1f1ec, 0xb3141b, 0xb3141b, 0xf3f4f5];
 const colors = [0x313946, 0xe9eae7, 0xbcc4ca, 0x545c61, 0xe6e5dc, 0x707680, 0x252831, 0x923b33, 0x385277, 0x56716c, 0x353c44, 0xabb6bc];
 const random = i => { i = Math.imul(i ^ (i >>> 16), 0x21f0aaad); i = Math.imul(i ^ (i >>> 15), 0x735a2d97); return ((i ^ (i >>> 15)) >>> 0) / 4294967296; };
@@ -44,8 +47,8 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
   const uSheet = { value: sheet() }, fixed = raw({ defines: { FIXTURE: 1 }, uniforms: { ...uniforms, uSheet }, vertexShader: streetVS, fragmentShader: streetFS });
   const material = raw({ vertexShader: streetVS, fragmentShader: streetFS }), batches = {}, k = small ? .6 : 1;
   function batch(g, m, max, into, names = ['pose', 'paint']) { const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; const values = names.map(name => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; }); into.add(mesh); return { g, mesh, values, max, n: 0 }; }
-  const sizes = { ebike: 300, ebikeP: 220, moped: 80, mopedP: 60, car: 1800, suv: 2600, van: 700, pickup: 420, truck: 600, tractor: 160, trailer: 160, school: 160, moto: 260, ambulance: 60, engine: 60, ladder: 60, police: 60, cycle: 550, dot: 9000, dockbike: 700, glow: 3500, head: 760, walk: 760, mast3: 170, mast5: 260, mast6: 160, post: 260, entry: 90, entryup: 60, lift: 24, cartgrill: 90, cartcoffee: 50, cartdog: 40, cartfruit: 60, cartices: 40, foodtruck: 24, icetruck: 16 }; for (const [shape, , , , max] of Object.values(FIX)) if (max) sizes[shape] = max;
-  const fixtures = new Set(['head', 'walk', 'mast3', 'mast5', 'mast6', 'post', 'glow', 'dockbike', 'entry', 'entryup', 'lift', 'cartgrill', 'cartcoffee', 'cartdog', 'cartfruit', 'cartices', 'foodtruck', 'icetruck', ...Object.values(FIX).map(t => t[0])]);
+  const sizes = { ebike: 300, ebikeP: 220, moped: 80, mopedP: 60, car: 1800, suv: 2600, van: 700, pickup: 420, truck: 600, tractor: 160, trailer: 160, school: 160, moto: 260, ambulance: 60, engine: 60, ladder: 60, police: 60, cycle: 550, dot: 9000, dockbike: 700, glow: 3500, head: 760, walk: 760, mast3: 170, mast5: 260, mast6: 160, post: 260, entry: 90, entryup: 60, lift: 24, cartgrill: 90, cartcoffee: 50, cartdog: 40, cartfruit: 60, cartices: 40, foodtruck: 24, icetruck: 16, ...PARK }; for (const [shape, , , , max] of Object.values(FIX)) if (max) sizes[shape] = max;
+  const fixtures = new Set(['head', 'walk', 'mast3', 'mast5', 'mast6', 'post', 'glow', 'dockbike', 'entry', 'entryup', 'lift', 'cartgrill', 'cartcoffee', 'cartdog', 'cartfruit', 'cartices', 'foodtruck', 'icetruck', ...Object.keys(PARK), ...Object.values(FIX).map(t => t[0])]);
   for (const [type, max] of Object.entries(sizes)) batches[type] = batch(model(type), fixtures.has(type) ? fixed : material, Math.round(max * (type === 'dot' ? 1 : k)), scene);
   for (const t of DETAIL) batches[t + '+'] = batch(shape(t), material, small ? 70 : 150, scene);
   const fine = small ? 3600 : 12100, close = (t, d2, cab) => d2 > fine ? t : cab ? 'taxi+' : DETAIL.includes(t) ? t + '+' : t; // within 110 metres, or 60 on a phone
@@ -97,10 +100,10 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('way', new THREE.BufferAttribute(new Float32Array(W), 2)); g.setAttribute('tone', new THREE.BufferAttribute(new Float32Array(T), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1));
     const mesh = new THREE.Mesh(g, paint); mesh.renderOrder = -1; mesh.visible = I.length > 0; mesh.frustumCulled = false; under.add(mesh); return mesh;
   }
-  const signs = curbs({ scene, under, stripe, work, poke, uniforms, small }), plates = roadsigns({ scene, work, poke, uniforms, small }), stairs = entrances({ scene, uniforms, poke, small }), carts = vendors({ scene, uniforms, poke, small });
+  const signs = curbs({ scene, under, stripe, work, poke, uniforms, small }), plates = roadsigns({ scene, work, poke, uniforms, small }), stairs = entrances({ scene, uniforms, poke, small }), carts = vendors({ scene, uniforms, poke, small }), courts = parks({ under, paint, poke, small });
   let shown = 0, own = [[1, 'car']], urgent = null, meta, tiles, paths = [], last = '', lastChart = '', cx, cy, radius = 0, fresh = false, ex, ey, ez, leap = 0;
   const F = flow({ colors: colors.length }); const D = F.riders = riders(F, { most: small ? 110 : 260 }), BOX = [0x24272b, 0xd4521c, 0xa9231d, 0x1f7046, 0x23508a, 0xe3b12c]; F.budget = small ? 9 : 12; const points = [], heads = [], walks = [], poles = [], drawn = [];
-  const api = { counts: {}, extra: {}, carts, soft: [], moving: [], near: [], sirens: 0, ready: false, options: ['cars', 'trucks', 'cycles', 'sirens', 'parked', 'fixtures', 'lights', 'signals', 'hydrants', 'riders', 'carts'], sim: F, delivery: D };
+  const api = { counts: {}, extra: {}, carts, courts, soft: [], moving: [], near: [], sirens: 0, ready: false, options: ['cars', 'trucks', 'cycles', 'sirens', 'parked', 'fixtures', 'lights', 'signals', 'hydrants', 'riders', 'carts', 'parks'], sim: F, delivery: D };
   api.load = async () => { const res = await fetch('roads/index.json'); if (!res.ok) throw Error('Street data missing'); meta = await res.json(); tiles = new Set(meta.blocks); F.cab = [meta.volumes.taxi[0], meta.volumes.taxi[1]]; F.mix = meta.mix; { let t = 0; own = Object.entries(meta.mix.own).map(([k, v]) => [t += v, k === 'sedan' ? 'car' : k === 'motorcycle' ? 'moto' : k]); } api.ready = true; poke(); fetch('deliver/index.json').then(r => r.ok ? r.json() : null).then(d => { if (!d) return; d.has = new Set(d.blocks); D.info = d; last = ''; poke(); }).catch(() => {}); fetch('sirens.json').then(r => r.ok ? r.json() : null).then(d => { if (!d) return; const g = new Uint8Array(d.n * d.n); let k = 0; for (let i = 0; i < d.grid.length; i += 2) { g.fill(d.grid[i], k, k + d.grid[i + 1]); k += d.grid[i + 1]; } urgent = { ...d, g }; poke(); }).catch(() => {}); };
   // how many vehicles are answering urgent calls per square km, by police precinct and hour
   function calls(x, y, weekend, seconds) { if (!urgent) return null; const p = urgent.g[Math.floor(y / urgent.cell) * urgent.n + Math.floor(x / urgent.cell)] - 1; return ['ems', 'fire', 'nypd'].map(k => p < 0 ? 0 : urgent.mean[k][p] / urgent.km2[p] * profile(urgent.hours[k][weekend ? 1 : 0], seconds)); }
@@ -166,6 +169,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
   const matrix = new THREE.Matrix4();
   function visible(x, y, z, r) { const m = matrix.elements; x -= C0; y -= C0; const w = m[3] * x + m[7] * y + m[11] * z + m[15]; return w > -r && Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]) < w + r * 5 && Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]) < w + r * 5; }
   function put(b, x, y, z, w, c0, c1, c2, c3) { if (b.n >= b.max) return; const i = b.n++ * 4, p = b.values[0].array; p[i] = x - C0; p[i + 1] = y - C0; p[i + 2] = z; p[i + 3] = w; if (b.values[1]) { const c = b.values[1].array; c[i] = c0; c[i + 1] = c1; c[i + 2] = c2; c[i + 3] = c3; } }
+  const soft = (x, y, z, a, l, w) => put(shade, x, y, z, a, l, w, 0, 0);
   const add = (type, x, y, z, a, color, pitch, on) => put(batches[type], x, y, z + .03, a, (color >> 16) / 255, (color >> 8 & 255) / 255, (color & 255) / 255, +on + clamp(pitch, -.2, .2));
   // ---- buses drive in the simulated traffic. Each is moved over to the right-hand lane, a little at a time.
   const buses = new Map(); let bn = 0;
@@ -179,7 +183,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     const count = api.counts = { parked: 0, fixtures: 0, vehicles: 0 };
     drawn.length = api.near.length = api.moving.length = api.sirens = 0;
     plan(f);
-    if (!radius) { signs.clear(); plates.clear(); stairs(0, 0, 1e4); carts.draw(0, 0, 0, false, f); return; }
+    if (!radius) { signs.clear(); plates.clear(); stairs(0, 0, 1e4); carts.draw(0, 0, 0, false, f); courts.draw(0, 0, 1e4, false); return; }
     const flags = Object.fromEntries(api.options.map(q => [q, $(q).checked]));
     const motor = profile(meta.motor[day], seconds), bike = profile(meta.bike[month][day], seconds); F.stop = meta.stopped ? profile(meta.stopped.hours[day], seconds) : 0; F.school = day ? 0 : clamp(1 - Math.abs(seconds / 3600 - 7.6) / 1.6, 0, 1) + clamp(1 - Math.abs(seconds / 3600 - 15.1) / 1.6, 0, 1); ex = cam.position.x + C0; ey = cam.position.y + C0; ez = cam.position.z; matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); for (const b of all) b.n = 0;
     const at = flags.sirens ? calls(cx, cy, day > 0, seconds) : null; F.urgent = at; F.onscene = at && [at[0] * 3.6, at[1] * 3.2, at[2] * 2]; F.km2 = Math.PI * (radius / 1000) ** 2; if (!at) for (const r of F.roads.values()) { r.rush.length = 0; r.dp = r.dp.filter(o => !o.flash); } blink.value = performance.now() / 1000 % 3600;
@@ -201,7 +205,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     }
     const dusk = U.uDusk.value, lit = dusk > .3;
     projectStreet();
-    signs.draw(ex, ey, ez, flags.fixtures, drawn); plates.draw(ex, ey, ez, flags.fixtures, drawn); stairs(ex, ey, ez, flags.fixtures, drawn, add); carts.draw(ex, ey, ez, flags.carts, f, { minute: seconds / 60, dow: api.dow ?? 1, month, day: api.day || 1, weather: api.weather?.(), wet: F.wet }, drawn, add, (x, y, z, a, l, w) => put(shade, x, y, z, a, l, w, 0, 0));
+    signs.draw(ex, ey, ez, flags.fixtures, drawn); plates.draw(ex, ey, ez, flags.fixtures, drawn); stairs(ex, ey, ez, flags.fixtures, drawn, add); carts.draw(ex, ey, ez, flags.carts, f, { minute: seconds / 60, dow: api.dow ?? 1, month, day: api.day || 1, weather: api.weather?.(), wet: F.wet }, drawn, add, soft); courts.draw(ex, ey, ez, flags.parks, drawn, add, soft);
     for (const a of projected) {
       const { x, y, z, angle, id, d2 } = a;
       if (a.parked) { if (!flags.parked || d2 < 12 || carts.taken(x, y)) continue; count.parked++; const u = random(id + 9), kind = own.find(q => u < q[0])?.[1] || 'car'; add(d2 > 55225 && kind !== 'van' ? 'dot' : close(kind, d2), x, y, z, angle, kind === 'van' && random(id + 3) < .6 ? 0xe9eae7 : colors[random(id) * colors.length | 0], 0, false); if (d2 < 25600) put(shade, x, y, z + .05, angle, kind === 'moto' ? 2.4 : kind === 'van' || kind === 'pickup' ? 6.2 : 5.1, kind === 'moto' ? 1.1 : 2.4, 0, 0); continue; }

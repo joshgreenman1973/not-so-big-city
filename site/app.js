@@ -172,14 +172,17 @@ function shadows() { if (st.lit === 0 && shAt[1].h) return;
   }
 }
 // ---------- ground paint: vector polygons drawn from above into three nested images around the view
-const gScene = new THREE.Scene(), gCam = new THREE.Camera(), gMat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.groundVS, fragmentShader: S.groundFS, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { uView: { value: v3() }, uOff: { value: new THREE.Vector2() }, uPal: { value: [...Array(28)].map((_, i) => hex(P.ground[i])) } } });
-const cMat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.coverVS, fragmentShader: S.coverFS, depthTest: false, depthWrite: false, side: THREE.DoubleSide, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uView: gMat.uniforms.uView, uOff: { value: new THREE.Vector2() }, uMpp: { value: 1 }, uCls: { value: null }, uCol: { value: null }, uCov: { value: P.cover.map(hex) } } });
+const gScene = new THREE.Scene(), gCam = new THREE.Camera(), gMat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.groundVS, fragmentShader: S.groundFS, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { uView: { value: v3() }, uOff: { value: new THREE.Vector2() }, uPal: { value: [...Array(29)].map((_, i) => hex(P.ground[i === 28 ? 27 : i])) } } });
+const cMat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.coverVS, fragmentShader: S.coverFS, depthTest: false, depthWrite: false, side: THREE.DoubleSide, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uView: gMat.uniforms.uView, uOff: { value: new THREE.Vector2() }, uMpp: { value: 1 }, uCls: { value: null }, uCol: { value: null }, uSoil: { value: 0 }, uCov: { value: P.cover.map(hex) } } });
 gMat.transparent = true; // drawn in the order given, with the land cover between parks and streets
-const covRGB = P.cover.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
-function coverTex(o) { // the classes themselves, and a half-size color picture for distant views
-  const c = new THREE.DataTexture(o, 500, 500, THREE.RedFormat, THREE.UnsignedByteType); c.unpackAlignment = 1; c.needsUpdate = true; const p = new Uint8Array(250 * 250 * 4);
-  for (let y = 0; y < 250; y++) for (let x = 0; x < 250; x++) { const k = y * 1000 + x * 2, q = (y * 250 + x) * 4; for (const e of [o[k], o[k + 1], o[k + 500], o[k + 501]]) if (e) { const r = covRGB[e]; p[q] += r[0] >> 2; p[q + 1] += r[1] >> 2; p[q + 2] += r[2] >> 2; p[q + 3] += 63; } if (p[q + 3] === 252) p[q + 3] = 255; }
-  const m = new THREE.DataTexture(p, 250, 250, THREE.RGBAFormat, THREE.UnsignedByteType); m.minFilter = THREE.LinearMipmapLinearFilter; m.magFilter = THREE.LinearFilter; m.generateMipmaps = true; m.anisotropy = 4; m.needsUpdate = true; return [c, m];
+const covRGB = P.cover.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))); covRGB[8] = covRGB[2];
+function coverTex(o) { // the classes themselves, and half-size color pictures for distant views: everything, then just the bare soil on courts and fields
+  const c = new THREE.DataTexture(o, 500, 500, THREE.RedFormat, THREE.UnsignedByteType); c.unpackAlignment = 1; c.needsUpdate = true; return [c, coverFar(o, 0), ...(o.includes(8) ? [coverFar(o, 8)] : [])];
+}
+function coverFar(o, only) {
+  const p = new Uint8Array(250 * 250 * 4);
+  for (let y = 0; y < 250; y++) for (let x = 0; x < 250; x++) { const k = y * 1000 + x * 2, q = (y * 250 + x) * 4; for (const e of [o[k], o[k + 1], o[k + 500], o[k + 501]]) if (only ? e === only : e) { const r = covRGB[e]; p[q] += r[0] >> 2; p[q + 1] += r[1] >> 2; p[q + 2] += r[2] >> 2; p[q + 3] += 63; } if (p[q + 3] === 252) p[q + 3] = 255; }
+  const m = new THREE.DataTexture(p, 250, 250, THREE.RGBAFormat, THREE.UnsignedByteType); m.minFilter = THREE.LinearMipmapLinearFilter; m.magFilter = THREE.LinearFilter; m.generateMipmaps = true; m.anisotropy = 4; m.needsUpdate = true; return m;
 }
 const clipRT = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(Q.clip, Q.clip, { samples: 4, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 8 }));
 [U.uC0, U.uC1, U.uC2].forEach((u, i) => { u.value = clipRT[i].texture; }); const clipAt = [0, 1, 2].map(() => ({ h: 0, x: 0, y: 0, dirty: 1 }));
@@ -212,7 +215,7 @@ async function loadTile(k) {
     if (r.p && r.p.length) { const n = r.p.length / 4, k3 = new Float32Array(n); if (r.pr) k3.set(r.pr); t.fix = A('fix', inst(boxGeo, { aA: iattr(r.p, 4), aR: iattr(k3, 1) }, n), {}, lo, r.hi); }
     if (r.g) { const g = new THREE.BufferGeometry(); g.setAttribute('aPos', attr(r.g.pos, 2)); g.setAttribute('aCls', attr(r.g.cls, 4)); g.setIndex(attr(r.g.idx, 1)); t.g = []; const paint = (g, M, o, f) => { const m = new THREE.Mesh(g, M); m.frustumCulled = false; m.renderOrder = o; m.cx = cx; m.cy = cy; m.onBeforeRender = () => { M.uniforms.uOff.value.set(cx, cy); f?.(M.uniforms); M.uniformsNeedUpdate = true; }; gScene.add(m); t.g.push(m); };
       const part = (a, n) => { const q = new THREE.BufferGeometry(); q.setAttribute('aPos', g.attributes.aPos); q.setAttribute('aCls', g.attributes.aCls); q.setIndex(g.index); q.setDrawRange(a, n); return q; }; paint(part(0, r.g.na), gMat, 0);
-      if (r.cov) { const [c, m] = t.cov = coverTex(r.cov); paint(part(0, 6), cMat, 1, u => { u.uCls.value = c; u.uCol.value = m; }); } paint(part(r.g.na, r.g.idx.length - r.g.na), gMat, 2); }
+      if (r.cov) { const [c, m, s] = t.cov = coverTex(r.cov); paint(part(0, 6), cMat, 1, u => { u.uCls.value = c; u.uCol.value = m; u.uSoil.value = 0; }); if (s) paint(part(0, 6), cMat, 3, u => { u.uCls.value = c; u.uCol.value = s; u.uSoil.value = 1; }); } paint(part(r.g.na, r.g.idx.length - r.g.na), gMat, 2); }
     t.state = 1; touched(t); if (pendBin) trySelectBin(); stats.tiles++;
   } catch (e) { near.delete(k); const count = (failedTiles.get(k) || 0) + 1;
     failedTiles.set(k, count);
@@ -896,7 +899,7 @@ function updateCameraUI() {
 
 // ---------- URLs. The first nine fields retain the original link format.
 let ht;
-const optKey=i=>i>9?'v':String(i);
+const optKey=i=>i>10?'d':i>9?'v':String(i);
 function viewHash(snapshot=false) {
   const f=focus(), live=st.now&&!snapshot;
   const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+sky.w.key+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+
@@ -925,7 +928,7 @@ $('#share').onclick=async()=>{
 };
 function fromHash() {
   const a=location.hash.slice(1).split(',');
-  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrngvz0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]+)?$/.test(a[8])) return false;
+  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrngvzd0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]+)?$/.test(a[8])) return false;
   const [flags,flood]=a[8].split('~'), year=flags.match(/y(\d{4})/), high=flags.match(/p(-?\d+)/); a[8]=flags.replace(/[yp].*/,'');
   st.x=clamp(+a[0],200,47600); st.y=clamp(+a[1],-1200,47000); st.d=clamp(+a[2],45,92000);
   st.az=((+a[3]%360)+360)%360; st.tilt=clamp(+a[4],4,90); st.mode=clamp(+a[5]|0,0,LEG.length-1);

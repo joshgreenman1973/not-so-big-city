@@ -149,13 +149,14 @@ void main(){ vMt=-1.; vAge=.45;
   vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.));
 }`;
 
-export const groundVS = `precision highp float; in vec2 aPos; in vec4 aCls; uniform vec3 uView; uniform vec2 uOff; uniform vec3 uPal[28]; out vec3 vC; void main(){ vC=uPal[int(aCls.x+.5)]; gl_Position=vec4((aPos*.02+uOff-uView.xy)/uView.z,0.,1.); }`;
+export const groundVS = `precision highp float; in vec2 aPos; in vec4 aCls; uniform vec3 uView; uniform vec2 uOff; uniform vec3 uPal[29]; out vec3 vC; void main(){ vC=uPal[int(aCls.x+.5)]; gl_Position=vec4((aPos*.02+uOff-uView.xy)/uView.z,0.,1.); }`;
 // the land cover survey under the mapped streets: crisp outlines close up, averaged colors from a distance
 export const coverVS = `precision highp float; in vec2 aPos; uniform vec3 uView; uniform vec2 uOff; out vec2 vP; void main(){ vP=aPos*.02+250.; gl_Position=vec4((aPos*.02+uOff-uView.xy)/uView.z,0.,1.); }`;
-export const coverFS = `precision highp float; precision highp int; in vec2 vP; uniform sampler2D uCls,uCol; uniform vec3 uCov[8]; uniform float uMpp; out vec4 o; void main(){
+export const coverFS = `precision highp float; precision highp int; in vec2 vP; uniform sampler2D uCls,uCol; uniform vec3 uCov[8]; uniform float uMpp,uSoil; out vec4 o; void main(){
   if(uMpp>.8){ vec4 c=texture(uCol,vP/500.); if(c.a<.02) discard; o=c; return; }
-  ivec2 i=ivec2(floor(vP)); vec2 f=vP-vec2(i)-.5; vec3 wx=vec3(.5*(.5-f.x)*(.5-f.x),.75-f.x*f.x,.5*(.5+f.x)*(.5+f.x)), wy=vec3(.5*(.5-f.y)*(.5-f.y),.75-f.y*f.y,.5*(.5+f.y)*(.5+f.y)); float w[8]=float[8](0.,0.,0.,0.,0.,0.,0.,0.);
-  for(int a=0;a<3;a++) for(int b=0;b<3;b++){ int k=int(texelFetch(uCls,clamp(i+ivec2(a-1,b-1),ivec2(0),ivec2(499)),0).r*255.+.5); w[k]+=wx[a]*wy[b]; }
+  ivec2 i=ivec2(floor(vP)); vec2 f=vP-vec2(i)-.5; vec3 wx=vec3(.5*(.5-f.x)*(.5-f.x),.75-f.x*f.x,.5*(.5+f.x)*(.5+f.x)), wy=vec3(.5*(.5-f.y)*(.5-f.y),.75-f.y*f.y,.5*(.5+f.y)*(.5+f.y)); float w[8]=float[8](0.,0.,0.,0.,0.,0.,0.,0.), dirt=0.;
+  for(int a=0;a<3;a++) for(int b=0;b<3;b++){ int k=int(texelFetch(uCls,clamp(i+ivec2(a-1,b-1),ivec2(0),ivec2(499)),0).r*255.+.5); float q=wx[a]*wy[b]; if(k==8){ dirt+=q; k=2; } w[k]+=q; }
+  if(uSoil>.5){ if(dirt<.01) discard; for(int k=0;k<8;k++) if(k!=2&&w[k]>w[2]) discard; if(dirt<.25) discard; o=vec4(uCov[2],1.); return; } // the second pass: infields, over the fields' own color
   int m=0; for(int k=1;k<8;k++) if(w[k]>w[m]) m=k; if(m==0) discard; o=vec4(uCov[m],1.); }`;
 export const groundFS = `precision highp float; in vec3 vC; out vec4 o; void main(){ o=vec4(vC,1.); }`;
 
@@ -422,6 +423,9 @@ void main(){
   if(part==34){ vec2 q=vec2(.5-(vQ.x-.02)*sign(vQ.y)/.68,(vQ.z-1.355)/1.21); vec3 s=cell(q,vec4(floor(vC.r*3.99)*180.,192.,180.,320.)).rgb; c=s*.35; glow=lin(s)*(.55+.55*uNight); }
   if(part==35||part==36){ vec2 q=part==35?vec2(.5-(vQ.x-.24)*sign(vQ.y)/.36,(vQ.z-2.73)/.09):vec2(vQ.y*-1./.15+.5,fract((vQ.z-(vQ.z>2.4?2.595:2.105))/.15)); vec4 s=cell(q,part==35?vec4(0.,128.,256.,64.):vec4(896.,0.,128.,128.)); c=part==35?mix(K[20],s.rgb/max(s.a,.01),s.a):mix(K[24],vec3(.93),s.a); if(part==36) glow=vec3(.5)*s.a*uNight; }
   if(part==38){ c=vec3(.03,.36,.17); glow=vec3(.05,.55,.24)*(.12+1.1*uNight); } if(part==39){ c=vec3(.88,.89,.84); glow=vec3(1.,.93,.76)*1.15*uNight; }
+  if(part==41){ float u=vQ.x*.6+vQ.y; vec2 q=abs(fract(vec2(u+vQ.z,u-vQ.z)*8.)-.5); float px=fwidth(u)*8.+fwidth(vQ.z)*8.; if(mix(step(.41,max(q.x,q.y)),.24,smoothstep(.12,.5,px))<ign(gl_FragCoord.xy)*.98+.01) discard; c=vec3(.50,.53,.54); } // chain-link
+  if(part==42){ vec2 q=abs(fract(vec2(vQ.x+vQ.y,vQ.z)*(vC.r>.5?8.:16.))-.5); float px=(fwidth(vQ.x+vQ.y)+fwidth(vQ.z))*(vC.r>.5?8.:16.); if(mix(step(.43,max(q.x,q.y)),.30,smoothstep(.12,.5,px))<ign(gl_FragCoord.xy)*.98+.01) discard; c=vC; } // a net
+  if(part==43) c=mix(vC.gbr,vec3(.93,.74,.30),.35);
   if(part==37){ c=vec3(.10,.22,.36); glow=vec3(.16,.42,.75)*(.5+.6*uNight); }
 #endif
   vec3 n=normalize(vN);
@@ -486,7 +490,8 @@ void main(){
   }
   float px=max(fwidth(vS),.004); vec3 tint=vK>1.5&&vK<2.5||vK>5.5&&vK<6.5?vec3(.98,.74,.18):vK>3.5&&vK<4.5?vec3(.24,.50,.29):vK>7.5&&vK<8.5?vec3(.60,.20,.15):vec3(.95,.95,.93);
   if(vK>3.5&&vK<4.5||vK>7.5&&vK<8.5) on=.9;
-  if(vK>8.5){ float far=step(3.5,vS), y=(vS-far*3.9)/2.9; on=y<0.||y>1.?0.:texture(uSheet,vec2(722.+far*150.+(vA0*.5+.5)*146.,194.+(1.-y)*156.)/vec2(1024.,512.)).a; on*=1.-smoothstep(.25,.7,px); }
+  if(vK>8.5&&vK<9.5){ float far=step(3.5,vS), y=(vS-far*3.9)/2.9; on=y<0.||y>1.?0.:texture(uSheet,vec2(722.+far*150.+(vA0*.5+.5)*146.,194.+(1.-y)*156.)/vec2(1024.,512.)).a; on*=1.-smoothstep(.25,.7,px); }
+  if(vK>9.5){ const vec3 Q[7]=vec3[7](vec3(.655,.705,.665),vec3(.55,.62,.55),vec3(.76,.76,.74),vec3(.86,.80,.68),vec3(.30,.32,.33),vec3(.80,.52,.36),vec3(.682,.733,.690)); tint=Q[int(vK-9.5)]; on=1.; } // a court's surface where the city's map has none: painted asphalt, clay, concrete, sand, play surface, infield dirt, the city map's own court color
   if(vK>4.5&&vK<5.5){ float u=fract((vS+vA0*.5)/2.4)*2.4, e=max(px,.02); on=mix(smoothstep(-e,e,u-.1)*(1.-smoothstep(-e,e,u-.42)),.16,smoothstep(.5,2.,px)); }
   if(vK>5.5&&vK<6.5){ float u=mod(vS,3.); on=mix(step(u,1.2),.4,smoothstep(.6,2.5,px)); }
   if(vK>6.5&&vK<7.5){ // a bicycle and an arrow, stretched along the lane the way the city paints them
