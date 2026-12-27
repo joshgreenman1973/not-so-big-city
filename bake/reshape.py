@@ -102,7 +102,7 @@ def extras():
     if not os.path.exists(NEWER): return None
     q=pickle.load(open(NEWER,'rb')); import pandas as pd,tiles; A=pd.read_pickle('work/attrs.pkl'); cl=json.load(open('work/classes.json')); us=np.asarray(tiles.use(A)).astype(int); typ={}
     for e in q['extra']:
-        k='D1' if (e.get('du') or 0)>0 or e['kind'] in ('apartments','residential') else 'O4' if e['kind'] in('commercial','office') else ''; w=A.cls.values==k; typ.setdefault(k,int(np.bincount(us[w]).argmax()) if w.any() else 0); e['cls']=cl.index(k) if k in cl else 0; e['us']=typ[k]; c=e['g'].centroid; e['tile']=(int(c.x//T),int(c.y//T)); EXTRA.setdefault(e['tile'],[]).append(e)
+        du=e.get('du') or 0; k='A1' if du==1 else 'B1' if du==2 else 'C1' if du>2 and 0<e['fl']<=4 else 'D1' if du>0 or e['kind'] in ('apartments','residential') else 'O4' if e['kind'] in('commercial','office') else ''; w=A.cls.values==k; typ.setdefault(k,int(np.bincount(us[w]).argmax()) if w.any() else 0); e['cls']=cl.index(k) if k in cl else 0; e['us']=typ[k]; c=e['g'].centroid; e['tile']=(int(c.x//T),int(c.y//T)); EXTRA.setdefault(e['tile'],[]).append(e)
     return q
 def details(q,bt,A):
     "names, and the cards of added buildings"

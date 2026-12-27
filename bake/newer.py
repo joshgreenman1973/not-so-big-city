@@ -195,7 +195,7 @@ def main():
         K.append(max(s,key=lambda k:now[k],default=-1))
     B['k']=K; B['got']=[now[k] if k>=0 else 0. for k in K]; G=B[B.h-B.got>np.maximum(5,.22*B.h)].sort_values('h',ascending=False).drop_duplicates('bin'); hit=np.zeros(len(G),bool); h=G.h.values; gy=G.date.dt.year.values
     for u,v in T.query(sh.buffer(sh.points(G[['x','y']].values),30),'intersects').T: hit[u]|=abs(now[v]-h[u])<max(3.5,.2*h[u]) and (yr[v]==0 or yr[v]>=gy[u]-7)      # a neighbor of its height and age is probably the same building under another number
-    G=G[~hit]; LT=lots([(str(int(r.bin)),r.lon,r.lat,r.bbl,r.addr) for r in G[G.h>=14].itertuples()]); O=outlines('raw/newer/near.json'); OT=sh.STRtree(O.g.values); left=[]; occ=[]; EX=[]; used=set(); GONE=set(json.load(open('raw/newer/gone.json')))
+    G=G[~hit]; LT=lots([(str(int(r.bin)),r.lon,r.lat,r.bbl,r.addr) for r in G[G.h>=14].itertuples()]); O=outlines('raw/newer/near.json'); OT=sh.STRtree(O.g.values); left=[]; small=[]; occ=[]; EX=[]; used=set(); GONE=set(json.load(open('raw/newer/gone.json')))
     G=G[~G.own.isin(FIX)&~G.bin.isin(ELSE)]
     for r in G.itertuples():
         i=r.own; p=sh.Point(r.x,r.y); best=None; done=False
@@ -236,9 +236,16 @@ def main():
                 elif ar[i]>=.5*g.area: put(i,'filed',flatS(fp[i],r.h,grade(fp[i])[0]),r.h,filed=r.h,newyear=int(r.date.year))
                 else: put(i,'lot',flatS(g,r.h,grade(fp[i])[0]),r.h,filed=r.h,newyear=int(r.date.year))
                 done=True
-        if not done and not settled and r.h<14: C['small, not drawn']+=1
+        if not done and not settled and r.h<14: C['small, not drawn']+=1; small.append(dict(job=r.job,bin=r.bin,addr=r.addr,ft=round(r.h/.3048),fl=r.fl,date=str(r.date)[:10],sf=r.sf,bbl=r.bbl,x=r.x,y=r.y,lon=r.lon,lat=r.lat,hlat=r.hlat,hlon=r.hlon,own=int(i),got=r.got,k=int(r.k),du=r.du))
         if not done and r.h>=25 and not settled and not any(abs(now[k]/r.h-1)<.15 for k in T.query(p.buffer(130),'intersects')): left.append(dict(addr=r.addr,feet=round(r.h/.3048),floors=int(r.fl),drawn=round(r.got/.3048),x=round(r.x),y=round(r.y),date=str(r.date)[:10],bin=int(r.bin)))
     pd.DataFrame(occ,columns=['addr','ft','fl','date','holds','drawn','city','year']).to_csv('work/newer/occupied.csv',index=False)
+    pd.DataFrame(small).to_pickle('work/newer/small.pkl')
+    import small as sm; SK=collections.Counter(); cleared=0; Q=pd.DataFrame(small).drop_duplicates('job'); f_=1/.3048
+    for kind,r,ks,g,lot in sm.place(Q,sm.fetch(Q),fp,ar,np.nan_to_num(now)*f_,H*f_,yr,ed,GONE,EX,FIX,{int(b):i for i,b in enumerate(A.bin) if int(b)%1000000}):
+        h=r.ft*.3048; y=int(r.date[:4]); SK[kind]+=1; cleared+=len(ks)-1 if kind=='replace' else 0
+        if kind=='new': EX.append(dict(bin=int(r.bin),g=g,h=h,how='lot',year=y,fl=float(r.fl or 0),addr=r.addr,name=None,kind='yes',du=r.du,bbl=float(lot),small=True))
+        if kind in('raise','replace'): put(ks[0],'filed' if kind=='raise' else 'lot',flatS(g,h,grade(fp[ks[0]])[0]),h,filed=h,newyear=y); FIX[ks[0]]['small']=True; GONE.update(ks[1:])
+    print('under 46 feet',dict(SK))
     gone=[i for i in sorted(GONE) if i not in FIX]     # torn down
     big=np.flatnonzero((SRC!=1)&(top>1.45*H+6)&(top>25)&(H>3)); q=T.query(fp[big],'dwithin',4.); k=(q[1]!=big[q[0]])&(top[q[1]]>.8*top[big][q[0]])&(H[q[1]]>.6*top[big][q[0]]); cand=set(big[np.unique(q[0][k])].tolist()); SP=[]
     for i in sorted(cand):
@@ -277,7 +284,7 @@ def main():
     AT[649680]['det']={1:'Hearst Tower'}; AT[1044074]=dict(mat=3,det={2:None}); AT[131999]=dict(mat=3,det={})
     for i in np.flatnonzero((A.matname.isin(['Steel Frame','Steel'])&(A.year<1945)).values): AT.setdefault(int(i),dict(mat=0,det={}))
     names=towers(A,fp,T,top,ar); pickle.dump(dict(fix=FIX,extra=EX,gone=gone,attr=AT,names=names,counts=dict(C)),open('work/newer/fix.pkl','wb')); L=pd.DataFrame(left,columns=['addr','feet','floors','drawn','x','y','date','bin']); L.to_csv('work/newer/left.csv',index=False)
-    h_=[o['h'] for o in FIX.values() if o['how']!='spike']; st=dict(filings=nB,blank=blank,half=half,how=dict(C),taller25=int(sum(x>=25 for x in h_)),gone=len(gone),left=len(L),left60=int((L.feet>=197).sum()),names=len(names),direct=C2-blank-half,stale=C3-C2,hand=C['hand']+len(HAND),topped=len(TOPPED),newlots=sum(e['how']=='lot' for e in EX),newmap=sum(e['how']=='map' for e in EX)); json.dump(st,open('work/newer/stats.json','w')); print(st)
+    h_=[o['h'] for o in FIX.values() if o['how']!='spike']; st=dict(filings=nB,blank=blank,half=half,how=dict(C),taller25=int(sum(x>=25 for x in h_)),gone=len(gone),left=len(L),left60=int((L.feet>=197).sum()),names=len(names),direct=C2-blank-half,stale=C3-C2,hand=C['hand']+len(HAND),topped=len(TOPPED),small=dict(SK),torn=len(gone)-cleared,smalln=len(Q),newlots=sum(e['how']=='lot' for e in EX),newmap=sum(e['how']=='map' for e in EX)); json.dump(st,open('work/newer/stats.json','w')); print(st)
     pd.set_option('display.width',200); print(pd.DataFrame([dict(addr=A.addr[i],how=o['how'],was=round(o['was']),now=round(o['h']),city=round(H[i]),filed=round(o.get('filed') or 0),area=round(ar[i])) for i,o in FIX.items() if max(o['h'],o['was'])>45]).sort_values('now',ascending=False).to_string(index=False)); print(pd.DataFrame([{k:v for k,v in e.items() if k in('addr','bin','h','how','year','fl','name','kind')} for e in EX]).to_string(index=False)); print(L.head(40).to_string(index=False))
 def towers(A,fp,T,top,ar):
     "names people use for towers the city's file leaves unnamed: Wikidata's, then OpenStreetMap's for buildings 60 m or taller"

@@ -14,6 +14,10 @@ def judge():
     W=edt(np.load('work/wat4.npy')); sea=(t['src']==2)&(W[cl(np.floor((y+2)/4).astype(int),12001),cl(np.floor((x+2)/4).astype(int),12001)]>=2)     # false readings over the ocean, hundreds of meters offshore
     out=(t['src']==2)&(q<.1)&~((g==0)&~roof)&~(np.isin(g,(2,3))&~roof&(t['h']<5)); had=int(out.sum()); out|=sea; n=lambda m:int((out&m).sum())
     json.dump(dict(laser=int((t['src']==2).sum()),out=n(out),paved=n(np.isin(g,(6,7))&~roof),water=n((g==4)&~roof),roof=n(roof),rail=n((g==8)&~roof),offshore=int(out.sum())-had,height=float(np.median(t['h'][out]))),open('work/nottrees.json','w')); return t,out
+def built(t):
+    "trees that stood where a building newer than the scan is drawn now"
+    import pickle,shapely as sh; b=pickle.load(open('work/newer/fix.pkl','rb')); g=[e['g'] for e in b['extra'] if e['year']>=2014]+[sh.union_all([q['g'] for q in o['S'] if q['g'] is not None]) for o in b['fix'].values() if o['how']=='lot']
+    m=np.zeros(len(t['x']),bool); m[np.unique(sh.STRtree(g).query(sh.points(np.c_[t['x'],t['y']]),'intersects')[0])]=True; return m
 def init(P,o): global K,O; K=cKDTree(P); O=o
 def tile(f):
     b=gzip.open(f).read(); m=int(np.frombuffer(b[:4],'<u4')[0]); h=json.loads(b[4:4+m]); s=h.pop('s'); body=b[4+m:]
@@ -31,6 +35,7 @@ def tile(f):
     q=json.dumps(dict(s=H,**h),separators=(',',':')).encode(); q+=b' '*((-len(q))%4); open(f,'wb').write(gzip.compress(np.uint32(len(q)).tobytes()+q+b''.join(P),9,mtime=0)); return n,int((~w).sum())
 if __name__=='__main__':
     t0=time.time(); t,out=judge(); print(json.load(open('work/nottrees.json')),flush=True)
+    b=built(t)&~out; print('inside newer buildings',int(b.sum())); out|=b
     if '--dry' in sys.argv: sys.exit()
     n=len(out); np.savez('work/trees.npz',**{k:v[~out] if len(v)==n else v for k,v in t.items()})
     with Pool(8,init,(np.c_[t['x'],t['y']],out)) as p: r=np.array(p.map(tile,sorted(glob.glob('site/t/*.bin')),chunksize=16))
