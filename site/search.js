@@ -83,11 +83,11 @@ export function search({places, stations, work, format, visit, focus}) {
     form.classList.add('on'); q.setAttribute('aria-expanded','true');
     form.querySelector('#drop').scrollTop=0;
     if(!term) return draw([['Explore the city',places.filter(p=>!p.secret)]]);
-    const matches = items => items.filter(x => x.match.includes(term)).sort((a,b)=>a.match.indexOf(term)-b.match.indexOf(term));
+    const matches = items => items.filter(x => x.match.includes(term)).sort((a,b)=>(b.match===term)-(a.match===term)||a.match.indexOf(term)-b.match.indexOf(term));
     const local=matches(places).slice(0,5);
-    const stops=(stations()||[]).map(s=>({name:s.n,meta:s.r,station:s,match:normalize(s.n)}));
+    const stops=(stations()||[]).map(s=>({name:s.n,meta:s.r.replace(/_/g,' '),station:s,match:normalize(s.n)}));
     const train=matches(stops).slice(0,4);
-    const groups=[['Places',local],['Subway stations',train]];
+    const groups=[['Places',local],['Stations',train]];
     if(term.length<2) return draw(groups);
     draw(groups,'Searching…');
     let failed=false;
@@ -103,6 +103,7 @@ export function search({places, stations, work, format, visit, focus}) {
     } catch { failed=true; }
     const businesses=await shops;
     groups.splice(number?2:1,0,['Storefronts',businesses]);
+    if(train.some(x=>x.match.startsWith(term))) { const i=groups.findIndex(g=>g[0]==='Stations'); groups.splice(1,0,groups.splice(i,1)[0]); }
     if(id!==generation) return;
     draw(groups);
     if(value.length<3 || local.length || (!number && hits.length) || hits.length>=6) {

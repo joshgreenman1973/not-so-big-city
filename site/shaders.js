@@ -402,7 +402,9 @@ void main(){
   if(part==12&&ign(gl_FragCoord.xy)>.35) discard;
   vec3 glow=vec3(0.); vec3 c=part==0?vC:K[min(part,32)];
 #ifdef TRAIN
-  if(part==16) c=vec3(.06,.105,.24);
+  if(vC.r>199.){ if(part==34) c=vec3(.60,.59,.56); if(part==35) c=vec3(.90,.72,.16); if(part==25) c=vec3(.74,.75,.74); } // platforms and the tram's towers
+  if(part==16&&vC.r<99.) c=vec3(.06,.105,.24);
+  if(part==0&&vC.r>99.&&vC.r<199.){ const vec3 B[5]=vec3[5](vec3(.98,.76,.12),vec3(.05,.22,.52),vec3(.06,.17,.42),vec3(.06,.17,.42),vec3(.70,.10,.12)); c=B[int(vC.r-99.5)]; } // each railroad's stripe: Long Island Rail Road yellow, Metro-North blue or, to New Haven, red
   if(part>39){ // the line's own sign: printed or full color, or a single color of small lights. paint.r is the line's place in the table
     const vec3 G[9]=vec3[9](vec3(0.,3.24,.2),vec3(.24,3.25,.2),vec3(.9,2.44,.28),vec3(1.04,2.44,.3),vec3(.98,2.46,.27),vec3(.47,2.71,.11),vec3(3.07,2.71,.11),vec3(.47,2.71,.11),vec3(3.07,2.71,.11));
     vec3 g=G[part-40]; float s=sign(vQ.y); vec2 q=(part<45?vec2(vQ.y-g.x,vQ.z-g.y):vec2(-s*(vQ.x-s*g.x),vQ.z-g.y))/g.z; bool led=part<42||part==45||part==46;
@@ -411,7 +413,7 @@ void main(){
     else { c=mix(vec3(.06),t.rgb/max(t.a,.01),t.a); glow=lin(c)*(.2+.9*uNight)*(part==44?1.5:1.); }
   }
 #endif
-  if(part==0&&vC.b<0.) c=vec3(.80,.55,.045); // signal housings
+  if(part==0&&vC.b<0.&&vC.r<99.) c=vec3(.80,.55,.045); // signal housings
 #ifdef FIXTURE
   if(part==33){ // walk signal: a white person, or an orange hand with the seconds left. paint is the state, the seconds and whether the flash is on
     vec2 q=vec2(vQ.y,vQ.z)/vec2(.43,.41)+.5; float left=vC.g; c=vec3(.035); float hand=vC.r<1.5?1.:0.; vec4 s=q.x<.52?cell(vec2(q.x/.52,q.y),vec4(hand>.5?640.:768.,0.,128.,128.)):vec4(0.);

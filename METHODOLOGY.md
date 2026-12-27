@@ -1,6 +1,6 @@
 # How the city was measured
 
-The (not so) big city is a three-dimensional model of New York City's five boroughs built from public surveys and records. It holds 1,082,840 buildings. Buildings, ground, bridges and trees are measured. Trains and ferries follow published timetables, and buses show the MTA's live positions when the clock is set to now. Hydrants, traffic lights and other street objects stand where public lists put them, but most street lights are estimates, as are most subway tunnel depths. Planes and helicopters come from their own radio reports, live or recorded. Flooding comes from the city's maps. Storefronts come from public listings of real businesses, with made-up signs and windows. Cars, trucks, bikes, delivery riders, emergency vehicles, people on foot, lit windows and weather are simulated. Surface detail, such as bricks, window frames, wear and the shapes of trains and boats, is drawn. This page says where each part comes from, how it was checked and what is missing.
+The (not so) big city is a three-dimensional model of New York City's five boroughs built from public surveys and records. It holds 1,082,840 buildings. Buildings, ground, bridges and trees are measured. Subway trains, railroad trains and ferries follow published timetables, and buses show the MTA's live positions when the clock is set to now. Hydrants, traffic lights and other street objects stand where public lists put them, but most street lights are estimates, as are most subway tunnel depths. Planes and helicopters come from their own radio reports, live or recorded. Flooding comes from the city's maps. Storefronts come from public listings of real businesses, with made-up signs and windows. Cars, trucks, bikes, delivery riders, emergency vehicles, people on foot, lit windows and weather are simulated. Surface detail, such as bricks, window frames, wear and the shapes of trains and boats, is drawn. This page says where each part comes from, how it was checked and what is missing.
 
 ## Why do this
 
@@ -61,6 +61,25 @@ Where two roadways are stacked, only the upper one is drawn, and traffic on the 
 - **Trains.** Each train is where the MTA's [timetable](https://www.mta.info/developers) puts it, on tracks matched to its route: 8,498 trips on a weekday, 6,186 on a Saturday and 5,626 on a Sunday. The matched tracks are typically 3 meters from the timetable's route lines. Train lengths are the usual ones for each line. The model shows scheduled service, not delays, reroutes or weekend work.
 - **What the cars look like.** Each line's trains have the front, stripes and signs of a type of car it uses, drawn from photographs. Some signs are printed bullets, some are lights in one color and some are full-color screens, as on the real cars. The model gives every line a single type: R62A for the 1, 3, 6 and 42nd Street shuttle; R142 for the 2, 4, 5 and 7; R160 for the E, F, J, L, M, R and Z; R211 for the A, C, G, Rockaway shuttle and Staten Island Railway; and R68 for the B, D, N, Q, W and Franklin Avenue shuttle. Several lines really run a mix, and newer cars are still arriving: the [D got its first R211s](https://www.mta.info/press-release/mta-announces-rollout-of-first-r211-train-cars-d-line) on July 1, 2026. The list was put together from [Wikipedia's roster](https://en.wikipedia.org/wiki/New_York_City_Subway_rolling_stock), MTA announcements and recent photographs. In the Subway view, each train is drawn in its line's color with the line's symbol above it.
 - **Rails and ties** follow the mapped tracks wherever they run in the open. The pattern is standard track. Third rails, switches and signals aren't drawn.
+
+## Railroads
+
+- **Tracks.** Those of the railroads, PATH and AirTrain, about 600 miles in and just outside the city with yards and freight lines, are from [OpenStreetMap](https://www.openstreetmap.org/copyright) as it stood on Dec. 26, 2026. In the open, their height is read from the 2017 laser scan. Depths in tunnels are estimated the same way as the subway's. One station is set by a published depth: Grand Central Madison, at [about 140 feet](https://www.trains.com/pro/passenger/new-yorks-grand-central-navigating-between-terminal-and-madison/).
+- **Trains.** Each railroad and PATH train is where its published timetable puts it. The model uses the timetables for Wednesday, Jan. 13, 2027, and for Jan. 9 and 10, a Saturday and Sunday. PATH's is the latest one found, which was good through Nov. 14, 2026. The table counts trips that touch the city. The model shows scheduled service, not delays or track work.
+
+| Railroad | Weekday | Saturday | Sunday |
+|---|---|---|---|
+| [Long Island Rail Road](https://www.mta.info/developers) | 890 | 690 | 690 |
+| [Metro-North](https://www.mta.info/developers) | 589 | 384 | 347 |
+| [Amtrak](https://content.amtrak.com/content/gtfs/GTFS.zip) | 146 | 117 | 125 |
+| [New Jersey Transit](https://www.njtransit.com/developer-tools) | 341 | 157 | 158 |
+| [PATH](https://files.mobilitydatabase.org/mdb-3696/latest.zip) | 950 | 517 | 510 |
+
+- **Which track.** A timetable names a route, not a track, so the model picks one. 98% of railroad trips follow connected tracks from end to end. On a few of those routes the map is missing a switch, so the train crosses to the next track where none is mapped. The rest, all Amtrak trains in the tunnel beside the Hudson, are matched to the nearest track at each point. On weekdays from 6 a.m. to 10 p.m., about 34 trains are in the open at any moment, AirTrain included, and about 3% of them overlap another train on the same track.
+- **What the trains look like.** They have the general shape, size and colors of each railroad's cars. They weren't drawn from measured plans. Every Long Island Rail Road and Metro-North train is shown as electric cars, though some branches use diesel locomotives. The number of cars is an assumption: 10 for the Long Island Rail Road and eight for Metro-North and Amtrak. New Jersey Transit and PATH trains stay in tunnels while they're in the city, so they appear only in the Subway view.
+- **AirTrain.** No current timetable for it is public. Its routes and running times come from an [archived one](https://files.mobilitydatabase.org/mdb-522/latest.zip) whose dates end in 2021, without Terminal 2, which has [closed](https://metrorouteatlas.net/airports/cities/JFK-KJFK.html). The airport says trains come [every five to 15 minutes](https://www.jfkairport.com/transportation/airtrain). In the model each of the three routes runs every 10 minutes, or every 15 overnight, and the exact minutes are made up.
+- **Roosevelt Island tram.** The laser scan caught its towers and most of its cables, so their places and heights are measured. A curve fills the stretch over the river that the scan missed. The towers' framework is simplified. Cabins leave every 7.5 minutes at rush hours and every 15 at other times, [as the operator says](https://www.rioc.ny.gov/community/transportation/tram), at made-up minutes. The trip takes [just under three minutes](https://www.timeout.com/newyork/news/heres-what-its-like-to-go-behind-the-scenes-of-the-roosevelt-island-tram-111324).
+- **Platforms.** The 45 in the open are mapped by OpenStreetMap contributors and drawn at a standard height above the rails. Their roofs, stairs and signs aren't drawn unless the city's survey counts them as buildings.
 
 ## Buses and ferries
 
@@ -311,7 +330,7 @@ The Survey against laser view shows the gap for every building that could be che
 
 - Real windows, doors, cornices, fire escapes and shop signs. No citywide survey records them.
 - Sewers and water mains. NYC Open Data has no map of them.
-- Trains of the Long Island Rail Road, Metro-North, Amtrak, New Jersey Transit and PATH, the AirTrain and the Roosevelt Island tram.
+- Freight trains, and the JFK AirTrain's and railroads' third rails, overhead wires, switches and signals.
 - Playground equipment, court and field markings, speed humps, curb ramps, trash at the curb and vendors who sell things other than food.
 - Pedestrian plazas and open streets as places closed to cars.
 - Mezzanines and passages inside subway stations.
