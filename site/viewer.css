@@ -267,3 +267,5 @@ body:has(#evening[open])>:not(#c,#evening,script){visibility:hidden}
 @media(max-height:540px){#intro{display:none}}
 
 #sound .waves,#sound[aria-pressed=true] .mute{display:none}#sound[aria-pressed=true] .waves{display:inline}#sound[aria-pressed=true]{background:#fff;color:var(--bg)}
+
+#card .one{margin:0 0 14px}#card .one a{color:inherit;font-weight:700;text-underline-offset:3px}

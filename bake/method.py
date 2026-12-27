@@ -389,6 +389,17 @@ The last column is the share of flooded ground where the estimated depth agrees 
 
 - **Street sensors.** The {n(len(SE['list']))} markers are [FloodNet](https://www.floodnet.nyc/) sensors, from its [list of sensors](https://data.cityofnewyork.us/d/kb2e-tjy3) and its [record of floods](https://data.cityofnewyork.us/d/aq7i-eu5q), as updated Dec. 15, 2026. The latest flood in it was on Nov. 30. The model shows that checked record, not live readings, because raw readings can mistake a parked car, trash or snow for water. Sensors go where flooding is expected, so they don't stand for the whole city.
 
+## Address pages
+
+Every building with an address has [a page of its own](address.html), 869,307 in all, reached from its card in the model. The page says how much direct sun reaches the front, which mapped floods reach the walls and about how many people live there.
+
+- **Sun.** For each building, a program stood at a spot 7 feet outside the wall that faces the nearest street, at eye level, and measured how high the skyline rises every five degrees of the compass. The skyline comes from the model’s roofs and the 2017 laser scan of the ground, on a grid of 6½-foot squares. The page lays the sun’s path over that skyline for every day of the year.
+- **Check.** At 39 buildings picked at random, the hours were compared with the 3D model’s own sun tool, which looks at the full shapes. They differed by a median of 28 minutes on June 21 and 4 minutes on Dec. 21. In June, 33 of the 39 were within an hour. In December, 37 were.
+- **What the sun leaves out.** Trees, awnings, sidewalk sheds, elevated tracks and New Jersey. 1.6% of the buildings have no clear spot in front, usually because the front wall touches another building, so their pages give no hours.
+- **The front.** It’s the wall facing the nearest mapped street, which on a corner may not be the street in the address.
+- **Floods.** The page reads the same eight maps as the [flood view](#flooding), at points along every wall. A flood counts if it reaches any of them.
+- **People.** The number is the one on the building’s card. [How it’s estimated](#residents).
+
 ## Sound
 
 Sound is off until the speaker button is pressed. None of it is recorded. The browser makes each sound from noise and tones, and the model decides when, how loud and from which side.
