@@ -378,6 +378,16 @@ At any other time, or when another button is pressed, weather is a choice and th
 
 Most buildings are white because no city file records what they are made of. Color marks the main material of landmarked buildings, from the [landmarks building database](https://data.cityofnewyork.us/d/gpmc-yuvp), which names one for 33,843 buildings.
 
+## The color-block view
+
+The button with four colored squares redraws the same city in solid colors. Nothing is added or taken out of the data. Taps, search, time, weather, flooding, trains and traffic work the same way.
+
+- **Buildings** are colored by how they're used, estimated from the city's lot classes, as in the building use layer. Up close each building keeps its measured shape. The tops show the full color and the sides two darker steps of it. There are no shadows.
+- **Blocks.** Beyond about a mile from the camera, buildings on the same tax block with the same kind of use join into one shape as tall as their average height, weighted by the ground each covers. Towers over 200 feet that rise to more than twice that average stay separate. Gaps of up to about 85 feet between buildings are filled. Garages and sheds are left out.
+- **The whole city.** From several miles up, streets and yards take the color of the use that covers the most ground around them.
+- **Water** comes in three blues, darker where it's more than about 16 and 46 feet deep.
+- **Night.** A building is brighter when more of its lights would be on, from the same estimates as [the windows](#time-sun-and-lights).
+
 ## How accurate it is
 
 The 2014 building survey and the 2017 laser scan were made separately, so each tests the other.

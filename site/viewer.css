@@ -138,6 +138,7 @@ dialog::backdrop{background:#000000b0}
   #bar .divider{height:46px}
   #date,#locator{display:none}
   #maptools{bottom:calc(var(--above) + 34px);gap:6px;width:40px}
+  .keyed:not(:has(#card:not([hidden]))) #maptools{bottom:calc(var(--above) + 96px)}.keyed #scale{bottom:calc(var(--above) + 92px)}
   #maptools button{height:40px}#maptools #north{height:40px}
   #scale{bottom:var(--above)}
   #card,.pan{width:min(400px,100% - 20px);inset:auto auto var(--above) 50%;transform:translateX(-50%);margin:0;padding:16px;max-height:calc(100dvh - var(--above) - var(--top) - 132px);z-index:5}

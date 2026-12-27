@@ -14,7 +14,7 @@ I['name']=I['name'].fillna('').str.strip(); drop=((I.stops>=3)&I.L.between(20,36
 CITY=json.load(open('raw/boro_water.geojson')); BO=sh.unary_union([sh.transform(shape(f['geometry']).buffer(0),lambda a:planim.model(a)[:,:2]) for f in CITY['features']]); sh.prepare(BO)
 def at(M,x,y): i,j=(x//4).astype(int),(y//4).astype(int); k=(i>=0)&(j>=0)&(i<M.shape[1])&(j<M.shape[0]); o=np.zeros(x.shape,bool); o[k]=M[j[k],i[k]]; return o
 def rim(X,c,L,Wd,a=0,b=0): # points around the hull, moved a metres forward and b to the left
-    c=np.radians(90-c); f=np.array([[u*L/2+a,v*Wd/2+b] for u,v in((1,0),(.85,.6),(.85,-.6),(.5,1),(.5,-1),(0,1),(0,-1),(-.5,1),(-.5,-1),(-1,.8),(-1,-.8))]); C_,S_=np.cos(c)[:,None],np.sin(c)[:,None]; return X[:,:1]+C_*f[:,0]-S_*f[:,1],X[:,1:2]+S_*f[:,0]+C_*f[:,1]
+    c=np.radians(90-c); f=np.array([[u*L/2+a,v*Wd/2+b] for u,v in((1,0),(.85,.6),(.85,-.6),(.5,1),(.5,-1),(0,1),(0,-1),(-.5,1),(-.5,-1),(-1,.8),(-1,-.8),(.7,0),(.35,0),(0,0),(-.35,0),(-.7,0))]); C_,S_=np.cos(c)[:,None],np.sin(c)[:,None]; return X[:,:1]+C_*f[:,0]-S_*f[:,1],X[:,1:2]+S_*f[:,0]+C_*f[:,1]
 def kind(t,L,W,name):
     if t in(36,): return 'sail'
     if t==37: return 'motor'
@@ -54,7 +54,7 @@ for m,v in d.groupby('mmsi'):
             m_=np.median(X[a:b,1:],axis=0)[None]; f=[(max(at(W0,*rim(m_,np.array([q]),L,Wd,u*L,v*Wd)).mean()-.02*abs(u) for u in(-.35,0,.35) for v in(-.5,0,.5))-.0002*abs((q-H[a]+180)%360-180),q) for q in np.arange(0,360,10.)]; H[a:b]=max(f)[1]
     if k=='tow' and t in(31,32,52): # docked where the whole tow wouldn't fit, so only the tug is there
         q=np.flatnonzero((sog<.6)&wet); q=q[::max(1,len(q)//60)]
-        if len(q)>3 and max(at(W0,*rim(X[q,1:],H[q],L,Wd,a)).mean() for a in np.linspace(-.42,.42,15)*L)<.88: k,L,Wd='tug',35.,11.
+        if len(q)>3 and max(at(W0,*rim(X[q,1:],H[q],L,Wd,a)).mean() for a in np.linspace(-.42,.42,15)*L)<.96: k,L,Wd='tug',35.,11.
     if L>=30:
         q=np.flatnonzero((sog<.6)&wet); q=q[::max(1,len(q)//60)]
         if len(q)>3:

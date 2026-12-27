@@ -34,6 +34,7 @@
   <div class="box">
     <button id="plus" aria-label="Zoom in" title="Zoom in (+)"><svg class="icon" data-icon="plus"></svg></button>
     <button id="minus" aria-label="Zoom out" title="Zoom out (−)"><svg class="icon" data-icon="minus"></svg></button>
+    <button id="cb" aria-pressed="false" aria-label="Color blocks" title="See the city as blocks of color"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path fill="#ffc629" d="M0 0h11v8H0z"/><path fill="#ff5533" d="M11 0h9v12h-9z"/><path fill="#2f6bff" d="M0 8h11v12H0z"/><path fill="#2fb457" d="M11 12h9v8h-9z"/></svg></button>
     <button id="flat" aria-label="Look straight down" title="Look straight down">2D</button>
   </div>
   <div class="box">
@@ -50,7 +51,7 @@
 <section id="view" class="pan box" aria-label="Map layers">
   <h2>Buildings</h2><button class="x" aria-label="Close layers">Close</button>
   <div id="modes">
-    <button>Model</button><button>Survey sources</button><button>Survey vs. laser</button><button>Year built</button><button>Height</button><button>Building use</button>
+    <button>Model</button><button>Survey sources</button><button>Survey vs. laser</button><button>Year built</button><button>Height</button><button>Building use</button><button>Color blocks</button>
   </div>
   <div id="leg"></div>
   <label class="ck"><input type="checkbox" id="fl">Estimated floor lines</label>

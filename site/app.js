@@ -14,6 +14,7 @@ import { liveRail } from './liverail.js';
 import { nowcast } from './nowcast.js';
 import { places as gardens } from './places.js';
 import { harbor } from './ships.js';
+import { blockView } from './blocks.js';
 import { weather, WX } from './weather.js';
 import { heavens, julian } from './sky.js';
 import { people } from './people.js';
@@ -57,7 +58,11 @@ const USES = ['Outbuildings & garages','Houses','Apartments & mixed housing','Of
 const useColors = ['#9ba2ac','#f5c762','#ee846a','#70b6ff','#ba91ec','#ee92c2','#53d2b0'];
 const EV = ['#e9e9e6', '#ffd23f', '#3cc8d8', '#ff6a45', '#e9e9e6', '#4fd18b', '#b592ff', '#ff8fcf', '#f0a35e'];
 const MATC = ['#eeeeec', '#c9998a', '#ab8778', '#ddd6c6', '#c3c0b9', '#d2cfc3', '#e2ddd1', '#b6bbbd', '#c4c3bf', '#a9bac3', '#dac7a6', '#b3aba5', '#f3f2ee', '#d4a98e', '#4a4448'];
+// the color-block view: other, houses, apartments, offices, shops, hotels, public; water shallow to deep; planted ground, streets, other ground, sand
+const BLOCKS = ['#8f8a80','#ffc629','#ff5533','#474a5c','#8b3df0','#ff8fc0','#00a6a6','#2f6bff','#1c4fe0','#133bb8','#2fb457','#fffaf0','#e6d9bd','#ffe59a'];
+const data = () => st.mode > 0 && st.mode < 6, blocky = () => st.mode === 6;
 const U = {
+  uFl: { value: BLOCKS.map(hex) }, uBk: { value: 0 }, uUse: { value: Object.assign(new THREE.DataTexture(new Uint8Array(4), 1, 1), { needsUpdate: true }) },
   uZen: { value: v3() }, uHor: { value: v3() }, uAft: { value: v3() }, uSunT: { value: v3(0, 0, 1) }, uSkyOn: { value: 1 }, uYr: { value: 9999 }, uPool: { value: 0 }, uSwim: { value: new THREE.Vector2() }, uShut: { value: [v3(11574, 18321, 29), v3(-2460, 2252, 27), v3(-2307, -4068, 67)] }, // Haffen and Tony Dapolito, closed in 2026, and Red Hook, which opened late
   uWin: { value: 1 }, uDay: { value: 172 },
   uPh: { value: YEAR_OF.map(k => new THREE.Vector4(k[0], k[1], k[2] || -99, k[3] || -90)) }, uFc: { value: YEAR_OF.map(k => hex(k[4])) }, uBc: { value: YEAR_OF.map(k => hex(k[5])) },
@@ -154,8 +159,8 @@ const ASLEEP = [[12, .05], [18.5, .027], [19.5, .031], [20.5, .061], [21.5, .172
 function light() {
   const s = sun(); st.sun = s; dome.light(s, julian(YEAR, st.day, st.min, utcOffset(YEAR, st.day, st.min))); U.uSkyOn.value = st.mode ? 0 : 1; U.uDay.value = st.day; { const S = season(st.day); U.uSwim.value.set(S === 1 ? 1 : 0, S); U.uShut.value[2].z = st.day < 199 ? 67 : 0; } if (shop.clock(st.min, dow(0))) { refreshShops(); poke(); } const al = s.alt / RAD, a = Math.max(s.alt, 2.5 * RAD), up = Math.pow(clamp((al + .8) / 8, 0, 1), .6), w = clamp(al / 28, 0, 1), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, nt = 1 - sm(-8, 3, al), h = st.min / 60, hh = h < 12 ? h + 24 : h, wk = [0, 6].includes(dow(h < 12 && h > 4 ? 0 : h < 12 ? -1 : 0));
   U.uNight.value = nt; U.uDusk.value = clamp((4 - al) / 10, 0, 1); U.uClk.value = hh; U.uSeed.value = h < 12 ? st.day - 1 : st.day; U.uHome.value.set(1 - curve(ASLEEP, hh), curve(HOME, hh), 0, .035); U.uWork.value.set(curve(OFFICE, hh) * (wk ? .22 : 1), curve(STORE, hh), .5, curve(PUBLIC, hh) * (wk ? .3 : 1));
-  U.uSunDir.value.set(Math.sin(s.az) * Math.cos(a), Math.cos(s.az) * Math.cos(a), Math.sin(a)); U.uSunCol.value.set(1.02, mix(.68, .97, w), mix(.42, .88, w)).multiplyScalar(up * mix(.75, 1.0, w)); const n = mix(.42, 1, up), k = st.mode ? 0 : nt;
-  U.uSky.value.set(mix(.39 * n, .036, k), mix(.455 * n, .051, k), mix(.56 * n, .093, k)); U.uGnd.value.set(mix(.15 * n, .012, k), mix(.15 * n, .013, k), mix(.155 * n, .019, k)); sky.light(!!st.mode); if (al > -2.2 || st.lit !== 0) shDirty = [2, 2]; st.lit = al > -2.2 ? 1 : 0; st.lm = st.min; st.ld = st.day;
+  U.uSunDir.value.set(Math.sin(s.az) * Math.cos(a), Math.cos(s.az) * Math.cos(a), Math.sin(a)); U.uSunCol.value.set(1.02, mix(.68, .97, w), mix(.42, .88, w)).multiplyScalar(up * mix(.75, 1.0, w)); const n = mix(.42, 1, up), k = data() ? 0 : nt;
+  U.uSky.value.set(mix(.39 * n, .036, k), mix(.455 * n, .051, k), mix(.56 * n, .093, k)); U.uGnd.value.set(mix(.15 * n, .012, k), mix(.15 * n, .013, k), mix(.155 * n, .019, k)); sky.light(data()); if (al > -2.2 || st.lit !== 0) shDirty = [2, 2]; st.lit = al > -2.2 ? 1 : 0; st.lm = st.min; st.ld = st.day;
 }
 // ---------- shadows: two maps, one tight to the view and one wide
 const shRT = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(Q.sh, Q.sh, { depthTexture: new THREE.DepthTexture(Q.sh, Q.sh, THREE.UnsignedIntType), generateMipmaps: false }); t.depthTexture.compareFunction = THREE.LessEqualCompare; t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.LinearFilter; return t; });
@@ -234,7 +239,7 @@ async function shopTile(t) {
   t.shop = 1; try { const D = await work({ t: 'json', url: `shops/${t.k}.bin` }); if (near.get(t.k) !== t || !t.set) return; const ids = new Map(); t.info.bin.forEach((b, i) => { if (!ids.has(b)) ids.set(b, i); }); const T = shop.add(D, t, ids, st.min, dow(0)), z = D.z.map(v => v / 50), lo = Math.min(...z) - 1, hi = Math.max(...z) + 6, set = { uFade: t.fade, uSel: sel && sel.t === t ? sel.id : -9, uPickTile: t.i * 96 + t.j }; T.uni = set; t.set.push(set); t.shop = T; T.m = [];
     for (const k of ['front', 'glow', 'sign']) if (T[k]) { const m = add(k === 'front' ? 'shop' : k, T[k], t.x, t.y, k === 'front' ? set : { uFade: 1 }, lo, hi, 262); t.m.push(m); T.m.push(m); } shopSee(t); if(sel?.t===t) refreshShops(); touched(t); poke(); } catch { t.shop = (t.tries = (t.tries || 0) + 1) < 3 ? 0 : 2; }
 }
-function shopSee(t, d = 0) { const T = t.shop; if (!T?.m) return; const on = shopOn && !st.mode && U.uYr.value > 2500 && !film?.on, far = small ? .6 : 1; T.m.forEach(m => { m.visible = on && t.fade >= 1 && (m.kind === 'shop' ? d < 1300 * far : m.kind === 'sign' ? d < 620 * far : d < 950 * far && U.uDusk.value > .01); }); }
+function shopSee(t, d = 0) { const T = t.shop; if (!T?.m) return; const on = shopOn && !data() && U.uYr.value > 2500 && !film?.on, far = small ? .6 : 1; T.m.forEach(m => { m.visible = on && t.fade >= 1 && (m.kind === 'shop' ? d < 1300 * far : m.kind === 'sign' ? d < 620 * far : d < 950 * far && U.uDusk.value > .01); }); }
 let shopOn = true;
 function unload(t) { if (t.shop?.m) shop.remove(t.shop); t.m.forEach(drop); if (t.tab) t.tab.dispose(); t.g?.forEach(m => { gScene.remove(m); m.geometry.dispose(); }); t.cov?.forEach(x => x.dispose()); near.delete(t.k); maskA[t.j * 96 + t.i] = 0; maskT.needsUpdate = true; if (sel && sel.t === t) sel.m = null; }
 function nearR() { return st.walk ? Math.min(Q.near, 1500) : st.d > 7500 ? 0 : clamp(st.d * .62 + 520, 600, Q.near) * (st.d > 5200 ? .8 : 1); }
@@ -326,7 +331,7 @@ const lift = { uLift: 0 }; async function apron() {
 // ---------- final image
 const quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', attr(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); quad.frustumCulled = false; const qS = new THREE.Scene(); qS.add(quad);
 const qm = (fs, u) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.quadVS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false }), NF = { value: new THREE.Vector2() }, sz2 = { value: new THREE.Vector2() };
-let rt, ao; const aoM = qm(S.aoFS, { uD: { value: null }, uProj: { value: new THREE.Vector4() }, uNF: NF, uSz: sz2, uFull: { value: new THREE.Vector2() }, uR: { value: .03 } }), fM = qm(S.finalFS, { uC: { value: null }, uA: { value: null }, uD: { value: null }, uSz: sz2, uNF: NF, uAo: { value: 1 }, uDim: { value: 0 } });
+const AO1 = 1; let rt, ao; const aoM = qm(S.aoFS, { uD: { value: null }, uProj: { value: new THREE.Vector4() }, uNF: NF, uSz: sz2, uFull: { value: new THREE.Vector2() }, uR: { value: .03 } }), fM = qm(S.finalFS, { uC: { value: null }, uA: { value: null }, uD: { value: null }, uSz: sz2, uNF: NF, uAo: { value: 1 }, uHue: { value: 0 }, uDim: { value: 0 } });
 let rs = 1, slow = 0, still = 0, camKey = '';
 function pace(el) { // called every frame
   const k = [st.x, st.y, st.d, st.az, st.tilt, st.ex, st.ey, st.look, st.walk].join(); if (k !== camKey) { camKey = k; still = 0; slow = el > .042 ? slow + 1 : Math.max(0, slow - 2); if (slow > 5 && rs > .5) { rs = rs > .7 ? .62 : .42; slow = 0; size(); } } else { still += el; slow = 0; if (rs < 1 && still > .35 && !pts.size) { rs = 1; size(); } }
@@ -343,6 +348,7 @@ const live = mv.live = liveBuses({ mv, PJ: (a, b) => PJ(a, b), groundZ, small, w
 const lr = mv.rt = liveRail({ mv, small, wanted: () => st.now && (mv.showSub || mv.xOn) && performance.now() - seenAt < (small ? 180000 : 900000) && !(small && (st.d > 9000 && !mv.xOn || navigator.connection?.saveData)), changed: () => { railNote(); if (vsel && (vsel.v.rt ? !lr.trains.has(vsel.v.rt.id) : vsel.v.s && vsel.v.q >= 0 && lr.covers(vsel.v.s, vsel.v.s.pr[vsel.v.p]))) select(null); poke(); } });
 function railNote() { const all = lr.good('sub') && lr.good('lirr') && lr.good('mnr'); $('#railNote').textContent = lr.state === 'live' && lr.good() ? `${all ? 'Subway, Long Island Rail Road and Metro-North trains' : 'Most subway and commuter trains'} are where the MTA’s live arrival times put them. Updated at ${hm(nyNow(new Date(lr.at * 1000)).min)} Other trains and ferries follow published schedules.` : lr.state === 'loading' ? 'Getting live train times from the MTA.' : lr.state === 'failed' ? 'Live train times aren’t coming through, so trains and ferries follow published schedules.' : 'Trains and ferries follow published schedules.' + (st.now ? '' : ' Set the clock to now for live trains.'); }
 const fleet_ = harbor({ R, U, cam, poke, small: small || touch, sea: (x, y) => mv.sea ? mv.sea(x, y) : mv.tide || 0, closed: () => mv.xOn || U.uYr.value < 2500 });
+const city_ = blockView({ U, scene, poke });
 const air = aircraft({ R, U, cam, work, groundZ, PJ: (a, b) => PJ(a, b), poke, small, wanted: () => st.now && !mv.xOn && performance.now() - seenAt < (small ? 180000 : 900000), changed: () => { airNote(); if (vsel?.v.air && !air.where(vsel.v.air)) select(null); } });
 function airNote() { $('#airNote').textContent = air.state === 'live' ? 'Aircraft are where they reported being about 15 seconds ago.' : air.state === 'heli' ? 'Helicopters are where they reported being about half a minute ago. Planes replay Dec. 16 and 17, 2026.' : air.state === 'loading' ? 'Getting live aircraft positions.' : (air.state === 'failed' ? 'Live aircraft positions aren’t coming through, so these flights' : 'These flights') + ' replay a real day: Dec. 16 and 17, 2026.'; }
 function busNote() { const n = live.good() ? `Buses are where the MTA last reported them. Updated at ${hm(nyNow(new Date(live.at)).min)}` : live.state === 'loading' ? 'Getting live bus positions from the MTA.' : live.state === 'failed' ? 'Live bus positions aren’t coming through, so buses follow the timetable.' : st.now ? 'Buses follow the timetable. Live positions start when you zoom in or move the map.' : 'Buses follow the timetable. Set the clock to now for live positions.'; $('#busNote').textContent = $('#busNote2').textContent = n; }
@@ -352,7 +358,7 @@ const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roa
 const shop = shops({ U, R, inst }); kinds.sign.color.uniforms.uGlyph = U.uGlyph; shop.ready.then(() => poke()).catch(() => { $('#shopOn').disabled = true; });
 const folk = people({ R, U, work, cam, poke, small: small || touch, roads, blocked: (x, y) => occ(x, y), on: () => $('#walkers').checked && !mv.xOn && !mv.x && U.uYr.value > 2500, weather: () => sky.id }); roads.sim.walkers = folk.sim.busy; roads.weather = () => sky.id;
 const parks_ = gardens({ add, inst, trees, treeBatch, small: small || touch, poke, dirty: () => { shDirty = [2, 2]; } }); roads.more = parks_.draw;
-const fauna = wild({ R, U, cam, poke, small: small || touch, roads, folk, groundZ, blocked: (x, y) => occ(x, y), walking: () => st.walk, on: () => $('#wild').checked && !mv.xOn && !mv.x && !st.mode && U.uYr.value > 2500, weather: () => sky.id }); roads.wild = fauna.about;
+const fauna = wild({ R, U, cam, poke, small: small || touch, roads, folk, groundZ, blocked: (x, y) => occ(x, y), walking: () => st.walk, on: () => $('#wild').checked && !mv.xOn && !mv.x && !data() && U.uYr.value > 2500, weather: () => sky.id }); roads.wild = fauna.about;
 const past = () => U.uYr.value < 2500;
 // ---------- a hidden opening: the city as the Panorama in the Queens Museum
 let film = null; const QM = 4458851;
@@ -373,7 +379,7 @@ const setFade = (t, v) => { if (!t?.state) return; t.fade = v; for (const s of t
 async function backOut(from = 0) {
   try { if (!film) { let had = null, wx = '', wash = ''; const { panorama } = await import('./panorama.js'); film = panorama({ R, U, st, scene, cam, near, have, groundZ, small: small || touch, shot, flyTo, shut: SHUT, applyCam, poke, notify, start, redraw: () => { shDirty = [2, 2]; }, done: () => hashSoon(), fade: setFade,
     // the little city holds still under museum lights: no weather, no floods, no trains. All of it comes back outside
-    quiet: on => { if (on) { had = [mv.showBus, mv.showSub, air.on]; wx = sky.id; wash = wet.want; mv.showBus = mv.showSub = air.on = false; if (wx !== 'clear') setWeather('clear'); if (wash) wet.set('').catch(() => {}); } else { film.wake(); film.roof(); if (wash) { wet.set(wash).then(waterUI).catch(() => {}); wash = ''; } } },
+    quiet: on => { if (on) { if (st.mode) setMode(0); had = [mv.showBus, mv.showSub, air.on]; wx = sky.id; wash = wet.want; mv.showBus = mv.showSub = air.on = false; if (wx !== 'clear') setWeather('clear'); if (wash) wet.set('').catch(() => {}); } else { film.wake(); film.roof(); if (wash) { wet.set(wash).then(waterUI).catch(() => {}); wash = ''; } } },
     wake: () => { if (had) { [mv.showBus, mv.showSub, air.on] = had; had = null; } if (wx && wx !== 'clear') { sky.hold = true; setWeather(wx); } wx = ''; }, roof: () => { if (sky.hold) { sky.hold = false; poke(); } } }); __m.film = film; } } catch { return notify('That view couldn’t load.'); }
   leaveTools(); finder.clear(); if (mv.xOn) $('#bSub').click(); tool.year(0); setMode(0); await film.run(typeof from === 'number' ? from : 0);
 }
@@ -412,11 +418,11 @@ function frame(t) {
   } else if (!planTimer) {
     planTimer = setTimeout(() => { planTimer = 0; poke(); }, 200 - (t - lastPlan));
   }
-  const h = st.walk ? st.pz ?? 2 : cam.position.z, k = clamp((h - 60) / 900, 0, 1), bg = U.uBg.value; bg.set(mix(.26, .046, k), mix(.345, .102, k), mix(.44, .15, k)).multiplyScalar(st.mode ? 1 : mix(1, .5, U.uNight.value)); U.uFog.value = st.walk ? st.pz == null ? 1 / 9000 : 1 / 20000 : 1 / Math.max(16000, st.d * 7); dome.light(st.sun, dome.jd || 0); dome.air(st.mode ? null : sky.w.air); sky.air(st.walk ? 60 : st.d, !!st.mode);
+  const h = st.walk ? st.pz ?? 2 : cam.position.z, k = clamp((h - 60) / 900, 0, 1), bg = U.uBg.value; bg.set(mix(.26, .046, k), mix(.345, .102, k), mix(.44, .15, k)); if (blocky()) (st.walk ? bg.set(.66, .86, 1) : bg.set(.05, .11, .36)).multiplyScalar(mix(1, st.walk ? .14 : .4, U.uNight.value)); else bg.multiplyScalar(st.mode ? 1 : mix(1, .5, U.uNight.value)); U.uFog.value = st.walk ? st.pz == null ? 1 / 9000 : 1 / 20000 : 1 / Math.max(16000, st.d * 7); dome.light(st.sun, dome.jd || 0); dome.air(st.mode ? null : sky.w.air); sky.air(st.walk ? 60 : st.d, data());
   { const busy = new Set(); for (const k of near.values()) if (k.state) busy.add((k.i >> 2) + '_' + (k.j >> 2)); for (const [q, b] of blocks) if (b.land) b.land.clear = !busy.has(q); } U.uMode.value = st.mode; clips(); const e = cam.position; parks_.near(st.x, st.y, st.d); for (const g of parks_.groves) { const x = e.x + C0 - g.x, y = e.y + C0 - g.y; g.see(x, y, e.z, Math.hypot(x, y, e.z), 1); } { const now = U.uYr.value > 2500; for (const m of parks_.parts) m.visible = now; } for (const k of near.values()) if (k.state) { const d = Math.hypot(k.x - C0 - e.x, k.y - C0 - e.y, st.walk ? 0 : e.z), px = 6 * U.uPx.value / Math.max(d, 1); if (k.tree) k.tree(e.x + C0 - k.x,e.y + C0 - k.y,e.z,d,clamp(px/2.2,.25,1));
-    if (!k.shop && shop.on && shopOn && !st.mode && k.fade >= 1 && d < (small ? 520 : 1000) && shop.has(k.k)) shopTile(k); shopSee(k, d); if (k.fix) k.fix.visible = d < 900; if (k.land) { const w = d > 1000 ? G63 : G125; if (k.land.geometry.index !== w) k.land.geometry.setIndex(w); } } if (tankM) tankM.visible = (st.walk || st.d < 7000) && U.uYr.value > 2500;
-  shadows(); lodBoxes(1);
-  pass('color'); R.setRenderTarget(rt); R.setClearColor(new THREE.Color(bg.x, bg.y, bg.z), 1); R.clear(); dome.draw(); R.render(scene, cam); stats.tri = R.info.render.triangles; stats.calls = R.info.render.calls;
+    if (!k.shop && shop.on && shopOn && !data() && k.fade >= 1 && d < (small ? 520 : 1000) && shop.has(k.k)) shopTile(k); shopSee(k, d); if (k.fix) k.fix.visible = d < 900; if (k.land) { const w = d > 1000 ? G63 : G125; if (k.land.geometry.index !== w) k.land.geometry.setIndex(w); } } if (tankM) tankM.visible = (st.walk || st.d < 7000) && U.uYr.value > 2500;
+  if (!blocky() || !shAt[1].h) shadows(); lodBoxes(1); city_.set(blocky() && U.uYr.value > 2500 && !film?.on); city_.show(true);
+  pass('color'); R.setRenderTarget(rt); R.setClearColor(new THREE.Color(bg.x, bg.y, bg.z), 1); R.clear(); dome.draw(); R.render(scene, cam); stats.tri = R.info.render.triangles; stats.calls = R.info.render.calls; city_.show(false); fM.uniforms.uAo.value = blocky() ? 0 : AO1; fM.uniforms.uHue.value = blocky() ? 1 : 0;
   NF.value.set(cam.near, cam.far); sz2.value.set(ao.width, ao.height); const th = Math.tan(cam.fov * RAD / 2); aoM.uniforms.uProj.value.set(th * cam.aspect, th, 0, 0); aoM.uniforms.uFull.value.set(rt.width, rt.height); aoM.uniforms.uR.value = st.walk ? .09 : .03; quad.material = aoM; R.setRenderTarget(ao); R.render(qS, gCam); stats.frames++; lastMv = t; show(dt); label(); names(); updateCameraUI();
 }
 function show(dt) { const past = U.uYr.value < 2500; // the city by year shows buildings, not today's traffic
@@ -427,10 +433,10 @@ function show(dt) { const past = U.uYr.value < 2500; // the city by year shows b
   if (!past && !mv.xOn && mv.x<.5) roads.dow=dow(0), roads.day=st.day, roads.draw(focus(),st.min*60,dayType(0),new Date(YEAR,0,st.day).getMonth(),rt.depthTexture,NF.value);
   if (!past && !mv.xOn && mv.x<.5) folk.draw(new Date(YEAR,0,st.day).getMonth(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) fauna.draw(focus(), rt.depthTexture, NF.value);
-  if (!past && !mv.xOn && mv.x < .5 && !st.mode) fleet_.draw(rt.depthTexture, NF.value);
+  if (!past && !mv.xOn && mv.x < .5 && !data()) fleet_.draw(rt.depthTexture, NF.value);
   if (mv.ready && !past) { mv.draw(rt.depthTexture, NF.value, W_, H_, dt); if (!evening && vsel && !vsel.v.air) vtick(); if (mv.x > 0 && mv.x < 1) names(); }
   U.uTide.value = mv.tide = cast.tide && !wet.now ? cast.tide.z : 0;
-  if (!mv.xOn && mv.x < .5) { const f = focus(), r = roads.ready ? roads.range(f) : 0; wet.draw(f, r, rt.depthTexture, NF.value); if (wet.version !== wetSeen) { wetSeen = wet.version; const on = !!wet.id; roads.flood(on ? wet.over : null); folk.flood(on ? wet.over : null); fauna.flood(on ? wet.over : null); mv.wet = on ? wet.over : null; mv.sea = wet.now?.sea ? wet.level : null; lift.uLift = wet.now?.sea ? wet.level(18200, 22000) : 0; poke(); } } if (!mv.xOn && mv.x < .5) { if (!past) { air.draw(st.min * 60, rt.depthTexture, NF.value, vsel?.v.air); if (!evening && vsel?.v.air) vtick(); } if (!st.mode) sky.draw(st.walk ? 45 : st.d, rt.depthTexture, NF.value); } stats.shows = (stats.shows || 0) + 1;
+  if (!mv.xOn && mv.x < .5) { const f = focus(), r = roads.ready ? roads.range(f) : 0; wet.draw(f, r, rt.depthTexture, NF.value); if (wet.version !== wetSeen) { wetSeen = wet.version; const on = !!wet.id; roads.flood(on ? wet.over : null); folk.flood(on ? wet.over : null); fauna.flood(on ? wet.over : null); mv.wet = on ? wet.over : null; mv.sea = wet.now?.sea ? wet.level : null; lift.uLift = wet.now?.sea ? wet.level(18200, 22000) : 0; poke(); } } if (!mv.xOn && mv.x < .5) { if (!past) { air.draw(st.min * 60, rt.depthTexture, NF.value, vsel?.v.air); if (!evening && vsel?.v.air) vtick(); } if (!data()) sky.draw(st.walk ? 45 : st.d, rt.depthTexture, NF.value); } stats.shows = (stats.shows || 0) + 1;
 }
 const bench = n => { const q = window.requestAnimationFrame, b = new Uint8Array(4), g = R.getContext(), T = []; window.requestAnimationFrame = () => 0; for (let i = 0; i < n * 2; i++) { const t = performance.now(); if (i < n) dirty = true; else { dirty = false; lastMv = 0; } if (i < n) frame(t); else show(.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); T.push(performance.now() - t); } window.requestAnimationFrame = q; const md = a => a.sort((x, y) => x - y)[a.length >> 1]; return { full: +md(T.slice(0, n)).toFixed(1), moving: +md(T.slice(n)).toFixed(1), size: [canvas.width, canvas.height] }; };
 // ---------- picking
@@ -648,18 +654,21 @@ const LEG = [
   () => `<div class="bar" style="background:linear-gradient(90deg,#4780ff,#ededed 46%,#ededed 54%,#ff5c33)"></div><div class="ends"><span>Survey 3 m lower</span><span>3 m higher</span></div><p>The 2014 survey against the 2017 laser. Dark gray: too few readings to check, or a shape rebuilt since. ${man.acc.line}</p>`,
   () => `<div class="bar" style="background:linear-gradient(90deg,#5c4d9e,#339ebd 40%,#fad45c 78%,#fafaf2)"></div><div class="ends"><span>1870</span><span>2025</span></div><p>Year built, from city records. They’re very unreliable before the mid-20th century: 79 percent of the years before 1950 end in 0 or 5. Gray means unknown.</p>`,
   () => `<div class="bar" style="background:linear-gradient(90deg,#3d6e96,#3dc7c4 10%,#ffd455 40%,#ff5238)"></div><div class="ends"><span>0 ft</span><span>200 ft</span><span>500+ ft</span></div><p>Approximate height above the base. Distant buildings use simplified roofs.</p>`,
-  () => key(useColors.map((color,i)=>[color,USES[i]]))+'<p>Estimated from lot classes. Unclassified buildings default to apartments.</p>'];
+  () => key(useColors.map((color,i)=>[color,USES[i]]))+'<p>Estimated from lot classes. Unclassified buildings default to apartments.</p>',
+  () => key([1,2,3,4,5,6,0].map(i=>[BLOCKS[i],USES[i]]).concat([[BLOCKS[8],'Water, darker where deeper'],[BLOCKS[10],'Grass and plants'],[BLOCKS[11],'Streets']]))+'<p>The same city in solid colors, by how each building is used. From farther away, buildings with the same use on a block join into one shape at their average height. At night, a building is brighter when more of its lights would be on.</p>'];
 
 const key = a => a.map(([c, t]) => `<div class="k"><i style="background:${c}"></i>${t}</div>`).join('');
-function setMode(m) { st.mode = m; light(); document.querySelectorAll('#modes button').forEach((b, i) => b.setAttribute('aria-pressed', i === m)); $('#leg').innerHTML = LEG[m]();
+function setMode(m) { st.mode = m; light(); $('#cb').setAttribute('aria-pressed', m === 6); $('#cb').title = m === 6 ? 'Back to the model' : 'See the city as blocks of color'; document.querySelectorAll('#modes button').forEach((b, i) => b.setAttribute('aria-pressed', i === m)); $('#leg').innerHTML = LEG[m]();
   const legend=$('#key');
-  legend.hidden=!m;
-  const summary=['','Survey sources','Survey vs. laser','Year built','Height','Building use'][m];
+  legend.hidden=!m; document.body.classList.toggle('keyed',m>0);
+  const summary=['','Survey sources','Survey vs. laser','Year built','Height','Building use','Color blocks'][m];
   const shortLabels=['Survey','Laser','Correction','New outline','Rebuilt','Mapped','Drawn','Filed plans'];
   const short=m===1 ? key([0,2,1,3,5,6,7,8].map((i,j)=>[EV[i],shortLabels[j]])) :
+    m===6 ? key([1,2,3,4,5,6].map(i=>[BLOCKS[i],['','Houses','Apartments','Offices','Shops, work','Hotels, hospitals','Public'][i]])) :
     m===5 ? key(['Other','Houses','Apartments','Offices','Shops','Hotels','Public'].map((v,i)=>[useColors[i],v])) :
     $('#leg').innerHTML.split('<p>')[0];
   legend.innerHTML='<b>'+summary+'</b>'+short; hashSoon(); poke(); }
+$('#cb').onclick = () => setMode(st.mode === 6 ? 0 : 6);
 document.querySelectorAll('#modes button').forEach((b, i) => { b.onclick = () => setMode(i); });
 $('#fl').onchange = e => { U.uFloors.value = +e.target.checked; hashSoon(); poke(); };
 // ---------- sun controls
@@ -977,7 +986,7 @@ const optKey=i=>i>10?'d':i>9?'v':String(i);
 function viewHash(snapshot=false) {
   const f=focus(), live=st.now&&!snapshot;
   const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+(live&&sky.auto?'':sky.w.key)+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+
-    roads.options.map((id,i)=>$('#'+id).checked?'':optKey(i)).join('')+($('#wild').checked?'':'z')+($('#boats').checked?'':'g')+(tool.past?'y'+Math.floor(tool.past):'')+(st.walk&&st.pz!=null?'p'+Math.round(st.pz*10):'')+(wet.want?'~'+wet.want:'');
+    roads.options.map((id,i)=>$('#'+id).checked?'':optKey(i)).join('')+($('#wild').checked?'':'z')+($('#boats').checked?'':'j')+(tool.past?'y'+Math.floor(tool.past):'')+(st.walk&&st.pz!=null?'p'+Math.round(st.pz*10):'')+(wet.want?'~'+wet.want:'');
   const round=x=>Math.round(x*10)/10;
   const fields=[round(f.x),round(f.y),round(st.d),round(st.az),round(st.walk?st.look:st.tilt),st.mode,
     live?'now':st.day,live?0:Math.floor(st.min*1000)/1000,flags, YEAR, snapshot?0:st.rate];
@@ -1002,7 +1011,7 @@ $('#share').onclick=async()=>{
 };
 function fromHash() {
   const a=location.hash.slice(1).split(',');
-  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrngvzd0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]+)?$/.test(a[8])) return false;
+  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrngvzdj0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]+)?$/.test(a[8])) return false;
   const [flags,flood]=a[8].split('~'), year=flags.match(/y(\d{4})/), high=flags.match(/p(-?\d+)/); a[8]=flags.replace(/[yp].*/,'');
   st.x=clamp(+a[0],200,47600); st.y=clamp(+a[1],-1200,47000); st.d=clamp(+a[2],45,92000);
   st.az=((+a[3]%360)+360)%360; st.tilt=clamp(+a[4],4,90); st.mode=clamp(+a[5]|0,0,LEG.length-1);
@@ -1015,7 +1024,7 @@ function fromHash() {
   mv.xOn=a[8].includes('s'); $('#bSub').setAttribute('aria-pressed',mv.xOn);
   U.uFloors.value=+($('#fl').checked=a[8].includes('l'));
   mv.showBus=mv.showSub=$('#ck').checked=!a[8].includes('h');
-  fleet_.on=$('#boats').checked=!a[8].includes('g'); air.on=$('#planes').checked=!a[8].includes('a'); U.uShed.value=+($('#shedOn').checked=!a[8].includes('k')); shopOn=$('#shopOn').checked=!a[8].includes('b'); { const k=Object.keys(WX).find(k=>WX[k].key&&a[8].includes(WX[k].key)); wxPick=!!k; setWeather(k||'clear'); }
+  fleet_.on=$('#boats').checked=!a[8].includes('j'); air.on=$('#planes').checked=!a[8].includes('a'); U.uShed.value=+($('#shedOn').checked=!a[8].includes('k')); shopOn=$('#shopOn').checked=!a[8].includes('b'); { const k=Object.keys(WX).find(k=>WX[k].key&&a[8].includes(WX[k].key)); wxPick=!!k; setWeather(k||'clear'); }
   U.uElev.value=+($('#elev').checked=a[8].includes('e')); $('#elevLeg').hidden=!U.uElev.value; if(a[8].includes('q')) $('#sensors').click(); wet.want=flood||'';
   roads.options.forEach((id,i)=>$('#'+id).checked=!a[8].includes(optKey(i))); $('#wild').checked=!a[8].includes('z');
   if(a[8].startsWith('w')) {

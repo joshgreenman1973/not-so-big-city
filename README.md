@@ -47,7 +47,8 @@ The data comes from public files. `bake/fetch.sh` downloads the city, MTA and fe
 25. `railstops.py` (after `rail.py`) writes the station names that `liverail.js` needs to read the Long Island Rail Road and Metro-North live feeds.
 26. `places.py` (after `bridges.py` and `cover_read.py`; `--fetch` downloads its OpenStreetMap extracts) builds Little Island and the High Line's gardens into `site/places.bin`. `streetlife.py` (after `traffic.py`; `--fetch` downloads its records) writes plazas, open streets, licensed cafes and part-time bus lane hours to `site/streetlife.json`. `doors.py` is shared with `deliver.py`.
 27. `fetch_ships.py` downloads the ship positions near the city for June 22, 2024, using `ranged.py`, and `ships.py` (after `harbor.py`) packs them into `site/ships.json`.
-28. `method.py` writes the methodology, reading its figures from the build.
+28. `blocks.py` joins buildings into the shapes for the color-block view, `site/blocks.bin` and `site/uses.png`.
+29. `method.py` writes the methodology, reading its figures from the build.
 
 ## Credits
 
