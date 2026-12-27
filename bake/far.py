@@ -7,18 +7,22 @@ from multiprocessing import Pool
 from PIL import Image
 B=2000.; N=32; PAL=json.load(open('bake/palette.json')); OUT='site/far'
 def hexc(h): return np.array([int(h[i:i+2],16) for i in (1,3,5)],float)
+def newer(): return pickle.load(open('work/newer/fix.pkl','rb')) if os.path.exists('work/newer/fix.pkl') else dict(gone=[],extra=[],attr={},fix={})     # buildings added, removed and changed by newer.py
 def init():
     global BA,GT,TREES,FP,FPT,HW,HT,GONE
-    PO=pickle.load(open('work/pools.pkl','rb')); GONE=set(PO['gone'])
+    PO=pickle.load(open('work/pools.pkl','rb')); NW=newer(); GONE=set(PO['gone'])|set(NW['gone'])
     BA=np.load('work/bath8.npy'); GT=pickle.load(open('work/ground_tiles.pkl','rb')); FP=shapely.from_wkb(np.load('work/fp_model.npy',allow_pickle=True)); 
     for j,g in PO['cut'].items(): FP[j]=shapely.from_wkb(g)
-    FPT=shapely.STRtree(FP)
+    FP=np.r_[FP,np.array([e['g'] for e in NW['extra']]+[None],object)[:-1]]; FPT=shapely.STRtree(FP)
     hs=pickle.load(open('work/pl_hydro.pkl','rb')); HW=shapely.from_wkb(pickle.load(open('work/water.pkl','rb'))); HT=shapely.STRtree(HW)
     z=np.load('work/trees.npz'); TREES=np.c_[z['x'],z['y'],z['r']].astype(np.float32); TREES=TREES[np.argsort(TREES[:,0])]
 def elev(x,y):
     h=at(x,y); q=~np.isfinite(h); 
     if q.any(): r=np.clip(((y[q]+1792)/8).astype(int),0,BA.shape[0]-1); c=np.clip((x[q]/8).astype(int),0,BA.shape[1]-1); h[q]=BA[r,c]
     return h
+def edge():
+    # the cut edge: outline every 20 m with ground (or water) level and depth
+    LP=[np.asarray(shapely.segmentize(q.exterior,20).coords)[:-1] for q in tiles.CITY.geoms]; e=np.concatenate(LP); h=elev(e[:,0].copy(),e[:,1].copy()); h=np.nan_to_num(h); hw=pickle.load(open('work/pl_hydro.pkl','rb')); W=shapely.union_all(HW); wa=shapely.contains_xy(shapely.buffer(W,8),e[:,0],e[:,1])|(e[:,1]<600); sf,dp=surface(h,wa&(h<.6)); E=Pack(); E.add('xy',np.round((e-24000)*1).astype(int),2); E.add('z',np.round(sf*20),1); E.add('d',np.round(dp*20),1); E.add('n',[len(q) for q in LP],1); E.out('site/edge.bin')
 def block(a):
     bi,bj,rows,decks=a; x0=bi*B;y0=bj*B; cx=x0+B/2;cy=y0+B/2; P=Pack(); S=Pack(); from rasterio.features import rasterize; from affine import Affine
     k=np.arange(N+1)*B/N; gx,gy=np.meshgrid(x0+k,y0+k); q=HT.query(shapely.box(x0,y0,x0+B,y0+B)); hg=[(HW[i],1) for i in q]
@@ -80,22 +84,23 @@ def block(a):
     ss=S.out(f'{OUT}/{bi}_{bj}.bin') if S.h else 0; f=f'work/far_{bi}_{bj}.bin'; P.out(f); d=open(f,'rb').read(); os.remove(f)
     return bi,bj,d,ss,os.path.getsize(f'{OUT}/{bi}_{bj}.webp'),nb,im.astype(np.uint8),float(sf.min()),float(max(sf.max(),max([r[1]+max(z for _,z,_,_ in r[7]) for r in rows if r[7]],default=0)))
 if __name__=='__main__':
-    t=time.time(); F=pickle.load(open('work/far.pkl','rb')); A=pd.read_pickle('work/attrs.pkl'); bt=np.load('work/btile.npy'); fp=shapely.from_wkb(np.load('work/fp_model.npy',allow_pickle=True)); en=shapely.oriented_envelope(fp); c=shapely.centroid(en); ex,ey=shapely.get_x(c),shapely.get_y(c); ar=shapely.area(fp)
+    t=time.time(); F=pickle.load(open('work/far.pkl','rb')); A=pd.read_pickle('work/attrs.pkl'); bt=np.load('work/btile.npy'); fp=shapely.from_wkb(np.load('work/fp_model.npy',allow_pickle=True)); NW=newer(); EX=NW['extra']; fp=np.r_[fp,np.array([e['g'] for e in EX]+[None],object)[:-1]]; bt=np.r_[bt,np.array([[int(e['g'].centroid.x//500),int(e['g'].centroid.y//500)] for e in EX],int).reshape(-1,2)]; en=shapely.oriented_envelope(fp); c=shapely.centroid(en); ex,ey=shapely.get_x(c),shapely.get_y(c); ar=shapely.area(fp)
     n=shapely.get_num_coordinates(en); st=np.r_[0,np.cumsum(n)]; xy=shapely.get_coordinates(en); ok=n==5; p0=xy[st[:-1]];p1=xy[np.minimum(st[:-1]+1,len(xy)-1)];p2=xy[np.minimum(st[:-1]+2,len(xy)-1)]; w=np.hypot(*(p1-p0).T);d=np.hypot(*(p2-p1).T);an=np.arctan2(*(p1-p0).T[::-1])%np.pi; k=np.sqrt(np.clip(ar/np.maximum(w*d,1e-3),.3,1)); w*=k;d*=k; print('rects',ok.mean(),round(time.time()-t))
-    yr=A.year.values.copy();yr[np.isin(A.bin.values,tiles.BADYEAR)]=0;mt=A.mat.values;us=tiles.use(A); J={}
+    yr=A.year.values.copy();yr[np.isin(A.bin.values,tiles.BADYEAR)]=0;mt=A.mat.values.copy();us=tiles.use(A); yr=np.r_[yr,[e['year'] for e in EX]].astype(int); mt=np.r_[mt,[e.get('mat',0) for e in EX]].astype(int); us=np.r_[us,[2 if (e.get('du') or 0)>0 or e['kind']=='apartments' else 3 for e in EX]].astype(int); J={}
+    for i,o in NW['fix'].items(): yr[i]=o.get('newyear',yr[i])
+    for i,o in NW['attr'].items(): mt[i]=o['mat']
     gone=set(pickle.load(open('work/pools.pkl','rb'))['gone'])
     for i,base,top,ev,e,big in F:
         if i in gone or not ok[i] and not big: continue
         a,b=bt[i]; J.setdefault((a//4,b//4),[]).append((i,base,top,ev,e,yr[i],mt[i],big,a,b,ex[i],ey[i],w[i],d[i],an[i],us[i]))
     DK={}
-    for r in pickle.load(open('work/decks.pkl','rb')):
-        if r: [DK.setdefault((int(q[3]//B),int(q[4]//B)),[]).append(q) for q in r[0][1]]
+    for r in tiles.decks():
+        [DK.setdefault((int(q[3]//B),int(q[4]//B)),[]).append(q) for q in r[0][1]]
     ks=[(a,b) for a in range(24) for b in range(-1,24) if tiles.CITYP.intersects(shapely.box(a*B,b*B,a*B+B,b*B+B))]; print(len(ks),'blocks',round(time.time()-t),flush=True)
     M=np.zeros((25*500,24*500,3),np.uint8); M[:]=hexc(PAL['ground']['0']); O=0; idx=[]; blob=[]; T_=[0,0,0]
     with Pool(8,init) as p:
         for bi,bj,d_,ss,gs,nb,im,z0,z1 in p.imap_unordered(block,sorted([(a,b,J.get((a,b),[]),DK.get((a,b))) for a,b in ks],key=lambda j:-len(j[2]))):
             idx.append([bi,bj,O,len(d_),ss,round(z0,1),round(z1,1)]); blob.append(d_); O+=len(d_); M[(bj+1)*500:(bj+2)*500,bi*500:bi*500+500]=im; T_[0]+=ss;T_[1]+=gs;T_[2]+=nb
     open('site/city0.bin','wb').write(b''.join(blob)); Image.fromarray(M[::-1]).resize((2000,2083),Image.LANCZOS).save('site/far/all.webp',quality=86,method=6)
-    # the cut edge: outline every 20 m with ground (or water) level and depth
-    LP=[np.asarray(shapely.segmentize(q.exterior,20).coords)[:-1] for q in tiles.CITY.geoms]; e=np.concatenate(LP); init(); h=elev(e[:,0].copy(),e[:,1].copy()); h=np.nan_to_num(h); hw=pickle.load(open('work/pl_hydro.pkl','rb')); W=shapely.union_all(HW); wa=shapely.contains_xy(shapely.buffer(W,8),e[:,0],e[:,1])|(e[:,1]<600); sf,dp=surface(h,wa&(h<.6)); E=Pack(); E.add('xy',np.round((e-24000)*1).astype(int),2); E.add('z',np.round(sf*20),1); E.add('d',np.round(dp*20),1); E.add('n',[len(q) for q in LP],1); E.out('site/edge.bin')
-    json.dump(idx,open('work/faridx.json','w')); print('city0',round(O/1e6,2),'MB; small boxes',round(T_[0]/1e6,2),'MB; ground images',round(T_[1]/1e6,2),'MB; large buildings',T_[2],'edge pts',len(e),'overview',os.path.getsize('site/far/all.webp'),round(time.time()-t))
+    init(); edge()
+    json.dump(idx,open('work/faridx.json','w')); print('city0',round(O/1e6,2),'MB; small boxes',round(T_[0]/1e6,2),'MB; ground images',round(T_[1]/1e6,2),'MB; large buildings',T_[2],'overview',os.path.getsize('site/far/all.webp'),round(time.time()-t))

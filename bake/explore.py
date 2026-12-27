@@ -3,6 +3,7 @@ from collections import defaultdict
 import gzip
 import json
 from pathlib import Path
+import pickle
 import re
 
 import numpy as np
@@ -33,6 +34,24 @@ def index():
     centers = shapely.centroid(shapely.from_wkb(np.load('work/fp_model.npy', allow_pickle=True)))
     xy = np.rint(shapely.get_coordinates(centers)).astype(int)
     assert len(xy) == len(a)
+    # buildings newer.py renamed, added or took out
+    fix = Path('work/newer/fix.pkl')
+    new = pickle.loads(fix.read_bytes()) if fix.exists() else dict(names={}, extra=[], gone=[], fix={}, attr={})
+    a['height_roof'] = a.height_roof.astype(float)
+    for i, name in new['names'].items():
+        if name != a.lname[i] and name != a.name[i]:
+            a.at[i, 'name' if pd.isna(a.name[i]) else 'lname'] = name
+    for i, o in new['fix'].items():
+        a.at[i, 'height_roof'] = o['h'] / .3048
+    for i, o in new['attr'].items():
+        if 1 in o['det']:
+            a.at[i, 'lname'] = o['det'][1]
+    a['main'] = a.main.astype(bool)
+    gone = np.zeros(len(a), bool)
+    gone[new['gone']] = True
+    more = pd.DataFrame([dict(addr=' '.join(str(e['addr']).split()), lname='', name=e['name'] or '', main=e['bin'] < 6e6, bin=e['bin'], height_roof=e['h'] / .3048) for e in new['extra']])
+    xy = np.r_[xy[~gone], np.rint([[e['g'].centroid.x, e['g'].centroid.y] for e in new['extra']]).astype(int).reshape(-1, 2)]
+    a = pd.concat([a[~gone][['addr', 'lname', 'name', 'main', 'bin', 'height_roof']], more], ignore_index=True)
     output = Path('site/search')
     output.mkdir(exist_ok=True)
     shards = defaultdict(list)

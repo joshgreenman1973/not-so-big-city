@@ -55,11 +55,19 @@ print('rikers',C.loc[A[A.bbl==2026050040].block.unique(),['P1_001N','P5_003N']].
 import gzip, glob, os
 KIND=dict(jail=4,nurse=3,dorm=2); num=A.est.fillna(0).values; code=np.where(A.group!='',A.group.map(KIND).fillna(0),np.where(~A.old&(A.homes>0),1,np.where((A.homes>0)&(A.homes<2.5),6,0))).astype(int); rik=(A.bbl==2026050040).values
 def tidy(v): return int(max(1,round(v)) if v<20 else round(v/5)*5 if v<100 else round(v/10)*10 if v<1000 else round(v/50)*50)
+EXTRA={}
+if os.path.exists('work/newer/fix.pkl'):
+    import pickle; per=B.census.to_dict()
+    for e in pickle.load(open('work/newer/fix.pkl','rb'))['extra']:
+        c=e['g'].centroid; b=ids[t.nearest(c)]; u=e.get('du') or 0; u=0 if u!=u else u; EXTRA.setdefault((int(c.x//500),int(c.y//500)),[]).append(u*min(per.get(b,2.4),2.4 if u>10 else 3.4))
 ti=np.load('work/btile.npy'); J={}
 for i,(a,b) in enumerate(ti): J.setdefault((int(a),int(b)),[]).append(i)
 bbl=A.bbl.values.astype('int64'); wrote=people=0; before=after=0
 for f in glob.glob('site/d/*.bin'):
-    k=tuple(map(int,os.path.basename(f)[:-4].split('-'))); ids_=J[k]; before+=os.path.getsize(f); D=json.loads(gzip.open(f).read()); assert len(D)==len(ids_) and all(int(r[7])==bbl[i] for r,i in zip(D,ids_)),f
+    k=tuple(map(int,os.path.basename(f)[:-4].split('-'))); ids_=J[k]; before+=os.path.getsize(f); D=json.loads(gzip.open(f).read()); assert len(D)>=len(ids_) and all(int(r[7])==bbl[i] for r,i in zip(D,ids_)),f
+    for r,h in zip(D[len(ids_):],EXTRA.get(k,[])):     # towers newer.py added, all finished since the census
+        del r[9:]
+        if h>0: r+=[tidy(h),1]; wrote+=1
     for r,i in zip(D,ids_):
         del r[9:]
         if rik[i]: r+=[0,5]

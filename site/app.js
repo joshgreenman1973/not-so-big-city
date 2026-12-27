@@ -51,8 +51,8 @@ const work = (m, tr = []) => new Promise((ok, no) => { const w = W.reduce((a, b)
 const v3 = (a, b, c) => new THREE.Vector3(a, b, c), P = man.palette;
 const USES = ['Outbuildings & garages','Houses','Apartments & mixed housing','Offices','Shops & other workplaces','Hotels & hospitals','Public & cultural'];
 const useColors = ['#9ba2ac','#f5c762','#ee846a','#70b6ff','#ba91ec','#ee92c2','#53d2b0'];
-const EV = ['#e9e9e6', '#ffd23f', '#3cc8d8', '#ff6a45', '#e9e9e6', '#4fd18b', '#b592ff', '#ff8fcf'];
-const MATC = ['#eeeeec', '#c9998a', '#ab8778', '#ddd6c6', '#c3c0b9', '#d2cfc3', '#e2ddd1', '#b6bbbd', '#c4c3bf', '#a9bac3', '#dac7a6', '#b3aba5', '#f3f2ee', '#d4a98e'];
+const EV = ['#e9e9e6', '#ffd23f', '#3cc8d8', '#ff6a45', '#e9e9e6', '#4fd18b', '#b592ff', '#ff8fcf', '#f0a35e'];
+const MATC = ['#eeeeec', '#c9998a', '#ab8778', '#ddd6c6', '#c3c0b9', '#d2cfc3', '#e2ddd1', '#b6bbbd', '#c4c3bf', '#a9bac3', '#dac7a6', '#b3aba5', '#f3f2ee', '#d4a98e', '#4a4448'];
 const U = {
   uZen: { value: v3() }, uHor: { value: v3() }, uAft: { value: v3() }, uSunT: { value: v3(0, 0, 1) }, uSkyOn: { value: 1 }, uYr: { value: 9999 }, uPool: { value: 0 }, uSwim: { value: new THREE.Vector2() }, uShut: { value: [v3(11574, 18321, 29), v3(-2460, 2252, 27), v3(-2307, -4068, 67)] }, // Haffen and Tony Dapolito, closed in 2026, and Red Hook, which opened late
   uWin: { value: 1 }, uDay: { value: 172 },
@@ -438,6 +438,7 @@ function flyTo(o, ms) { const a = { ...st }; const dx = (o.x ?? st.x) - st.x, dy
 function occ(x, y) { const t = near.get((x / 500 | 0) + '-' + (y / 500 | 0)); if (!t || !t.info || !t.info.occ) return false; const i = Math.floor(x - t.i * 500), j = Math.floor(y - t.j * 500), k = j * 500 + i; return (t.info.occ[k >> 3] >> (k & 7)) & 1; }
 function step(dx, dy) { if (st.pz != null) return; const n = Math.ceil(Math.hypot(dx, dy) / .5) || 1; for (let i = 0; i < n; i++) { const x = dx / n, y = dy / n, inn = occ(st.ex, st.ey); if (inn || !occ(st.ex + x * 1.6, st.ey + y * 1.6)) { st.ex += x; st.ey += y; } else if (!occ(st.ex + x * 1.6, st.ey)) st.ex += x; else if (!occ(st.ex, st.ey + y * 1.6)) st.ey += y; } hashSoon(); poke(); }
 function move(dt, t) {
+  twoFingers();
   if (fly) { const u = clamp((t - fly.t0) / fly.ms, 0, 1), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, a = fly.a; st.x = a.x + fly.dx * e; st.y = a.y + fly.dy * e; const l = mix(Math.log(a.d), Math.log(fly.d1), e), hump = Math.sin(Math.PI * u) ** 2 * Math.max(0, Math.log(fly.up) - Math.max(Math.log(a.d), Math.log(fly.d1))); st.d = Math.exp(l + hump); st.az = a.az + fly.da * e; st.tilt = mix(a.tilt, fly.t1, e); lim(); if (u >= 1) { const f = fly.then; fly = null; f && f(); } }
   if (st.go) { const dx = st.go.x - st.ex, dy = st.go.y - st.ey, l = Math.hypot(dx, dy), s = Math.min(l, dt * clamp(l * 1.6, 3, 40)), x = st.ex, y = st.ey; if (l < .4) st.go = null; else { step(dx / l * s, dy / l * s); if (Math.hypot(st.ex - x, st.ey - y) < s * .2) st.go = null; } }
   if (!keys.size) return; const k = c => keys.has(c), f = (k('ArrowUp') || k('KeyW') ? 1 : 0) - (k('ArrowDown') || k('KeyS') ? 1 : 0), s = (k('ArrowRight') || k('KeyD') ? 1 : 0) - (k('ArrowLeft') || k('KeyA') ? 1 : 0), r = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0), a = st.az * RAD;
@@ -445,15 +446,49 @@ function move(dt, t) {
   else { const v = st.d * .75 * dt; if (f || s || r) { fly = null; if (f || s) st.fol = null; st.x += (Math.sin(a) * f + Math.cos(a) * s) * v; st.y += (Math.cos(a) * f - Math.sin(a) * s) * v; st.az += r * 60 * dt; } if (k('Equal') || k('Minus')) st.d *= Math.exp((k('Minus') ? 1 : -1) * dt * 1.4); lim(); }
 }
 const pts = new Map(); let g0 = null, moved = 0, lastTap = null;
+// Two fingers, read once a frame so both have moved. Sliding them together turns and tilts the view. Twisting turns the city about the fingers, and pinching zooms.
+let pair = null;
+function twoFingers() {
+  if (pts.size !== 2) { pair = null; return; }
+  const [p, q] = [...pts.values()], now = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, l: Math.max(1, Math.hypot(p.x - q.x, p.y - q.y)), a: Math.atan2(p.y - q.y, p.x - q.x) };
+  if (!pair) { pair = { from: [{ ...p }, { ...q }], was: now, start: now, kind: '', turned: 0, spin: false }; return; }
+  const was = pair.was, twist = ((now.a - was.a) / RAD + 540) % 360 - 180; if (now.x === was.x && now.y === was.y && now.l === was.l && !twist) return;
+  pair.was = now; pair.turned += twist; const dx = now.x - was.x, dy = now.y - was.y;
+  if (st.walk) { st.az = (st.az - dx * .2 + 360) % 360; st.look = clamp(st.look + dy * .14, -80, 80); hashSoon(); poke(); return; }
+  if (!pair.kind) {
+    const [a, b] = pair.from.map((f, i) => { const g = [p, q][i]; return [g.x - f.x, g.y - f.y]; }), far = Math.max(Math.hypot(...a), Math.hypot(...b)); if (far < 9) return;
+    pair.kind = Math.hypot(a[0] - b[0], a[1] - b[1]) < .55 * Math.hypot(a[0] + b[0], a[1] + b[1]) ? 'slide' : 'twist'; if (pair.kind === 'twist') pair.turned = 0;
+  } else if (pair.kind === 'slide' && (Math.abs(Math.log(now.l / pair.start.l)) > .2 || Math.abs(pair.turned) > 14)) { pair.kind = 'twist'; pair.turned = 0; }
+  if (pair.kind === 'slide') { st.az += dx * .3; st.tilt += dy * .34; lim(); return; }
+  if (!pair.spin && Math.abs(pair.turned) > 5) pair.spin = true; about(was, now, was.l / now.l, pair.spin ? twist : 0);
+}
+// zoom by k and turn the city by some degrees clockwise, keeping the ground under one screen point beneath another
+function about(from, to, k, turn) {
+  applyCam(); const a = planeHit(from.x, from.y, st.z); st.d = clamp(st.d * clamp(k, .5, 2), 45, 92000); st.az -= turn; applyCam(); const b = a && planeHit(to.x, to.y, st.z);
+  if (b) { st.x += clamp(a.x - b.x, -st.d, st.d); st.y += clamp(a.y - b.y, -st.d, st.d); } const z = st.z; lim(); if (b) st.z = z;
+}
+// A trackpad: slide two fingers sideways to turn, up or down to zoom. Each slide keeps to one or the other.
+const pad = { t: 0, x: 0, y: 0, kind: '' };
+function sideways(e) {
+  const n = performance.now(), u = e.deltaMode ? 18 : 1; if (n - pad.t > 170) Object.assign(pad, { x: 0, y: 0, kind: '' }); pad.t = n; if (e.ctrlKey) return false;
+  pad.x += Math.abs(e.deltaX) * u; pad.y += Math.abs(e.deltaY) * u; if (!pad.kind && pad.x + pad.y > 4) pad.kind = pad.x > pad.y * 1.3 ? 'turn' : 'zoom'; if (pad.kind !== 'turn') return false;
+  st.az = (st.az - clamp(e.deltaX * u, -160, 160) * .2 + 360) % 360; fly = null; if (st.walk) { hashSoon(); poke(); } else lim(); return true;
+}
+// Safari reports a trackpad pinch or twist this way. Chrome and Firefox report a pinch as scrolling and don't report a twist.
+let twist = null;
+canvas.addEventListener('gesturestart', e => { e.preventDefault(); twist = { s: 1, r: 0, on: false }; });
+canvas.addEventListener('gestureend', e => { e.preventDefault(); twist = null; });
+canvas.addEventListener('gesturechange', e => { e.preventDefault(); if (!twist || pts.size || film?.on) return; if (!twist.on && Math.abs(e.rotation) > 5) { twist.on = true; twist.r = e.rotation; } const turn = twist.on ? e.rotation - twist.r : 0, k = twist.s / e.scale; if (twist.on) twist.r = e.rotation; twist.s = e.scale; fly = null; if (st.walk) { st.az = (st.az - turn + 360) % 360; hashSoon(); poke(); } else about({ x: e.clientX, y: e.clientY }, { x: e.clientX, y: e.clientY }, k, turn); });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
-canvas.addEventListener('pointerdown', e => { if (film?.on) return film.stop(); canvas.setPointerCapture(e.pointerId); canvas.focus({ preventScroll: true }); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); fly = null; pendBin = 0; if (pts.size === 1) { moved = 0; g0 = { rot: e.button === 2 || e.ctrlKey || e.shiftKey || e.metaKey || e.button === 1, t: performance.now() }; if (!st.walk && !g0.rot) { applyCam(); g0.w = planeHit(e.clientX, e.clientY, st.z); } } else g0 = null; closeMenus(); });
+canvas.addEventListener('pointerdown', e => { if (film?.on) return film.stop(); canvas.setPointerCapture(e.pointerId); canvas.classList.add('held'); canvas.focus({ preventScroll: true }); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); fly = null; pendBin = 0; if (pts.size === 1) { moved = 0; g0 = { rot: e.button === 2 || e.ctrlKey || e.shiftKey || e.metaKey || e.button === 1, t: performance.now() }; if (!st.walk && !g0.rot) { applyCam(); g0.w = planeHit(e.clientX, e.clientY, st.z); } } else g0 = null; closeMenus(); });
 canvas.addEventListener('pointermove', e => {
   const p = pts.get(e.pointerId); if (!p) { if (meas) hoverMeas(e); return; } const dx = e.clientX - p.x, dy = e.clientY - p.y;
   if (pts.size === 1) { moved += Math.abs(dx) + Math.abs(dy); if (moved > 5 && g0) { if (st.walk) { st.az -= dx * .16; st.look = clamp(st.look + dy * .14, -80, 80); st.az = (st.az + 360) % 360; hashSoon(); poke(); } else if (g0.rot) { st.az += dx * .28; st.tilt += dy * .22; lim(); } else { if (st.fol) { st.fol = null; vbtn(); } applyCam(); const h = g0.w && planeHit(e.clientX, e.clientY, st.z); if (h) { const mx = clamp(g0.w.x - h.x, -st.d, st.d), my = clamp(g0.w.y - h.y, -st.d, st.d); st.x += mx; st.y += my; } else { const a = st.az * RAD, k = st.d / U.uPx.value; st.x -= (Math.cos(a) * dx + Math.sin(a) * -dy * 1.5) * k; st.y -= (-Math.sin(a) * dx + Math.cos(a) * -dy * 1.5) * k; } const z = st.z; lim(); st.z = z; } } p.x = e.clientX; p.y = e.clientY; }
-  else if (pts.size === 2) { const o = [...pts.entries()].find(([k]) => k !== e.pointerId)[1], d0 = Math.hypot(p.x - o.x, p.y - o.y), a0 = Math.atan2(p.y - o.y, p.x - o.x), my0 = (p.y + o.y) / 2, mx0 = (p.x + o.x) / 2; p.x = e.clientX; p.y = e.clientY; const d1 = Math.hypot(p.x - o.x, p.y - o.y), a1 = Math.atan2(p.y - o.y, p.x - o.x), my = (p.y + o.y) / 2; moved += 9; let da = a1 - a0; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; if (st.walk) { st.az -= (((p.x + o.x) / 2) - mx0) * .2; hashSoon(); poke(); return; } st.d *= clamp(d0 / Math.max(d1, 1), .8, 1.25); st.az -= da / RAD; st.tilt += (my - my0) * .34; lim(); }
+  else if (pts.size === 2) { p.x = e.clientX; p.y = e.clientY; moved += 9; }
 });
 const up = e => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (p && !pts.size && moved <= 6 && e.type === 'pointerup' && g0 && !g0.rot) tap(e.clientX, e.clientY); if (!pts.size) g0 = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', e => { e.preventDefault(); if (film?.on) return; if (st.walk && st.pz != null) { const n = performance.now(); if (n - (st.pt || 0) > 160 && Math.abs(e.deltaY) > 3) { st.pt = n; tool.height(e.deltaY < 0 ? 1 : -1); } return; } if (st.walk) { const a = st.az * RAD, v = -clamp(e.deltaY, -120, 120) * .04; step(Math.sin(a) * v, Math.cos(a) * v); return; } fly = null; applyCam(); const k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? .009 : .0016)), h = planeHit(e.clientX, e.clientY, st.z), d = st.d; st.d = clamp(d * k, 45, 92000); const q = 1 - st.d / d; if (h) { st.x += (h.x - st.x) * q; st.y += (h.y - st.y) * q; } lim(); }, { passive: false });
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (film?.on) return; if (sideways(e)) return; if (st.walk && st.pz != null) { const n = performance.now(); if (n - (st.pt || 0) > 160 && Math.abs(e.deltaY) > 3) { st.pt = n; tool.height(e.deltaY < 0 ? 1 : -1); } return; } if (st.walk) { const a = st.az * RAD, v = -clamp(e.deltaY, -120, 120) * .04; step(Math.sin(a) * v, Math.cos(a) * v); return; } fly = null; applyCam(); const k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? .009 : .0016)), h = planeHit(e.clientX, e.clientY, st.z), d = st.d; st.d = clamp(d * k, 45, 92000); const q = 1 - st.d / d; if (h) { st.x += (h.x - st.x) * q; st.y += (h.y - st.y) * q; } lim(); }, { passive: false });
+addEventListener('keydown', () => canvas.classList.remove('held'), true);
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || $('dialog[open]')) return;
   if (film?.on) { if (e.key === 'Escape') film.stop(); return; }
@@ -484,7 +519,7 @@ function tap(x, y) {
 // ---------- a building's record
 let sel = null, pendBin = 0, pendAt = null, vsel = null; const det = new Map();
 const CL = { A: 'One-family house', B: 'Two-family house', C: 'Walk-up apartments', D: 'Elevator apartments', E: 'Warehouse', F: 'Factory or industrial', G: 'Garage or gas station', H: 'Hotel', I: 'Hospital or health', J: 'Theater', K: 'Store', L: 'Loft building', M: 'House of worship', N: 'Asylum or home', O: 'Office building', P: 'Indoor public assembly', Q: 'Outdoor recreation', R: 'Condominium', S: 'Homes with stores', T: 'Transportation', U: 'Utility', V: 'Vacant land', W: 'School or college', Y: 'Government', Z: 'Miscellaneous' };
-const ft = m => Math.round(m * 3.28084).toLocaleString(), tc = s => s && s.toLowerCase().replace(/(^|[\s\-/.(])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/(\d)(St|Nd|Rd|Th)\b/g, (m, a, b) => a + b.toLowerCase()), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), ord = s => s.replace(/\b(\d+)(?= (Street|Avenue(?! Of )|Road|Drive|Place|Lane|Terrace|Court)\b)/g, (m, n) => +n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'));
+const ft = m => Math.round(m * 3.28084).toLocaleString(), tc = s => s && s.toLowerCase().replace(/(^|[\s\-/.(])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/(\d)(St|Nd|Rd|Th)\b/g, (m, a, b) => a + b.toLowerCase()).replace(/\bDekalb\b/g, 'DeKalb').replace(/\bMc([a-z])/g, (m, a) => 'Mc' + a.toUpperCase()), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), ord = s => s.replace(/\b(\d+)(?= (Street|Avenue(?! Of )|Road|Drive|Place|Lane|Terrace|Court)\b)/g, (m, n) => +n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'));
 const BAD = new Set([1023728, 1025451, 1090495, 4003487, 3329438, 1043902, 1028714, 1082634, 1000811, 1016046, 1085493, 1022577, 1043853, 1035406, 1023455, 1085588, 1081693, 1085695, 3000250, 3392981, 1087080, 1013572]);
 let SHED = null; const sheds = () => SHED ??= fetch('https://joshgreenman1973.github.io/nyc-sidewalk-sheds/data/sheds.json').then(r => r.ok ? r.json() : []).then(a => new Map(a.map(x => [+x.bin, x]))).catch(() => new Map()), apd = s => { const [y, m, d] = s.split('-').map(Number); return `${MO[m - 1]} ${d}, ${y}`; };
 function LL(x, y) { let o = -73.95, a = 40.7; for (let i = 0; i < 6; i++) { const p = PJ(o, a), k = 111120; o += (x - p.x) / (k * Math.cos(a * RAD)); a += (y - p.y) / k; } return [a.toFixed(6), o.toFixed(6)]; } // model metres to latitude and longitude
@@ -501,12 +536,12 @@ async function select(t, id, at) {
   if (units > 0) rows.push(['Homes on lot', units.toLocaleString()]);
   rows.push(['Height', `${ft(hgt)} feet (${hgt.toFixed(1)} m) to its ${src === 2 ? 'highest surveyed point, spires and masts included' : src === 3 ? 'highest point' : 'highest roof'}`]); rows.push(['Ground', `${ft(base + gr)} feet above sea level`]); if (wet.id) { const w = await wetWalls(t, i); if (!sel || sel.t !== t || sel.id !== id) return; if (w) rows.push(w); } if (fl) rows.push(['Floors', String(fl)]); if (mt && !/determin/i.test(mt)) rows.push(['Material', mt.replace(/;.*/, '').toLowerCase().replace(/^./, c => c.toUpperCase()) + ', per the city’s landmarks file']); if (arch && !/determin/i.test(arch)) rows.push(['Architect', arch]); if (style && !/determin/i.test(style)) rows.push(['Style',style]);
   if (hd) rows.push(['Landmark',hd]);
-  rows.push(['Building ID',String(I.bin[i])]);
+  if (I.bin[i] < 6e6) rows.push(['Building ID',String(I.bin[i])]);
   if (I.tank[i]) rows.push(['Water tanks', `${I.tank[i]} on file with the city. The model draws a tank only where the laser scan shows one`]); if (BAD.has(I.bin[i])) rows.push(['Year built', 'Not shown. The recorded year can’t be right']); else if (yr > 1700 && yr < 1950 && +bbl !== 2026050040) rows.push(['Year on file', `${yr}${main ? '' : ' for the whole lot'}. City records are very unreliable before the mid-20th century`]); if (bbl === '2026050040' || +bbl === 2026050040) rows.push(['Year built', yr > 1700 ? String(yr) : 'Not shown. The city’s file dates nearly every building on Rikers Island to 1933, but its jails opened over decades, starting in 1932']);
-  const how = src === 3 ? ['Shape rebuilt from the readings of the 2017 laser scan.', 'Shape assembled from the pieces of this building that OpenStreetMap contributors have mapped.', 'Shape drawn from published dimensions and the city’s outline.'][ev] : src === 1 ? 'Outline from the city’s current building file. It was built or altered after the 2014 survey, so it has a single height, not roof tiers.' : src === 2 ? 'Free-form shape from the city’s 2014 aerial survey.' : 'Roof tiers and walls from the city’s 2014 aerial survey.', how2 = src === 3 ? '' : ev === 2 ? ' Roof slope recovered from the 2017 laser scan.' : ev === 1 ? ' Roof height corrected from the 2017 laser scan, which disagreed with the survey.' : '';
+  const how = src === 3 ? ['Shape rebuilt from the readings of the 2017 laser scan.', 'Shape assembled from the pieces of this building that OpenStreetMap contributors have mapped.', 'Shape drawn from published dimensions and the city’s outline.', 'No map had this building at its full height, so its height comes from the plans its builder filed with the Department of Buildings. Its outline comes from the city or OpenStreetMap or, where neither has one, is estimated from the tax lot and the floor area filed.'][ev] : src === 1 ? 'Outline from the city’s current building file. It was built or altered after the 2014 survey, so it has a single height, not roof tiers.' : src === 2 ? 'Free-form shape from the city’s 2014 aerial survey.' : 'Roof tiers and walls from the city’s 2014 aerial survey.', how2 = src === 3 ? '' : ev === 2 ? ' Roof slope recovered from the 2017 laser scan.' : ev === 1 ? ' Roof height corrected from the 2017 laser scan, which disagreed with the survey.' : '';
   const chk = src === 3 ? err <= 100 ? `As a test, some laser readings were left out of the work: ${err} percent of those on the roof fall within 1 m of this shape.` : err === 126 ? 'The 2017 laser scan couldn’t be used to check it. The height of its lowest floors is estimated from the lot’s floor area.' : ev ? 'The 2017 laser scan couldn’t be used to check it.' : 'Sculpture, latticework and railings are simplified.' : err === 127 ? 'The laser scan has too few clean readings here to check it.' : Math.abs(err / 20) < .1 ? 'Survey and laser agree within 10 cm.' : `The 2014 survey reads ${Math.abs(err / 20).toFixed(1)} m ${err > 0 ? 'higher' : 'lower'} than the 2017 laser.`;
   const q = encodeURIComponent, url = `https://github.com/joshgreenman1973/not-so-big-city/issues/new?title=${q('Correction: ' + T)}&body=${q(`Building number (BIN): ${I.bin[i]}\nLot (BBL): ${bbl || 'Unknown'}\n\nWhat is wrong, and how do you know?\n`)}`;
-  const g = at && LL(at.x, at.y), more = g ? `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${g[0]},${g[1]}" target="_blank" rel="noopener">Street View</a><a href="https://joshgreenman1973.github.io/nyc-everything-map/#${g[0]},${g[1]}" target="_blank" rel="noopener">What’s around it</a>` : '';
+  const g = at && LL(at.x, at.y), more = g ? `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${g[0]},${g[1]}" target="_blank" rel="noopener">Street View</a><a href="https://joshgreenman1973.github.io/nyc-everything-map/#${g[0]},${g[1]}" target="_blank" rel="noopener">What’s around it</a><a href="https://nyc-building-age.vercel.app/#c=${(+g[1]).toFixed(5)},${(+g[0]).toFixed(5)}&z=17" target="_blank" rel="noopener">See it in Every Building</a>` : '';
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(T)}</h2><p class="sub">${esc(sub)}</p><dl>${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl><p class="how">${how}${how2} ${chk}</p>${folks ? `<p class="how">The number of people is an estimate. ${fk === 1 ? 'It multiplies the building’s homes by the people per home nearby in the 2020 census.' : 'The 2020 census counts people by block, and this model shares each block’s count among its buildings, mostly by number of homes.'} <a href="method.html#residents">How it works</a></p>` : ''}<p class="links">${bbl ? `<a href="https://zola.planning.nyc.gov/bbl/${bbl}" target="_blank" rel="noopener">City property record</a>` : ''}${g && yr > 1700 && yr <= 1940 ? `<a href="https://1940s.nyc/map#18/${(+g[0]).toFixed(5)}/${(+g[1]).toFixed(5)}" target="_blank" rel="noopener">This block in 1940s tax photos</a>` : ''}${more}<a href="${url}" target="_blank" rel="noopener">Report an error</a></p>`; if (at?.n) { $('#card dl').insertAdjacentHTML('beforebegin', `<p class="acts"><button>${at.n.z > .6 ? 'View from this roof' : 'View from this window'}</button></p>`); $('#card .acts button').onclick = () => tool.perch(at, { tile: t, id }); } if (I.bin[i] === QM) { let p = $('#card .acts'); if (!p) { $('#card dl').insertAdjacentHTML('beforebegin', '<p class="acts"></p>'); p = $('#card .acts'); } const b = document.createElement('button'); b.textContent = 'Look inside'; b.onclick = () => backOut(5.6); p.append(b); } $('#card').hidden = false; $('#card').scrollTop=0; $('#card .x').onclick = () => select(null);
   sel.cardReady=true;
   refreshShops();
@@ -598,7 +633,7 @@ $('#bMeas').onclick = () => { closeMenus(); if(st.walk) setWalk(false); fly=null
 // ---------- views
 const LEG = [
   () => `<p>Color shows the main material where the landmarks survey records one. Other buildings are white.</p>`,
-  () => key([[EV[0], '2014 aerial survey, unchanged'], [EV[2], 'Roof slope or deck height from the 2017 laser'], [EV[1], 'Roof height corrected by the laser'], [EV[3], 'Newer than the survey: outline and one height only'], [EV[5], 'Shape rebuilt from the laser'], [EV[6], 'Shape from pieces mapped by OpenStreetMap contributors'], [EV[7], 'Drawn from published dimensions']]),
+  () => key([[EV[0], '2014 aerial survey, unchanged'], [EV[2], 'Roof slope or deck height from the 2017 laser'], [EV[1], 'Roof height corrected by the laser'], [EV[3], 'Newer than the survey: outline and one height only'], [EV[5], 'Shape rebuilt from the laser'], [EV[6], 'Shape from pieces mapped by OpenStreetMap contributors'], [EV[7], 'Drawn from published dimensions'], [EV[8], 'Height from the builder’s filed plans']]),
   () => `<div class="bar" style="background:linear-gradient(90deg,#4780ff,#ededed 46%,#ededed 54%,#ff5c33)"></div><div class="ends"><span>Survey 3 m lower</span><span>3 m higher</span></div><p>The 2014 survey against the 2017 laser. Dark gray: too few readings to check, or a shape rebuilt since. ${man.acc.line}</p>`,
   () => `<div class="bar" style="background:linear-gradient(90deg,#5c4d9e,#339ebd 40%,#fad45c 78%,#fafaf2)"></div><div class="ends"><span>1870</span><span>2025</span></div><p>Year built, from city records. They’re very unreliable before the mid-20th century: 79 percent of the years before 1950 end in 0 or 5. Gray means unknown.</p>`,
   () => `<div class="bar" style="background:linear-gradient(90deg,#3d6e96,#3dc7c4 10%,#ffd455 40%,#ff5238)"></div><div class="ends"><span>0 ft</span><span>200 ft</span><span>500+ ft</span></div><p>Approximate height above the base. Distant buildings use simplified roofs.</p>`,
@@ -609,8 +644,8 @@ function setMode(m) { st.mode = m; light(); document.querySelectorAll('#modes bu
   const legend=$('#key');
   legend.hidden=!m;
   const summary=['','Survey sources','Survey vs. laser','Year built','Height','Building use'][m];
-  const shortLabels=['Survey','Laser','Correction','New outline','Rebuilt','Mapped','Drawn'];
-  const short=m===1 ? key([0,2,1,3,5,6,7].map((i,j)=>[EV[i],shortLabels[j]])) :
+  const shortLabels=['Survey','Laser','Correction','New outline','Rebuilt','Mapped','Drawn','Filed plans'];
+  const short=m===1 ? key([0,2,1,3,5,6,7,8].map((i,j)=>[EV[i],shortLabels[j]])) :
     m===5 ? key(['Other','Houses','Apartments','Offices','Shops','Hotels','Public'].map((v,i)=>[useColors[i],v])) :
     $('#leg').innerHTML.split('<p>')[0];
   legend.innerHTML='<b>'+summary+'</b>'+short; hashSoon(); poke(); }
@@ -971,7 +1006,14 @@ function go(hash) {
 addEventListener('hashchange',()=>go(location.hash));
 // ---------- start
 addEventListener('resize', size);
-if(!fromHash()) Object.assign(st,start());
+// a link from Every Building carries the longitude, latitude and zoom of its map
+function arrive() {
+  const q=new URLSearchParams(location.search), a=(q.get('at')||'').split(',').map(Number); if(!q.has('at')) return {};
+  q.delete('at'); history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+location.hash);
+  if(a.length<2 || !a.every(Number.isFinite)) return {}; const {x,y}=PJ(a[0],a[1]), z=clamp(a[2]||16,11,19); if(x<0||x>48000||y<-1200||y>47500) return {};
+  return {x,y,d:clamp(59300/2**z*innerHeight*1.9,260,40000),az:20,tilt:42};
+}
+if(!fromHash()) Object.assign(st,start(),arrive());
 size();
 if(st.now) Object.assign(st,nyNow());
 sunUI(); setMode(st.mode); applyCam();

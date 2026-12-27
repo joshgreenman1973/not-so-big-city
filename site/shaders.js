@@ -37,7 +37,7 @@ vec4 pack4(uint u){ return vec4(float(u&255u),float((u>>8)&255u),float((u>>16)&2
 void pick(vec3 w,float id){ if(uPickWhat<.5) oC=pack4(id<-.5?0u:uint(id)+1u+uint(uPickTile)*32768u); else oC=pack4(uint(distance(w,uCam)*50.)); }
 `;
 const ALBEDO = `
-uniform vec3 uBld, uDeckC, uMatC[14], uEv[8];
+uniform vec3 uBld, uDeckC, uMatC[15], uEv[9];
 // how worn a building looks: from its year, less for the many that have been cleaned or painted since
 float aged(float y,float h){ return y<1700.?.5:pow(clamp((min(uYr,2027.)-y)/110.,0.,1.),.75)*(.45+.65*fract(sin(h*12.9898)*43758.5453)); }
 vec3 ramp(float t){ t=clamp(t,0.,1.); vec3 a=vec3(.36,.30,.62),b=vec3(.20,.62,.74),c=vec3(.98,.83,.36),d=vec3(.98,.98,.95); return t<.4?mix(a,b,t/.4):t<.78?mix(b,c,(t-.4)/.38):mix(c,d,(t-.78)/.22); }
@@ -97,7 +97,7 @@ float pooled(vec3 w){ return mix(1.,.34,uPool*(1.-smoothstep(120.,200.,distance(
 export const PAL_N = 28;
 
 // plain surfaces on monuments: weathered copper, gold leaf, white steel, marble, red steel, bronzed steel, concrete, gray steel, planting, yellow, dark bronze, pale blue
-const PAINT = 'const vec3 uPaint[13]=vec3[13](vec3(.6),vec3(.53,.70,.62),vec3(.86,.68,.27),vec3(.90,.91,.90),vec3(.82,.79,.72),vec3(.72,.20,.17),vec3(.64,.39,.28),vec3(.68,.67,.64),vec3(.55,.58,.60),vec3(.40,.53,.29),vec3(.86,.74,.36),vec3(.27,.31,.27),vec3(.62,.72,.80));';
+const PAINT = 'const vec3 uPaint[14]=vec3[14](vec3(.6),vec3(.53,.70,.62),vec3(.86,.68,.27),vec3(.90,.91,.90),vec3(.82,.79,.72),vec3(.72,.20,.17),vec3(.64,.39,.28),vec3(.68,.67,.64),vec3(.55,.58,.60),vec3(.40,.53,.29),vec3(.86,.74,.36),vec3(.27,.31,.27),vec3(.62,.72,.80),vec3(.37,.26,.20));';
 export const solidVS = far => COMMON + ALBEDO + `
 in vec4 aPos, aNrm; ${far ? '' : `in vec2 aWal; ${PAINT}`} uniform sampler2D uTab; uniform float uS, uDeck, uShed; uniform vec2 uBlock;
 out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge; flat out int vKey;
@@ -165,15 +165,16 @@ export const groundFS = `precision highp float; in vec3 vC; out vec4 o; void mai
 
 export const terrainVS = COMMON + `
 in vec4 aPos, aNrm; uniform float uS; out vec3 vW,vN; out float vD; flat out float vId;
-void main(){ vec3 p=vec3(aPos.xy*uS,aPos.z*.05); vD=aPos.w*.05; vN=aNrm.xyz/127.; vId=-1.; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.)); }`;
+void main(){ vec3 p=vec3(aPos.xy*uS*1.0005,aPos.z*.05); vD=aPos.w*.05; // a hair wider than its square, so neighbors overlap and no gap opens between them
+  vN=aNrm.xyz/127.; vId=-1.; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.)); }`;
 export const terrainFS = far => COMMON + LIGHT + NIGHT + GRAIN + `
 in vec3 vW,vN; in float vD; uniform float uFade; uniform vec3 uShal,uDeep; uniform float uDepthK; uniform vec2 uSwim; uniform vec3 uShut[3]; uniform sampler2D uAll; uniform sampler2D uWet; uniform float uWetOn,uWNear,uElev; uniform vec3 uPav; uniform vec2 uWFar; uniform vec3 uWc[3]; layout(location=0) out vec4 o;
 vec3 hyp(float h){ const float s[8]=float[8](0.,5.,10.,20.,40.,80.,160.,400.); const vec3 k[8]=vec3[8](vec3(.18,.42,.50),vec3(.27,.58,.56),vec3(.47,.70,.52),vec3(.71,.78,.50),vec3(.89,.78,.45),vec3(.87,.59,.33),vec3(.70,.37,.25),vec3(.45,.20,.20)); vec3 c=k[0]; for(int i=0;i<7;i++) c=mix(c,k[i+1],clamp((h-s[i])/(s[i+1]-s[i]),0.,1.)); return c; }
-${far ? `uniform sampler2D uImg; uniform vec3 uImgB; uniform vec2 uBlock; uniform float uHas;` : `uniform sampler2D uC0,uC1,uC2; uniform vec4 uCB0,uCB1,uCB2;`}
+${far ? `uniform sampler2D uImg; uniform vec3 uImgB; uniform vec2 uBlock; uniform float uHas; float near(vec2 t){ return (t.x<0.||t.y<0.||t.x>=96.||t.y>=96.)?0.:texelFetch(uMask,ivec2(floor(t)),0).r; }` : `uniform sampler2D uC0,uC1,uC2; uniform vec4 uCB0,uCB1,uCB2;`}
 vec3 all_(vec2 w){ vec2 u=(w+vec2(24000.,26000.))/vec2(48000.,50000.); return texture(uAll,vec2(u.x,1.-u.y)).rgb; }
 void main(){
   vec2 x=vW.xy; vec3 c=all_(x);
-  ${far ? `vec2 t=(x+24000.)/500.; float m=(t.x<0.||t.y<0.||t.x>=96.||t.y>=96.)?0.:texelFetch(uMask,ivec2(floor(t)),0).r; if(ign(gl_FragCoord.xy)<m) discard;
+  ${far ? `vec2 t=(x+24000.)/500.; vec2 w=min((abs(dFdx(x))+abs(dFdy(x)))/500.,vec2(.06)); float m=min(min(near(t+w),near(t-w)),min(near(t+vec2(w.x,-w.y)),near(t+vec2(-w.x,w.y)))); if(ign(gl_FragCoord.xy)<m) discard; // runs a pixel under the near squares, so smoothed edges never let the dark through
   vec2 u=(x-uImgB.xy)/2000.; vec3 ci=texture(uImg,vec2(u.x,1.-u.y)).rgb; c=mix(c,ci,uHas);`
   : `if(ign(gl_FragCoord.xy)>=uFade) discard;
   vec2 a0=(x-uCB0.xy)/uCB0.z,a1=(x-uCB1.xy)/uCB1.z,a2=(x-uCB2.xy)/uCB2.z; vec4 s2=texture(uC2,a2*.5+.5),s1=texture(uC1,a1*.5+.5),s0=texture(uC0,a0*.5+.5);

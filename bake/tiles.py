@@ -9,6 +9,16 @@ BADYEAR=[1023728,1025451,1090495,4003487,3329438,1043902,1028714,1082634,1000811
 def use(A):
     """1 house, 2 apartments, 3 offices, 4 stores and workplaces, 5 hotels and hospitals, 6 schools and public buildings, 0 garages and sheds"""
     c=A.cls.fillna('').astype(str).values; f=np.array([x[:1] for x in c]); u=np.full(len(c),4,np.uint8); u[np.isin(f,['A','B'])]=1; u[np.isin(f,['C','D','R','S','N',''])]=2; u[f=='O']=3; u[np.isin(f,['H','I'])]=5; u[np.isin(f,['W','Y','M','P','J'])]=6; u[np.isin(c,['RB'])]=3; u[np.isin(c,['RK','RG','RW'])]=4; u[(A.feature_code.values==5110)|(f=='G')]=0; return u
+def decks():
+    "bridge decks, without the few the city's files map entirely outside the city, such as the Atlantic Beach Bridge"
+    for r in pickle.load(open('work/decks.pkl','rb')):
+        if r and len(r[0][0]):
+            v=np.concatenate([q[0][:,:2] for q in r[0][0]])
+            if shapely.contains_xy(CITY,v[:,0],v[:,1]).mean()>.02: yield r
+def deckrows(dk,x0,y0):
+    V_=[];I_=[];E_=[];s_=0
+    for v,t_,e_ in dk: V_.append(np.c_[(v[:,:2]-[x0,y0])*50,v[:,2]*100]);I_.append(t_+s_);E_.append(e_+s_);s_+=len(v)
+    return dict(sv=(np.round(np.concatenate(V_)).astype(int),3),si=(np.concatenate(I_).ravel(),3),se=(np.concatenate(E_).ravel(),2))
 def enc(a,stride=1):
     """delta along each column, zigzag, split low/high bytes: shrinks well and decodes in one pass"""
     a=np.asarray(a).astype(np.int32).reshape(-1,stride); d=np.diff(a,axis=0,prepend=0).ravel(); d=((d+32768)&65535)-32768; z=((d<<1)^(d>>31))&0xFFFF; z=z.astype(np.uint16); return np.r_[(z&255).astype(np.uint8),(z>>8).astype(np.uint8)].tobytes()
@@ -132,9 +142,7 @@ def tile(a):
         cc=clipcells(x0-T/2,y0-T/2,4.,125)
         if cc: P.add('tm',cc[0]); P.add('tv',np.round(cc[1]*50),2)
     if dk:
-        V_=[];I_=[];E_=[];s_=0
-        for v,t_,e_ in dk: V_.append(np.c_[(v[:,:2]-[x0,y0])*50,v[:,2]*100]);I_.append(t_+s_);E_.append(e_+s_);s_+=len(v)
-        P.add('sv',np.round(np.concatenate(V_)),3); P.add('si',np.concatenate(I_).ravel(),3); P.add('se',np.concatenate(E_).ravel(),2)
+        [P.add(k_,v_,s_) for k_,(v_,s_) in deckrows(dk,x0,y0).items()]
     if gr: 
         cls,rn,hv,vv=gr; P.add('gc',np.array(cls,np.uint8)); P.add('gn',np.array(rn),1); P.add('gh',np.array(hv,np.uint8)); P.add('gv',np.round((np.concatenate(vv)-[x0,y0])*50),2)
     if trees is not None and len(trees):
@@ -155,8 +163,8 @@ if __name__=='__main__':
     hs=pickle.load(open('work/pl_hydro.pkl','rb')); from rasterio.features import rasterize; from affine import Affine
     hg=shapely.from_wkb(pickle.load(open('work/water.pkl','rb'))); WAT=rasterize([(g,1) for g in hg],out_shape=(12001,12001),transform=Affine(4,0,-2,0,4,-2),fill=0,dtype='uint8').astype(bool); np.save('work/wat4.npy',WAT)
     DK={}; 
-    for r in pickle.load(open('work/decks.pkl','rb')):
-        if r: [DK.setdefault((int(cx//T),int(cy//T)),[]).append((v,t_,e_)) for v,t_,e_,cx,cy in r[0][0]]
+    for r in decks():
+        [DK.setdefault((int(cx//T),int(cy//T)),[]).append((v,t_,e_)) for v,t_,e_,cx,cy in r[0][0]]
     dem=set(); 
     for a in range(95):
         for b in range(95):

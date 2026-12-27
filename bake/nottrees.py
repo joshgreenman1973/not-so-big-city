@@ -10,8 +10,10 @@ def judge():
     for i in range(-2,3):
         for j in range(-2,3): q+=C[cl(r+i,D.height),cl(c+j,D.width)]/900
     g=D.read(1)[cl(r,D.height),cl(c,D.width)]; roof=D.read(3)[cl(r,D.height),cl(c,D.width)]>=18
-    out=(t['src']==2)&(q<.1)&~((g==0)&~roof)&~(np.isin(g,(2,3))&~roof&(t['h']<5)); n=lambda m:int((out&m).sum())
-    json.dump(dict(laser=int((t['src']==2).sum()),out=n(out),paved=n(np.isin(g,(6,7))&~roof),water=n((g==4)&~roof),roof=n(roof),rail=n((g==8)&~roof),height=float(np.median(t['h'][out]))),open('work/nottrees.json','w')); return t,out
+    from scipy.ndimage import distance_transform_edt as edt
+    W=edt(np.load('work/wat4.npy')); sea=(t['src']==2)&(W[cl(np.floor((y+2)/4).astype(int),12001),cl(np.floor((x+2)/4).astype(int),12001)]>=2)     # false readings over the ocean, hundreds of meters offshore
+    out=(t['src']==2)&(q<.1)&~((g==0)&~roof)&~(np.isin(g,(2,3))&~roof&(t['h']<5)); had=int(out.sum()); out|=sea; n=lambda m:int((out&m).sum())
+    json.dump(dict(laser=int((t['src']==2).sum()),out=n(out),paved=n(np.isin(g,(6,7))&~roof),water=n((g==4)&~roof),roof=n(roof),rail=n((g==8)&~roof),offshore=int(out.sum())-had,height=float(np.median(t['h'][out]))),open('work/nottrees.json','w')); return t,out
 def init(P,o): global K,O; K=cKDTree(P); O=o
 def tile(f):
     b=gzip.open(f).read(); m=int(np.frombuffer(b[:4],'<u4')[0]); h=json.loads(b[4:4+m]); s=h.pop('s'); body=b[4+m:]
