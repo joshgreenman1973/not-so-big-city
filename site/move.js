@@ -58,8 +58,8 @@ export function movers({ R, U, work, cam, small }) {
   const PV = new THREE.Matrix4(), seen = (x, y, z, r) => { const e = PV.elements, X = x - C0, Y = y - C0, w = e[3] * X + e[7] * Y + e[11] * z + e[15]; if (w < -r) return false; const a = e[0] * X + e[4] * Y + e[8] * z + e[12], b = e[1] * X + e[5] * Y + e[9] * z + e[13], k = Math.abs(w) * 1.05 + r * 3; return Math.abs(a) < k && Math.abs(b) < k; };
   // everything's place at T seconds after midnight
   mv.place = (T, day, yest, rate) => {
-    n = tn = 0; for (const t in full) full[t].n = 0; mv.boats = []; const V = mv.vis; V.length = 0; PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const win = Math.max(20, rate * .5), X = mv.x > .5; mv.count = [0, 0, 0];
-    for (const s of [mv.sub, mv.rail, !X && mv.showBus && mv.bus, !X && mv.showBus && mv.fer]) {
+    n = tn = 0; for (const t in full) full[t].n = 0; mv.boats = []; const V = mv.vis; V.length = 0; PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const win = Math.max(20, rate * .5), X = mv.x > .5 || !!mv.all; mv.count = [0, 0, 0];
+    for (const s of [mv.sub, mv.rail, (!X || mv.all) && mv.showBus && mv.bus, (!X || mv.all) && mv.showBus && mv.fer]) {
       if (!s || (s.kind === 1 || s.kind === 2) && !mv.showSub && !X) continue;
       if (s.kind === 0 && mv.live?.good()) { // reported positions stand in for the timetable
         for (const b of mv.live.buses.values()) { const w = mv.live.where(b); if (!w) continue; mv.count[1]++; if (w.kd > 1 || !seen(w.x, w.y, w.z, 30)) continue; const nd = w.kd < 2 && mv.nudge ? mv.nudge(b.id, w.x, w.y, w.z, w.h) : null, x = nd ? w.x + nd.dx : w.x, y = nd ? w.y + nd.dy : w.y; if (mv.wet && mv.wet(x, y, w.z) > .3) continue; V.push({ s, live: b, x, y, z: w.z, d: w.d, kd: w.kd }); if (!place('bus', x, y, w.z + .04, w.h, w.grade || 0, BLU)) push(x, y, w.z + .3, w.h, 12.2, 2.6, 2.9, Math.atan(w.grade), BLU, 0); } continue;

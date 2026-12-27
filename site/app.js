@@ -7,6 +7,7 @@ import * as S from './shaders.js';
 import * as F from './shopfront.js';
 import { shops } from './shops.js';
 import * as Y from './yards.js';
+import { boogie } from './boogie.js';
 import { icon } from './start.js';
 import { nyNow, daysIn, crossing, utcOffset } from './time.js';
 import { search, normalize } from './search.js';
@@ -62,7 +63,7 @@ const MATC = ['#eeeeec', '#c9998a', '#ab8778', '#ddd6c6', '#c3c0b9', '#d2cfc3', 
 // the color-block view: other, houses, apartments, offices, shops, hotels, public; water shallow to deep; planted ground, streets, other ground, sand
 const BLOCKS = ['#8f8a80','#ffc629','#ff5533','#474a5c','#8b3df0','#ff8fc0','#00a6a6','#2f6bff','#1c4fe0','#133bb8','#2fb457','#fffaf0','#e6d9bd','#ffe59a'];
 const FLOODS = ['#a8f3ff','#19cfff','#5fe3ff']; // floodwater, brighter than any building or river color
-const data = () => st.mode > 0 && st.mode < 6, blocky = () => st.mode === 6;
+const data = () => st.mode > 0 && st.mode < 6, blocky = () => st.mode === 6, painted = () => st.mode === 7;
 const U = {
   uFl: { value: BLOCKS.map(hex) }, uBk: { value: 0 }, uUse: { value: Object.assign(new THREE.DataTexture(new Uint8Array(4), 1, 1), { needsUpdate: true }) },
   uZen: { value: v3() }, uHor: { value: v3() }, uAft: { value: v3() }, uSunT: { value: v3(0, 0, 1) }, uSkyOn: { value: 1 }, uYr: { value: 9999 }, uPool: { value: 0 }, uSwim: { value: new THREE.Vector2() }, uShut: { value: [v3(11574, 18321, 29), v3(-2460, 2252, 27), v3(-2307, -4068, 67)] }, // Haffen and Tony Dapolito, closed in 2026, and Red Hook, which opened late
@@ -435,7 +436,7 @@ function frame(t) {
   }
   if (fading) { maskT.needsUpdate = true; poke(); }
   const pps = 11 * (st.now ? 1 : st.rate) * U.uPx.value / Math.max(60, focus().d), gap = clamp(420 / Math.max(pps, .01), small ? 30 : 0, 320), wetSky = sky.falling() && !mv.xOn, go = wetSky && t - lastMv >= (small ? 30 : 15) || (mv.ready || roads.ready || air.ready) && ((st.rate || st.now) && t - lastMv >= gap || mv.ready && mv.x !== (mv.xOn ? 1 : 0));
-  if (!dirty) { if (go) { lastMv = t; show(dt); } return; } dirty = false; applyCam(); if (t - lastPlan > 180) {
+  if (!dirty) { if (go) { lastMv = t; show(dt); } return; } dirty = false; applyCam(); if (painted() && !st.walk && !film?.on && stats.frames) { lastMv = t; show(dt); updateCameraUI(); return; } if (t - lastPlan > 180) {
     clearTimeout(planTimer); planTimer = 0;
     lastPlan = t; plan(); farPlan(); bridges();
   } else if (!planTimer) {
@@ -453,7 +454,9 @@ function frame(t) {
   if (fM.uniforms.uAo.value) { const th = Math.tan(cam.fov * RAD / 2); aoM.uniforms.uProj.value.set(th * cam.aspect, th, 0, 0); aoM.uniforms.uFull.value.set(rt.width, rt.height); aoM.uniforms.uR.value = st.walk ? .09 : .03; quad.material = aoM; R.setRenderTarget(ao); R.render(qS, gCam); }
   stats.frames++; lastMv = t; show(dt); label(); names(); updateCameraUI();
 }
-function show(dt) { const past = U.uYr.value < 2500; // the city by year shows buildings, not today's traffic
+function show(dt) { if (painted() && !st.walk && !film?.on && stats.frames) { // the painting needs only the places of things, not the 3D picture
+    mv.all = true; if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate); mv.all = false; if (st.d < 5500) { folk.move(focus(), st.min * 60, dayType(0) > 0); roads.dow = dow(0); roads.day = st.day; roads.clock = st.min * 60; roads.draw(focus(), st.min * 60, dayType(0), new Date(YEAR, 0, st.day).getMonth(), rt.depthTexture, NF.value); } paint_.draw(performance.now()); stats.shows = (stats.shows || 0) + 1; return; }
+  const past = U.uYr.value < 2500; // the city by year shows buildings, not today's traffic
   // the finished city, then everything that moves
   fM.uniforms.uDim.value = mv.x; quad.material = fM; R.setRenderTarget(null); R.clear(); R.render(qS, gCam); if (!st.mode && mv.x < .5) tide.draw(rt, NF.value, past ? [] : (mv.boats || []).concat(fleet_.wakes));
   fleet_.place(st.min * 60, new Date(YEAR, 0, st.day).getMonth()); roads.clock = st.min * 60; if (past) mv.vis.length = 0; else if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate);
@@ -556,7 +559,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 function tap(x, y) {
-  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = pick(x, y); if (!meas) { const l = mv.xOn && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const s = stationAt(x, y); if (s) return scard(s); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
+  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = painted() ? null : pick(x, y); if (!meas) { const l = mv.xOn && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const s = stationAt(x, y); if (s) return scard(s); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
   if (dbl && !st.walk) { flyTo({ x: h.x, y: h.y, d: Math.max(120, st.d * .4) }, 800); return; }
   if (h.tile?.info && h.id < h.tile.info.bin.length) select(h.tile, h.id, h); else if (st.walk) { if (st.pz == null) st.go = h; } else if ((U.uElev.value || wet.id || st.d < 1700) && st.d < 9000 && (groundZ(h.x, h.y) > .2 || wet.id && wet.at(h.x, h.y))) gcard(h); else { select(null); if (st.d > 5200 || !near.size || Math.hypot(h.x-st.x,h.y-st.y)>nearR()) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
 }
@@ -683,20 +686,29 @@ const LEG = [
   () => `<div class="bar" style="background:linear-gradient(90deg,#5c4d9e,#339ebd 40%,#fad45c 78%,#fafaf2)"></div><div class="ends"><span>1870</span><span>2025</span></div><p>Year built, from city records. They’re very unreliable before the mid-20th century: 79 percent of the years before 1950 end in 0 or 5. Gray means unknown.</p>`,
   () => `<div class="bar" style="background:linear-gradient(90deg,#3d6e96,#3dc7c4 10%,#ffd455 40%,#ff5238)"></div><div class="ends"><span>0 ft</span><span>200 ft</span><span>500+ ft</span></div><p>Approximate height above the base. Distant buildings use simplified roofs.</p>`,
   () => key(useColors.map((color,i)=>[color,USES[i]]))+'<p>Estimated from lot classes. Unclassified buildings default to apartments.</p>',
-  () => key([1,2,3,4,5,6,0].map(i=>[BLOCKS[i],USES[i]]).concat([[BLOCKS[8],'Water, darker where deeper'],[BLOCKS[10],'Grass and plants'],[BLOCKS[11],'Streets']]))+'<p>The same city in solid colors, by how each building is used. From farther away, buildings with the same use on a block join into one shape at their average height. At night, a building is brighter when more of its lights would be on.</p>'];
+  () => key([1,2,3,4,5,6,0].map(i=>[BLOCKS[i],USES[i]]).concat([[BLOCKS[8],'Water, darker where deeper'],[BLOCKS[10],'Grass and plants'],[BLOCKS[11],'Streets']]))+'<p>The same city in solid colors, by how each building is used. From farther away, buildings with the same use on a block join into one shape at their average height. At night, a building is brighter when more of its lights would be on.</p>',
+  () => key([['#cc261c','Cars, and crossings where the light is red'],['#1c3ea0','SUVs, vans, trucks and buses'],['#c4c4bc','People walking and bikes'],['#f6c919','Streets and taxis']])+'<p>After Piet Mondrian’s “Broadway Boogie Woogie.” Streets are squared off, and each vehicle lights the square it is in. The bigger buildings become planes: red for apartments, blue for offices, yellow for houses and shops, gray for hotels and public buildings. From far away, the bands are main roads and subway lines, and the squares are trains.</p>'];
 
 const key = a => a.map(([c, t]) => `<div class="k"><i style="background:${c}"></i>${t}</div>`).join('');
-function setMode(m) { st.mode = m; U.uWc.value = (m === 6 ? FLOODS : TINT).map(hex); waterUI(); light(); $('#cb').setAttribute('aria-pressed', m === 6); $('#cb').title = m === 6 ? 'Back to the model' : 'See the city as blocks of color'; document.querySelectorAll('#modes button').forEach((b, i) => b.setAttribute('aria-pressed', i === m)); $('#leg').innerHTML = LEG[m]();
+const paint_ = boogie({ canvas: $('#paint'), st, roads, folk, mv, size: () => [W_, H_], poke });
+let before = null; // the camera to go back to
+function painting(on) {
+  $('#paint').hidden = !on; document.body.classList.toggle('painting', on); if (!on) { if (before && st.tilt > 89) flyTo({ tilt: before.tilt, az: before.az }, 900); before = null; return; }
+  if (st.walk) setWalk(false); if (mv.xOn) $('#bSub').click(); tool.year(0); select(null); paint_.want(); if (!before) before = { tilt: st.tilt > 89 ? 46 : st.tilt, az: st.az };
+  const turn = () => { if (!painted()) return; const b = paint_.bearing(st.x, st.y, Math.min(1500, st.d * .5)); if (b === null) return setTimeout(turn, 120); let d = b - st.az; d = ((d % 90) + 135) % 90 - 45; flyTo({ tilt: 90, az: st.az + d }, 900); }; turn();
+}
+function setMode(m) { if ((m === 7) !== painted() || m === 7) { const was = painted(); st.mode = m; if (was !== (m === 7) || $('#paint').hidden) painting(m === 7); } st.mode = m; U.uWc.value = (m === 6 ? FLOODS : TINT).map(hex); waterUI(); light(); $('#cb').setAttribute('aria-pressed', m > 5); $('#cb').title = m === 6 ? 'See the city as a painting' : m === 7 ? 'Back to the model' : 'See the city as blocks of color'; document.querySelectorAll('#modes button').forEach((b, i) => b.setAttribute('aria-pressed', i === m)); $('#leg').innerHTML = LEG[m]();
   const legend=$('#key');
   legend.hidden=!m; document.body.classList.toggle('keyed',m>0);
-  const summary=['','Survey sources','Survey vs. laser','Year built','Height','Building use','Color blocks'][m];
+  const summary=['','Survey sources','Survey vs. laser','Year built','Height','Building use','Color blocks','Boogie woogie'][m];
   const shortLabels=['Survey','Laser','Correction','New outline','Rebuilt','Mapped','Drawn','Filed plans'];
-  const short=m===1 ? key([0,2,1,3,5,6,7,8].map((i,j)=>[EV[i],shortLabels[j]])) :
+  const short=m===7 ? key([['#cc261c','Cars, red lights'],['#1c3ea0','SUVs, trucks, buses'],['#c4c4bc','People, bikes'],['#f6c919','Streets, taxis']]) : m===1 ? key([0,2,1,3,5,6,7,8].map((i,j)=>[EV[i],shortLabels[j]])) :
     m===6 ? key([1,2,3,4,5,6].map(i=>[BLOCKS[i],['','Houses','Apartments','Offices','Shops, work','Hotels, hospitals','Public'][i]])) :
     m===5 ? key(['Other','Houses','Apartments','Offices','Shops','Hotels','Public'].map((v,i)=>[useColors[i],v])) :
     $('#leg').innerHTML.split('<p>')[0];
   legend.innerHTML='<b>'+summary+'</b>'+short; hashSoon(); poke(); }
-$('#cb').onclick = () => setMode(st.mode === 6 ? 0 : 6);
+$('#cb').onclick = () => { setMode(st.mode === 6 ? 7 : st.mode === 7 ? 0 : 6); if (st.mode === 6) paint_.want(); };
+document.addEventListener('click', e => { if (painted() && e.target.closest('#bWalk,#bSub,#bWater,#ruler,#bMeas,#cam2d')) setMode(0); }, true); // these need the model
 document.querySelectorAll('#modes button').forEach((b, i) => { b.onclick = () => setMode(i); });
 $('#fl').onchange = e => { U.uFloors.value = +e.target.checked; hashSoon(); poke(); };
 // ---------- sun controls

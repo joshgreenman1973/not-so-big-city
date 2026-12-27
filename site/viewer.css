@@ -249,3 +249,6 @@ body:has(#evening[open])>:not(#c,#evening,script){visibility:hidden}
 .stop-routes{display:flex;flex-wrap:wrap;gap:6px}
 .stop-routes li{background:#1753a7;color:white;font-weight:700;padding:4px 9px}
 @media(max-height:540px) and (min-width:640px){#card,.pan{left:calc(min(58%,315px) + 20px);right:auto;transform:none;width:min(360px,100% - 455px)}}
+
+#paint{z-index:1;pointer-events:none}
+.painting #lab,.painting #ov{display:none}

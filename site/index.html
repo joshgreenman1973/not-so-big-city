@@ -14,6 +14,7 @@
 </head>
 <body>
 <canvas id="c" tabindex="0" aria-label="3D map. Drag to pan, right-drag or slide two fingers sideways to rotate, scroll to zoom. Press the question mark key for controls."></canvas>
+<canvas id="paint" hidden aria-label="The city as a moving painting"></canvas>
 <svg id="lab" aria-hidden="true"></svg><svg id="ov" aria-hidden="true"></svg>
 <header id="head">
   <h1>The (not so) big city</h1>
@@ -51,7 +52,7 @@
 <section id="view" class="pan box" aria-label="Map layers">
   <h2>Buildings</h2><button class="x" aria-label="Close layers">Close</button>
   <div id="modes">
-    <button>Model</button><button>Survey sources</button><button>Survey vs. laser</button><button>Year built</button><button>Height</button><button>Building use</button><button>Color blocks</button>
+    <button>Model</button><button>Survey sources</button><button>Survey vs. laser</button><button>Year built</button><button>Height</button><button>Building use</button><button>Color blocks</button><button>Boogie woogie</button>
   </div>
   <div id="leg"></div>
   <label class="ck"><input type="checkbox" id="fl">Estimated floor lines</label>

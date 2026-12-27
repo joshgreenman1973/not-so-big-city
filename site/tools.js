@@ -65,6 +65,6 @@ export function tools(X) {
   me.tour = async () => { const D = $('#tour'), L = $('#stops'); if (!L.children.length) try { const T = await (await fetch('tour.json')).json(); L.innerHTML = T.map((t, i) => `<button data-i="${i}"><img src="tour/${t.img}.webp" alt="" width="400" height="250" loading="lazy"><b>${esc(t.name)}</b><span>${esc(t.text)}</span></button>`).join(''); L.onclick = e => { const b = e.target.closest('button'); if (!b) return; D.close(); go(T[b.dataset.i].view); }; } catch { return notify('The list of places couldn’t load.'); } D.showModal(); };
   $('#explore').onclick = () => me.tour();
   // ---------- save what's on screen
-  $('#snap').onclick = () => { X.show(0); canvas.toBlob(b => { if (!b) return notify('The picture couldn’t be saved.'); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `not-so-big-city-${new Date().toISOString().slice(0, 19).replace(/\D/g, '')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); notify('Picture saved to your downloads.'); }); };
+  $('#snap').onclick = () => { X.show(0); const P = document.querySelector('#paint'); (P.hidden ? canvas : P).toBlob(b => { if (!b) return notify('The picture couldn’t be saved.'); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `not-so-big-city-${new Date().toISOString().slice(0, 19).replace(/\D/g, '')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); notify('Picture saved to your downloads.'); }); };
   return me;
 }

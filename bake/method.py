@@ -417,6 +417,16 @@ On {n(p['n'])} sloped tiers, the share of held-back laser points within half a m
 
 The Survey against laser view shows the gap for every building that could be checked, {n(s['checked']-HP['unchecked'])} of {n(old)}. It shows the difference before any correction. Buildings with a rebuilt shape are dark gray there.
 
+## The painting view
+
+Boogie woogie, the third view, is modeled on Piet Mondrian's painting ["Broadway Boogie Woogie"](https://www.moma.org/collection/works/78682). It runs on the same simulated traffic, live or scheduled trains and signal timing as the rest of the model.
+
+- **Streets.** The map turns so most streets in view run up and down or across. Each street from the city's [centerline file](https://data.cityofnewyork.us/d/inkn-q76z) is then moved onto a square grid. A street at an angle, like Broadway, becomes a staircase. Smaller streets drop out as you zoom out, and streets too close together to fit are merged.
+- **Squares.** Cars are red. SUVs, vans, trucks and buses are blue. People and bikes are gray, and taxis are yellow like the streets. A crossing with a traffic light is red while the light is red for traffic running up and down. Trains on the surface or an elevated line mix all three colors.
+- **What is left out.** Where squares of one color would run together, every other one stays yellow. From farther away only some of the cars are drawn. So the squares show the rhythm of traffic and can't be used to count it.
+- **Color planes.** Each patch of the grid gets at most one plane, placed at its largest building or group of joined buildings. Red is apartments, blue is offices, yellow is houses and shops, and gray is hotels, hospitals and public buildings. Sizes are approximate. The smaller rectangles inside the planes are decoration.
+- **From far away.** The bands are main roads and subway lines, and the squares are trains.
+
 ## Fences
 
 The city has no file of private fences, so most of the ones here are estimates. They follow the lines between lots in the city's [tax lot outlines](https://data.cityofnewyork.us/d/i38t-6if2), wherever at least one side is a house or small apartment building. That comes to about 5,100 miles. None are drawn in front yards, against a wall or down a driveway two houses share.

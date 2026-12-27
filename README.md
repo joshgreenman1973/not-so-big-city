@@ -49,6 +49,7 @@ The data comes from public files. `bake/fetch.sh` downloads the city, MTA and fe
 27. `fetch_ships.py` downloads the ship positions near the city for June 22, 2024, using `ranged.py`, and `ships.py` (after `harbor.py`) packs them into `site/ships.json`.
 28. `blocks.py` joins buildings into the shapes for the color-block view, `site/blocks.bin` and `site/uses.png`.
 29. `fences.py` places fences along tax lot lines and from OpenStreetMap, `escapes.py` places fire escapes from housing violations and building types, and `yards.py` packs both into `site/yards/`. They read lot outlines and OpenStreetMap fences saved in `raw/lots/`, and lists of building numbers from the violations file saved in `raw/escapes/`.
+30. `boogie.py` sorts street centerlines into three ranks for the painting view, `site/boogie.bin`. It also uses `site/blocks.bin`.
 29. `method.py` writes the methodology, reading its figures from the build.
 
 ## Credits
