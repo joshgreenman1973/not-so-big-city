@@ -9,30 +9,28 @@
 <link rel="canonical" href="https://joshgreenman1973.github.io/not-so-big-city/">
 <meta property="og:type" content="website"><meta property="og:url" content="https://joshgreenman1973.github.io/not-so-big-city/"><meta property="og:title" content="The (not so) big city: New York City in 3D"><meta property="og:description" content="All five boroughs, building by building, with trains, buses, planes, shadows, lights and flood maps.">
 <meta property="og:image" content="https://joshgreenman1973.github.io/not-so-big-city/card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A 3D model of Lower Manhattan seen from the harbor"><meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#101922">
-<link rel="preload" href="fonts/gloock.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#111311">
 <link rel="stylesheet" href="viewer.css">
 </head>
 <body>
 <canvas id="c" tabindex="0" aria-label="3D map. Drag to pan, right-drag to rotate, scroll to zoom. Press the question mark key for controls."></canvas>
 <svg id="lab" aria-hidden="true"></svg><svg id="ov" aria-hidden="true"></svg>
 <header id="head">
-  <div class="brand"><img src="mark.svg" alt=""><h1>The (not so) big city</h1></div>
+  <h1>The (not so) big city</h1>
   <form id="find" role="search">
-    <div class="field box"><svg class="icon" data-icon="search"></svg>
+    <div class="field">
       <input id="q" type="search" role="combobox" aria-expanded="false" aria-controls="res" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Address, shop, place or station" aria-label="Search addresses, shops, places and stations">
-      <kbd>/</kbd>
     </div>
     <div id="drop" class="box"><div id="res" role="listbox" aria-label="Search results"></div><p id="feedback" role="status"></p></div>
   </form>
+  <nav id="actions" aria-label="About and sharing">
+    <button id="explore" title="Places to start">Explore</button>
+    <button id="help" title="Guide to the model (?)">Guide</button>
+    <button id="share" title="Copy a link to this view">Share</button>
+  </nav>
 </header>
-<nav id="actions" aria-label="About and sharing">
-  <button id="explore" class="box" aria-label="Places to start" title="Places to start"><svg class="icon" data-icon="compass"></svg><span>Explore</span></button>
-  <button id="help" class="box" aria-label="Guide to the model" title="Guide (?)"><svg class="icon" data-icon="help"></svg><span>Guide</span></button>
-  <button id="share" class="box" title="Copy link to this view" aria-label="Share this view"><svg class="icon" data-icon="share"></svg><span>Share</span></button>
-</nav>
 <div id="maptools" role="group" aria-label="Camera controls">
-  <button id="north" class="box" title="Face north (N)" aria-label="Face north"><svg viewBox="0 0 44 44" aria-hidden="true"><g id="needle"><path fill="#ffce44" d="M22 11 16 27 22 24 28 27Z"/><path fill="#cdd4d8" d="M22 36 16 27 22 24 28 27Z"/><text x="22" y="9.5" text-anchor="middle" fill="currentColor">N</text></g></svg></button>
+  <button id="north" class="box" title="Face north (N)" aria-label="Face north"><svg viewBox="0 0 44 44" aria-hidden="true"><g id="needle"><path fill="#fff" d="M22 11 16 27 22 24 28 27Z"/><path fill="#80847f" d="M22 36 16 27 22 24 28 27Z"/><text x="22" y="9.5" text-anchor="middle" fill="currentColor">N</text></g></svg></button>
   <div class="box">
     <button id="plus" aria-label="Zoom in" title="Zoom in (+)"><svg class="icon" data-icon="plus"></svg></button>
     <button id="minus" aria-label="Zoom out" title="Zoom out (−)"><svg class="icon" data-icon="minus"></svg></button>
@@ -62,7 +60,7 @@
   <label class="ck"><input type="checkbox" id="planes" checked>Planes and helicopters</label>
   <p class="note" id="airNote"></p>
   <button id="yrGo" class="wide">Watch today’s buildings go up, year by year</button>
-  <a class="method" href="method.html" target="_blank" rel="noopener">How it was measured ↗</a>
+  <a class="method" href="method.html" target="_blank" rel="noopener">How it was measured</a>
 </section>
 <section id="sun" class="pan box" aria-label="Time and weather">
   <h2>Time and weather</h2><button class="x" aria-label="Close time controls">Close</button>
@@ -71,7 +69,7 @@
   <div class="presets"><button id="dawn">Sunrise</button><button id="noon">Noon</button><button id="dusk">Sunset</button><button id="night">Night</button></div>
   <label>Day of the year<input type="range" id="sd" min="1" max="365"></label>
   <div class="row"><button id="pp">Pause</button><select id="sp" aria-label="Speed"><option value="1">Real time</option><option value="10">10× speed</option><option value="60">1 min per second</option><option value="600">10 min per second</option></select><button id="nw">Now</button></div>
-  <button id="watchSunset" type="button"><svg viewBox="0 0 28 22" aria-hidden="true"><path d="M2 15h24M6 18h16M10 21h8M7 15a7 7 0 0 1 14 0M14 1v3M4 5l2 2m16 0 2-2M1 10l2 .5m22 0 2-.5"/></svg>Watch sunset here<small>30 sec</small></button>
+  <button id="watchSunset" type="button">Watch sunset here<small>30 sec</small></button>
   <h3 id="wxh">Weather</h3>
   <div class="presets" id="wxs" role="group" aria-labelledby="wxh"><button data-w="clear" aria-pressed="true">Clear</button><button data-w="cloudy" aria-pressed="false">Cloudy</button><button data-w="rain" aria-pressed="false">Rain</button><button data-w="snow" aria-pressed="false">Snow</button><button data-w="fog" aria-pressed="false">Fog</button></div>
   <p class="note">Weather changes only how the city looks. To see where water would stand, use Flood.</p>
@@ -106,8 +104,8 @@
     <label class="ck"><input type="checkbox" id="parks" checked>Courts &amp; playgrounds</label>
   </div>
   <p class="note">Tap a bus stop for routes or a parking sign for hours. Signs are approximate. Most street lights are estimates. Select an object to see its source.</p>
-  <button id="streetDemo">See a street up close ↗</button>
-  <a class="method" href="method.html#street-traffic" target="_blank" rel="noopener">Sources ↗</a>
+  <button id="streetDemo">See a street up close</button>
+  <a class="method" href="method.html#street-traffic" target="_blank" rel="noopener">Sources</a>
 </section>
 <section id="water" class="pan box" aria-label="Elevation and flooding">
   <h2>Elevation and flooding</h2><button class="x" aria-label="Close elevation and flooding">Close</button>
@@ -128,24 +126,24 @@
   <label class="ck"><input type="checkbox" id="sensors">Street flood sensors</label>
   <div id="sensorLeg" hidden></div>
   <p class="note">The maps say where water would stand. How deep it’s drawn is this model’s estimate. Traffic turning back is simulated.</p>
-  <a class="method" href="method.html#flooding" target="_blank" rel="noopener">Sources ↗</a>
+  <a class="method" href="method.html#flooding" target="_blank" rel="noopener">Sources</a>
 </section>
 <div id="key" class="box" hidden></div>
 <nav id="bar" class="box" aria-label="Map tools">
-  <button id="bView" aria-expanded="false" aria-controls="view"><svg class="icon" data-icon="layers"></svg>Layers</button>
-  <button id="bTraffic" aria-expanded="false" aria-controls="traffic"><svg class="icon" data-icon="car"></svg>Street</button>
-  <button id="bWater" aria-expanded="false" aria-controls="water"><svg class="icon" data-icon="drop"></svg>Flood</button>
-  <button id="bSub" aria-pressed="false"><svg class="icon" data-icon="train"></svg>Subway</button>
-  <button id="bWalk" aria-pressed="false"><svg class="icon" data-icon="walk"></svg><span>Walk</span></button>
-  <button id="bMeas" aria-pressed="false"><svg class="icon" data-icon="ruler"></svg>Measure</button>
+  <button id="bView" aria-expanded="false" aria-controls="view">Layers</button>
+  <button id="bTraffic" aria-expanded="false" aria-controls="traffic">Street</button>
+  <button id="bWater" aria-expanded="false" aria-controls="water">Flood</button>
+  <button id="bSub" aria-pressed="false">Subway</button>
+  <button id="bWalk" aria-pressed="false"><span>Walk</span></button>
+  <button id="bMeas" aria-pressed="false">Measure</button>
   <div class="divider"></div>
-  <button id="bSun" aria-expanded="false" aria-controls="sun"><svg id="sky" class="icon" data-icon="sun"></svg><span><strong id="time">Time</strong><small id="date"></small></span><svg class="icon chevron" data-icon="chevron"></svg></button>
+  <button id="bSun" aria-expanded="false" aria-controls="sun"><svg id="sky" class="icon" data-icon="sun"></svg><span><strong id="time">Time</strong><small id="date"></small></span></button>
 </nav>
 <aside id="card" class="box" hidden aria-live="polite"></aside>
 <div id="ruler" class="box" hidden><span id="rt" role="status"></span><button id="undo">Undo</button><button id="rx">Done</button></div>
 <div id="sign" role="status" aria-live="off" hidden></div>
 <div id="wh" class="box" hidden><span class="kb">Walk with WASD or the arrow keys. Drag to look around.</span><span class="tc">Tap the ground to walk. Drag to look around.</span><span id="whp" hidden><b></b><button id="loF">Lower</button><button id="hiF">Higher</button></span><button id="sunHere">Sun here</button></div>
-<div id="yrb" class="box" role="group" aria-label="Buildings by year built" hidden><div><b id="yrn"></b><span id="yrc"></span><button id="yrp">Play</button><button id="yrx">Back to today</button></div><input type="range" id="yr" min="1800" max="2026" aria-label="Year"><p>Only buildings that still stand. Many years on file are approximate. Streets, bridges, trees and the shoreline stay as they are now.</p></div>
+<div id="yrb" class="box" role="group" aria-label="Buildings by year built" hidden><div><b id="yrn"></b><span id="yrc"></span><button id="yrp">Play</button><button id="yrx">Back to today</button></div><input type="range" id="yr" min="1800" max="2026" aria-label="Year"><p>Only buildings that still stand, by the year in city records. Those years are very unreliable before the mid-20th century. Streets, bridges, trees and the shoreline stay as they are now.</p></div>
 <div id="toast" role="status" class="box" hidden></div>
 <dialog id="tour" class="box" aria-labelledby="tourh"><button class="x" aria-label="Close places">Close</button><h2 id="tourh">Places to start</h2><div id="stops"></div></dialog>
 <dialog id="guide" class="box" aria-labelledby="about">
@@ -161,8 +159,8 @@
   <dl class="tc"><dt>Move</dt><dd>Drag with one finger</dd><dt>Turn and tilt</dt><dd>Twist or slide two fingers up and down</dd><dt>Zoom</dt><dd>Pinch or double-tap</dd></dl>
   <p>Start with <b>Explore</b>, or open <b>Layers</b> to compare buildings and see the city by year. Use <b>Street</b> to see simulated traffic by hour. Zoom in for storefronts, street signs, delivery riders, parked cars and more, and click one to see where it comes from. Choose <b>Subway</b> to see underground. Buses show live MTA positions when the clock is set to now. Select a train, bus or ferry to follow it. Select a building, then <b>View from this window</b>, to look out from it and see when it gets sun. In <b>Walk</b>, the sign names your street. Use the <b>clock</b> to change the light, the weather or the speed of time. <b>Flood</b> shows where heavy rain, high tides and Hurricane Sandy put water, and how high the ground is.</p>
   <p class="note">The city comes from public surveys. Most tunnel depths are estimates. The people, traffic, delivery riders, sirens, food carts, birds, rats, zoo animals, weather and lights in windows are simulated. Storefronts are businesses on public lists, with made-up signs and windows. Wear, bricks and window frames are drawn. Don’t rely on any of it for safety, insurance or property decisions.</p>
-  <p class="note">The number of people on each sidewalk comes from <a href="https://cityform.mit.edu/projects/nycwalks" target="_blank" rel="noopener">NYC Walks</a>, a model of foot traffic by the City Form Lab at MIT. Which birds appear each month comes from <a href="https://www.inaturalist.org" target="_blank" rel="noopener">iNaturalist</a> and the number flying over at night from <a href="https://birdcast.org" target="_blank" rel="noopener">BirdCast</a>. The places of railroad tracks and platforms, the outlines of playgrounds and about a quarter of the courts and fields, the traffic lights and most zoo yards, the side of the street that many bike lanes run on and more than half of the storefronts are © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
-  <a class="method" href="method.html" target="_blank" rel="noopener">How it was measured ↗</a>
+  <p class="note">The number of people on each sidewalk comes from <a href="https://cityform.mit.edu/projects/nycwalks" target="_blank" rel="noopener">NYC Walks</a>, a model of foot traffic by the City Form Lab at MIT. Which birds appear each month comes from <a href="https://www.inaturalist.org" target="_blank" rel="noopener">iNaturalist</a> and the number flying over at night from <a href="https://birdcast.org" target="_blank" rel="noopener">BirdCast</a>. The places of railroad tracks and platforms, the outlines of playgrounds and about a quarter of the courts and fields, the traffic lights and most zoo yards, the shapes of about 300 newer towers, the side of the street that many bike lanes run on and more than half of the storefronts are © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
+  <a class="method" href="method.html" target="_blank" rel="noopener">How it was measured</a>
 </dialog>
 <dialog id="copy" class="box"><button class="x" aria-label="Close">Close</button><label>Link to this view<input readonly aria-label="Link to this view"></label></dialog>
 <div id="load" role="status" class="box">Loading New York…</div>

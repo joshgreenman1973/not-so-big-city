@@ -37,7 +37,7 @@ vec4 pack4(uint u){ return vec4(float(u&255u),float((u>>8)&255u),float((u>>16)&2
 void pick(vec3 w,float id){ if(uPickWhat<.5) oC=pack4(id<-.5?0u:uint(id)+1u+uint(uPickTile)*32768u); else oC=pack4(uint(distance(w,uCam)*50.)); }
 `;
 const ALBEDO = `
-uniform vec3 uBld, uDeckC, uMatC[14], uEv[5];
+uniform vec3 uBld, uDeckC, uMatC[14], uEv[8];
 // how worn a building looks: from its year, less for the many that have been cleaned or painted since
 float aged(float y,float h){ return y<1700.?.5:pow(clamp((min(uYr,2027.)-y)/110.,0.,1.),.75)*(.45+.65*fract(sin(h*12.9898)*43758.5453)); }
 vec3 ramp(float t){ t=clamp(t,0.,1.); vec3 a=vec3(.36,.30,.62),b=vec3(.20,.62,.74),c=vec3(.98,.83,.36),d=vec3(.98,.98,.95); return t<.4?mix(a,b,t/.4):t<.78?mix(b,c,(t-.4)/.38):mix(c,d,(t-.78)/.22); }
@@ -51,7 +51,7 @@ vec3 albedo(float year,float mat,float ev,float err,float height,float useCode){
       mix(vec3(1.,.83,.33),vec3(1.,.32,.22),clamp((h-200.)/300.,0.,1.));
   }
   if(uMode<.5){ return mat>.5?uMatC[int(mat+.5)]:uBld; }
-  if(uMode<1.5){ return ev>3.5?uEv[3]:uEv[int(ev+.5)]; }
+  if(uMode<1.5){ return ev>3.5&&ev<4.5?uEv[3]:uEv[int(ev+.5)]; }
   if(uMode<2.5){ if(err>90.) return vec3(.33); float e=clamp(abs(err)/3.,0.,1.); vec3 c=err>0.?vec3(1.,.36,.2):vec3(.28,.5,1.); return mix(vec3(.93),c,pow(e,.6)*smoothstep(.12,.5,abs(err))); }
   return year<1700.?vec3(.33):ramp((year-1870.)/155.);
 }
@@ -96,14 +96,17 @@ float pooled(vec3 w){ return mix(1.,.34,uPool*(1.-smoothstep(120.,200.,distance(
 `;
 export const PAL_N = 28;
 
+// plain surfaces on monuments: weathered copper, gold leaf, white steel, marble, red steel, bronzed steel, concrete, gray steel, planting, yellow, dark bronze, pale blue
+const PAINT = 'const vec3 uPaint[13]=vec3[13](vec3(.6),vec3(.53,.70,.62),vec3(.86,.68,.27),vec3(.90,.91,.90),vec3(.82,.79,.72),vec3(.72,.20,.17),vec3(.64,.39,.28),vec3(.68,.67,.64),vec3(.55,.58,.60),vec3(.40,.53,.29),vec3(.86,.74,.36),vec3(.27,.31,.27),vec3(.62,.72,.80));';
 export const solidVS = far => COMMON + ALBEDO + `
-in vec4 aPos, aNrm; ${far ? '' : 'in vec2 aWal;'} uniform sampler2D uTab; uniform float uS, uDeck, uShed; uniform vec2 uBlock;
+in vec4 aPos, aNrm; ${far ? '' : `in vec2 aWal; ${PAINT}`} uniform sampler2D uTab; uniform float uS, uDeck, uShed; uniform vec2 uBlock;
 out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge; flat out int vKey;
 void main(){
   vMt=-1.; vAge=.45;
   vec3 p; float id=aPos.w; vec4 A=vec4(0.),B=vec4(0.); vec3 c; vUse=-1.; vKey=0; vP=${far ? 'vec2(0.)' : 'aWal*.05'};
   if(uDeck>.5){ p=vec3(aPos.xy*uS,aPos.z*.01); B.w=aPos.w; c=uMode<.5?${far ? 'uDeckC' : '(aPos.w>8.5?vec3(.67,.70,.73):uDeckC)'}:uMode<1.5?uEv[2]:vec3(.55); vId=-1.; vF=vec4(2.,0.,0.,0.); }
   else { int i=int(id+.5); ivec2 t=ivec2((i&255)*2,i>>8); A=texelFetch(uTab,t,0); B=texelFetch(uTab,t+ivec2(1,0),0); p=vec3(aPos.xy*uS,(aPos.z+32768.)*.01+A.x); c=albedo(A.y,A.z,A.w,B.x,B.z,floor(B.w/16.)); vId=${far ? '-1.' : 'id'}; vF=vec4((aPos.z+32768.)*.01,B.z,B.y,aNrm.w); float l=floor(B.w+.5); vUse=floor(l/16.); B.w=l-vUse*16.; vKey=int(id)*37+int(A.x*20.); vMt=A.z; vAge=aged(A.y,float(int(id)%977)+fract(A.x))*(A.z>5.5&&A.z<6.5?.4:1.); if(uYr<2500.){ float g=A.y<1700.?0.:clamp((uYr-A.y+1.)/1.6,0.,1.); if(g<=0.||aNrm.w>4.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z=A.x+(p.z-A.x)*g*(2.-g); } }
+  ${far ? '' : `if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); if(uMode<.5) c=uPaint[k]; vUse=-1.; vMt=-1.; vP=vec2(0.); vAge=.1; }`}
   ${far ? '' : `if(uDeck<.5&&aNrm.w>4.5){ if(uShed<.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z-=20.; vF.x-=20.; int k=int(aWal.x+.5); c=uMode>.5?vec3(.5):k==0?vec3(.13,.31,.20):k==1?vec3(.46,.40,.32):k==2?vec3(.30,.27,.23):k==3?vec3(.42,.45,.47):vec3(.9,.88,.8); vUse=-1.; vP=vec2(0.); }`}
   ${far ? `int l=int(B.w+.5); vFade=texelFetch(uMask,ivec2(uBlock)+ivec2(l&3,l>>2),0).r; if(vFade>.996){gl_Position=vec4(2.,2.,2.,0.);return;}` : `vFade=0.;`}
   vN=aNrm.xyz/127.; vC=c; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.));
@@ -297,14 +300,18 @@ void main(){ vMt=-1.; vAge=.45; vP=vec2(0.); vUse=-1.; vKey=0; vFade=0.; vId=-1.
 
 // laser points on bridges: a disc per point, lying in the surface it was measured on. Cables and railings are small round dots
 export const ptVS = COMMON + `
-in vec4 aPos; uniform float uPtW; uniform vec3 uBld, uEv[5]; out vec3 vW; flat out float vId; out vec3 vC; flat out vec3 vN,vE; flat out float vR;
+in vec4 aPos; uniform float uPtW; uniform vec3 uBld, uEv[8]; out vec3 vW; flat out float vId; out vec3 vC; flat out vec3 vN,vE; flat out float vR;
 void main(){ vId=-1.; vec3 p=aPos.xyz*.05; int k=int(aPos.w+.5), l=k>>14; int g=(k>>12)&3; float R=float[4](.52,1.,1.4,1.9)[g], r=float[4](.10,.22,.42,.6)[g]; vec2 u=vec2(k&63,(k>>6)&63)/63.*2.-1.; vec2 a=vec2(u.x+u.y,u.x-u.y)*.5; vec3 n=normalize(vec3(a,1.-abs(a.x)-abs(a.y))); vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; vec3 v=uCam-vW; if(dot(n,v)<0.) n=-n; vN=l>0?vec3(0.):n; vE=mat3(viewMatrix)*n;
   vC=uMode<.5?uBld*.9:uMode<1.5?uEv[2]:vec3(.55); gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.)); float px=uPx/max(gl_Position.w,.1); vR=px*(l>0?r:R); gl_PointSize=uPtW>0.?max(uPtW,1.):clamp(vR*(l>0?1.1:2.),1.,400.); }`;
 export const ptFS = COMMON + LIGHT + NIGHT + `in vec3 vW,vC; flat in vec3 vN,vE; flat in float vR; layout(location=0) out vec4 o; void main(){ vec2 q=(gl_PointCoord*2.-1.)*vec2(1.,-1.); vec3 v=normalize(uCam-vW), n=vN; float k=smoothstep(2.,5.,vR);
   if(dot(n,n)<.5){ n=normalize(v*.5+vec3(0.,0.,.5)); if(k>.5&&dot(q,q)>1.) discard; } else if(k>0.){ float z=max(abs(vE.z),.24), d=-(vE.x*q.x+vE.y*q.y)/z; if(dot(q,q)+d*d>mix(9.,1.,k)) discard; } n=normalize(mix(normalize(v*.5+vec3(0.,0.,.5)),n,.5));
   float s=shadow(vW,mix(uSunDir,n,.5)); float ru=fract(sin(dot(floor(vW.xy*.35),vec2(12.99,78.23)))*4375.85); vec3 c=mix(vC,vec3(.50,.36,.27),uMode<.5?.10+.22*step(.72,ru):0.)*(1.+.10*k*(fract(sin(dot(floor(vW*1.6),vec3(12.99,78.23,37.7)))*4375.85)-.5)); o=finish(lit(c,n,vW,s)+lin(c)*(uMode<.5?street(vW.xy,4.)*.5:vec3(0.)),vW); }`;
 
-export const edgeVS = COMMON + `in vec3 position; in vec3 aE; out vec3 vW,vE; void main(){ vE=aE; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.)); }`;
+export const edgeVS = COMMON + `in vec3 position; in vec3 aE; uniform float uLift; out vec3 vW,vE; void main(){ vE=aE+vec3(uLift,0.,0.); vec4 w=modelMatrix*vec4(position+vec3(0.,0.,position.z<-200.?0.:uLift),1.); vW=w.xyz; gl_Position=projectionMatrix*(viewMatrix*w); }`;
+// New Jersey's side of the harbor, around Liberty and Ellis Islands
+export const apronVS = COMMON + `in vec3 position; uniform float uLift; out vec3 vW; out float vD; void main(){ vD=position.z; vec4 w=modelMatrix*vec4(position.xy,uLift-.03,1.); vW=w.xyz; gl_Position=projectionMatrix*(viewMatrix*w); }`;
+export const apronFS = COMMON + LIGHT + `in vec3 vW; in float vD; uniform vec3 uShal,uDeep; uniform float uDepthK; layout(location=0) out vec4 o;
+void main(){ vec3 n=vec3(0.,0.,1.), c=mix(uShal,uDeep,1.-exp(-max(vD,.1)/uDepthK)); if(uMode>.5) c=mix(c,vec3(dot(c,vec3(.3,.6,.1)))*.55,.85); float s=uNight<.999?shadow(vW,n):1.; vec3 L=lit(c,n,vW,mix(s,1.,.55)); if(uSkyOn<.5) L+=uSunCol*.03*pow(1.-max(normalize(uCam-vW).z,0.),4.); o=finish(L,vW); o.a=0.; }`;
 export const edgeFS = COMMON + LIGHT + `in vec3 vW,vE; uniform vec3 uShal,uDeep; uniform float uDepthK; layout(location=0) out vec4 o; void main(){ vec3 n=normalize(cross(dFdx(vW),dFdy(vW))); float z=vE.x-vW.z; bool wat=z<vE.y; vec3 c=wat?mix(uShal,uDeep,1.-exp(-z/uDepthK)):mix(vec3(.34,.33,.31),vec3(.15,.15,.15),smoothstep(0.,160.,z-vE.y)); o=finish(lin(c)*(uSky*.8+uSunCol*max(dot(n,uSunDir),0.)*.5),vW); }`;
 
 export const quadVS = `precision highp float; in vec3 position; out vec2 vU; void main(){ vU=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;

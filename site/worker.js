@@ -131,13 +131,13 @@ function buildings(g, S /* metres per xy unit */, far, shed, ox, oy) {
     }
   }
   // buildings the survey modelled as free-form triangles
-  const mi = g.get('mi') || g.get('mi2'), mv = g.get('mv');
+  const mi = g.get('mi') || g.get('mi2'), mv = g.get('mv'), mc = g.get('mc'); // mc: a plain painted surface (copper, steel, marble) where it isn't 0
   if (mi) for (let q = 0, t = 0; q < mi.length; q += 2) {
     const id = mi[q] & W, c = mi[q + 1] & W; M.room(c, c);
     for (let i = 0; i < c; i += 3, t += 3) {
       const a = t * 3, x = [mv[a], mv[a + 3], mv[a + 6]], y = [mv[a + 1], mv[a + 4], mv[a + 7]], z = [mv[a + 2] & W, mv[a + 5] & W, mv[a + 8] & W];
       const ux = (x[1] - x[0]) * S, uy = (y[1] - y[0]) * S, uz = (z[1] - z[0]) / 100, wx = (x[2] - x[0]) * S, wy = (y[2] - y[0]) * S, wz = (z[2] - z[0]) / 100; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz); if (l < 1e-5) continue; nx /= l; ny /= l; nz /= l;
-      const kd = Math.abs(nz) < .2 ? 1 : 3, s = M.v; if (!far && kd === 3) foot.push([[x[0], y[0], x[1], y[1], x[2], y[2]]]); for (let j = 0; j < 3; j++) { M.vert(x[j], y[j], z[j] - 32768, id, nx, ny, nz, kd); if (z[j] / 100 > top[id]) top[id] = z[j] / 100; } M.tri(s, s + 1, s + 2);
+      const pc = mc ? mc[t / 3] : 0, kd = pc ? 4 : Math.abs(nz) < .2 ? 1 : 3, s = M.v; if (!far && (kd === 3 || kd === 4 && Math.min(z[0], z[1], z[2]) < 250 && Math.abs(nz) > .2)) foot.push([[x[0], y[0], x[1], y[1], x[2], y[2]]]); for (let j = 0; j < 3; j++) { M.vert(x[j], y[j], z[j] - 32768, id, nx, ny, nz, kd, pc); if (z[j] / 100 > top[id]) top[id] = z[j] / 100; } M.tri(s, s + 1, s + 2);
     }
   }
   const under = {}; if (shed) { const bin = g.get('bin'); for (let i = 0; i < n; i++) { const s = shed.by.get(bin[i]); if (!s) continue; under[i] = [s.first, s.exp]; shedMesh(M, i, s.bays, base[i] / 20, ox, oy); } }
@@ -153,12 +153,12 @@ function occupancy(foot) {
 
 function table(g, n, top, far) { // two RGBA32F texels per building
   const h = Math.max(1, Math.ceil(n / 256)), a = new Float32Array(256 * 2 * h * 4), base = g.get('base'), year = g.get('year'), mat = g.get('mat'), src = far ? g.get('ev') : g.get('src'), err = g.get('err'), fl = g.get('fl'), loc = g.get('loc'), us = g.get('us');
-  for (let i = 0; i < n; i++) { const o = (Math.floor(i / 256) * 512 + (i % 256) * 2) * 4; a[o] = base[i] / 20; a[o + 1] = year[i]; a[o + 2] = mat[i]; a[o + 3] = far ? src[i] : (src[i] >> 2) & 3 | ((src[i] & 3) === 1 ? 4 : 0); a[o + 4] = err[i] === 127 ? 99 : err[i] / 20; a[o + 5] = fl ? (fl[i] & W) / 10 : 0; a[o + 6] = top[i]; a[o + 7] = (loc ? loc[i] : 0) + (us ? us[i] * 16 : 0); }
+  for (let i = 0; i < n; i++) { const o = (Math.floor(i / 256) * 512 + (i % 256) * 2) * 4; a[o] = base[i] / 20; a[o + 1] = year[i]; a[o + 2] = mat[i]; const own = !far && (src[i] & 3) === 3; a[o + 3] = far ? src[i] : own ? 5 + ((src[i] >> 2) & 3) : (src[i] >> 2) & 3 | ((src[i] & 3) === 1 ? 4 : 0); a[o + 4] = err[i] === 127 || own ? 99 : err[i] / 20; a[o + 5] = fl ? (fl[i] & W) / 10 : 0; a[o + 6] = top[i]; a[o + 7] = (loc ? loc[i] : 0) + (us ? us[i] * 16 : 0); }
   return { data: a, h };
 }
 
-function terrain(g, N, cell, S, half) { // surface grid with water depth; cut cells on the city line
-  const dem = g.get('dem'); if (!dem) return null; const dep = g.get('dep'), tm = g.get('tm'), tv = g.get('tv'), n1 = N + 1, ex = tv ? tv.length / 2 : 0, pos = new Int16Array((n1 * n1 + ex) * 4), nrm = new Int8Array((n1 * n1 + ex) * 4);
+function terrain(g, N, cell, S, half, tv = g.get('tv')) { // surface grid with water depth; cut cells on the city line
+  const dem = g.get('dem'); if (!dem) return null; const dep = g.get('dep'), tm = g.get('tm'), n1 = N + 1, ex = tv ? tv.length / 2 : 0, pos = new Int16Array((n1 * n1 + ex) * 4), nrm = new Int8Array((n1 * n1 + ex) * 4);
   let lo = 1e9, hi = -1e9; const H = (i, j) => dem[Math.max(0, Math.min(N, j)) * n1 + Math.max(0, Math.min(N, i))] / 20;
   for (let j = 0, k = 0; j < n1; j++) for (let i = 0; i < n1; i++, k++) {
     const z = dem[k], gx = (H(i + 1, j) - H(i - 1, j)) / (cell * (i && i < N ? 2 : 1)), gy = (H(i, j + 1) - H(i, j - 1)) / (cell * (j && j < N ? 2 : 1)), l = 127 / Math.hypot(gx, gy, 1);
@@ -251,7 +251,8 @@ async function near(url) {
   const g = open(await gunzip(await res.arrayBuffer())), out = {};
   const b = buildings(g, .02, false, shed, ti * 500 + 250, tj * 500 + 250);
   if (b) { const t = table(g, b.n, b.top, false); out.b = { pos: b.pos, nrm: b.nrm, wal: b.wal, idx: b.idx, n: b.n, tab: t.data, tabh: t.h }; out.info = {}; for (const k of ['bin', 'base', 'year', 'cls', 'fl', 'mat', 'src', 'tank', 'err', 'fc', 'gr']) out.info[k] = g.get(k).slice(); out.info.top = b.top; out.info.shed = b.under; out.info.shedAsof = shed?.asof; const O = out.info.occ = occupancy(b.foot), R = []; for (let i = 0; i < b.rim.length; i += 3) { const x = b.rim[i + 1], y = b.rim[i + 2], k = (y | 0) * 500 + (x | 0); if (x >= 0 && y >= 0 && x < 500 && y < 500 && O[k >> 3] >> (k & 7) & 1) continue; R.push(b.rim[i], Math.round(x * 20), Math.round(y * 20)); } out.info.rim = Int16Array.from(R); }
-  const t = terrain(g, 125, 4, .02, 250); if (t) { out.t = { pos: t.pos, nrm: t.nrm, idx: t.idx, lo: t.lo, hi: t.hi }; out.dem = t.dem; }
+  const tv = g.get('tv'); if (tv) for (let i = 0; i < tv.length; i++) tv[i] -= 12500; // stored from the square's corner, drawn from its center
+  const t = terrain(g, 125, 4, .02, 250, tv); if (t) { out.t = { pos: t.pos, nrm: t.nrm, idx: t.idx, lo: t.lo, hi: t.hi }; out.dem = t.dem; }
   out.g = ground(g); if (cov) out.cov = cov; const s = decks(g, .02); if (s) out.s = s;
   const tx = g.get('tx'), dem = out.dem;
   if (tx && dem) {
@@ -299,6 +300,7 @@ async function far(buf) {
 async function points(url) {
   const res = await get(url); if (!res.ok) throw new Error(res.status + ' ' + url); const g = open(await gunzip(await res.arrayBuffer())), v = g.get('v'), q = g.get('q'), n = v.length / 3, p = new Int16Array(n * 4); for (let i = 0; i < n; i++) { p[i * 4] = v[i * 3]; p[i * 4 + 1] = v[i * 3 + 1]; p[i * 4 + 2] = v[i * 3 + 2]; p[i * 4 + 3] = q ? q[i] : 0; } return { p, n };
 }
+async function apron(url) { const g = open(await gunzip(await (await get(url)).arrayBuffer())); return Object.fromEntries(['xy', 'd', 'i', 'ex', 'ed'].map(k => [k, g.get(k)])); }
 async function edge(url) { const g = open(await gunzip(await (await get(url)).arrayBuffer())); return { xy: g.get('xy'), z: g.get('z'), d: g.get('d'), n: g.get('n') }; }
 
 // variable-length whole numbers, stored as differences unless plain
@@ -322,7 +324,7 @@ async function tanks(url) { const g = open(await gunzip(await (await get(url)).a
 
 onmessage = async e => {
   const m = e.data; try {
-    const r = m.t === 'near' ? await near(m.url) : m.t === 'far' ? await far(m.buf) : m.t === 'pts' ? await points(m.url) : m.t === 'edge' ? await edge(m.url) : m.t === 'svc' ? await service(m.url) : m.t === 'wet' ? await wet(m.url) : m.t === 'tanks' ? await tanks(m.url) : m.t === 'box' ? boxes(open(await gunzip(await (await get(m.url)).arrayBuffer()))) : m.t === 'json' ? JSON.parse(new TextDecoder().decode(await gunzip(await (await get(m.url)).arrayBuffer()))) : null;
+    const r = m.t === 'near' ? await near(m.url) : m.t === 'far' ? await far(m.buf) : m.t === 'pts' ? await points(m.url) : m.t === 'edge' ? await edge(m.url) : m.t === 'apron' ? await apron(m.url) : m.t === 'svc' ? await service(m.url) : m.t === 'wet' ? await wet(m.url) : m.t === 'tanks' ? await tanks(m.url) : m.t === 'box' ? boxes(open(await gunzip(await (await get(m.url)).arrayBuffer()))) : m.t === 'json' ? JSON.parse(new TextDecoder().decode(await gunzip(await (await get(m.url)).arrayBuffer()))) : null;
     postMessage({ id: m.id, r }, m.t === 'json' ? [] : buffers(r));
   } catch (err) { postMessage({ id: m.id, e: String(err) }); }
 };
