@@ -156,7 +156,7 @@ export const terrainVS = COMMON + `
 in vec4 aPos, aNrm; uniform float uS; out vec3 vW,vN; out float vD; flat out float vId;
 void main(){ vec3 p=vec3(aPos.xy*uS,aPos.z*.05); vD=aPos.w*.05; vN=aNrm.xyz/127.; vId=-1.; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.)); }`;
 export const terrainFS = far => COMMON + LIGHT + NIGHT + GRAIN + `
-in vec3 vW,vN; in float vD; uniform float uFade; uniform vec3 uShal,uDeep; uniform float uDepthK; uniform vec2 uSwim; uniform sampler2D uAll; uniform sampler2D uWet; uniform float uWetOn,uWNear,uElev; uniform vec3 uPav; uniform vec2 uWFar; uniform vec3 uWc[3]; layout(location=0) out vec4 o;
+in vec3 vW,vN; in float vD; uniform float uFade; uniform vec3 uShal,uDeep; uniform float uDepthK; uniform vec2 uSwim; uniform vec3 uShut[3]; uniform sampler2D uAll; uniform sampler2D uWet; uniform float uWetOn,uWNear,uElev; uniform vec3 uPav; uniform vec2 uWFar; uniform vec3 uWc[3]; layout(location=0) out vec4 o;
 vec3 hyp(float h){ const float s[8]=float[8](0.,5.,10.,20.,40.,80.,160.,400.); const vec3 k[8]=vec3[8](vec3(.18,.42,.50),vec3(.27,.58,.56),vec3(.47,.70,.52),vec3(.71,.78,.50),vec3(.89,.78,.45),vec3(.87,.59,.33),vec3(.70,.37,.25),vec3(.45,.20,.20)); vec3 c=k[0]; for(int i=0;i<7;i++) c=mix(c,k[i+1],clamp((h-s[i])/(s[i+1]-s[i]),0.,1.)); return c; }
 ${far ? `uniform sampler2D uImg; uniform vec3 uImgB; uniform vec2 uBlock; uniform float uHas;` : `uniform sampler2D uC0,uC1,uC2; uniform vec4 uCB0,uCB1,uCB2;`}
 vec3 all_(vec2 w){ vec2 u=(w+vec2(24000.,26000.))/vec2(48000.,50000.); return texture(uAll,vec2(u.x,1.-u.y)).rgb; }
@@ -169,7 +169,7 @@ void main(){
   float e2=max(abs(a2.x),abs(a2.y)),e1=max(abs(a1.x),abs(a1.y)),e0=max(abs(a0.x),abs(a0.y));
   c=mix(c,s2.rgb/max(s2.a,.01),(1.-smoothstep(.94,.99,e2))*step(.5,s2.a)); c=mix(c,s1.rgb/max(s1.a,.01),(1.-smoothstep(.9,.98,e1))*step(.5,s1.a)); c=mix(c,s0.rgb/max(s0.a,.01),(1.-smoothstep(.9,.98,e0))*step(.5,s0.a));`}
   float pl=smoothstep(.40,.48,c.b-c.r), pf=0., wt=smoothstep(.12,.19,c.b-c.r)*(1.-pl); vec3 n=normalize(vN); // pl: a swimming pool
-  if(pl>0.){ float sw=distance(x,vec2(1852.,9647.))<62.?uSwim.y:uSwim.x, q=texture(uLeaves,vec3(x*.045,.4)).r-.5, e=abs(texture(uLeaves,vec3(x*.31,.6)).r+.5*texture(uLeaves,vec3(x*.83,.2)).r-.75), dc=distance(vW,uCam); pf=pl*step(.5,sw)*step(sw,1.5); // 0 empty, 1 filled, 2 rink, 3 lawn
+  if(pl>0.){ float sw=distance(x,vec2(1852.,9647.))<62.?uSwim.y:uSwim.x, q=texture(uLeaves,vec3(x*.045,.4)).r-.5, e=abs(texture(uLeaves,vec3(x*.31,.6)).r+.5*texture(uLeaves,vec3(x*.83,.2)).r-.75), dc=distance(vW,uCam); for(int i=0;i<3;i++) if(distance(x,uShut[i].xy)<uShut[i].z) sw=0.; pf=pl*step(.5,sw)*step(sw,1.5); // 0 empty, 1 filled, 2 rink, 3 lawn
     vec3 k=sw<.5?vec3(.66,.75,.78)*(1.-.5*max(q,0.)-.16*smoothstep(.1,.5,texture(uLeaves,vec3(x*.013,.9)).r-.3)):sw<1.5?mix(vec3(.325,.715,.80),vec3(.35,.74,.815),smoothstep(-.25,.25,q))+.06*(1.-smoothstep(.0,.06,e))*(1.-smoothstep(15.,70.,dc)):sw<2.5?vec3(.85,.90,.925)-.05*q:vec3(.69,.745,.65)+.05*q; c=mix(c,k,pl); }
   ${far ? '' : `if(wt>0.){ float k=1.-exp(-max(vD,.1)/uDepthK); c=mix(c,mix(uShal,uDeep,k),wt); }`}
   n=normalize(mix(n,vec3(0.,0.,1.),wt)); if(uMode>.5) c=mix(c,vec3(dot(c,vec3(.3,.6,.1)))*(wt>.5?.55:.62),.85);
