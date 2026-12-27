@@ -324,7 +324,8 @@ async function tanks(url) { const g = open(await gunzip(await (await get(url)).a
 
 onmessage = async e => {
   const m = e.data; try {
-    const r = m.t === 'near' ? await near(m.url) : m.t === 'far' ? await far(m.buf) : m.t === 'pts' ? await points(m.url) : m.t === 'edge' ? await edge(m.url) : m.t === 'apron' ? await apron(m.url) : m.t === 'svc' ? await service(m.url) : m.t === 'wet' ? await wet(m.url) : m.t === 'tanks' ? await tanks(m.url) : m.t === 'box' ? boxes(open(await gunzip(await (await get(m.url)).arrayBuffer()))) : m.t === 'json' ? JSON.parse(new TextDecoder().decode(await gunzip(await (await get(m.url)).arrayBuffer()))) : null;
+    const r = m.t === 'blocks' ? (await import('./blockdata.js')).unpackBlocks((await gunzip(await (await get(m.url)).arrayBuffer())).buffer) :
+      m.t === 'near' ? await near(m.url) : m.t === 'far' ? await far(m.buf) : m.t === 'pts' ? await points(m.url) : m.t === 'edge' ? await edge(m.url) : m.t === 'apron' ? await apron(m.url) : m.t === 'svc' ? await service(m.url) : m.t === 'wet' ? await wet(m.url) : m.t === 'tanks' ? await tanks(m.url) : m.t === 'box' ? boxes(open(await gunzip(await (await get(m.url)).arrayBuffer()))) : m.t === 'json' ? JSON.parse(new TextDecoder().decode(await gunzip(await (await get(m.url)).arrayBuffer()))) : null;
     postMessage({ id: m.id, r }, m.t === 'json' ? [] : buffers(r));
   } catch (err) { postMessage({ id: m.id, e: String(err) }); }
 };

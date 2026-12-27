@@ -108,7 +108,20 @@ function add(kind, geo, x, y, set, z0, z1, r, order = 0) {
 }
 THREE.Vector2.prototype.isVector = THREE.Vector3.prototype.isVector = true;
 const drop = m => { if (!m) return; scene.remove(m); objs.delete(m); const g = m.geometry; if (g.isInstancedBufferGeometry) { g.deleteAttribute('position'); g.deleteAttribute('normal'); g.setIndex(null); } if (g.index === G125 || g.index === G63) g.setIndex(null); g.dispose(); };
-function pass(p) { for (const m of objs) { const q = kinds[m.kind], k = q[p + '0'] && (m.kind === 'farland' ? m.clear : !fadeOn) ? q[p + '0'] : q[p]; m.layers.mask = k ? 1 : 0; if (k) m.material = k; } }
+function pass(p, grouped = false) {
+  for (const m of objs) {
+    // Beyond the end of the 1700–1750 m blend the fragment shader would
+    // discard every building pixel. Keep decks, picking and shadows intact.
+    if (grouped && (m.kind === 'box' || (m.kind === 'near' || m.kind === 'far') && !m.set.uDeck)) {
+      const b = m.geometry.boundingSphere, e = cam.position;
+      const dx = m.position.x-e.x, dy = m.position.y-e.y, dz = b.center.z-e.z;
+      if (dx*dx+dy*dy+dz*dz > (b.radius+1750)**2) { m.layers.mask = 0; continue; }
+    }
+    const q = kinds[m.kind], k = q[p+'0'] && (m.kind === 'farland' ? m.clear : !fadeOn) ? q[p+'0'] : q[p];
+    m.layers.mask = k ? 1 : 0;
+    if (k) m.material = k;
+  }
+}
 const attr = (a, n, norm = false) => new THREE.BufferAttribute(a, n, norm), iattr = (a, n) => new THREE.InstancedBufferAttribute(a, n);
 function geom(o) { const g = new THREE.BufferGeometry(); g.setAttribute('aPos', attr(o.pos, 4)); g.setAttribute('aNrm', attr(o.nrm, 4)); if (o.wal) g.setAttribute('aWal', attr(o.wal, 2)); if (o.idx) g.setIndex(attr(o.idx, 1)); return g; }
 const tabTex = (d, h) => { const t = new THREE.DataTexture(d, 512, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
@@ -349,7 +362,7 @@ const live = mv.live = liveBuses({ mv, PJ: (a, b) => PJ(a, b), groundZ, small, w
 const lr = mv.rt = liveRail({ mv, small, wanted: () => st.now && (mv.showSub || mv.xOn) && performance.now() - seenAt < (small ? 180000 : 900000) && !(small && (st.d > 9000 && !mv.xOn || navigator.connection?.saveData)), changed: () => { railNote(); if (vsel && (vsel.v.rt ? !lr.trains.has(vsel.v.rt.id) : vsel.v.s && vsel.v.q >= 0 && lr.covers(vsel.v.s, vsel.v.s.pr[vsel.v.p]))) select(null); poke(); } });
 function railNote() { const all = lr.good('sub') && lr.good('lirr') && lr.good('mnr'); $('#railNote').textContent = lr.state === 'live' && lr.good() ? `${all ? 'Subway, Long Island Rail Road and Metro-North trains' : 'Most subway and commuter trains'} are where the MTA’s live arrival times put them. Updated at ${hm(nyNow(new Date(lr.at * 1000)).min)} Other trains and ferries follow published schedules.` : lr.state === 'loading' ? 'Getting live train times from the MTA.' : lr.state === 'failed' ? 'Live train times aren’t coming through, so trains and ferries follow published schedules.' : 'Trains and ferries follow published schedules.' + (st.now ? '' : ' Set the clock to now for live trains.'); }
 const fleet_ = harbor({ R, U, cam, poke, small: small || touch, sea: (x, y) => mv.sea ? mv.sea(x, y) : mv.tide || 0, closed: () => mv.xOn || U.uYr.value < 2500 });
-const city_ = blockView({ U, scene, poke });
+const city_ = blockView({ U, scene, poke, work });
 const air = aircraft({ R, U, cam, work, groundZ, PJ: (a, b) => PJ(a, b), poke, small, wanted: () => st.now && !mv.xOn && performance.now() - seenAt < (small ? 180000 : 900000), changed: () => { airNote(); if (vsel?.v.air && !air.where(vsel.v.air)) select(null); } });
 function airNote() { $('#airNote').textContent = air.state === 'live' ? 'Aircraft are where they reported being about 15 seconds ago.' : air.state === 'heli' ? 'Helicopters are where they reported being about half a minute ago. Planes replay Dec. 16 and 17, 2026.' : air.state === 'loading' ? 'Getting live aircraft positions.' : (air.state === 'failed' ? 'Live aircraft positions aren’t coming through, so these flights' : 'These flights') + ' replay a real day: Dec. 16 and 17, 2026.'; }
 function busNote() { const n = live.good() ? `Buses are where the MTA last reported them. Updated at ${hm(nyNow(new Date(live.at)).min)}` : live.state === 'loading' ? 'Getting live bus positions from the MTA.' : live.state === 'failed' ? 'Live bus positions aren’t coming through, so buses follow the timetable.' : st.now ? 'Buses follow the timetable. Live positions start when you zoom in or move the map.' : 'Buses follow the timetable. Set the clock to now for live positions.'; $('#busNote').textContent = $('#busNote2').textContent = n; }
@@ -422,9 +435,14 @@ function frame(t) {
   const h = st.walk ? st.pz ?? 2 : cam.position.z, k = clamp((h - 60) / 900, 0, 1), bg = U.uBg.value; bg.set(mix(.26, .046, k), mix(.345, .102, k), mix(.44, .15, k)); if (blocky()) (st.walk ? bg.set(.66, .86, 1) : bg.set(.05, .11, .36)).multiplyScalar(mix(1, st.walk ? .14 : .4, U.uNight.value)); else bg.multiplyScalar(st.mode ? 1 : mix(1, .5, U.uNight.value)); U.uFog.value = st.walk ? st.pz == null ? 1 / 9000 : 1 / 20000 : 1 / Math.max(16000, st.d * 7); dome.light(st.sun, dome.jd || 0); dome.air(st.mode ? null : sky.w.air); sky.air(st.walk ? 60 : st.d, data());
   { const busy = new Set(); for (const k of near.values()) if (k.state) busy.add((k.i >> 2) + '_' + (k.j >> 2)); for (const [q, b] of blocks) if (b.land) b.land.clear = !busy.has(q); } U.uMode.value = st.mode; clips(); const e = cam.position; parks_.near(st.x, st.y, st.d); for (const g of parks_.groves) { const x = e.x + C0 - g.x, y = e.y + C0 - g.y; g.see(x, y, e.z, Math.hypot(x, y, e.z), 1); } { const now = U.uYr.value > 2500; for (const m of parks_.parts) m.visible = now; } for (const k of near.values()) if (k.state) { const d = Math.hypot(k.x - C0 - e.x, k.y - C0 - e.y, st.walk ? 0 : e.z), px = 6 * U.uPx.value / Math.max(d, 1); if (k.tree) k.tree(e.x + C0 - k.x,e.y + C0 - k.y,e.z,d,clamp(px/2.2,.25,1));
     if (!k.shop && shop.on && shopOn && !data() && k.fade >= 1 && d < (small ? 520 : 1000) && shop.has(k.k)) shopTile(k); shopSee(k, d); if (k.fix) k.fix.visible = d < 900; if (k.land) { const w = d > 1000 ? G63 : G125; if (k.land.geometry.index !== w) k.land.geometry.setIndex(w); } } if (tankM) tankM.visible = (st.walk || st.d < 7000) && U.uYr.value > 2500;
+  // Terrain, harbor apron and ships must all see the same tide in this frame.
+  U.uTide.value = mv.tide = st.now && cast.tide && !wet.now ? cast.tide.z : 0;
+  if (!wet.now?.sea) lift.uLift = mv.tide;
   if (!blocky() || !shAt[1].h) shadows(); lodBoxes(1); city_.set(blocky() && U.uYr.value > 2500 && !film?.on); city_.show(true);
-  pass('color'); R.setRenderTarget(rt); R.setClearColor(new THREE.Color(bg.x, bg.y, bg.z), 1); R.clear(); dome.draw(); R.render(scene, cam); stats.tri = R.info.render.triangles; stats.calls = R.info.render.calls; city_.show(false); fM.uniforms.uAo.value = blocky() ? 0 : AO1; fM.uniforms.uHue.value = blocky() ? 1 : 0;
-  NF.value.set(cam.near, cam.far); sz2.value.set(ao.width, ao.height); const th = Math.tan(cam.fov * RAD / 2); aoM.uniforms.uProj.value.set(th * cam.aspect, th, 0, 0); aoM.uniforms.uFull.value.set(rt.width, rt.height); aoM.uniforms.uR.value = st.walk ? .09 : .03; quad.material = aoM; R.setRenderTarget(ao); R.render(qS, gCam); stats.frames++; lastMv = t; show(dt); label(); names(); updateCameraUI();
+  pass('color', U.uBk.value > .5); R.setRenderTarget(rt); R.setClearColor(new THREE.Color(bg.x, bg.y, bg.z), 1); R.clear(); dome.draw(); R.render(scene, cam); stats.tri = R.info.render.triangles; stats.calls = R.info.render.calls; city_.show(false); fM.uniforms.uAo.value = blocky() ? 0 : AO1; fM.uniforms.uHue.value = blocky() ? 1 : 0;
+  NF.value.set(cam.near, cam.far); sz2.value.set(ao.width, ao.height);
+  if (fM.uniforms.uAo.value) { const th = Math.tan(cam.fov * RAD / 2); aoM.uniforms.uProj.value.set(th * cam.aspect, th, 0, 0); aoM.uniforms.uFull.value.set(rt.width, rt.height); aoM.uniforms.uR.value = st.walk ? .09 : .03; quad.material = aoM; R.setRenderTarget(ao); R.render(qS, gCam); }
+  stats.frames++; lastMv = t; show(dt); label(); names(); updateCameraUI();
 }
 function show(dt) { const past = U.uYr.value < 2500; // the city by year shows buildings, not today's traffic
   // the finished city, then everything that moves
@@ -436,8 +454,7 @@ function show(dt) { const past = U.uYr.value < 2500; // the city by year shows b
   if (!past && !mv.xOn && mv.x<.5) fauna.draw(focus(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x < .5 && !data()) fleet_.draw(rt.depthTexture, NF.value);
   if (mv.ready && !past) { mv.draw(rt.depthTexture, NF.value, W_, H_, dt); if (!evening && vsel && !vsel.v.air) vtick(); if (mv.x > 0 && mv.x < 1) names(); }
-  U.uTide.value = mv.tide = cast.tide && !wet.now ? cast.tide.z : 0;
-  if (!mv.xOn && mv.x < .5) { const f = focus(), r = roads.ready ? roads.range(f) : 0; wet.draw(f, r, rt.depthTexture, NF.value); if (wet.version !== wetSeen) { wetSeen = wet.version; const on = !!wet.id; roads.flood(on ? wet.over : null); folk.flood(on ? wet.over : null); fauna.flood(on ? wet.over : null); mv.wet = on ? wet.over : null; mv.sea = wet.now?.sea ? wet.level : null; lift.uLift = wet.now?.sea ? wet.level(18200, 22000) : 0; poke(); } } if (!mv.xOn && mv.x < .5) { if (!past) { air.draw(st.min * 60, rt.depthTexture, NF.value, vsel?.v.air); if (!evening && vsel?.v.air) vtick(); } if (!data()) sky.draw(st.walk ? 45 : st.d, rt.depthTexture, NF.value); } stats.shows = (stats.shows || 0) + 1;
+  if (!mv.xOn && mv.x < .5) { const f = focus(), r = roads.ready ? roads.range(f) : 0; wet.draw(f, r, rt.depthTexture, NF.value); if (wet.version !== wetSeen) { wetSeen = wet.version; const on = !!wet.id; roads.flood(on ? wet.over : null); folk.flood(on ? wet.over : null); fauna.flood(on ? wet.over : null); mv.wet = on ? wet.over : null; mv.sea = wet.now?.sea ? wet.level : null; lift.uLift = wet.now?.sea ? wet.level(18200, 22000) : mv.tide; nowUI(); poke(); } } if (!mv.xOn && mv.x < .5) { if (!past) { air.draw(st.min * 60, rt.depthTexture, NF.value, vsel?.v.air); if (!evening && vsel?.v.air) vtick(); } if (!data()) sky.draw(st.walk ? 45 : st.d, rt.depthTexture, NF.value); } stats.shows = (stats.shows || 0) + 1;
 }
 const bench = n => { const q = window.requestAnimationFrame, b = new Uint8Array(4), g = R.getContext(), T = []; window.requestAnimationFrame = () => 0; for (let i = 0; i < n * 2; i++) { const t = performance.now(); if (i < n) dirty = true; else { dirty = false; lastMv = 0; } if (i < n) frame(t); else show(.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); T.push(performance.now() - t); } window.requestAnimationFrame = q; const md = a => a.sort((x, y) => x - y)[a.length >> 1]; return { full: +md(T.slice(0, n)).toFixed(1), moving: +md(T.slice(n)).toFixed(1), size: [canvas.width, canvas.height] }; };
 // ---------- picking
@@ -530,7 +547,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 function tap(x, y) {
-  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = pick(x, y); if (!meas) { const l = mv.xOn && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !mv.xOn && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const s = stationAt(x, y); if (s) return scard(s); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
+  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = pick(x, y); if (!meas) { const l = mv.xOn && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const s = stationAt(x, y); if (s) return scard(s); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
   if (dbl && !st.walk) { flyTo({ x: h.x, y: h.y, d: Math.max(120, st.d * .4) }, 800); return; }
   if (h.tile?.info && h.id < h.tile.info.bin.length) select(h.tile, h.id, h); else if (st.walk) { if (st.pz == null) st.go = h; } else if ((U.uElev.value || wet.id || st.d < 1700) && st.d < 9000 && (groundZ(h.x, h.y) > .2 || wet.id && wet.at(h.x, h.y))) gcard(h); else { select(null); if (st.d > 5200 || !near.size || Math.hypot(h.x-st.x,h.y-st.y)>nearR()) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
 }
@@ -735,12 +752,12 @@ $('#watchSunset').onclick = async e => {
 };
 const setT = () => { st.now = false; sunUI(); hashSoon(); };
 $('#sd').oninput = e => { st.day = +e.target.value; setT(); }; $('#sm').oninput = e => { st.min = +e.target.value; setT(); };
-$('#pp').onclick = () => { if (st.now || st.rate) { st.was = st.now ? 1 : st.rate; st.rate = 0; } else st.rate = st.was || 60; setT(); }; $('#sp').onchange = e => { st.rate = +e.target.value; setT(); }; $('#nw').onclick = () => { st.now = true; wxPick = false; st.rate = 1; tick(0); sunUI(); hashSoon(); };
+$('#pp').onclick = () => { if (st.now || st.rate) { st.was = st.now ? 1 : st.rate; st.rate = 0; } else st.rate = st.was || 60; setT(); }; $('#sp').onchange = e => { st.rate = +e.target.value; setT(); }; $('#nw').onclick = () => { st.now = true; wxPick = false; st.rate = 1; tick(0); nowUI(); sunUI(); hashSoon(); };
 $('#ck').onchange = e => { mv.showBus = mv.showSub = e.target.checked; if (!e.target.checked && vsel) select(null); hashSoon(); poke(); };
 // the weather and tide as they are, while the clock is on now. Picking another kind of weather by hand turns the weather part off
 const cast = nowcast({ wanted: () => st.now && performance.now() - seenAt < 18e5, changed: () => nowUI() }); let wxPick = false;
 function nowUI() {
-  const w = !wxPick && cast.wx, t = cast.tide, k = w ? sky.kind(w.p) : ''; if (w) { if (sky.id !== k && !film?.on) { setWeather(k); sunUI(); } } else if (sky.auto) { sky.auto = false; if (!wxPick) { setWeather('clear'); sunUI(); } } sky.auto = !!w; sky.wind(w ? w.wind : null, w ? w.from : null); 
+  const w = st.now && !wxPick && cast.wx, t = st.now && cast.tide, k = w ? sky.kind(w.p) : ''; if (w) { if (sky.id !== k && !film?.on) { setWeather(k); sunUI(); } } else if (sky.auto) { sky.auto = false; if (!wxPick) { setWeather('clear'); sunUI(); } } sky.auto = !!w; sky.wind(w ? w.wind : null, w ? w.from : null); 
   for (const b of $('#wxs').children) b.setAttribute('aria-pressed', b.id === 'wxNow' ? !!w : !w && b.dataset.w === sky.id); const say = [], at = x => hm(nyNow(new Date(x)).min);
   if (w) say.push(`${w.place} at ${at(w.at)}: ${[(w.text || sky.w.name).toLowerCase(), w.temp === null ? '' : Math.round(w.temp * 1.8 + 32) + ' degrees', w.wind === null ? '' : w.wind < .5 ? 'no wind' : `wind ${Math.round(w.wind * 2.23694)} mph${w.from === null ? '' : ' from the ' + ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(w.from / 45) % 8]}`].filter(Boolean).join(', ')}, from the National Weather Service. Waves follow the wind.`);
   if (t && !wet.now) { const f = t.z / .3048, up = cast.was && Math.abs(t.z - cast.was.z) > .004 ? t.z > cast.was.z ? ' and rising' : ' and falling' : ''; say.push(`Tidal water is drawn ${Math.abs(f) < .1 ? 'at' : `${Math.abs(f).toFixed(1)} feet ${f < 0 ? 'below' : 'above'}`} its usual level in this model${up}, from NOAA’s gauge at the Battery at ${at(t.at)} The same level is used all over the city.`); }
@@ -756,7 +773,7 @@ $('#flood').onchange = e => { wet.want = e.target.value; if (mv.xOn) $('#bSub').
 $('#sensors').onchange = e => { wet.showSensors = e.target.checked; $('#sensorLeg').hidden = !e.target.checked; $('#sensorLeg').innerHTML = '<p>Deepest water each sensor has measured. These are past floods, not live readings.</p>' + key(SENSOR.map(q => [q[0], q[2]])) + '<p id="asof"></p>'; wet.loadSensors(groundZ).then(() => { const a = $('#asof'); if (a) a.textContent = `The record runs through ${new Date(wet.asof.latest + 'T12:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}.`; }).catch(() => notify('Flood sensors couldn’t load.')); if (!e.target.checked && wet.pick) select(null); hashSoon(); poke(); };
 $('#boats').onchange = e => { fleet_.on = e.target.checked; if (!fleet_.on && vsel?.v.ship) select(null); hashSoon(); poke(); };
 $('#planes').onchange = e => { air.on = e.target.checked; if (!air.on && vsel?.v.air) select(null); hashSoon(); poke(); }; airNote();
-$('#bSub').onclick = () => { closeMenus(); setMeas(false); mv.xOn = !mv.xOn; $('#bSub').setAttribute('aria-pressed', mv.xOn); if (mv.xOn && vsel?.v.air) select(null); if (!mv.xOn && st.fol && vsel && (vsel.v.s?.kind === 1 || vsel.v.s?.kind === 2) && vsel.w && vsel.w.kd === 0) st.fol = null; hashSoon(); poke(); };
+$('#bSub').onclick = () => { closeMenus(); setMeas(false); mv.xOn = !mv.xOn; $('#bSub').setAttribute('aria-pressed', mv.xOn); if (mv.xOn && (vsel?.v.air || vsel?.v.ship)) select(null); if (!mv.xOn && st.fol && vsel && (vsel.v.s?.kind === 1 || vsel.v.s?.kind === 2) && vsel.w && vsel.w.kd === 0) st.fol = null; hashSoon(); poke(); };
 // ---------- a train, bus or boat
 const cap = x => x[0].toUpperCase() + x.slice(1);
 const PATHS = { JSQ_HOB_33: 'Journal Square–33rd Street via Hoboken', JSQ_33: 'Journal Square–33rd Street', HOB_33: 'Hoboken–33rd Street', HOB_WTC: 'Hoboken–World Trade Center', NWK_WTC: 'Newark–World Trade Center' };
@@ -855,7 +872,17 @@ function leaveTools() {
 function visit(hit) {
   if (hit.film) return backOut();
   leaveTools();
-  if (hit.store) {
+  if (hit.ship) {
+    if (past()) $('#yrx').click();
+    if (mv.xOn) $('#bSub').click();
+    if (data()) setMode(0);
+    fleet_.on=$('#boats').checked=true;
+    const w=fleet_.where(hit.ship,st.min*60);
+    if (!w) return notify('This vessel has left the recorded area.');
+    flyTo({x:w.x,y:w.y,d:clamp(hit.ship.L*3.6,150,1550),az:(w.c+64)%360,tilt:29,
+      then:()=>vcard({ship:hit.ship})});
+    hashSoon();
+  } else if (hit.store) {
     if (past()) $('#yrx').click();
     if (mv.xOn) $('#bSub').click();
     if (st.mode) setMode(0);
@@ -885,12 +912,15 @@ places.push(...[['Bronx Zoo','Bronx',32153,39352,170,20,52],['Central Park Zoo',
 setTimeout(() => pools().then(L => { for (const [n, , a, r] of L) if (!/Wading|Diving/.test(n)) { const X = r[0].filter((_, i) => !(i % 2)), Y = r[0].filter((_, i) => i % 2), m = v => (Math.min(...v) + Math.max(...v)) / 20; places.push({ name: n, meta: 'Outdoor pool', match: normalize(n + ' swimming outdoor'), x: m(X), y: m(Y), d: a > 900 ? 230 : 120, az: 20, t: 50, secret: 1 }); } }), 6000);
 places.push({name:'The Panorama',meta:'Queens Museum',match:'panorama of the city of new york queens museum',film:1,secret:1});
 places.splice(3,0,
+  {name:'Little Island',meta:'Manhattan',match:'little island hudson river park pier 55',x:21147,y:27615,d:246,az:65,t:38},
+  {name:'The High Line',meta:'Manhattan',match:'the high line highline chelsea',x:21410,y:27750,d:185,az:29,t:48},
+  {name:'New York Harbor',meta:'Upper Bay',match:'new york harbor upper bay ships boats',x:18950,y:20050,d:5100,az:17,t:28},
   {name:'Central Park',meta:'Manhattan',match:'central park manhattan trees',x:24460,y:31100,d:290,az:345,t:36},
   {name:'Times Square',meta:'Manhattan',match:'times square times sq manhattan',...PJ(-73.98513,40.758),d:610,az:28,t:44},
   {name:'The Unisphere',meta:'Flushing Meadows Corona Park',match:'unisphere flushing meadows corona park worlds world’s fair globe queens',x:35115,y:28116,d:250,az:293,t:19},
   {name:'One World Trade Center',meta:'Manhattan',match:'one world trade center 1 world trade center freedom tower wtc',x:20909,y:24397,h:1408,bin:1088469},
   {name:'Prospect Park',meta:'Brooklyn',match:'prospect park brooklyn',...PJ(-73.968,40.66),d:1530,az:11,t:42});
-const finder = search({places,stations,work,focus,format:s=>ord(tc(s)),visit});
+const finder = search({places,stations,work,focus,vessels:term=>fleet_.find(term,st.min*60),format:s=>ord(tc(s)),visit});
 $('#q').addEventListener('focus',()=>{closeMenus();keys.clear();});
 for(const [button, panel] of Object.entries(menus)) {
   $(panel+' .x').onclick=()=>{closeMenus();$('#'+button).focus();};
@@ -986,7 +1016,7 @@ let ht;
 const optKey=i=>i>10?'d':i>9?'v':String(i);
 function viewHash(snapshot=false) {
   const f=focus(), live=st.now&&!snapshot;
-  const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+(live&&sky.auto?'':sky.w.key)+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+
+  const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+(live&&!wxPick?'':sky.w.key||(live?'u':''))+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+
     roads.options.map((id,i)=>$('#'+id).checked?'':optKey(i)).join('')+($('#wild').checked?'':'z')+($('#boats').checked?'':'j')+(tool.past?'y'+Math.floor(tool.past):'')+(st.walk&&st.pz!=null?'p'+Math.round(st.pz*10):'')+(wet.want?'~'+wet.want:'');
   const round=x=>Math.round(x*10)/10;
   const fields=[round(f.x),round(f.y),round(st.d),round(st.az),round(st.walk?st.look:st.tilt),st.mode,
@@ -1012,7 +1042,7 @@ $('#share').onclick=async()=>{
 };
 function fromHash() {
   const a=location.hash.slice(1).split(',');
-  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrngvzdj0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]+)?$/.test(a[8])) return false;
+  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrngvzdju0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]+)?$/.test(a[8])) return false;
   const [flags,flood]=a[8].split('~'), year=flags.match(/y(\d{4})/), high=flags.match(/p(-?\d+)/); a[8]=flags.replace(/[yp].*/,'');
   st.x=clamp(+a[0],200,47600); st.y=clamp(+a[1],-1200,47000); st.d=clamp(+a[2],45,92000);
   st.az=((+a[3]%360)+360)%360; st.tilt=clamp(+a[4],4,90); st.mode=clamp(+a[5]|0,0,LEG.length-1);
@@ -1025,7 +1055,7 @@ function fromHash() {
   mv.xOn=a[8].includes('s'); $('#bSub').setAttribute('aria-pressed',mv.xOn);
   U.uFloors.value=+($('#fl').checked=a[8].includes('l'));
   mv.showBus=mv.showSub=$('#ck').checked=!a[8].includes('h');
-  fleet_.on=$('#boats').checked=!a[8].includes('j'); air.on=$('#planes').checked=!a[8].includes('a'); U.uShed.value=+($('#shedOn').checked=!a[8].includes('k')); shopOn=$('#shopOn').checked=!a[8].includes('b'); { const k=Object.keys(WX).find(k=>WX[k].key&&a[8].includes(WX[k].key)); wxPick=!!k; setWeather(k||'clear'); }
+  fleet_.on=$('#boats').checked=!a[8].includes('j'); air.on=$('#planes').checked=!a[8].includes('a'); U.uShed.value=+($('#shedOn').checked=!a[8].includes('k')); shopOn=$('#shopOn').checked=!a[8].includes('b'); { const k=Object.keys(WX).find(k=>WX[k].key&&a[8].includes(WX[k].key)); wxPick=!!k||a[8].includes('u'); sky.auto=false; setWeather(k||'clear'); nowUI(); }
   U.uElev.value=+($('#elev').checked=a[8].includes('e')); $('#elevLeg').hidden=!U.uElev.value; if(a[8].includes('q')) $('#sensors').click(); wet.want=flood||'';
   roads.options.forEach((id,i)=>$('#'+id).checked=!a[8].includes(optKey(i))); $('#wild').checked=!a[8].includes('z');
   if(a[8].startsWith('w')) {

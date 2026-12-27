@@ -161,8 +161,8 @@ void main(){ vMt=-1.; vAge=.45;
 }`;
 
 export const blockVS = wall => COMMON + `
-${wall ? 'in vec2 position; in vec4 aE,aF;' : 'in vec3 position; in vec4 aT;'} out vec3 vW,vN; flat out vec2 vT;
-void main(){ ${wall ? 'vW=vec3(mix(aE.xy,aE.zw,position.x),mix(aF.x,aF.y,position.y)); vec2 d=aE.zw-aE.xy; vN=vec3(normalize(vec2(d.y,-d.x)+1e-5),0.); vT=aF.zw;' : 'vW=position; vN=vec3(0.,0.,1.); vT=aT.xy;'} gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
+${wall ? 'in vec2 position; in vec4 aE,aF;' : 'in vec3 position; in vec2 aT;'} out vec3 vW,vN; flat out vec2 vT;
+void main(){ ${wall ? 'vW=vec3(mix(aE.xy,aE.zw,position.x),mix(aF.x,aF.y,position.y)*.1); vec2 d=aE.zw-aE.xy; vN=vec3(normalize(vec2(d.y,-d.x)+1e-5),0.); vT=aF.zw;' : 'vW=vec3(position.xy,position.z*.1); vN=vec3(0.,0.,1.); vT=aT;'} gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
 export const blockFS = COMMON + LIGHT + NIGHT + `
 in vec3 vW,vN; flat in vec2 vT; layout(location=0) out vec4 o;
 void main(){ if(ign(gl_FragCoord.xy+3.)>=smoothstep(1700.,1750.,distance(vW,uCam))) discard; vec3 n=normalize(vN), c=uFl[int(vT.x+.5)]*(1.+.13*(fract(vT.y*.6180339)-.5)); vec3 L=lit(c,n,vW,1.); L+=lin(c)*vec3(1.,.86,.62)*uNight*chance(vT.x)*(n.z>.55?1.15:.8); o=finish(L,vW); }`;
