@@ -40,10 +40,16 @@ def block(a):
                 j=e
     if L: C=rasterize(L,out_shape=(R,R),transform=t,fill=0,dtype='uint8')
     if hg: C=np.where((rasterize(hg,out_shape=(R,R),transform=t,fill=0,dtype='uint8')>0)&(C==0),15,C)
+    V=np.zeros((R,R),np.uint8)   # the land cover survey, wherever only parks or nothing is mapped
+    for ti in range(4):
+        for tj in range(4):
+            f=f'site/c/{bi*4+ti}-{bj*4+tj}.bin'
+            if os.path.exists(f): d=np.bitwise_xor.accumulate(np.frombuffer(gzip.open(f).read(),np.uint8).reshape(500,250),0); V[tj*500:tj*500+500,ti*500:ti*500+500]=np.stack([d&15,d>>4],-1).reshape(500,500)
+    V[~np.isin(C,(0,1,2,23))]=0; C[V==7]=15
     yy=y0+np.arange(R)+.5
     if y0<600: d_=np.repeat(np.repeat(sf*0+dp,1,0),1,1); from scipy.ndimage import zoom; dd=zoom(dp,R/(N+1),order=1)[:R,:R]; C=np.where((C==0)&(dd>.3)&(yy[:,None]<600),15,C)
     i=FPT.query(shapely.box(x0,y0,x0+B,y0+B)); F=rasterize([(FP[j],1) for j in i if j not in GONE],out_shape=(R,R),transform=t,fill=0,dtype='uint8') if len(i) else np.zeros((R,R),'uint8')
-    lut=np.array([hexc(PAL['ground'][str(c)]) for c in range(28)]); rgb=lut[C]; a0,a1=np.searchsorted(TREES[:,0],[x0-8,x0+B+8]); tr=TREES[a0:a1]; tr=tr[(tr[:,1]>y0-8)&(tr[:,1]<y0+B+8)]
+    lut=np.array([hexc(PAL['ground'][str(c)]) for c in range(28)]); rgb=lut[C]; cv=(V>0)&(V!=7); rgb[cv]=np.array([hexc(c) for c in PAL['cover']])[V[cv]]; a0,a1=np.searchsorted(TREES[:,0],[x0-8,x0+B+8]); tr=TREES[a0:a1]; tr=tr[(tr[:,1]>y0-8)&(tr[:,1]<y0+B+8)]
     if len(tr):
         K=rasterize([(shapely.buffer(shapely.Point(x,y),float(r),quad_segs=2),1) for x,y,r in tr],out_shape=(R,R),transform=t,fill=0,dtype='uint8').astype(bool)&(C!=15); rgb[K]=rgb[K]*.35+hexc(PAL['canopy'])*.65
     rgb[F>0]=hexc(PAL['building'])

@@ -173,12 +173,20 @@ function shadows() { if (st.lit === 0 && shAt[1].h) return;
 }
 // ---------- ground paint: vector polygons drawn from above into three nested images around the view
 const gScene = new THREE.Scene(), gCam = new THREE.Camera(), gMat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.groundVS, fragmentShader: S.groundFS, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { uView: { value: v3() }, uOff: { value: new THREE.Vector2() }, uPal: { value: [...Array(28)].map((_, i) => hex(P.ground[i])) } } });
+const cMat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.coverVS, fragmentShader: S.coverFS, depthTest: false, depthWrite: false, side: THREE.DoubleSide, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uView: gMat.uniforms.uView, uOff: { value: new THREE.Vector2() }, uMpp: { value: 1 }, uCls: { value: null }, uCol: { value: null }, uCov: { value: P.cover.map(hex) } } });
+gMat.transparent = true; // drawn in the order given, with the land cover between parks and streets
+const covRGB = P.cover.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+function coverTex(o) { // the classes themselves, and a half-size color picture for distant views
+  const c = new THREE.DataTexture(o, 500, 500, THREE.RedFormat, THREE.UnsignedByteType); c.unpackAlignment = 1; c.needsUpdate = true; const p = new Uint8Array(250 * 250 * 4);
+  for (let y = 0; y < 250; y++) for (let x = 0; x < 250; x++) { const k = y * 1000 + x * 2, q = (y * 250 + x) * 4; for (const e of [o[k], o[k + 1], o[k + 500], o[k + 501]]) if (e) { const r = covRGB[e]; p[q] += r[0] >> 2; p[q + 1] += r[1] >> 2; p[q + 2] += r[2] >> 2; p[q + 3] += 63; } if (p[q + 3] === 252) p[q + 3] = 255; }
+  const m = new THREE.DataTexture(p, 250, 250, THREE.RGBAFormat, THREE.UnsignedByteType); m.minFilter = THREE.LinearMipmapLinearFilter; m.magFilter = THREE.LinearFilter; m.generateMipmaps = true; m.anisotropy = 4; m.needsUpdate = true; return [c, m];
+}
 const clipRT = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(Q.clip, Q.clip, { samples: 4, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 8 }));
 [U.uC0, U.uC1, U.uC2].forEach((u, i) => { u.value = clipRT[i].texture; }); const clipAt = [0, 1, 2].map(() => ({ h: 0, x: 0, y: 0, dirty: 1 }));
 function clips() {
   const f = focus(), s = st.walk ? 48 : clamp(st.d * .36, 48, 420), hs = [s, s * 4.4, Math.min(Q.near + 700, s * 22)]; if (!near.size) return;
   for (let i = 0; i < 3; i++) {
-    const h = hs[i], a = clipAt[i]; if (!a.dirty && h < a.h * 1.001 && h > a.h * .7 && Math.hypot(f.x - a.x, f.y - a.y) < a.h * .16) continue; const H = h * 1.2; a.h = H; a.x = f.x; a.y = f.y; a.dirty = 0; gMat.uniforms.uView.value.set(f.x, f.y, H); [U.uCB0, U.uCB1, U.uCB2][i].value.set(f.x - C0, f.y - C0, H, 0);
+    const h = hs[i], a = clipAt[i]; if (!a.dirty && h < a.h * 1.001 && h > a.h * .7 && Math.hypot(f.x - a.x, f.y - a.y) < a.h * .16) continue; const H = h * 1.2; a.h = H; a.x = f.x; a.y = f.y; a.dirty = 0; gMat.uniforms.uView.value.set(f.x, f.y, H); cMat.uniforms.uMpp.value = 2 * H / Q.clip; [U.uCB0, U.uCB1, U.uCB2][i].value.set(f.x - C0, f.y - C0, H, 0);
     for (const m of gScene.children) m.visible = Math.abs(m.cx - f.x) < H + 260 && Math.abs(m.cy - f.y) < H + 260; R.setRenderTarget(clipRT[i]); R.setClearColor(0, 0); R.clear(); R.render(gScene, gCam);
   }
 }
@@ -202,7 +210,9 @@ async function loadTile(k) {
     if (r.tr) t.tree=treeBatch(r.tr,(kind,mesh,attrs,n)=>
       A(kind,inst(mesh,attrs,n),{},lo,r.hi),trees,small||touch);
     if (r.p && r.p.length) { const n = r.p.length / 4, k3 = new Float32Array(n); if (r.pr) k3.set(r.pr); t.fix = A('fix', inst(boxGeo, { aA: iattr(r.p, 4), aR: iattr(k3, 1) }, n), {}, lo, r.hi); }
-    if (r.g) { const g = new THREE.BufferGeometry(); g.setAttribute('aPos', attr(r.g.pos, 2)); g.setAttribute('aCls', attr(r.g.cls, 4)); g.setIndex(attr(r.g.idx, 1)); const m = new THREE.Mesh(g, gMat); m.frustumCulled = false; m.cx = cx; m.cy = cy; m.onBeforeRender = () => { gMat.uniforms.uOff.value.set(cx, cy); gMat.uniformsNeedUpdate = true; }; gScene.add(m); t.g = m; }
+    if (r.g) { const g = new THREE.BufferGeometry(); g.setAttribute('aPos', attr(r.g.pos, 2)); g.setAttribute('aCls', attr(r.g.cls, 4)); g.setIndex(attr(r.g.idx, 1)); t.g = []; const paint = (g, M, o, f) => { const m = new THREE.Mesh(g, M); m.frustumCulled = false; m.renderOrder = o; m.cx = cx; m.cy = cy; m.onBeforeRender = () => { M.uniforms.uOff.value.set(cx, cy); f?.(M.uniforms); M.uniformsNeedUpdate = true; }; gScene.add(m); t.g.push(m); };
+      const part = (a, n) => { const q = new THREE.BufferGeometry(); q.setAttribute('aPos', g.attributes.aPos); q.setAttribute('aCls', g.attributes.aCls); q.setIndex(g.index); q.setDrawRange(a, n); return q; }; paint(part(0, r.g.na), gMat, 0);
+      if (r.cov) { const [c, m] = t.cov = coverTex(r.cov); paint(part(0, 6), cMat, 1, u => { u.uCls.value = c; u.uCol.value = m; }); } paint(part(r.g.na, r.g.idx.length - r.g.na), gMat, 2); }
     t.state = 1; touched(t); if (pendBin) trySelectBin(); stats.tiles++;
   } catch (e) { near.delete(k); const count = (failedTiles.get(k) || 0) + 1;
     failedTiles.set(k, count);
@@ -218,7 +228,7 @@ async function shopTile(t) {
 }
 function shopSee(t, d = 0) { const T = t.shop; if (!T?.m) return; const on = shopOn && !st.mode && U.uYr.value > 2500 && !film?.on, far = small ? .6 : 1; T.m.forEach(m => { m.visible = on && t.fade >= 1 && (m.kind === 'shop' ? d < 1300 * far : m.kind === 'sign' ? d < 620 * far : d < 950 * far && U.uDusk.value > .01); }); }
 let shopOn = true;
-function unload(t) { if (t.shop?.m) shop.remove(t.shop); t.m.forEach(drop); if (t.tab) t.tab.dispose(); if (t.g) { gScene.remove(t.g); t.g.geometry.dispose(); } near.delete(t.k); maskA[t.j * 96 + t.i] = 0; maskT.needsUpdate = true; if (sel && sel.t === t) sel.m = null; }
+function unload(t) { if (t.shop?.m) shop.remove(t.shop); t.m.forEach(drop); if (t.tab) t.tab.dispose(); t.g?.forEach(m => { gScene.remove(m); m.geometry.dispose(); }); t.cov?.forEach(x => x.dispose()); near.delete(t.k); maskA[t.j * 96 + t.i] = 0; maskT.needsUpdate = true; if (sel && sel.t === t) sel.m = null; }
 function nearR() { return st.walk ? Math.min(Q.near, 1500) : st.d > 7500 ? 0 : clamp(st.d * .62 + 520, 600, Q.near) * (st.d > 5200 ? .8 : 1); }
 function plan() {
   const f = focus(), r = nearR(); want.length = 0; const a = st.az * RAD, now = performance.now(); let px = f.x, py = f.y; if (st.walk) { px += Math.sin(a) * 260; py += Math.cos(a) * 260; }

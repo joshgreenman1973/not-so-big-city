@@ -37,7 +37,8 @@ The data comes from public files. `bake/fetch.sh` downloads the city, MTA and fe
 15. After `traffic.py`, run `people.py`, then `signals.py` (poles, traffic lights and walk signals), `signs.py` (traffic and street signs), `curbs.py`, `entrances.py` (subway stairs and elevators) and `deliver.py`. `roadtrees.py` (after `trees.py` and `planim.py`) sorts out trees that seem to stand in a roadway.
 16. `pools.py` (before `ground.py`) reads the Parks Department's pool map, tells swimming pools from fountains and finds buildings mapped over a pool. Add `--fetch` to download it again.
 17. `fetch_wild.py` and `wildlife.py` place birds and rats. They read iNaturalist and BirdCast figures from two other projects, `nyc-wild-census` and `nyc-night-flight`, and 311 rat reports from `nyc-rat-map`. `vendors.py` (after `people.py`, `curbs.py` and `entrances.py`) sets out food carts and trucks. `fetch_zoo.py` and `zoos.py` build the zoo yards.
-18. `method.py` writes the methodology, reading its figures from the build.
+18. `cover_read.py` reads the city's 2017 land cover survey (`raw/cover/Land_Cover.zip`, NYC Open Data he6d-2qns) at 3-foot detail without unzipping it; unpacked, it takes 130 GB. `cover.py` (after `ground.py`, before `far.py`) colors land the street map leaves blank and writes `site/c/`. `nottrees.py` (right after `cover_read.py` and `tiles.py`, before `roadtrees.py`, `far.py`, `wildlife.py`, `vendors.py` and `zoos.py`) takes trucks, poles and boats out of the laser's trees.
+19. `method.py` writes the methodology, reading its figures from the build.
 
 ## Credits
 

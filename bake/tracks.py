@@ -18,6 +18,25 @@ def read():
     for p in shapely.get_parts(q):
         if p.length>4: n.append('SI');o.append(p)
     return np.array(n),np.array(o,object)
+def read_rail():
+    """Railroads, PATH and AirTrain JFK: track lines from OpenStreetMap, which has the tunnels too, moved onto the city's surveyed rails wherever those are within 2.5 m"""
+    import planim, json, tiles; C=shapely.buffer(tiles.CITY,260); shapely.prepare(C); r_=pd.read_pickle('work/ln_railline.pkl'); q=shapely.from_wkb(r_.wkb.values)[~r_.feat_code.isin([2450,2465]).values]; qt=shapely.STRtree(q); n=[];o=[]
+    for e in json.load(open('raw/rail/osm.json'))['elements']:
+        t=e.get('tags',{}); w=t.get('railway'); op=t.get('operator','')
+        if e['type']!='way' or w=='platform' or t.get('service') in('yard','spur'): continue
+        fam='rail' if w=='rail' else 'path' if w=='subway' and op.startswith('Port Authority Trans') else 'air' if 'AirTrain JFK' in t.get('name','') or w=='light_rail' and op=='Alstom' else None
+        if not fam: continue
+        L=shapely.LineString(planim.model(np.array([[p['lon'],p['lat']] for p in e['geometry']])))
+        if not C.intersects(L) or L.length<2: continue
+        tun=t.get('tunnel') in('yes','building_passage','covered') or t.get('covered')=='yes'
+        if not tun:   # ease each point sideways onto the survey
+            s=np.linspace(0,L.length,max(2,int(L.length/6)+1)); X=shapely.get_coordinates(shapely.line_interpolate_point(L,s)); P=shapely.points(X); i=qt.query_nearest(P,max_distance=2.5,all_matches=False); D=np.zeros_like(X)
+            if len(i[0]): D[i[0]]=shapely.get_coordinates(shapely.line_interpolate_point(q[i[1]],shapely.line_locate_point(q[i[1]],P[i[0]])))-X[i[0]]
+            if len(X)>4:
+                for _ in range(4): D[1:-1]=.25*D[:-2]+.5*D[1:-1]+.25*D[2:]
+            L=shapely.LineString(X+D)
+        n.append(f"{fam}|{'T' if tun else 'B' if t.get('bridge') and t.get('bridge')!='no' else 'G'}|{t.get('name','')}"); o.append(L)
+    return np.array(n),np.array(o,object)
 class Decks:
     """height of the rail (or road-and-rail) deck over a point"""
     def __init__(s):
@@ -31,14 +50,17 @@ class Decks:
         # On the Manhattan Bridge the tracks flank the lower roadway, beneath the upper ones. Elsewhere the trains have the top deck.
         return np.where(np.isfinite(under)&(out-under>3.5),under,out)
 if __name__=='__main__':
-    t=time.time(); n,g=read(); print('track pieces',len(g),'km %.0f'%(shapely.length(g).sum()/1000)); D=Decks()
+    RAIL=sys.argv[1:]==['rail']; t=time.time(); n,g=read_rail() if RAIL else read(); DEEP={} if RAIL else DEEP; print('track pieces',len(g),'km %.0f'%(shapely.length(g).sum()/1000)); D=Decks()
     P=[];own=[];S=[]
     for i,l in enumerate(g):
         k=max(2,int(np.ceil(l.length/STEP))+1); s=np.linspace(0,l.length,k); P.append(shapely.get_coordinates(shapely.line_interpolate_point(l,s))); own.append(np.full(k,i)); S.append(s)
     P=np.concatenate(P); own=np.concatenate(own); S=np.concatenate(S); gr=at(P[:,0],P[:,1]); dz=D.z(P[:,0],P[:,1])
+    if RAIL: ok=np.isfinite(gr); gr[~ok]=gr[ok][cKDTree(P[ok]).query(P[~ok])[1]]   # the last few metres past the city line
     r=pd.read_pickle('work/ln_railline.pkl'); R=lambda c:shapely.STRtree(shapely.from_wkb(r.wkb.values[r.feat_code.isin(c).values])).query_nearest(shapely.points(P),max_distance=4.5,return_distance=False,all_matches=False)[0]
     op=np.zeros(len(P),bool); op[R([2400,2420,2440,2430])]=True; el=np.zeros(len(P),bool); el[R([2410])]=True
-    kind=np.where(np.isfinite(dz)&(el|~op|(dz>gr+4)),2,np.where(op,1,0)); kind[(kind==0)&el]=2     # 2 deck, 1 open track at grade, 0 underground
+    kind=np.where(np.isfinite(dz)&(el|~op|(dz>gr+4)),2,np.where(op,1,0)); kind[(kind==0)&el]=2
+    if RAIL: tg=np.array([x.split('|')[1] for x in n])[own]; kind=np.where(tg=='T',0,np.where((tg=='B')&np.isfinite(dz)&(dz>gr+2),2,np.where((kind==0)|(tg=='G')&(kind==2)&~(dz>gr+4),1,kind)))
+    # 2 deck, 1 open track at grade, 0 underground
     # graph over neighbouring samples: along a piece, and between touching piece ends
     e=np.flatnonzero(own[1:]==own[:-1]); A=[e];B=[e+1];L=[S[e+1]-S[e]]; ends=np.flatnonzero(np.r_[True,own[1:]!=own[:-1]]|np.r_[own[1:]!=own[:-1],True]); K=cKDTree(P)
     q=K.query_ball_point(P[ends],3.2); a=np.repeat(ends,[len(x) for x in q]); b=np.concatenate(q).astype(int); m=own[a]!=own[b]; A.append(a[m]);B.append(b[m]);L.append(np.hypot(*(P[a[m]]-P[b[m]]).T)+.1); A,B,L=map(np.concatenate,(A,B,L))
@@ -75,4 +97,4 @@ if __name__=='__main__':
         for u,v in((A,B),(B,A)): np.add.at(s,u,z[v]);np.add.at(c,u,1)
         z=np.where(c>0,.5*z+.5*s/np.maximum(c,1),z)
     gd=np.abs(z[A]-z[B])/np.maximum(L,4); print('kinds (under, open, deck) km',[(kind==k).sum()*STEP/1000 for k in(0,1,2)],'deck without reading',int(miss.sum()),'grade p99 %.3f max %.3f'%(np.percentile(gd,99),gd.max())); print('depth of rail below street, underground: ',np.nanpercentile((gr-z)[(kind==0)&(gr>0)],[5,50,90,99]).round(1))
-    pickle.dump(dict(names=n,P=P,own=own,S=S,z=z,kind=kind,gr=gr),open('work/tracks.pkl','wb')); print(round(time.time()-t),'s')
+    pickle.dump(dict(names=n,P=P,own=own,S=S,z=z,kind=kind,gr=gr),open('work/rail_tracks.pkl' if RAIL else 'work/tracks.pkl','wb')); print(round(time.time()-t),'s')

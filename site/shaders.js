@@ -150,6 +150,13 @@ void main(){ vMt=-1.; vAge=.45;
 }`;
 
 export const groundVS = `precision highp float; in vec2 aPos; in vec4 aCls; uniform vec3 uView; uniform vec2 uOff; uniform vec3 uPal[28]; out vec3 vC; void main(){ vC=uPal[int(aCls.x+.5)]; gl_Position=vec4((aPos*.02+uOff-uView.xy)/uView.z,0.,1.); }`;
+// the land cover survey under the mapped streets: crisp outlines close up, averaged colors from a distance
+export const coverVS = `precision highp float; in vec2 aPos; uniform vec3 uView; uniform vec2 uOff; out vec2 vP; void main(){ vP=aPos*.02+250.; gl_Position=vec4((aPos*.02+uOff-uView.xy)/uView.z,0.,1.); }`;
+export const coverFS = `precision highp float; precision highp int; in vec2 vP; uniform sampler2D uCls,uCol; uniform vec3 uCov[8]; uniform float uMpp; out vec4 o; void main(){
+  if(uMpp>.8){ vec4 c=texture(uCol,vP/500.); if(c.a<.02) discard; o=c; return; }
+  ivec2 i=ivec2(floor(vP)); vec2 f=vP-vec2(i)-.5; vec3 wx=vec3(.5*(.5-f.x)*(.5-f.x),.75-f.x*f.x,.5*(.5+f.x)*(.5+f.x)), wy=vec3(.5*(.5-f.y)*(.5-f.y),.75-f.y*f.y,.5*(.5+f.y)*(.5+f.y)); float w[8]=float[8](0.,0.,0.,0.,0.,0.,0.,0.);
+  for(int a=0;a<3;a++) for(int b=0;b<3;b++){ int k=int(texelFetch(uCls,clamp(i+ivec2(a-1,b-1),ivec2(0),ivec2(499)),0).r*255.+.5); w[k]+=wx[a]*wy[b]; }
+  int m=0; for(int k=1;k<8;k++) if(w[k]>w[m]) m=k; if(m==0) discard; o=vec4(uCov[m],1.); }`;
 export const groundFS = `precision highp float; in vec3 vC; out vec4 o; void main(){ o=vec4(vC,1.); }`;
 
 export const terrainVS = COMMON + `

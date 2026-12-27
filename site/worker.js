@@ -187,7 +187,15 @@ function decks(g, S) { // bridge decks: top, 1.3 m edge, underside
 function ground(g) { // flat paint polygons, in paint order
   const gc = g.get('gc'); if (!gc) return null; const gn = g.get('gn'), gh = g.get('gh'), gv = g.get('gv'), n = gv.length / 2, pos = new Int16Array(n * 2 + 8), cls = new Uint8Array(n * 4 + 16); let I = new Uint32Array(n * 3 + 6), t = 6, o = 0, r = 0; pos.set(gv); pos.set([-12500, -12500, 12500, -12500, 12500, 12500, -12500, 12500], n * 2); I.set([n, n + 1, n + 2, n, n + 2, n + 3]);
   while (r < gc.length) { let q = r + 1, m = gn[r] & W; const s = o, H = []; while (q < gc.length && gh[q]) { H.push(m); m += gn[q] & W; q++; } const e = earcut(gv.subarray(s * 2, (s + m) * 2), H.length ? H : null, 2); if (t + e.length > I.length) { const J = new Uint32Array(Math.max(I.length * 2, t + e.length)); J.set(I); I = J; } for (let i = 0; i < e.length; i++) I[t++] = s + e[i]; for (let i = 0; i < m; i++) cls[(s + i) * 4] = gc[r]; o += m; r = q; }
-  return { pos, cls, idx: I.slice(0, t) };
+  // parks, open space and cemeteries go first, so the land cover survey can be painted between them and the mapped streets
+  const J = new Uint32Array(t), first = c => c === 1 || c === 2 || c === 23; let na = 6, a = 6; J.set(I.subarray(0, 6)); for (let i = 6; i < t; i += 3) if (first(cls[I[i] * 4])) na += 3; let b = na;
+  for (let i = 6; i < t; i += 3) { const f = first(cls[I[i] * 4]); J[f ? a : b] = I[i]; J[f ? a + 1 : b + 1] = I[i + 1]; J[f ? a + 2 : b + 2] = I[i + 2]; if (f) a += 3; else b += 3; }
+  return { pos, cls, idx: J, na };
+}
+// the land cover survey, one class per square metre: rows packed two to a byte, each stored as its difference from the one below
+async function cover(i, j) {
+  const r = await get(`c/${i}-${j}.bin`); if (!r.ok) return null; const d = new Uint8Array(await gunzip(await r.arrayBuffer())), n = 500, o = new Uint8Array(n * n); if (d.length !== n * n / 2) return null;
+  for (let k = n / 2; k < d.length; k++) d[k] ^= d[k - n / 2]; for (let k = 0; k < d.length; k++) { o[k * 2] = d[k] & 15; o[k * 2 + 1] = d[k] >> 4; } return o;
 }
 const lerpDem = (dem, x, y) => { const u = Math.max(0, Math.min(124.999, (x + 250) / 4)), v = Math.max(0, Math.min(124.999, (y + 250) / 4)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * 126 + i; return (dem[k] * (1 - a) * (1 - b) + dem[k + 1] * a * (1 - b) + dem[k + 126] * (1 - a) * b + dem[k + 127] * a * b) / 20; };
 
@@ -238,12 +246,12 @@ function roadMask(g) {
 }
 
 async function near(url) {
-  const [res, shed] = await Promise.all([get(url), sheds()]), [ti, tj] = url.match(/(\d+)-(\d+)\.bin/).slice(1).map(Number); if (!res.ok) throw new Error(res.status + ' ' + url);
+  const [ti, tj] = url.match(/(\d+)-(\d+)\.bin/).slice(1).map(Number), [res, shed, cov] = await Promise.all([get(url), sheds(), cover(ti, tj).catch(() => null)]); if (!res.ok) throw new Error(res.status + ' ' + url);
   const g = open(await gunzip(await res.arrayBuffer())), out = {};
   const b = buildings(g, .02, false, shed, ti * 500 + 250, tj * 500 + 250);
   if (b) { const t = table(g, b.n, b.top, false); out.b = { pos: b.pos, nrm: b.nrm, wal: b.wal, idx: b.idx, n: b.n, tab: t.data, tabh: t.h }; out.info = {}; for (const k of ['bin', 'base', 'year', 'cls', 'fl', 'mat', 'src', 'tank', 'err', 'fc', 'gr']) out.info[k] = g.get(k).slice(); out.info.top = b.top; out.info.shed = b.under; out.info.shedAsof = shed?.asof; const O = out.info.occ = occupancy(b.foot), R = []; for (let i = 0; i < b.rim.length; i += 3) { const x = b.rim[i + 1], y = b.rim[i + 2], k = (y | 0) * 500 + (x | 0); if (x >= 0 && y >= 0 && x < 500 && y < 500 && O[k >> 3] >> (k & 7) & 1) continue; R.push(b.rim[i], Math.round(x * 20), Math.round(y * 20)); } out.info.rim = Int16Array.from(R); }
   const t = terrain(g, 125, 4, .02, 250); if (t) { out.t = { pos: t.pos, nrm: t.nrm, idx: t.idx, lo: t.lo, hi: t.hi }; out.dem = t.dem; }
-  out.g = ground(g); const s = decks(g, .02); if (s) out.s = s;
+  out.g = ground(g); if (cov) out.cov = cov; const s = decks(g, .02); if (s) out.s = s;
   const tx = g.get('tx'), dem = out.dem;
   if (tx && dem) {
     const n=tx.length/2, p=new Float32Array(n*4), q=new Uint8Array(n*4);
