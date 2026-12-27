@@ -193,7 +193,9 @@ const lerpDem = (dem, x, y) => { const u = Math.max(0, Math.min(124.999, (x + 25
 
 const buffers = o => { const s = new Set(); const w = x => { if (ArrayBuffer.isView(x)) s.add(x.buffer); else if (x && typeof x === 'object') Object.values(x).forEach(w); }; w(o); return [...s]; };
 
-// Vehicles and utility hardware in the laser survey can look like small crowns.
+// A crown the laser found over the middle of a road is either something else (a truck, a light pole, a
+// parked plane) or branches reaching out from beside it. It is kept, as branches without a trunk, if it
+// is over 14 feet tall and touches a tree of similar height beside the road. bake/roadtrees.py counts them.
 // Rasterize the tile's painted road polygons once in the worker. Keep every surveyed
 // tree, and err on the side of keeping canopy at curbs, islands and tile seams.
 let roadPixels;
@@ -247,15 +249,28 @@ async function near(url) {
     const n=tx.length/2, p=new Float32Array(n*4), q=new Uint8Array(n*4);
     const th=g.get('th'), tr=g.get('tr'), ts=g.get('ts'), tp=g.get('tp'), td=g.get('td');
     const road=ts.some(v=>(v&3)===2) ? roadMask(g) : null;
+    const inRoad=road && new Uint8Array(n), cells=new Map(), cell=(x,y)=>Math.floor(x/12)*4096+Math.floor(y/12);
+    if(road) for(let i=0;i<n;i++) {
+      const x=tx[i*2]*.05, y=tx[i*2+1]*.05;
+      if((ts[i]&3)===2 && road(x,y)) { inRoad[i]=1; continue; }
+      const k=cell(x,y), a=cells.get(k); if(a) a.push(i); else cells.set(k,[i]);
+    }
+    const reaches=i=>{ // does this crown touch one beside the road?
+      const x=tx[i*2]*.05, y=tx[i*2+1]*.05;
+      for(let u=-12;u<=12;u+=12) for(let v=-12;v<=12;v+=12) for(const k of cells.get(cell(x+u,y+v))||[])
+        if(th[k]>.6*th[i] && Math.hypot(tx[k*2]*.05-x,tx[k*2+1]*.05-y)<(tr[k]+tr[i])*.1) return true;
+      return false;
+    };
     let count=0;
     for(let i=0;i<n;i++) {
       const x=tx[i*2]*.05, y=tx[i*2+1]*.05;
-      if((ts[i]&3)===2 && road?.(x,y)) continue;
+      const over=road && inRoad[i];
+      if(over && (th[i]<22 || !reaches(i))) continue; // 22 is just over 14 feet
       const j=count++*4;
       p[j]=x; p[j+1]=y; p[j+2]=lerpDem(dem,x,y); p[j+3]=th[i]/5;
       let k=KIND[tp[i]]||0;
       if(ts[i]&4 && k!==16) k=15;
-      q[j]=tr[i]; q[j+1]=ts[i]|k<<3; q[j+2]=td[i]; q[j+3]=(i*73)&255;
+      q[j]=tr[i]; q[j+1]=ts[i]|k<<3; q[j+2]=over?255:td[i]; q[j+3]=(i*73)&255;
     }
     if(count) out.tr={p:p.subarray(0,count*4), q:q.subarray(0,count*4)};
   }

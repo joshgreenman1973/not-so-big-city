@@ -39,10 +39,7 @@ cut=np.r_[0,np.flatnonzero(np.diff(ix))+1,len(ix)]; k,w,f,_=pickle.load(open('wo
 nd=np.add.reduceat(np.isfinite(hz).astype(int),cut[:-1]); np_=np.diff(cut); ondeck=nd>=.6*np_; up=(wet|(long&~soft))&ondeck; bad=(wet&~ondeck)|(long&~ondeck&~soft)|ind; z=np.where(np.repeat(up,np_)&np.isfinite(hz),np.fmax(z,hz),z); kind[up]=2; hw[up]=.8
 fin=np.minimum.reduceat(np.where(np.isfinite(z),1,0),cut[:-1])>0; bad|=~fin; say('on bridges',up.sum(),'over water or roads without a deck, dropped',(bad&~ind).sum())
 # ---- which light each crosswalk waits for
-H=[]
-for p in glob.glob('site/roads/*_*.bin'):
-    d=json.loads(gzip.decompress(open(p,'rb').read())).get('heads',[]); H+=[d[i:i+7] for i in range(0,len(d),7)]
-H=np.array(H,float); hx=H[:,:2]*.1; ha=H[:,3]*.001-np.pi; T=cKDTree(hx); cw=np.flatnonzero((kind==1)&~bad); first=xy[cut[cw]]; last=xy[cut[cw+1]-1]; th=np.arctan2(*(last-first).T[::-1]); sig={}
+H=np.load('work/heads.npz'); hx=H['P']; ha=H['M'][:,0]-np.pi; H=np.c_[np.zeros((len(hx),4)),H['M'][:,1:]]; T=cKDTree(hx); cw=np.flatnonzero((kind==1)&~bad); first=xy[cut[cw]]; last=xy[cut[cw+1]-1]; th=np.arctan2(*(last-first).T[::-1]); sig={}
 for c,m,a,near in zip(cw,sh.get_coordinates(mid[cw]),th,T.query_ball_point(sh.get_coordinates(mid[cw]),34)):
     if not near: continue
     near=np.array(near); par=np.abs(np.sin(ha[near]-a)); d=np.hypot(*(hx[near]-m).T); same=near[par<.5]

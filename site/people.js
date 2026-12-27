@@ -41,8 +41,8 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
   me.move = (f, seconds, weekend) => {
     roads.soft.length = 0; me.on = me.ready && on(); if (!me.on) { if (sim.time !== null) { sim.clear(); last = ''; } return; }
     const W = mix(weekend, seconds); plan(f, W); if (!R0) { if (sim.time !== null) sim.clear(); return; }
-    let d = sim.time === null ? 1e9 : seconds - sim.time; if (d < -43200) d += 86400; if (d < 0 || d > 90) { sim.clear(); stale = true; } if (stale) { sim.load(list, W); stale = false; if (sim.time === null) sim.time = seconds; }
-    sim.cars = roads.moving; if (d > 0 && d <= 90) sim.step(seconds, d, W); else if (sim.time === null) sim.time = seconds;
+    let d = sim.time === null ? 1e9 : seconds - sim.time; if (d < -43200) d += 86400; if (d < 0 || d > 90) { sim.clear(); stale = true; } if (stale) { sim.time ??= seconds; sim.load(list, W); stale = false; }
+    sim.cars = roads.moving; sim.held = roads.sim.held; if (d > 0 && d <= 90) sim.step(seconds, d, W); else if (sim.time === null) sim.time = seconds;
   };
   me.draw = (month, tex, near) => {
     if (!me.on || !R0) return; M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); for (const b of all) b.n = 0; const ex = cam.position.x + C0, ey = cam.position.y + C0, ez = cam.position.z, T = COATS[month < 2 || month > 10 ? 0 : month > 4 && month < 9 ? 2 : 1], warm = month > 4 && month < 9, w = weather(), share = w === 'rain' ? .72 : w === 'snow' ? .16 : 0;

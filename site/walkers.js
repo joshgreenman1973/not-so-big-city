@@ -1,7 +1,7 @@
 // How simulated people move. Each one walks the mapped sidewalks and crosswalks. At a corner the choice of where to go next is weighted
 // by MIT's modeled volumes, which keeps the number of people on every block close to the model. They wait for the light, or for a gap in
 // traffic where there's no light, and turn back from flooded blocks. No drawing here, so bake/walkcheck.mjs can test it on its own.
-import { isGreen } from './flow.js';
+import { walk, holdFor } from './flow.js';
 export const PACE = 1.32; // metres a second, about 3 miles an hour
 export function unpackWalks(rows) {
   return rows.map(r => {
@@ -13,13 +13,15 @@ export function unpackWalks(rows) {
 export function walkers({ seed = 11 } = {}) {
   let rs = seed; const rnd = () => { rs = Math.imul(rs ^ rs >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; let t = rs ^ rs >>> 13; t = Math.imul(t, 0x297a2d39); return ((t ^ t >>> 16) >>> 0) / 4294967296; };
   const me = { segs: new Set(), nodes: new Map(), all: [], time: null, wet: null, cars: [], due: 0, cross: new Map() };
-  const time = g => g.L / PACE + (g.kind === 1 ? g.sig ? 19 : 6 : 0), poisson = m => { if (m > 30) { const g = Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(6.2832 * rnd()); return Math.max(0, Math.round(m + g * Math.sqrt(m))); } let k = 0, p = Math.exp(-m), q = 1; do { k++; q *= rnd(); } while (q > p); return k - 1; };
+  const time = g => g.L / PACE + (g.kind === 1 ? g.sig ? g.hold ??= holdFor(g.sig[1] / 10 | 0, g.sig[1] % 10, g.sig[2], g.sig[3]) : 6 : 0), poisson = m => { if (m > 30) { const g = Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(6.2832 * rnd()); return Math.max(0, Math.round(m + g * Math.sqrt(m))); } let k = 0, p = Math.exp(-m), q = 1; do { k++; q *= rnd(); } while (q > p); return k - 1; };
   // W is [weekend?, a, b, c]: how much each modeled hour counts right now
   const rate = (g, W) => g.wet ? 0 : g.v[W[0] * 3] * W[1] + g.v[W[0] * 3 + 1] * W[2] + g.v[W[0] * 3 + 2] * W[3];
   const soak = g => { g.wet = false; if (!me.wet || g.kind === 2) return; const n = Math.max(1, Math.ceil(g.L / 8)), q = {}; for (let i = 0; i <= n; i++) { at(g, g.L * i / n, 0, q); if (me.wet(q.x, q.y, q.z) > .06) { g.wet = true; return; } } };
   function at(g, s, lat, out) { const D = g.D, p = g.p; let k = 1; while (k < D.length - 1 && D[k] < s) k++; const j = k * 3, l = D[k] - D[k - 1] || 1, f = Math.max(0, Math.min(1, (s - D[k - 1]) / l)), dx = (p[j] - p[j - 3]) / l, dy = (p[j + 1] - p[j - 2]) / l; out.x = p[j - 3] + (p[j] - p[j - 3]) * f + dy * lat; out.y = p[j - 2] + (p[j + 1] - p[j - 2]) * f - dx * lat; out.z = p[j - 1] + (p[j + 2] - p[j - 1]) * f; out.dx = dx; out.dy = dy; return out; }
   me.at = at; const Q = {};
-  const make = g => { const k = rnd(), dir = rnd() < .5 ? 1 : -1, c = { g, s: rnd() * g.L, dir, v: PACE * (.78 + .44 * rnd()), k, side: .15 + .8 * rnd(), wait: 0, ph: rnd() * 6.28, go: 1, x: 0, y: 0, z: 0, h: 0 }; at(g, c.s, dir * c.side * g.hw, Q); c.x = Q.x; c.y = Q.y; c.z = Q.z; c.h = Math.atan2(Q.dy * dir, Q.dx * dir); g.n++; return c; };
+  const make = g => { const k = rnd(), dir = rnd() < .5 ? 1 : -1, c = { g, s: rnd() * g.L, dir, v: PACE * (.78 + .44 * rnd()), k, side: .15 + .8 * rnd(), wait: 0, ph: rnd() * 6.28, go: 1, x: 0, y: 0, z: 0, h: 0 }; at(g, c.s, dir * c.side * g.hw, Q); c.x = Q.x; c.y = Q.y; c.z = Q.z; c.h = Math.atan2(Q.dy * dir, Q.dx * dir); g.n++;
+    if (g.sig && me.time !== null && walk(g.sig[1] / 10 | 0, g.sig[1] % 10, g.sig[2], g.sig[3], g.L, me.time)[0] === 0) { c.wait = .01; c.s = dir > 0 ? 0 : g.L; at(g, c.s, 0, Q); c.x = Q.x; c.y = Q.y; c.z = Q.z; } // nobody starts out in the middle of a crossing that has a red hand
+    return c; };
   // Which stretches are in play. People on stretches that stay keep going.
   me.load = (list, W) => {
     const next = new Set(list); let gone = false; for (const g of me.segs) if (!next.has(g)) { g.n = -1; gone = true; } if (gone) me.all = me.all.filter(c => c.g.n >= 0);
@@ -32,7 +34,7 @@ export function walkers({ seed = 11 } = {}) {
   me.expect = () => { let t = 0; for (const g of me.segs) t += g.w * time(g) / 3600; return t; };
   // may someone step off the curb? A lit crossing needs the light, with time to finish. An unlit one needs a gap.
   function may(g, c, t) {
-    const T = g.L / c.v; if (g.sig) { const [, q, off, flip] = g.sig, a = q / 10 | 0, n = q % 10, on = isGreen(a, n, off, t), later = isGreen(a, n, off, t + T * .85); return flip ? !on && !later : on && later; }
+    const T = g.L / c.v; if (g.sig) { const [node, q, p, flip] = g.sig, a = q / 10 | 0, held = me.held?.(node, t); if (held !== undefined && held >= 0) return flip ? held !== a : held === a; const [s, left] = walk(a, q % 10, p, flip, g.L, t); return s === 2 || s === 1 && left > T * .85; }
     const mx = g.x, my = g.y; for (const u of me.cars) { const rx = mx - u.x, ry = my - u.y, C = Math.cos(u.h), S = Math.sin(u.h), ahead = rx * C + ry * S; if (ahead > -3 && ahead < u.v * T + 5 && Math.abs(ry * C - rx * S) < g.L / 2 + 1) return false; } return true;
   }
   const next = (c, n) => { const o = me.nodes.get(n); let t = 0; for (const g of o) if (g !== c.g) t += g.w; if (t <= 0) return null; let u = rnd() * t; for (const g of o) if (g !== c.g && (u -= g.w) <= 0) return g; return null; };

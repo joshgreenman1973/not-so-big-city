@@ -13,13 +13,13 @@ from rasterio.features import rasterize
 from scipy.spatial import cKDTree
 from planim import model, load
 from dem_check import at
-import bridges
+import bridges, bikelanes, curbs, stopsigns
 
 OUT=Path('site/roads')
 OUT.mkdir(exist_ok=True)
 rng=np.random.default_rng(869)
-POINTS=['curb','racks','baskets','hydrants','links','shelters','benches','meters','alarms','newsstands','fountains','docks','stops','lamps','guess']
-blocks=defaultdict(lambda: dict(paths=[],heads=[],**{k:[] for k in POINTS}))
+POINTS=['curb','racks','baskets','hydrants','links','links5','links5ad','phones','shelters','benches','meters','alarms','newsstands','fountains','docks','stops','lamps','guess']
+blocks=defaultdict(lambda: dict(paths=[],**{k:[] for k in POINTS}))
 
 def profiles():
     counts=pd.concat([pd.read_csv(f'raw/atr{y}.csv.gz') for y in range(2022,2026)], ignore_index=True)
@@ -56,6 +56,8 @@ def fixtures(lines):
     tree=sh.STRtree(lines)
     racks=pd.read_csv('raw/racks.csv.gz')
     xy=model(sh.get_coordinates(sh.from_wkt(racks.the_geom.values)))
+    BT,snap,moved=curbs.roadway(),curbs.curbs(),{}; walk=~racks.racktype.fillna('').str.contains('corral',case=False).to_numpy()          # corrals stand in the street
+    a,_,n,_=curbs.ashore(BT,snap,xy[walk]); xy[walk]=a; moved['racks']=n; print('racks',len(xy),'in street corrals',int((~walk).sum()),'moved out of the roadway',n)
     pts=sh.points(xy)
     road=lines[tree.nearest(pts)]
     dist=sh.line_locate_point(road,pts)
@@ -63,7 +65,7 @@ def fixtures(lines):
     end=sh.get_coordinates(sh.line_interpolate_point(road,dist+1))
     put_points('racks',xy,np.arctan2(*(end-start).T[::-1]))
     baskets=pd.read_csv('raw/baskets.csv.gz').dropna(subset=['longitude','latitude'])
-    xy2=model(baskets[['longitude','latitude']].to_numpy())
+    xy2,_,n,_=curbs.ashore(BT,snap,model(baskets[['longitude','latitude']].to_numpy())); moved['baskets']=n; meta['moved']=moved
     put_points('baskets',xy2,np.zeros(len(xy2)))
     return np.concatenate([xy,xy2])
 
@@ -84,20 +86,55 @@ def carfree(d,lines):
     print('segments closed to cars',out.sum(),flush=True)
     return out
 
+LANE,TWOWAY,BUFFER=1.6,1.4,.9    # a protected bike lane, each half of a two-way one, and the painted strip beside it, in metres: typical sizes, not surveyed
+def bikeways(d,ways,side):
+    """Room taken from the street for protected bike lanes, and where each direction rides. Kinds: 1 one direction beside parked cars, 2 beside traffic, 3 and 4 the same for the outer half of a two-way lane, 5 its inner half."""
+    W=d.streetwidth.to_numpy()*.3048; W=np.where(W<4,7.,W); half=W/2; tw=(d.trafdir=='TW').to_numpy(); motor=(d.trafdir!='NV').to_numpy(); f=np.where(d.trafdir=='TF',-1,1)
+    ways=ways&~d.free.to_numpy()[:,None]&motor[:,None]; both=ways.all(1)&(side[:,0]==side[:,1]); size=np.where(both,2*TWOWAY,LANE)+BUFFER+.15
+    has=lambda s:((side==s)&ways).any(1); need=np.where(tw,5.,2.6); fits=W-size*(has(1).astype(int)+has(-1))>=need; lost=ways.any(1)&~fits; ways=ways&fits[:,None]
+    d['resR']=np.where(has(1)&(f>0)|has(-1)&(f<0),size,0.)*fits; d['resL']=np.where(has(-1)&(f>0)|has(1)&(f<0),size,0.)*fits
+    own=np.array([1,-1]); inner=(side*own)>0; x=side*np.where(both[:,None],np.where(inner,half[:,None]-.15-TWOWAY/2,half[:,None]-.15-TWOWAY*1.5),half[:,None]-.15-LANE/2)
+    d['bikeA'],d['bikeB']=(x*own*ways).T; d['bikewayA'],d['bikewayB']=(np.where(both[:,None],np.where(inner,5,3),1)*ways).T; d['bikeSideA'],d['bikeSideB']=(side*f[:,None]*ways).T
+    print('protected bike lanes: streets',int(ways.any(1).sum()),'listed but too narrow to draw one',int(lost.sum()),d.full_street_name[lost].value_counts().head(8).to_dict(),flush=True); return ways
+
+def buslanes(d,lines):
+    """The city's bus lanes, by street segment. Codes: 1 the right lane, 2 the two right lanes, 3 the left lane (center-running and median lanes)."""
+    F=[f for f in json.load(open('raw/traffic/bus_lanes.geojson'))['features'] if f['geometry'] and (f['properties'].get('lane_type1') or '')!='Shared Lane' and f['properties'].get('lane_type') not in ('Contraflow','Enhanced Bus Stop','Bus lane on shoulder')]      # shared lanes have no lane of their own
+    geo=[]; P=[]
+    for f in F:
+        for c in ([f['geometry']['coordinates']] if f['geometry']['type']=='LineString' else f['geometry']['coordinates']): geo.append(sh.linestrings(model(np.array(c,float)[:,:2]))); P.append(f['properties'])
+    geo=np.array(geo,object); T=sh.STRtree(geo); street=(d.rw_type.isin([1,3])&(d.trafdir!='NV')).to_numpy(); votes={}
+    for t in (.2,.5,.8):
+        pt=sh.line_interpolate_point(lines,t,normalized=True); i,j=T.query(pt,predicate='dwithin',distance=6); keep=street[i]; i,j=i[keep],j[keep]
+        u=bikelanes.heading(geo[j],pt[i]); v=bikelanes.heading(lines[i],pt[i]); ok=abs((u*v).sum(1))>.93
+        for a,b,w in zip(i[ok],j[ok],v[ok]): votes.setdefault((int(a),P[b].get('direction'),P[b].get('lane_type'),P[b].get('lane_width')),[set(),w])[0].add(t)
+    bus=np.zeros((len(d),2),int); curb=np.zeros((len(d),2),bool); face={'NB':(.48,.88),'SB':(-.48,-.88),'EB':(.88,-.48),'WB':(-.88,.48)}       # north on the street grid leans 29 degrees east
+    for (i,way_,kind_,wide),(seen,v) in votes.items():
+        if len(seen)<2: continue
+        way=d.trafdir.iat[i]; g=face.get(way_); w=0 if way=='FT' else 1 if way=='TF' else int(np.dot(v,g)<0) if g else 0
+        code=3 if kind_ in ('Center Running','Median','Left-side running') else 2 if wide=='Double' else 1
+        bus[i,w]=max(bus[i,w],code); curb[i,w]|=kind_=='Curbside'
+    print('bus lanes: records',len(P),'km',round(sh.length(geo).sum()/1000,1),'streets',int(bus.any(1).sum()),flush=True); d['busA'],d['busB']=bus.T; d['curbA'],d['curbB']=curb.T; return bus.any(1)
+
 def section(d):
     """How each street's width is shared. Offsets are metres right of the centerline, facing the way traffic goes (or the way the line was drawn, on two-way streets)."""
     W=d.streetwidth.to_numpy()*.3048; W=np.where(W<4,np.where(d.number_travel_lanes>1,7.,4.),W); half=W/2
     tw=(d.trafdir=='TW').to_numpy(); n=d.number_travel_lanes.fillna(0).to_numpy(); park=d.number_park_lanes.fillna(0).to_numpy()
     ok=((d.rw_type==1)&(d.from_level_code==13)&(d.to_level_code==13)&(d.streetwidth>=20)).to_numpy()&~d.free.to_numpy()
-    right=ok&(park>0); need=np.where(tw,4.4,2.5); left=ok&(park>1)&(W-2*PARK>=need)
-    lo=-half+np.where(left,PARK,.3); hi=half-np.where(right,PARK,.3)
+    resR,resL=d.resR.to_numpy(),d.resL.to_numpy(); need=np.where(tw,4.4,2.5); free=W-resR-resL; tf=(d.trafdir=='TF').to_numpy(); nearR=np.where(tf,d.curbB,d.curbA).astype(bool); nearL=tw&d.curbB.to_numpy(bool)      # nobody parks in a curbside bus lane
+    right=ok&(park>0)&~nearR&((free-PARK>=need)|(resR+resL==0)); left=ok&(park>1)&~nearL&(free-PARK*(1+right)>=need)
+    lo=-half+resL+np.where(left,PARK,.3); hi=half-resR-np.where(right,PARK,.3)
     lanes=np.clip(np.where(tw,np.maximum(1,n//2),np.maximum(1,n)),1,5).astype(int)
-    path=d.bike_trafdir.isin(['FT','TF','TW']).to_numpy(); painted=path&d.bike_lane.isin([1,2,5,8,9]).to_numpy()
+    path=d.bike_trafdir.isin(['FT','TF','TW']).to_numpy(); painted=path&d.bike_lane.isin([1,2,5,8,9]).to_numpy()&(resR+resL==0)
     room=(hi-lo)/np.where(tw,2,1); keep=np.where(painted&(room>=4.),1.45,0.)     # room for a marked bike lane at the right edge
-    fit=np.maximum(1,np.floor((room-keep)/2.3)).astype(int); lanes=np.minimum(lanes,fit)
-    w=np.minimum(3.35,(room-keep)/lanes); mid=(lo+hi)/2
+    fit=np.maximum(1,np.floor((room-keep)/2.3)).astype(int); nb=np.where(d[['busA','busB']].max(axis=1)==2,2,np.where(d[['busA','busB']].max(axis=1)>0,1,0)); lanes=np.where(nb>0,np.maximum(lanes,nb+1),lanes); lanes=np.minimum(lanes,fit)
+    for k in ('busA','busB'): d[k]=np.where(lanes>nb,d[k],0)          # needs a lane beside it
+    d['nb']=np.where(lanes>nb,nb,0); print('bus lanes with no room for one',int(((nb>0)&(lanes<=nb)).sum()),flush=True)
+    w=np.minimum(np.where(nearR|nearL,4.3,3.35),(room-keep)/lanes); mid=(lo+hi)/2
     d['parkR'],d['parkL'],d['half'],d['lanes'],d['w']=right,left,half,lanes,w
     # one way: lanes centred in what is left. Two way: measured out from the middle of the street.
+    for k in 'AB': # no parked cars beside the lane: it is set off from moving traffic
+        c=d['bikeway'+k].to_numpy(); d['bikeway'+k]=c+((c==1)|(c==3))*~np.where(d['bikeSide'+k]>0,right,left)
     d['first']=np.where(tw,np.maximum(w/2,1.03),(lo+hi-keep)/2-(lanes-1)/2*w)
     d['mid']=np.where(tw,mid,0.); d['edgeR']=np.where(tw,hi-mid,hi); d['edgeL']=np.where(tw,mid-lo,hi); d['keep']=keep; d['room']=room
     return d
@@ -145,7 +182,7 @@ def flows(d,lines):
     lanes=d.lanes.to_numpy().copy(); rw=d.rw_type.to_numpy(); stray=(rw==9)&(day/24/lanes>700); day=np.where(stray,6000,day)
     blank=(np.isin(rw,[2,3]))&(d.number_travel_lanes.fillna(0)==0).to_numpy()&(day/24/lanes>1100)&(d.trafdir!='TW').to_numpy(); more=np.clip(np.ceil(day/24/1100),1,5).astype(int); lanes=np.where(blank,more,lanes)
     d['lanes']=lanes; d.loc[blank,'w']=3.35; d.loc[blank,'first']=-(lanes[blank]-1)/2*3.35
-    most=np.where(np.isin(rw,[2,9])|(d.posted_speed>=40).to_numpy(),1250,700)*24*lanes; capped=day>most; day=np.minimum(day,most)    # about what a lane can carry, allowing for the busiest hours
+    most=np.where(np.isin(rw,[2,9])|(d.posted_speed>=40).to_numpy(),1250,700)*24*(lanes-d.nb.to_numpy()); capped=day>most; day=np.minimum(day,most)    # about what a lane can carry, allowing for the busiest hours
     print('ramps with a highway\'s volume',int(stray.sum()),'lanes filled in',int(blank.sum()),'volumes capped',int(capped.sum()),flush=True)
     d['flow']=day/24/d.lanes; d['truckshare']=truck
     print('streets with a state volume',known.sum(),'of',len(d),'| city vs state',check,'| truck share',round(share,3),'| taxi share Manhattan, elsewhere',np.round(cab,3),t.boro.notna().sum(),flush=True)
@@ -208,9 +245,9 @@ def parking(d,lines,extra):
         vec/=np.maximum(.1,np.linalg.norm(vec,axis=1)[:,None])
         travel=vec*np.where(tf[ix],-1,1)[:,None]          # the way traffic goes, or the way the line was drawn
         right=np.c_[travel[:,1],-travel[:,0]]*side
-        half=d.half.values[ix]
-        xy=center+right*(half-.2-CAR/2)[:,None]
-        valid=(hydrants.query(xy)[0]>6)&(stops.query(xy)[0]>12)&(street.query(xy)[0]>2.7)
+        half=d.half.values[ix]; res=(d.resR if side>0 else d.resL).values[ix]
+        curb=center+right*(half-.2-CAR/2)[:,None]; xy=curb-right*res[:,None]
+        valid=(hydrants.query(curb)[0]>6)&(stops.query(curb)[0]>12)&(street.query(xy)[0]>2.7)
         key=(xy[:,0]//2000)*100+xy[:,1]//2000
         sort=key.argsort()
         cuts=np.flatnonzero(np.diff(key[sort]))+1
@@ -222,10 +259,10 @@ def parking(d,lines,extra):
             if not len(candidates):valid[ids]=False;continue
             mask=rasterize([(g,1) for g in bed[candidates]],(4040,4040),transform=Affine(.5,0,ox,0,.5,oy),dtype='uint8')
             def inside(offset,forward):
-                x,y=((xy[ids]+right[ids]*offset+vec[ids]*forward-[ox,oy])*2).astype(int).T
+                x,y=((xy[ids]+right[ids]*np.reshape(offset,(-1,1))+vec[ids]*forward-[ox,oy])*2).astype(int).T
                 return mask[y,x].astype(bool)
             # Roadway well beyond the assumed curb means the centerline is off or the street is wider than recorded.
-            valid[ids]=inside(.62,2)&inside(.62,-2)&inside(-.85,2)&inside(-.85,-2)&~inside(3.1,0)
+            valid[ids]=inside(.62,2)&inside(.62,-2)&inside(-.85,2)&inside(-.85,-2)&~inside(3.1+res[ids],0)
         # Drivers park facing the traffic beside them.
         face=np.where((d.trafdir.values[ix]=='TW')&(side<0),-1,1)[:,None]*travel
         put_points('curb',xy[valid],np.arctan2(face[:,1],face[:,0])[valid])
@@ -238,12 +275,18 @@ def objects(d,lines):
         pt=sh.points(xy); i=RT.nearest(pt); c=sh.get_coordinates(sh.line_interpolate_point(rim[i],sh.line_locate_point(rim[i],pt))); v=c-xy
         inside=np.zeros(len(xy),bool); q,_=BT.query(pt,predicate='within'); inside[q]=True; v[inside]*=-1
         return np.arctan2(v[:,1],v[:,0])
+    snap,moved=curbs.curbs(),{}
+    def place(key,xy):       # on the sidewalk, facing the curb
+        xy,keep,n,_=curbs.ashore(BT,snap,xy); xy=xy[keep]; moved[key]=n; put_points(key,xy,facing(xy)); print(key,len(xy),'moved out of the roadway',n,'dropped',int((~keep).sum()),flush=True); return xy
     def add(key,f,q=None,lon='longitude',lat='latitude'):
         t=pd.read_csv(f'raw/{f}.csv.gz',low_memory=False); t=t if q is None else t[q(t)]; t=t[pd.to_numeric(t[lat],errors='coerce').between(40.4,41)&pd.to_numeric(t[lon],errors='coerce').between(-74.3,-73.6)]
-        xy=model(t[[lon,lat]].to_numpy(float)); put_points(key,xy,facing(xy)); print(key,len(xy),flush=True); return xy
+        return place(key,model(t[[lon,lat]].to_numpy(float)))
     old=np.load('work/points.npy')
-    for key,k in (('hydrants',1),('links',3),('shelters',4),('benches',5)):
-        xy=old[old[:,2]==k][:,:2]; put_points(key,xy,facing(xy)); print(key,len(xy),flush=True)
+    for key,k in (('hydrants',1),('shelters',4),('benches',5)):
+        place(key,old[old[:,2]==k][:,:2])
+    t=pd.DataFrame(json.load(open('raw/signals/s4kf-3yrf.json'))); live=t.link_installation_status.eq('Live'); kind=t.planned_kiosk_type.str.lower(); print('kiosks',t.link_installation_status.value_counts().to_dict())
+    for key,k in (('links','link1.0'),('links5ad','link5g_ad'),('links5','link5g_nonad'),('phones','public payphones')):
+        q=t[live&(kind==k)]; place(key,model(q[['longitude','latitude']].astype(float).to_numpy()))
     add('meters','meters',lambda t:t.status.str.lower().eq('active')&t.facility.str.lower().eq('on street')); add('alarms','alarms'); add('newsstands','newsstands')
     t=pd.read_csv('raw/fountains.csv.gz'); xy=model(sh.get_coordinates(sh.from_wkt(t.the_geom.values))); put_points('fountains',xy,facing(xy))
     t=pd.DataFrame(json.load(open('raw/traffic/citibike.json'))['data']['stations']); t=t[t.lat.between(40.49,40.93)&(t.capacity>0)]; xy=model(t[['lon','lat']].to_numpy(float))
@@ -251,7 +294,7 @@ def objects(d,lines):
     # one row per dock, along the street, up to the station's published capacity
     n=np.minimum(cap,60); i=np.repeat(np.arange(len(xy)),n); o=(np.arange(len(i))-np.repeat(n.cumsum()-n,n)-(n[i]-1)/2)*.75; u=v/np.maximum(.1,np.linalg.norm(v,axis=1))[:,None]
     put_points('docks',xy[i]+u[i]*o[:,None],np.arctan2(u[i,1],u[i,0])); print('docks',len(i),'at',len(xy),'stations',flush=True)
-    t=pd.concat([pd.read_csv(f'raw/bus/gtfs_{b}/stops.txt') for b in ('b','bx','m','q','si','busco')]).drop_duplicates('stop_id'); xy=model(t[['stop_lon','stop_lat']].to_numpy(float)); put_points('stops',xy,facing(xy)); print('stops',len(xy),flush=True)
+    t=pd.concat([pd.read_csv(f'raw/bus/gtfs_{b}/stops.txt') for b in ('b','bx','m','q','si','busco')]).drop_duplicates('stop_id'); place('stops',model(t[['stop_lon','stop_lat']].to_numpy(float)))
     # Street lights. The city says it has nearly 400,000 and doesn't publish the list, so most of these are placed by rule.
     e=json.load(open('raw/traffic/osm_lamps.json'))['elements']; t=pd.read_csv('raw/poles.csv.gz'); t=t[(t.pole_type=='CITY')&t.latitude.between(40.4,41)]
     known=np.concatenate([model(np.array([(q['lon'],q['lat']) for q in e],float)),model(t[['longitude','latitude']].to_numpy(float))]); known=known[np.isfinite(at(*known.T))]
@@ -262,9 +305,10 @@ def objects(d,lines):
     n=np.maximum(0,np.round(L*wide/step)).astype(int); i=np.repeat(np.arange(len(d)),n); o=np.arange(len(i))-np.repeat(n.cumsum()-n,n); far=(o+.5)*(L[i]/n[i]); side=np.where((o+i)%2,1,-1)
     loc=lambda g:sh.get_coordinates(sh.line_interpolate_point(lines[i],g)); c=loc(far); v=loc(np.minimum(L[i],far+1.5))-loc(np.maximum(0,far-1.5)); v/=np.maximum(.1,np.linalg.norm(v,axis=1))[:,None]
     xy=c+np.c_[v[:,1],-v[:,0]]*(side*(d.half.to_numpy()[i]+.65))[:,None]; good=np.isfinite(at(*xy.T))&(cKDTree(known).query(xy)[0]>22); q,_=BT.query(sh.points(xy),predicate='within'); good[q]=False
-    good&=cKDTree(old[old[:,2]==1][:,:2]).query(xy)[0]>1.2; a=np.arctan2(c[:,1]-xy[:,1],c[:,0]-xy[:,0]); put_points('guess',xy[good],a[good]); print('street lights: known',len(known),'placed by rule',int(good.sum()),'one per',round(float(step),1),'m',flush=True)
+    good&=cKDTree(old[old[:,2]==1][:,:2]).query(xy)[0]>1.2; a=np.arctan2(c[:,1]-xy[:,1],c[:,0]-xy[:,0]); put_points('guess',xy[good],a[good]); print('street lights: known',len(known),'placed by rule',int(good.sum()),'one per',round(float(step),1),'m',flush=True); return moved
 
-CYCLE,CLEAR=90,5
+CYCLES=(60,90,120); CLEAR=5; WALK=1.07     # seconds; yellow and all-red after each green; 3.5 feet a second, the walking speed the city plans for
+WAVE=11.2,6.7                            # 25 mph, and 15 mph where the city has set a green wave for cyclists
 def signals(lines):
     e=json.load(open('raw/traffic/osm_signals.json'))['elements']; xy=model(np.array([(q['lon'],q['lat']) for q in e],float))
     return xy
@@ -299,6 +343,55 @@ def chainline(E,run):
             ok=np.r_[fast,fast[-1]]&np.r_[fast[0],fast]; P[ok]=Q[ok]
     s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P[:,:2],axis=0),axis=1))]
     return dict(run=run,P=P,s=s,own=own,node=[float(s[k]) for k in at_],at=at_,cut0=0.,head=0.,total=float(s[-1]),headlink=False,taillink=False,parts=[(E[i],P[a:b+1]) for i,a,b in zip(run,at_,at_[1:])])
+
+def timing(d,lines,E,runs,crossing,phase,XY,find,stats):
+    """A plan for every light, packed in one number for site/flow.js: offset + 128*(cycle + 4*head start for walkers + 8*all-walk + 16*cross street's green). The city doesn't publish its plans.
+    This follows what it does publish: usual cycle lengths, how long people need to cross, the lists of head-start and all-walk crossings, and green waves."""
+    name=d.full_street_name.str.replace(r'\s+',' ',regex=True).str.strip().to_numpy(); boro=d.boroughcode.astype(int).to_numpy(); ends=np.stack([sh.get_coordinates(sh.get_point(lines,0)),sh.get_coordinates(sh.get_point(lines,-1))],1)
+    def corner_(a,b,k):
+        i=np.flatnonzero((name==a)&(boro==k)); j=np.flatnonzero((name==b)&(boro==k)); D,q=cKDTree(ends[j].reshape(-1,2)).query(ends[i].reshape(-1,2)); assert D.min()<4,(a,b,D.min()); return ends[i].reshape(-1,2)[D.argmin()]
+    slow=np.zeros(len(d),bool); mid=sh.get_coordinates(sh.line_interpolate_point(lines,.5,normalized=True))
+    for street,a,b in (('3 AVE','E 59 ST','E 96 ST'),('1 AVE','E HOUSTON ST','E 19 ST'),('2 AVE','E HOUSTON ST','E 32 ST'),('HUDSON ST','CANAL ST','BLEECKER ST'),('8 AVE','BLEECKER ST','W 23 ST')):
+        A,B=corner_(street,a,1),corner_(street,b,1); v=B-A; u=(mid-A)@v/(v@v); slow|=(name==street)&(boro==1)&(u>0)&(u<1)
+    slow|=np.isin(name,['HOYT ST','BOND ST'])&(boro==3); stats['wave']=round(float(sh.length(lines[slow]).sum()/1000),1)
+    when={}                                    # seconds from the start of each street to each corner, at the speed its lights are set for
+    for C in runs:
+        t=0.
+        for k,i in enumerate(C['run']): t+=(C['node'][k+1]-C['node'][k])/WAVE[int(slow[E[i]['seg']])]; when[i]=t
+    listed=lambda f,lon,lat:model(np.array([(float(q[lon]),float(q[lat])) if lon else q['the_geom']['coordinates'] for q in json.load(open(f'raw/signals/{f}.json')) if q.get('the_geom')],float)); near=cKDTree(XY)
+    def marked(P):
+        D,k=near.query(P); return {find(q) for q in k[D<32]},int((D<32).sum())
+    lead,nl=marked(listed('xc4v-ntf4',None,None)); allwalk,na=marked(listed('8kuj-2n3u',None,None))
+    arms=defaultdict(list)
+    for i,e in enumerate(E):
+        if e['kind']:
+            for n,h,here in ((e['b'],e['h1'],True),(e['a'],e['h0'],False)):
+                if n in crossing: arms[crossing[n]].append((h%np.pi,here,i))
+    turn_=lambda a,b:min(abs(a-b),np.pi-abs(a-b)); info={}; street=defaultdict(list)
+    for q,A in arms.items():
+        G=phase[('x',q)]; wide=[0.]*len(G); lead_=None
+        for h,here,i in A:
+            e=E[i]; k=int(np.argmin([turn_(h,g[0]) for g in G])); wide[k]=max(wide[k],2*e['half'])
+            if k==0 and here and (lead_ is None or e['flow']*e['lanes']>E[lead_]['flow']*E[lead_]['lanes']): lead_=i
+        i=lead_ if lead_ is not None else next(i for h,here,i in A); s=E[i]['seg']; key=(boro[s],name[s]); info[q]=(wide,lead_,s,key); street[key].append((wide[0],d.trafdir.iat[s]=='TW',E[i]['lanes']))
+    kind={}
+    for key,v in street.items():
+        w=float(np.median([x[0] for x in v])); two=np.mean([x[1] for x in v])>.5; kind[key]=2 if two and w>=18 else 0 if w<=11 and key[0]!=1 and np.median([x[2] for x in v])<2 else 1
+    out={}; tally=defaultdict(int)
+    for q,(wide,lead_,s,key) in info.items():
+        n=min(3,len(wide)); c=kind[key]; x=int(q in allwalk); c=max(c,1) if x or n>2 else c; hold=max(0,int(np.ceil((7+wide[0]/WALK-16)/5))) if not x else 0
+        if n==1: s_=min(7,hold)
+        else:
+            while True:
+                s_=min(7,max(hold,({1:1,2:3} if n>2 or x else {0:1,1:4,2:6})[c])); main=lambda z:CYCLES[c]-30*x-(n-1)*(21+5*z)-5; floor_=max(15,min(40,0 if x else 7+max(wide[1:])/WALK))
+                while s_>hold and main(s_)<floor_: s_-=1
+                if main(s_)>=floor_ or c==2: break
+                c+=1
+            while main(s_)<15 and s_: s_-=1
+        two=d.trafdir.iat[s]=='TW'; off=0 if two or lead_ is None else round(-when[lead_])%CYCLES[c]
+        if two: tally['together']+=1
+        out[q]=off+128*(c+4*int(q in lead)+8*x+16*s_); tally[CYCLES[c]]+=1; tally['lead']+=q in lead; tally['allwalk']+=x
+    stats.update(plans={str(k):int(v) for k,v in tally.items()},leadListed=nl,allwalkListed=na); print('lights',stats['plans'],'listed head starts placed',nl,'all-walk',na,'km timed for 15 mph',stats['wave'],flush=True); return out
 
 def junctions(E,runs,crossing,turn):
     """Where ramps meet highways, and streets without a traffic light. The city's ramp lines run to the middle of the road they join. Here each one eases into the outside lane, or into a lane of its own where the highway gains or loses one, and the two are tied together so that traffic merges and exits."""
@@ -401,15 +494,17 @@ def paths(d,lines,lights):
         if size<3:continue
         n0,n1=node(xy[a],r.from_level_code),node(xy[b-1],r.to_level_code); tw=r.trafdir=='TW'
         for way in ('FT','TF'):
-            motor=r.trafdir in (way,'TW') and r.rw_type!=6 and not r.free; bikes=r.bike_trafdir in (way,'TW') or r.free
+            motor=r.trafdir in (way,'TW') and r.rw_type!=6 and not r.free; bikes=r.bike_trafdir in (way,'TW') or r.free or bool(r.bikewayA if way=='FT' else r.bikewayB)
             if not motor and not bikes:continue
             kind=0 if not motor else 4 if r.under else 3 if r.rw_type in (2,9) or r.posted_speed>=40 else 2 if r.lanes>1 or r.truck_route_type else 1
             back=way=='TF'; edge=(r.edgeL if back and tw else r.edgeR)
             shift=(-r.mid if back else r.mid) if tw else 0.
             first=shift+r.first; bike=2 if bikes else int(kind==1 and r.rw_type==1 and not r.nonped and r.room>=2.9)
             side=shift+edge-(.72 if r.keep else .38) if motor else .7
+            lane=int(r.bikewayA if way=='FT' else r.bikewayB)
+            if lane: bike,side=2+10*lane,r.bikeA if way=='FT' else r.bikeB
             speed=max(6,(r.posted_speed or 25)*.447*(.94 if kind==3 else .8 if kind==2 else .68)) if motor else 4.5
-            E.append(dict(p=pts[::-1] if back else pts,L=size,a=n1 if back else n0,b=n0 if back else n1,kind=kind,lanes=int(r.lanes) if motor else 1,first=first,w=r.w,flow=r.flow if motor else 0,truck=r.truckshare if r.w>=2.6 else 0,bike=bike,side=side,boro=int(r.boroughcode)+10*round((r.dp if motor else 0)*100),v=speed,name=r.full_street_name,half=r.half,seg=i))
+            E.append(dict(p=pts[::-1] if back else pts,L=size,a=n1 if back else n0,b=n0 if back else n1,kind=kind,lanes=int(r.lanes) if motor else 1,first=first,w=r.w,flow=r.flow if motor else 0,truck=r.truckshare if r.w>=2.6 else 0,bike=bike,bus=(int(r.busA if way=='FT' else r.busB) if motor else 0),side=side,boro=int(r.boroughcode)+10*round((r.dp if motor else 0)*100),v=speed,name=r.full_street_name,half=r.half,seg=i))
     for e in E:
         p=e['p'][:,:2]; v=p[min(len(p)-1,2)]-p[0]; e['h0']=np.arctan2(v[1],v[0]); v=p[-1]-p[max(0,len(p)-3)]; e['h1']=np.arctan2(v[1],v[0])
     turn=lambda a,b:abs((a-b+np.pi)%(2*np.pi)-np.pi)
@@ -497,13 +592,13 @@ def paths(d,lines,lights):
             gap=lambda g:min(abs(h-g[0]),np.pi-abs(h-g[0])); best=min(groups,key=gap,default=None)
             if best is None or gap(best)>(.42 if len(groups)<3 else 9):groups.append([h,f,full,e]);
         phase[q]=groups
+    PLAN={}
     def where(n,h):
         q=('x',crossing[n]) if n in crossing else ('n',n); g=phase.get(q)
         if not g:return None
         h%=np.pi; k=int(np.argmin([min(abs(h-x[0]),np.pi-abs(h-x[0])) for x in g])); off=-1
         if n in crossing:
-            # One-way main streets get a green wave at 25 mph. Two-way main streets turn green together.
-            _,_,full,e=g[0]; one=d.trafdir.iat[e['seg']]!='TW'; c=XY[crossing[n]]; off=((c[0]*np.cos(full)+c[1]*np.sin(full))/11.2)%CYCLE if one else 0
+            off=PLAN[crossing[n]]
         return q,k,len(g),off
     # crosswalks as MIT mapped them (work/ped.pkl), so cars stop behind the real ones
     zebra=None
@@ -525,17 +620,6 @@ def paths(d,lines,lights):
     for i in motor:
         for n in (E[i]['a'],E[i]['b']): reach[n]=max(reach[n],E[i]['half'])
     stats=dict(crossings=len(set(crossing.values())),mapped=int(len(lights)),used=int((dist<32).sum()))
-    # ---- a signal head on the far side of each crossing, facing the traffic it controls. The crossing is mapped; the pole's exact spot is a guess.
-    P=[];M=[]
-    for i in motor:
-        e=E[i]; n=e['b']
-        if n not in crossing or e['kind']>2:continue
-        q,g,ng,o=where(n,e['h1']); c=place[n]; h=e['h1']; wide=max([x['half'] for _,hh,_,x in arms[q] if min(abs(h%np.pi-hh),np.pi-abs(h%np.pi-hh))>.42 and (x['a']==n or x['b']==n)] or [2.])
-        P.append(c+np.array([np.cos(h),np.sin(h)])*(wide+1.1)+np.array([np.sin(h),-np.cos(h)])*(e['half']+.7)); M.append((h+np.pi,crossId.setdefault(q,len(crossId)),g*10+min(3,ng),round(o)))
-    P=np.array(P); hz=at(*P.T)
-    for (x,y),zz,(a,q,g,o) in zip(P,hz,M):
-        if np.isfinite(zz): blocks[int(x//2000),int(y//2000)]['heads'].extend((round(x*10),round(y*10),round(zz*10),round(a*1000),q,g,o))
-    stats['heads']=len(P)
     # ---- chains: each street or highway from end to end
     seen=set(); runs=[]; joined=len(nxt); total=0
     for start in [i for i in range(len(E)) if i not in prev]+list(range(len(E))):
@@ -544,6 +628,19 @@ def paths(d,lines,lights):
         while i is not None and i not in seen: seen.add(i); run.append(i); i=nxt.get(i)
         steady(E,run); runs.append(chainline(E,run))
     links,tally=junctions(E,runs,crossing,turn); stats.update(tally)
+    PLAN.update(timing(d,lines,E,runs,crossing,phase,XY,find,stats))
+    # ---- where a light for each approach would stand: the far right corner, facing the traffic it controls. signals.py turns these into poles.
+    P=[];M=[];HW=[]
+    for i in motor:
+        e=E[i]; n=e['b']
+        if n not in crossing or e['kind']>2:continue
+        q,g,ng,o=where(n,e['h1']); c=place[n]; h=e['h1']; wide=max([x['half'] for _,hh,_,x in arms[q] if min(abs(h%np.pi-hh),np.pi-abs(h%np.pi-hh))>.42 and (x['a']==n or x['b']==n)] or [2.])
+        P.append(c+np.array([np.cos(h),np.sin(h)])*(wide+1.1)+np.array([np.sin(h),-np.cos(h)])*(e['half']+.7)); M.append((h+np.pi,crossId.setdefault(q,len(crossId)),g*10+min(3,ng),round(o))); HW.append(e['half'])
+    P=np.array(P); np.savez('work/heads.npz',P=P,M=np.array(M,float),half=np.array(HW,float),place=XY,root=np.array([crossId.get(('x',find(q)),-1) for q in range(len(lit))])); stats['heads']=len(P)
+    # every way a street is driven, for signs.py: where it starts and ends, which way it heads there, its half width and its name
+    G=[e for e in E if e['kind']]; ends_=lambda e,k:e['p'][k,:2]
+    W=dict(a=np.array([ends_(e,0) for e in G]),b=np.array([ends_(e,-1) for e in G]),h0=[e['h0'] for e in G],h1=[e['h1'] for e in G],half=[e['half'] for e in G],kind=[e['kind'] for e in G],seg=[e['seg'] for e in G],na=[e['a'] for e in G],nb=[e['b'] for e in G],one=[d.trafdir.iat[e['seg']]!='TW' for e in G],name=[str(d.full_street_name.iat[e['seg']]) for e in G],lit=[e['b'] in crossing for e in G]); W={k:np.asarray(v) for k,v in W.items()}; np.savez('work/edges.npz',**W)
+    stopped=stopsigns.stopped(W); sign={(e['seg'],e['a'],e['b']):bool(x) for e,x in zip(G,stopped)}; print('ways in with a stop sign',int(stopped.sum()),'of them at lights',int((stopped&W['lit']).sum()),flush=True)
     # where a ramp or street leaves or joins one that carries on, traffic can turn off or on without a crossing
     branch={E[C['run'][0]]['a'] for C in runs if not C['headlink'] and E[C['run'][0]]['kind']}|{E[C['run'][-1]]['b'] for C in runs if not C['taillink'] and E[C['run'][-1]]['kind']}
     # Where two roads cross at different levels but the ground gives them the same height, the lower one is out of sight for the width of the upper one.
@@ -575,6 +672,7 @@ def paths(d,lines,lights):
                     others=[x['half'] for _,hh,_,x in arms[q] if min(abs(h%np.pi-hh),np.pi-abs(h%np.pi-hh))>.42 and (x['a']==n or x['b']==n)]
                     back=min(24.,(max(others) if others else 2.)+3.6)
                     if t and n in crossing: back=stopline(E[run[t-1]],True,back)
+                    if o<0 and t and sign.get((E[run[t-1]]['seg'],E[run[t-1]]['a'],E[run[t-1]]['b'])): o=-2       # a stop sign
                     marks.append((place_(off),crossId.setdefault(q,len(crossId)),back,g*10+min(3,ng),o,1 if t==0 else 2 if t==len(run) else 0)); last=(q,off)
         for x,id_,side,own,extra,role in links.get(chain-1,[]):
             marks.append((0. if role==4 else C['total'] if role==3 else place_(x),id_,0.,side*10+own,extra,role))
@@ -585,7 +683,7 @@ def paths(d,lines,lights):
                 part=pts[first:first+33]; s0,s1=off+D[first],off+D[min(len(pts)-1,first+32)]; final=t==len(C['parts'])-1 and first+33>=len(pts); mine=[]
                 while m<len(marks) and (marks[m][0]<s1-.01 or final): mine.append(marks[m]); m+=1
                 key=tuple((part.mean(axis=0)[:2]//2000).astype(int)); total+=1
-                head=[chain,round(s0*10),e['kind'],e['lanes'],round(e['first']*100),round(e['w']*100),round(e['flow']),round(e['truck']*1000),e['bike'],round(e['side']*100),e['boro'],round(e['v']*10),len(mine)]
+                head=[chain,round(s0*10),e['kind'],e['lanes'],round(e['first']*100),round(e['w']*100),round(e['flow']),round(e['truck']*1000),e['bike']+100*e.get('bus',0),round(e['side']*100),e['boro'],round(e['v']*10),len(mine)]
                 for x,q,b,g,o,f in mine: head+=[round((x-s0)*10),q,round(b*10),g,round(o),f]
                 blocks[key]['paths'].append(head+np.rint(part*10).astype(int).ravel().tolist())
             off+=D[-1]
@@ -602,13 +700,13 @@ if __name__=='__main__':
     lines,parts=sh.get_parts(geo[ok],return_index=True)
     d=d.iloc[parts].reset_index(drop=True)
     d['free']=carfree(d,lines)
-    d=section(d)
+    ways,side,mapped=bikelanes.protected(d,lines); ways=bikeways(d,ways,side); buslanes(d,lines); d=section(d); L_=sh.length(lines)/1000; b_=(d.busA>0)|(d.busB>0); meta['buslanes']=dict(km=round(float(L_[b_].sum()),1),streets=int(b_.sum())); print(meta['buslanes']); on=ways.any(1); meta['bikelanes']=dict(km=round(float(L_[on].sum()),1),mapped=round(float(L_[on&mapped].sum()/L_[on].sum()),3),streets=int(on.sum()))
     meta['volumes']=flows(d,lines)
     meta['mix']=mix(); meta['stopped']=stopped(d,lines); d['under']=lowdecks(d,lines)
     extra=fixtures(lines)
     meta['lights']=paths(d,lines,signals(lines))
     parking(d,lines,extra)
-    objects(d,lines)
+    meta['moved'].update(objects(d,lines))
     meta['blocks']=[]
     for (x,y),data in sorted(blocks.items()):
         name=f'{x}_{y}'

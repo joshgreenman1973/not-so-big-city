@@ -83,7 +83,7 @@ for c_,sg,i,p in zip(g.c,g.sg,g.i,g.p):
     q=stop(c_,S[i],i,sg)
     if q: out[KEY[i]]['h']+=[int(c_),round(q[0]*10),round(q[1]*10),max(1,round(p))]; nh+=1
 say(nh,'groups of homes')
-os.makedirs('site/deliver',exist_ok=True); [os.remove(f) for f in glob.glob('site/deliver/*')]; size=0
+os.makedirs('site/deliver',exist_ok=True); [os.remove(f) for f in glob.glob('site/deliver/*') if not f.endswith('.txt')]; size=0
 for k,b in out.items():
     z=gzip.compress(json.dumps(b,separators=(',',':'),ensure_ascii=False).encode(),9,mtime=0); size+=len(z); open('site/deliver/'+os.path.basename(files[k]),'wb').write(z)
 json.dump(dict(blocks=sorted(os.path.basename(files[k])[:-4] for k in out),weight=round(W,1),places=ne,groups=nh,weekly=WEEKLY,bike=round(BYBIKE,3),hours=[round(float(v),4) for v in hour],moped=round(MOPED,3),part={str(k):v for k,v in WEIGHT.items()}),open('site/deliver/index.json','w')); say(len(out),'files',round(size/1e6,2),'MB; peak hour',round(WEEKLY/7*BYBIKE*hour.max()),'deliveries at',int(hour.argmax()))

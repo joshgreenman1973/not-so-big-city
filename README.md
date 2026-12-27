@@ -23,7 +23,7 @@ The data comes from public files. `bake/fetch.sh` downloads the city, MTA and fe
 1. `parse_gml.py`, `planim.py`, `attributes.py`, `merge.py`, `lidar.py`, `roofs.py`, `terrain.py`, `harbor.py`, `bridges.py`, `trees.py`, `tanks.py` measure the city.
 2. `tiles.py`, `far.py`, `ground.py`, `pack_misc.py` (always after `far.py`), `tankpack.py`, `glow.py` pack it for the browser. Then `cables.py` and `bridge_skin.py` (always after `pack_misc.py`) finish the bridges, and `years.py` counts buildings by year.
 3. `tracks.py`, `trains.py`, `buses.py`, `pack_service.py`, `ferries.py` build the subway, buses and ferries.
-4. `fetch_traffic.py` downloads traffic counts, traffic lights and street objects, and `traffic.py` packs them. `node bake/flowcheck.mjs x y radius seconds hour` tests how the simulated traffic behaves; `method.py` reads its results from `work/flow/`.
+4. `fetch_traffic.py` downloads traffic counts, traffic lights and street objects, and `fetch_street.py` the lists behind light timing, LinkNYC, bike and bus lanes and subway entrances. `traffic.py` packs them, with help from `bikelanes.py`, `stopsigns.py` and `curbs.py`. It needs the city's sign records first: `python bake/signs.py --fetch`. `node bake/flowcheck.mjs x y radius seconds hour` tests how the simulated traffic behaves; `method.py` reads its results from `work/flow/`.
 5. `fetch_flights.py` streams one recorded day of flights (about 2.6 GB, of which it keeps only aircraft near the city) and `flights.py` packs it.
 6. `fetch_flood.py` and `fetch_tides.py` download the flood maps, the FloodNet record and NOAA's tide levels. `python bake/flood.py masks`, then `flood.py` with each map's name, then `flood.py index` build the water. `sensors.py` packs the street sensors.
 7. `fetch_sheds.py` and `sheds.py` place the sidewalk sheds.
@@ -34,7 +34,8 @@ The data comes from public files. `bake/fetch.sh` downloads the city, MTA and fe
 12. `stars.py`, `seasons.py` and `names.py` write the stars, the trees' calendar and the street names. `unisphere.py` (always after `tiles.py`) builds the Unisphere from its landmark report and Natural Earth's land outlines (`raw/land/ne_110m_land.geojson`).
 13. `explore.py` builds the search index and the overview map. `tour.py` makes the Explore list from screenshots of the views in `tour_views.json`.
 14. `python bake/curbs.py --fetch` downloads the city's parking sign inventory and builds `site/curbs/` after the planimetric layers, street names, roads and walks. Omit `--fetch` to reuse the local CSV. `node bake/shopsearch.mjs` builds `site/storesearch/` from the storefront and address tiles. Run `node bake/curbcheck.mjs` to verify both sets of files.
-15. `method.py` writes the methodology, reading its figures from the build.
+15. After `traffic.py`, run `people.py`, then `signals.py` (poles, traffic lights and walk signals), `signs.py` (traffic and street signs), `curbs.py`, `entrances.py` (subway stairs and elevators) and `deliver.py`. `roadtrees.py` (after `trees.py` and `planim.py`) sorts out trees that seem to stand in a roadway.
+16. `method.py` writes the methodology, reading its figures from the build.
 
 ## Credits
 

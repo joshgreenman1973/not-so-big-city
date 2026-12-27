@@ -197,7 +197,8 @@ out vec3 vW,vN,vC; out float vHeight, vLeaf; flat out float vId;
 void main(){
   vId=-1.; vLeaf=1.;
   float h=aA.w, r=max(aB.x*.1,.4), seed=aB.w/255.;
-  bool con=(int(aB.y+.5)&4)!=0;
+  bool con=(int(aB.y+.5)&4)!=0, over=(int(aB.y+.5)&3)==2&&aB.z>254.; // branches over a road, no trunk
+  ${trunk ? 'if(over){ vW=vN=vC=vec3(0.); vHeight=0.; gl_Position=vec4(2.,2.,2.,1.); return; }' : ''}
   float a=6.2831853*seed;
   mat2 rot=mat2(cos(a),sin(a),-sin(a),cos(a));
   float shape=fract(seed*31.7), hue=fract(seed*17.4);
@@ -207,6 +208,7 @@ void main(){
   float base=con?.11:.27+.14*shape;
   float z=mix(base,1.,(t-.30)/.70);
   if(t<.30) z=t*base/.30;
+  if(over){ base=max(base,min(.72,4.6/h)); z=mix(base,1.,clamp((t-.2)/.8,0.,1.)); } // clear of the traffic below
   p.xy*=vec2(.93+.16*hue,.80+.21*shape);
   if(con) p.xy*=1.65*(1.08-t);
   p.xy+=vec2(.24*(shape-.5),.21*(hue-.5))*t;
@@ -218,7 +220,7 @@ void main(){
   ` : `
     float wob=sin(p.x*11.+17.*seed)*sin(p.y*8.+5.*t+seed*21.);
     p.xy*=r*(1.+.19*wob);
-    z=clamp(z+.07*wob*(1.-t),.095,1.);
+    z=clamp(z+.07*wob*(1.-t),over?base:.095,1.);
     n=normalize(vec3(n.xy+position.xy*.48,n.z+.24));
     vec3 color=mix(vec3(.25,.379,.266),vec3(.495,.582,.307),hue);
     if(con) color=mix(vec3(.145,.28,.225),vec3(.26,.41,.31),hue);
@@ -376,6 +378,10 @@ uniform float uDusk,uBlink; in vec3 vW,vN,vC,vQ; flat in float vPart,vOn; layout
 #ifdef TRAIN
 uniform sampler2D uSym;
 #endif
+#ifdef FIXTURE
+uniform sampler2D uSheet; // digits, hand, walking person and kiosk screens, drawn by site/sheet.js
+vec4 cell(vec2 p,vec4 r){ p=clamp(p,.01,.99); return texture(uSheet,vec2(r.x+p.x*r.z,r.y+(1.-p.y)*r.w)/vec2(1024.,512.)); }
+#endif
 // paint; windows; rubber; headlamps; tail lamps; metal; cargo box; street-light lens; red, yellow and green lenses; lit panel; clear glass; dark metal; red, white and blue emergency lights;
 // orange-red stripe; dark blue; ferry orange; wheel rims; lit sign; stainless steel; transit windows; gloss black; white; MTA blue; gold; light blue; NYC Ferry blue; plates; taxi roof light; subway red
 const vec3 K[33]=vec3[33](vec3(0.),vec3(.13,.21,.27),vec3(.07,.08,.09),vec3(.92,.93,.87),vec3(.62,.07,.06),vec3(.55,.61,.64),vec3(.86,.85,.8),vec3(.8,.8,.76),vec3(.3,.05,.04),vec3(.32,.24,.04),vec3(.04,.25,.14),vec3(.36,.45,.5),vec3(.72,.82,.85),vec3(.2,.22,.24),
@@ -396,7 +402,17 @@ void main(){
     else { c=mix(vec3(.06),t.rgb/max(t.a,.01),t.a); glow=lin(c)*(.2+.9*uNight)*(part==44?1.5:1.); }
   }
 #endif
-  if(part==0&&vC.g==0.&&vC.b==0.) c=vec3(.66,.52,.12); // signal housings
+  if(part==0&&vC.b<0.) c=vec3(.80,.55,.045); // signal housings
+#ifdef FIXTURE
+  if(part==33){ // walk signal: a white person, or an orange hand with the seconds left. paint is the state, the seconds and whether the flash is on
+    vec2 q=vec2(vQ.y,vQ.z)/vec2(.43,.41)+.5; float left=vC.g; c=vec3(.035); float hand=vC.r<1.5?1.:0.; vec4 s=q.x<.52?cell(vec2(q.x/.52,q.y),vec4(hand>.5?640.:768.,0.,128.,128.)):vec4(0.);
+    float a=s.a*(hand>.5?(vC.r>.5&&vC.b<-1.5?0.:1.):1.); if(vC.r>.5&&vC.r<1.5&&q.x>.52){ float k=(q.x-.53)/.46*2., d=k<1.?floor(left/10.):mod(left,10.); if(k<1.||k<2.) a=(k<1.&&d<.5)?0.:cell(vec2(fract(k),(q.y-.1)/.8),vec4(d*64.,0.,64.,128.)).a*step(.1,q.y)*step(q.y,.9); }
+    float dots=mix(1.,.55+.45*sin(q.x*190.)*sin(q.y*190.),1.-smoothstep(.2,.8,fwidth(q.x)*60.)); glow=(vC.r<1.5?vec3(2.1,.62,.06):vec3(1.7,1.75,1.8))*a*dots*(.8+.5*uNight); }
+  if(part==34){ vec2 q=vec2(.5-(vQ.x-.02)*sign(vQ.y)/.68,(vQ.z-1.355)/1.21); vec3 s=cell(q,vec4(floor(vC.r*3.99)*180.,192.,180.,320.)).rgb; c=s*.35; glow=lin(s)*(.55+.55*uNight); }
+  if(part==35||part==36){ vec2 q=part==35?vec2(.5-(vQ.x-.24)*sign(vQ.y)/.36,(vQ.z-2.73)/.09):vec2(vQ.y*-1./.15+.5,fract((vQ.z-(vQ.z>2.4?2.595:2.105))/.15)); vec4 s=cell(q,part==35?vec4(0.,128.,256.,64.):vec4(896.,0.,128.,128.)); c=part==35?mix(K[20],s.rgb/max(s.a,.01),s.a):mix(K[24],vec3(.93),s.a); if(part==36) glow=vec3(.5)*s.a*uNight; }
+  if(part==38){ c=vec3(.03,.36,.17); glow=vec3(.05,.55,.24)*(.12+1.1*uNight); } if(part==39){ c=vec3(.88,.89,.84); glow=vec3(1.,.93,.76)*1.15*uNight; }
+  if(part==37){ c=vec3(.10,.22,.36); glow=vec3(.16,.42,.75)*(.5+.6*uNight); }
+#endif
   vec3 n=normalize(vN);
   { // road film: heavier low down and behind the wheels, some vehicles cleaner than others
     float dirt=0.; vec3 film=vec3(.40,.37,.33); float bn=vn(vQ.xz*vec2(1.3,2.6)+vQ.y);
@@ -427,7 +443,7 @@ void main(){
   if(part==3 || part==4) light+=vOn>1.5&&vOn<2.5?vec3(2.2,1.,.08):min(vOn,1.)*uNight*(part==3?vec3(2.,1.86,1.4):vec3(1.,.025,.005));
   if(part==7) light+=vOn*mix(vec3(1.7,1.72,1.7),vec3(2.,1.45,.8),step(.68,vC.r));
   if(part==8&&vC.r<.25) light+=vec3(1.9,.06,.03);
-  if(part==9&&abs(vC.r-.5)<.2) light+=vec3(1.7,.95,.05);
+  if(part==9&&abs(vC.r-.5)<.2) light+=vec3(1.9,.95,.04);
   if(part==10&&vC.r>.75) light+=vec3(.05,1.45,.62);
   if(part==11) light+=vec3(.5,.62,.7)*smoothstep(.2,.7,uDusk);
   o=finish(light,vW);
@@ -444,10 +460,11 @@ export const shadeVS = COMMON + `
 in vec3 position; in vec4 pose,paint; out vec2 vP; void main(){ vP=position.xy*2.; float c=cos(pose.w),s=sin(pose.w); vec2 q=position.xy*paint.xy; gl_Position=projectionMatrix*viewMatrix*vec4(pose.xyz+vec3(q.x*c-q.y*s,q.x*s+q.y*c,q.x*paint.z),1.); }`;
 // painted lines on the road. way is the direction across the line, tone is the distance along it, the style and half its width in metres
 export const stripeVS = COMMON + `
-in vec3 position,tone; in vec2 way; out vec3 vW; out float vS,vA; flat out float vK;
-void main(){ vec4 q=viewMatrix*vec4(position,1.); float w=max(-q.z,1.), half_=max(tone.z,.6*w/uPx); vA=tone.z/half_; vW=position+vec3(way*half_,.05); vS=tone.x; vK=tone.y; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
+in vec3 position,tone; in vec2 way; out vec3 vW; out float vS,vA,vA0; flat out float vK;
+void main(){ vec4 q=viewMatrix*vec4(position,1.); float w=max(-q.z,1.), half_=max(tone.z,.6*w/uPx); vA=tone.z/half_; vW=position+vec3(way*half_,.05); vS=tone.x; vK=tone.y; vA0=1.-2.*float(gl_VertexID%2); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
 export const stripeFS = COMMON + LIGHT + HID + `
-in vec3 vW; in float vS,vA; flat in float vK; layout(location=0) out vec4 o;
+uniform sampler2D uSheet; in vec3 vW; in float vS,vA,vA0; flat in float vK; layout(location=0) out vec4 o;
+float seg(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.)); }
 float wear(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec4 h=fract(sin(vec4(dot(i,vec2(12.99,78.23)),dot(i+vec2(1.,0.),vec2(12.99,78.23)),dot(i+vec2(0.,1.),vec2(12.99,78.23)),dot(i+1.,vec2(12.99,78.23))))*43758.5); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
 void main(){
   float a=lz(gl_FragCoord.z),b=lz(texelFetch(uD,ivec2(gl_FragCoord.xy),0).r); if(a>b+.42+.002*b) discard;
@@ -456,10 +473,19 @@ void main(){
     float e=max(fwidth(vS),.01), u=abs(mod(vS,1.15)-.575);
     on=mix(1.-smoothstep(.245-e*.5,.245+e*.5,u),.42,smoothstep(.4,1.1,e))*(1.-smoothstep(230.,430.,a));
   }
+  float px=max(fwidth(vS),.004); vec3 tint=vK>1.5&&vK<2.5||vK>5.5&&vK<6.5?vec3(.98,.74,.18):vK>3.5&&vK<4.5?vec3(.24,.50,.29):vK>7.5&&vK<8.5?vec3(.60,.20,.15):vec3(.95,.95,.93);
+  if(vK>3.5&&vK<4.5||vK>7.5&&vK<8.5) on=.9;
+  if(vK>8.5){ float far=step(3.5,vS), y=(vS-far*3.9)/2.9; on=y<0.||y>1.?0.:texture(uSheet,vec2(722.+far*150.+(vA0*.5+.5)*146.,194.+(1.-y)*156.)/vec2(1024.,512.)).a; on*=1.-smoothstep(.25,.7,px); }
+  if(vK>4.5&&vK<5.5){ float u=fract((vS+vA0*.5)/2.4)*2.4, e=max(px,.02); on=mix(smoothstep(-e,e,u-.1)*(1.-smoothstep(-e,e,u-.42)),.16,smoothstep(.5,2.,px)); }
+  if(vK>5.5&&vK<6.5){ float u=mod(vS,3.); on=mix(step(u,1.2),.4,smoothstep(.6,2.5,px)); }
+  if(vK>6.5&&vK<7.5){ // a bicycle and an arrow, stretched along the lane the way the city paints them
+    vec2 q=vec2(vA0*1.05,vS); float w=.055+px*.4; vec2 z=vec2(1.,.55); float d=1e3; vec2 a1=vec2(-.27,.62),a2=vec2(.27,.62);
+    d=min(abs(length((q-a1)*z)-.2),abs(length((q-a2)*z)-.2)); d=min(d,seg(q,a1,vec2(-.12,1.12))); d=min(d,seg(q,vec2(-.12,1.12),vec2(.2,1.12))); d=min(d,seg(q,a2,vec2(.17,1.36))); d=min(d,seg(q,vec2(0.,.62),vec2(.2,1.12))); d=min(d,seg(q,a1,vec2(0.,.62))); d=min(d,seg(q,vec2(0.,.62),vec2(-.15,1.28))); d=min(d,seg(q,vec2(.08,1.38),vec2(.27,1.36))); d=min(d,seg(q,vec2(-.24,1.29),vec2(-.06,1.29)));
+    float arrow=min(seg(q,vec2(0.,2.),vec2(0.,3.4)),min(seg(q,vec2(0.,3.4),vec2(-.24,2.85)),seg(q,vec2(0.,3.4),vec2(.24,2.85)))); on=1.-smoothstep(w*.7,w*1.3,min(d,arrow-.02)); on*=1.-smoothstep(.12,.4,px); }
   // Snow sticks unevenly on travelled pavement. Let the paint show through.
   float cover=uSnow*(.30+.43*wear(vW.xy*.41));
   float k=on*min(vA*1.35,1.)*smoothstep(.07,.16,vA)*(1.-cover)*(.71+.27*wear(vW.xy*1.7)); if(k<.01) discard;
-  vec3 n=vec3(0.,0.,1.); o=finish(wx(lit(vK>1.5&&vK<2.5?vec3(.98,.74,.18):vec3(.95,.95,.93),n,vW,shadow(vW,n)),n,.35),vW); o.a=k;
+  vec3 n=vec3(0.,0.,1.); o=finish(wx(lit(tint,n,vW,shadow(vW,n)),n,.35),vW); o.a=k;
 }`;
 export const shadeFS = COMMON + HID + `
 in vec2 vP; layout(location=0) out vec4 o; void main(){ if(hid()) discard; vec2 e=1.-smoothstep(.62,1.,abs(vP)); o=vec4(vec3(1.-.55*e.x*e.y),0.); }`;

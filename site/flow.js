@@ -4,9 +4,24 @@
 // wait for oncoming traffic. On highways, ramp traffic speeds up and slots into a gap, drivers behind make room, and cars leaving
 // get over beforehand.
 // No drawing here, so bake/flowcheck.mjs can test it on its own.
-export const CYCLE = 90;
-const GREEN = [null, [[0, 55]], [[0, 47], [52, 85]], [[0, 35], [40, 61], [66, 85]]];
-export const isGreen = (g, n, off, t) => { const q = ((t + off) % CYCLE + CYCLE) % CYCLE, w = (GREEN[n] || GREEN[2])[g]; return !!w && q >= w[0] && q < w[1]; };
+// Every light follows a plan packed in one number by bake/traffic.py: when its cycle starts, how long the cycle is, whether people
+// get a head start or a phase of their own, and how much green the cross street has. Each green ends in 3 seconds of yellow and 2 of all red.
+const CYCLES = [60, 90, 120], PLANS = new Map(), PACE = 1.07; // 3.5 feet a second, the walking speed crossing times are set for
+export const plan = (p, n) => {
+  const k = (p >> 7) * 4 + n; let q = PLANS.get(k); if (q) return q; const b = p >> 7, C = CYCLES[b & 3], lead = b & 4 ? 7 : 0, X = b & 8 ? 30 : 0, c = 16 + 5 * (b >> 4), m = Math.max(1, n), w = [[0, C - X - 5 - (m > 1 ? (m - 1) * (c + 5) : X ? 0 : c + 5)]];
+  for (let i = 1; i < m; i++) { const a = w[i - 1][1] + 5; w.push([a, a + c]); } PLANS.set(k, q = { C, lead, X, w }); return q;
+};
+const place = (p, C, t) => ((t + (p & 127)) % C + C) % C;
+// what drivers on street g see: 2 green, 1 yellow, 0 red
+export const light = (g, n, p, t) => { const { C, lead, w } = plan(p, n), W = w[g]; if (!W) return 0; const q = place(p, C, t); return q >= W[0] + lead && q < W[1] ? 2 : q >= W[1] && q < W[1] + 3 ? 1 : 0; };
+export const isGreen = (g, n, p, t) => light(g, n, p, t) === 2;
+// what people see on a crosswalk L metres long: [2 walk, 1 flashing hand, 0 hand; seconds left to cross]. `flip` means it crosses street g, rather than running beside it.
+export const walk = (g, n, p, flip, L, t) => {
+  const { C, X, w } = plan(p, n), W = w[g]; if (!W) return [0, 0]; let a = W[0], b = W[1]; if (X) { a = C - X; b = C - 2; } else if (flip) { a = W[1] + 5; b = W[0] - 5 + C; }
+  const u = ((place(p, C, t) - a) % C + C) % C, left = b - a - u; return left <= 0 ? [0, 0] : [left > Math.min(L / PACE, b - a - 4) ? 2 : 1, left];
+};
+// how long someone who arrives at any moment waits, on average
+export const holdFor = (g, n, p, flip) => { const { C, X, w } = plan(p, n), W = w[g]; if (!W) return 19; const on = X ? 28 : flip ? C - (W[1] - W[0]) - 10 : W[1] - W[0]; return (C - on * .6) ** 2 / (2 * C); };
 // vehicle types: 0 sedan, 1 box truck, 2 bike, 3 SUV, 4 van, 5 pickup, 6 tractor-trailer, 7 motorcycle, 8 school bus,
 // 9 ambulance, 10 fire engine, 11 ladder truck, 12 police car, 13 delivery e-bike, 14 delivery moped
 export const LONG = [4.5, 7.6, 1.8, 4.75, 5.9, 5.6, 15.4, 2.1, 10.6, 6.7, 9.5, 12.5, 5.05, 1.85, 1.9], WIDE = [1.8, 2.3, .5, 1.92, 2.05, 1.98, 2.5, .8, 2.45, 2.34, 2.46, 2.46, 1.98, .7, .75];
@@ -20,8 +35,8 @@ export function unpack(block) {
     const n = a[12], marks = [], links = [], veils = [], p = a.slice(13 + n * 6).map(v => v * .1), distances = [0]; let length = 0;
     for (let i = 3; i < p.length; i += 3) distances.push(length += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2]));
     const start = a[1] * .1;
-    for (let i = 0; i < n; i++) { const q = a.slice(13 + i * 6, 19 + i * 6); if (q[5] === 8) { veils.push({ s: start + q[0] * .1, e: start + q[0] * .1 + q[4] * .1 }); continue; } if (q[5] > 2) { links.push({ s: start + q[0] * .1, id: q[1], right: q[3] >= 10, own: q[3] % 10, x: q[4], role: q[5] }); continue; } marks.push({ s: start + q[0] * .1, node: q[1], back: q[2] * .1, g: q[3] / 10 | 0, n: q[3] % 10, off: q[4], end: q[5] }); }
-    return { chain: a[0], start, kind: a[2], lanes: a[3], first: a[4] / 100, w: a[5] / 100, flow: a[6], truck: a[7] / 1000, bike: a[8], side: a[9] / 100, boro: a[10] % 10, dp: Math.floor(a[10] / 10) / 100, v: a[11] / 10, marks, links, veils, lim: a[2] === 3 ? bends(p, distances) : null, points: p, distances, length, x: p[0], y: p[1] };
+    for (let i = 0; i < n; i++) { const q = a.slice(13 + i * 6, 19 + i * 6); if (q[5] === 8) { veils.push({ s: start + q[0] * .1, e: start + q[0] * .1 + q[4] * .1 }); continue; } if (q[5] > 2) { links.push({ s: start + q[0] * .1, id: q[1], right: q[3] >= 10, own: q[3] % 10, x: q[4], role: q[5] }); continue; } marks.push({ s: start + q[0] * .1, node: q[1], back: q[2] * .1, g: q[3] / 10 | 0, n: q[3] % 10, off: q[4], stop: q[4] === -2, end: q[5] }); }
+    return { chain: a[0], start, kind: a[2], lanes: a[3], first: a[4] / 100, w: a[5] / 100, flow: a[6], truck: a[7] / 1000, bike: a[8] % 10, lane: (a[8] / 10 | 0) % 10, busl: a[8] / 100 | 0, side: a[9] / 100, boro: a[10] % 10, dp: Math.floor(a[10] / 10) / 100, v: a[11] / 10, marks, links, veils, lim: a[2] === 3 ? bends(p, distances) : null, points: p, distances, length, x: p[0], y: p[1] };
   });
   return block;
 }
@@ -67,7 +82,11 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
   function dispatch(h) { // new ones arrive at the edges of what's loaded
     for (let k = 0; k < 3; k++) if (rnd() < me.urgent[k] * me.km2 / Math.max(40, 1.25 * Math.sqrt(me.km2 / 3.1416) * 1000 / 9) * h) { const q = pickRoad(R => { const r = R.recs[0]; return r.kind && r.kind < 4 && !barred(R, r.start + 3, false) && (roomy(r) || free(R.lanes[0], r.start + 3, 6, 14)) ? r : null; }); if (q) me.send(q[0], q[1], siren(k)); }
   }
+  // while a bus or a siren is being let through, which street has the green at this crossing; -1 when the light is on its usual plan
+  me.held = (id, t) => { const q = nodes.get(id); return q && me.time !== null && q.preTill > t ? q.pre : -1; };
   const node = id => { let q = nodes.get(id); if (!q) nodes.set(id, q = { pre: -1, preTill: -1, g: -1, till: -1, since: 0, wait: -1, arms: [] }); return q; };
+  // bus lanes: 1 the right lane, 2 the two right lanes, 3 the left lane. Only buses drive in them; cars cross them to turn.
+  const forBus = (r, L) => !r.busl ? false : r.busl === 3 ? L === 0 : L >= r.lanes - r.busl, own = (r, L) => !forBus(r, L) ? L : r.busl === 3 ? 1 : Math.max(0, r.lanes - r.busl - 1), spare = r => !r.busl ? 1 : r.lanes / Math.max(1, r.lanes - (r.busl === 2 ? 2 : 1));
   const laneAt = (r, lane) => r.first + r.w * Math.min(lane, r.lanes - 1);
   // the piece of road under a distance, or null where nothing is loaded
   function piece(road, s, hint = 0) { const R = road.recs; let i = Math.min(hint, R.length - 1); while (i > 0 && s < R[i].start) i--; while (i < R.length - 1 && s >= R[i].start + R[i].length) i++; const r = R[i]; road.i = i; return s >= r.start - .5 && s <= r.start + r.length + .5 ? r : null; }
@@ -152,7 +171,7 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
   function fill(road, r, rate, bikeRate) {
     if (r.dp && r.kind < 3 && r.kind) { let n = r.dp * me.stop * r.length / 1000; n = Math.floor(n) + (rnd() < n % 1 ? 1 : 0); while (n-- > 0) { const o = spot(road, r); if (o) { o.till = rnd() * HOLD * 2; road.dp.push(o); } } }
     if (r.kind) for (let L = 0; L < r.lanes; L++) {
-      const q = r.flow * rate / 3600, dens = Math.min(1 / 9, q / (r.v * (road.marks.length ? .62 : .9))); if (dens < 1e-6) continue;
+      if (forBus(r, L)) continue; const q = r.flow * spare(r) * rate / 3600, dens = Math.min(1 / 9, q / (r.v * (road.marks.length ? .62 : .9))); if (dens < 1e-6) continue;
       for (let s = r.start - Math.log(1 - rnd()) / dens; s < r.start + r.length; s += 9 - Math.log(1 - rnd()) / dens) { if (road.marks.some(m => Math.abs(m.s - s) < m.back + 4) || !free(road.lanes[L], s, 9, 9) || road.dp.some(o => Math.abs(o.s - s) < 14) || barred(road, s, false) || road.links.some(l => l.role === 3 ? l.s - s < 45 : l.role === 4 ? s - l.s < 25 : l.role < 7 && Math.abs(l.s - s) < 14)) continue; const c = make(r, s, L, r.v * (r.kind === 3 ? .85 : .5)); if (c.len > 8 && !free(road.lanes[L], s, 14, 14)) continue; skip(road, c); insert(road.lanes[L], c); }
     }
     if (r.bike) { const dens = Math.min(.1, (r.bike === 2 ? 86 : 12) * bikeRate / 3600 / 4); for (let s = r.start - Math.log(1 - rnd()) / dens; s < r.start + r.length; s += 3 - Math.log(1 - rnd()) / dens) { if (barred(road, s, true)) continue; const c = make(r, s, 0, 4, true); skip(road, c); insert(road.bikes, c); } }
@@ -169,13 +188,19 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
       for (const A of [...road.lanes, road.bikes, road.riders, road.rush]) for (const c of A) { c.i = 0; c.m = 0; c.past = null; skip(road, c); } road.want = null; road.busy = undefined; road.dp = road.dp.filter(o => { o.i = 0; o.far = undefined; return piece(road, o.s); });
       soak(road); for (const r of R) if (!old.has(r)) { fresh++; fill(road, r, rate, bikeRate); }
     }
-    nodes.forEach(q => { q.arms.length = 0; }); for (const road of roads.values()) for (const m of road.marks) node(m.node).arms.push({ road, m });
+    nodes.forEach(q => { q.arms.length = 0; q.signs = false; }); for (const road of roads.values()) for (const m of road.marks) { const q = node(m.node); q.arms.push({ road, m }); if (m.stop) q.signs = true; }
     for (const [id, q] of nodes) if (!q.arms.length) nodes.delete(id); joins.clear(); for (const road of roads.values()) for (const l of road.links) { if (l.role === 7) continue; let j = joins.get(l.id); if (!j) joins.set(l.id, j = {}); l.j = j; j[l.role < 5 ? 'ramp' : 'main'] = { road, l }; } me.grid = null; me.list = [...roads.values()].filter(r => r.recs[0].kind); if (me.urgent && fresh) muster(fresh / Math.max(1, recs.length)); return fresh / Math.max(1, recs.length);
   };
   // may this vehicle enter the crossing? dl is metres from its nose to the stop line
-  function may(m, q, t, dl, c) {
+  // is someone who doesn't have to stop here about to cross? h is how many seconds away counts as about to
+  function through(road, m, q, h) { for (const w of q.arms) { if (w.road === road || w.m.stop || w.m.end === 1 || w.m.g === m.g) continue; for (const A of w.road.lanes) for (const o of A) { const D = w.m.s - o.s; if (D > -w.m.back - o.len / 2 && D < w.m.back + 2 + o.v * h && (o.v > .8 || D < w.m.back - 1) && !o.turn) return true; } } return false; }
+  function may(m, q, t, dl, c, road, bike) {
     if (q.sirTill > t) { if (q.sir !== m.g) return dl < -.5; if (q.narrow) return true; } // a siren is coming through: cross streets hold, and on a tight street cars ahead of it clear out
     if (m.off >= 0) return q.preTill > t ? q.pre === m.g : isGreen(m.g, m.n, m.off, t);
+    if (m.stop && !bike) { // a stop sign: come to rest at the line, look, then go when nobody with the right of way is near
+      if (c.halt !== m) { if (dl < 3.2 && c.v < .35) { c.halt = m; c.rest = t; } if (dl > -.5) return false; }
+      else if (dl > 0 && (t - c.rest < .8 + c.k || through(road, m, q, t - c.rest > 25 ? 2.4 : 4.4))) return false;
+    } else if (q.signs && !m.stop && !bike) return !(q.g !== m.g && q.till > t);
     if (m.n < 2) return true; if (dl > 16) return c.v < 5;
     if (q.preTill > t) return q.pre === m.g; if (q.g !== m.g && q.till > t) { q.wait = t; return false; }
     if (q.g !== m.g) { q.g = m.g; q.since = t; } else if (q.wait > q.since && t - q.since > 9 && q.wait > t - 3 && dl > 1) return false;
@@ -187,7 +212,7 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
   function decide(road, r, L, c, m, q, last) {
     drop(c); let best = null, bw = 0; for (const arm of q.arms) {
       if (arm.road === road || !arm.road.lanes.length || (last ? arm.m.end === 2 : arm.m.end !== 1 || arm.road.need < 1)) continue; const p = piece(arm.road, arm.m.s + arm.m.back + 1); if (!p || !p.kind || p.kind === 4) continue; const d = swing(road, m, arm); if (d === null || Math.abs(d) > 2.5) continue;
-      const flat = m.n < 2 ? .05 : .35, fits = r.lanes < 2 || (d < -flat ? L === r.lanes - 1 : d > flat ? L === 0 : true); if (!fits && !last) continue; const w = (p.flow * p.lanes + 20) * (fits ? 1 : .001) * (.2 + rnd()); if (w > bw) { bw = w; best = { m, arm, d, kept: !last }; }
+      const flat = m.n < 2 ? .05 : .35, fits = r.lanes < 2 || (d < -flat ? L === own(r, r.lanes - 1) : d > flat ? L === own(r, 0) : true); if (!fits && !last) continue; const w = (p.flow * p.lanes + 20) * (fits ? 1 : .001) * (.2 + rnd()); if (w > bw) { bw = w; best = { m, arm, d, kept: !last }; }
     }
     if (best) { c.plan = best; if (best.kept) best.arm.road.need--; }
   }
@@ -198,7 +223,7 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
     const { road: B, m } = arm; if (B === road) return false; const s = m.s + m.back + 1, r = piece(B, s); if (!r || !r.kind || barred(B, s, false)) return false;
     if (me.walkers && c.held < 25) { const w = pose(B, m.s + m.back * .8, laneAt(r, 0), 0); if (w && me.walkers(w.x, w.y)) return false; } // let people finish crossing
     const a = pose(road, c.s, c.lat, c.i); if (!a) return false; const x0 = a.x, y0 = a.y, z0 = a.z, h0 = a.h, b = pose(B, s, 0); if (!b) return false;
-    const d = Math.atan2(Math.sin(b.h - h0), Math.cos(b.h - h0)); if (Math.abs(d) > 2.5) return false; const lane = Math.abs(d) < .35 ? Math.min(c.lane, r.lanes - 1) : d < 0 ? r.lanes - 1 : 0, A = B.lanes[lane];
+    const d = Math.atan2(Math.sin(b.h - h0), Math.cos(b.h - h0)); if (Math.abs(d) > 2.5) return false; const lane = own(r, Math.abs(d) < .35 ? Math.min(c.lane, r.lanes - 1) : d < 0 ? r.lanes - 1 : 0), A = B.lanes[lane];
     if (!free(A, s, 11, c.len + 3) || (B.bus[lane] || []).some(u => Math.abs(u.s - s) < 22) || d > .5 && c.held < 40 && oncoming(road, from, q, B)) return false;
     const far = Math.hypot(b.x - x0, b.y - y0), sp = Math.abs(d) < .5 ? Math.max(4.8, Math.min(c.v, 12)) : 4.8; road.gone.push({ c, s: c.s, lane: c.lane, far }); c.turn = { x: x0, y: y0, z: z0, h: h0, u: 0, T: Math.max(1.2, far * 1.12 / sp) }; c.s = s; c.lane = lane; c.lat = laneAt(r, lane); c.i = 0; c.m = 0; c.v = sp; c.plan = c.eye = c.saw = c.exit = null; c.held = 0; skip(B, c); insert(A, c); return true;
   }
@@ -260,20 +285,21 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
         } else c.exit = null;
       }
       if (!bike && L >= r.lanes) { A.splice(i--, 1); c.lane = r.lanes - 1; drop(c); insert(road.lanes[c.lane], c); road.over.push(c); road.next.push(c); continue; } // its lane has ended
+      if (!bike && r.busl && forBus(r, L) && !(c.plan && c.plan.d < 0) && rnd() < h && hop(road, L, i, c, own(r, L), 3)) { i--; continue; } // out of the bus lane
       let ends = null; if (!bike && !bound) for (const D of road.drops) if (D.s > c.s) { if (D.s - c.s < (fast ? 60 + c.v * 6 : 45) && L >= D.n && L < D.hi) ends = D; break; }
       if (ends) { if (c.v > 2 && ends.s - c.s > 12 && rnd() < h * .8 && hop(road, L, i, c, L - 1, 2.5)) { i--; continue; } }
       else if (!bike && r.lanes > 1 && !c.plan && !c.exit && !c.pull) { road.i = c.i;
         if (c.shy === t && fast && hop(road, L, i, c, L ? L - 1 : 1, 3)) { i--; continue; } // make room for a merge
         if (heavy && fast && !L && r.lanes > 2 && rnd() < h * .5 && hop(road, L, i, c, 1, 3)) { i--; continue; } // trucks keep out of the left lane
         const slow = fast ? gap < 12 + c.v * 1.4 && gap > (c.v > 5 ? 6 : 10) && lv < want * .82 : gap < 14 && c.v < want * .7 && (c.v > 2.5 || gap > 7), dl = c.m < M.length ? M[c.m].s - M[c.m].back - c.s : 1e3;
-        if (slow && dl > 28 && rnd() < h * (fast ? .25 : .3)) { const to = L + (rnd() < .5 ? -1 : 1), B = road.lanes[to]; if (to >= 0 && to < r.lanes && !road.drops.some(D => D.s > c.s && D.s - c.s < 220 && to >= D.n && to < D.hi) && !(heavy && fast && !to && r.lanes > 2) && !(road.bus[to] || []).length) { let g = 1e3; for (const o of B) if (o.s > c.s) g = Math.min(g, o.s - c.s - (o.len + c.len) / 2 + (o.v - lv) * 3); if (g > gap + 8 && hop(road, L, i, c, to, fast ? 4 : 5)) { i--; continue; } } } }
+        if (slow && dl > 28 && rnd() < h * (fast ? .25 : .3)) { const to = L + (rnd() < .5 ? -1 : 1), B = road.lanes[to]; if (to >= 0 && to < r.lanes && !forBus(r, to) && !road.drops.some(D => D.s > c.s && D.s - c.s < 220 && to >= D.n && to < D.hi) && !(heavy && fast && !to && r.lanes > 2) && !(road.bus[to] || []).length) { let g = 1e3; for (const o of B) if (o.s > c.s) g = Math.min(g, o.s - c.s - (o.len + c.len) / 2 + (o.v - lv) * 3); if (g > gap + 8 && hop(road, L, i, c, to, fast ? 4 : 5)) { i--; continue; } } } }
       let out = false;
       if (c.m < M.length) {
         const m = M[c.m], dl = m.s - m.back - c.s - c.len / 2, shut = !!road.wet && (road.wet.B[c.m + 1] & (bike ? 2 : 1)) > 0, last = m.end === 2 || shut;
         if (dl < 70) {
           const q = nodes.get(m.node); if (!bike && dl < 55 && dl > -1 && c.eye !== m) { c.eye = m; decide(road, r, L, c, m, q, last); } const turning = !bike && c.plan && c.plan.m === m ? c.plan : null; if (turning) want = Math.min(want, Math.sqrt((Math.abs(turning.d) > .5 ? 23 : 64) + 3 * Math.max(0, dl)));
           const leg = c.trip && c.trip.legs[c.trip.n], here = !!leg && leg.node === m.node && Math.abs(leg.s - m.s) < 1; if (here) want = Math.min(want, Math.sqrt(14 + 2.6 * Math.max(0, dl)));
-          const room = c.v * c.v / 9 < dl + .8, blocked = !last && m.n > 1 && i && gap - Math.max(0, dl) < m.back * 2 + 1.5 && lv < 1.5 && dl > -.5; let ok = !blocked && may(m, q, t, dl, c);
+          const room = c.v * c.v / 9 < dl + .8, blocked = !last && m.n > 1 && i && gap - Math.max(0, dl) < m.back * 2 + 1.5 && lv < 1.5 && dl > -.5; let ok = !blocked && may(m, q, t, dl, c, road, bike);
           if (ok && dl < 1.2 && !bike && (last || turning)) {
             out = last; if (turning && turnTo(road, c, turning.arm, m, q)) { A.splice(i--, 1); continue; }
             if (last && (!turning || c.held > 8)) { const arms = q.arms.filter(a => a.m.end !== 2 && a.road !== road && a.road.lanes.length), o = c.k * 7 | 0; let any = false; for (let j = 0; j < arms.length; j++) if (turnTo(road, c, arms[(o + j) % arms.length], m, q)) { any = true; break; } if (any || !arms.length || c.held > (shut ? 14 : 45)) { drop(c); A.splice(i--, 1); continue; } }
@@ -304,7 +330,7 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
         const m = road.marks.find(q => q.end === 1 && q.s >= r.start - 1), truth = r.start < 1 && m, s = truth ? m.s + m.back + 1 : r.start + 3;
         if (r.kind && !barred(road, s, false)) {
           road.need = Math.min(6, road.need + r.flow * r.lanes * rate / 3600 * h * (r.kind === 3 ? 1.1 : 1.25)); const others = truth && nodes.get(m.node)?.arms.some(a => a.road !== road && a.m.end !== 1);
-          if (road.need >= 1 && !others && !(r.start < 1 && road.links[0]?.role === 4 && road.links[0].j?.main)) { const L = rnd() * r.lanes | 0; if (free(road.lanes[L], s, 6, r.kind === 3 ? 24 : 10) && !(road.bus[L] || []).some(u => Math.abs(u.s - s) < 18)) { const c = make(r, s, L, r.v * (r.kind === 3 ? .9 : .7)); skip(road, c); insert(road.lanes[L], c); road.need--; } }
+          if (road.need >= 1 && !others && !(r.start < 1 && road.links[0]?.role === 4 && road.links[0].j?.main)) { const L = own(r, rnd() * r.lanes | 0); if (free(road.lanes[L], s, 6, r.kind === 3 ? 24 : 10) && !(road.bus[L] || []).some(u => Math.abs(u.s - s) < 18)) { const c = make(r, s, L, r.v * (r.kind === 3 ? .9 : .7)); skip(road, c); insert(road.lanes[L], c); road.need--; } }
         }
         if (r.bike && !barred(road, s, true)) { const p = (r.bike === 2 ? 86 : 12) * bikeRate / 3600 * h; if (rnd() < p && free(road.bikes, s, 2, 3)) { const c = make(r, s, 0, 4, true); skip(road, c); insert(road.bikes, c); } }
       }

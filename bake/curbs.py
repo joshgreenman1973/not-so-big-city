@@ -20,6 +20,20 @@ url = ('https://data.cityofnewyork.us/resource/nfid-uabd.csv?%24select=sign_x_co
 def put(kind, row):
     tiles[f'{row[0]//10000}_{row[1]//10000}'][kind].append(row)
 
+def ashore(bed_tree, snap, xy, far=20):
+    """Published spots are often a few feet off, or at the middle of the crossing. Anything that belongs on a sidewalk but lands in the roadway moves to the nearest curb."""
+    xy = np.array(xy,float)
+    i = np.unique(bed_tree.query(sh.points(xy),predicate='within')[0])
+    q,_,d = snap(xy[i])
+    near = d<far
+    xy[i[near]] = q[near]
+    keep = np.ones(len(xy),bool)
+    keep[i[~near]] = False
+    return xy, keep, int(near.sum()), d
+
+def roadway():
+    return sh.STRtree(sh.from_wkb(pickle.load(open('work/pl_roadbed.pkl','rb'))[1]))
+
 def bus():
     # Use the exact pole poses baked into roads, including the direction of the facing.
     routes = defaultdict(set)
@@ -34,7 +48,8 @@ def bus():
             for sid,r in d.dropna().drop_duplicates().itertuples(index=False,name=None):
                 routes[sid].add(r)
     t = pd.concat(stops).drop_duplicates('stop_id')
-    xy = np.rint(planim.model(t[['stop_lon','stop_lat']].to_numpy(float))*10).astype(int)
+    xy = ashore(roadway(),curbs(),planim.model(t[['stop_lon','stop_lat']].to_numpy(float)))[0]   # the same move traffic.py makes
+    xy = np.rint(xy*10).astype(int)
     lookup = {}
     for p,sid,name in zip(map(tuple,xy),t.stop_id,t.stop_name):
         if routes[sid]:

@@ -22,6 +22,8 @@ export function model(type) {
     g.computeVertexNormals(); add(g, -.32, 0, z0 + h + .31, 1); box(-.42, 0, zr, l * .7 * k * .96, w * .84, .08); box(-.3, 0, z0 + h + .3, .14, w * .9, .58);
     for (const s of [-1, 1]) { for (const x of [-l * .31, l * .31]) wheel(x, s * w * .44, .36, .36, .26); box(l / 2, s * w * .38, z0 + h * .62, .05, .38, .17, 3); box(-l / 2, s * w * .42, z0 + h * .68, .05, .2, .32, 4); }
   };
+  const drum = () => { post(0, 0, 6.4, 6.52, .2, .29, 20, 14); post(0, 0, 6.52, 9.7, .29, .29, 25, 16); for (let i = 1; i < 5; i++) post(0, 0, 6.52 + i * .64 - .02, 6.52 + i * .64 + .02, .3, .3, 5, 16); post(0, 0, 9.7, 9.78, .29, .24, 25, 16); };
+  const hood = (x, y, z, r, l) => { box(x + l / 2, y, z + r, l, r * 1.5, .016, 0); for (const s of [-1, 1]) { box(x + l * .46, y + s * r * .98, z + r * .3, l * .92, .016, r * 1.1, 0); box(x + l * .48, y + s * r * .84, z + r * .86, l * .96, r * .36, .016, 0); } };
   switch (type) {
     case 'rack': add(new THREE.TorusGeometry(.43, .032, 5, 14).rotateX(Math.PI / 2), 0, 0, .46, 5); box(0, 0, .18, .06, .06, .4, 5); break;
     case 'bin': post(0, 0, 0, .9, .245, .32, 0, 10); post(0, 0, .865, .955, .35, .35, 2, 10); break;
@@ -43,7 +45,14 @@ export function model(type) {
     case 'hydrant': // black barrel, silver cap
       post(0, 0, 0, .06, .19, .19, 0, 10); post(0, 0, .06, .56, .115, .115, 0, 10); post(0, 0, .5, .57, .17, .17, 0, 10); post(0, 0, .57, .72, .15, .075, 5, 10); post(0, 0, .72, .79, .035, .035, 5, 5);
       rod([0, -.2, .4], [0, .2, .4], .06, 5, 8); rod([.08, 0, .37], [.21, 0, .37], .085, 5, 8); break;
-    case 'link': box(0, 0, 1.45, .9, .27, 2.9, 13); box(.02, .14, 1.93, .72, .012, 1.32, 11); box(.02, -.14, 1.93, .72, .012, 1.32, 11); box(0, 0, 2.93, .92, .29, .06, 5); break;
+    case 'link': case 'link5a': { // LinkNYC: a brushed metal slab, screens on both wide sides, a tablet on the narrow side facing the sidewalk. The 5G kind carries a tall pole with antennas in a ribbed drum
+      const s = new THREE.Shape(); [[-.45, 2.9], [-.45, 1.12], [-.34, 0], [.45, 0], [.45, 2.9]].forEach(([x, z], i) => i ? s.lineTo(x, z) : s.moveTo(x, z)); add(new THREE.ExtrudeGeometry(s, { depth: .28, bevelEnabled: false }).rotateX(Math.PI / 2), 0, .14, 0, 20);
+      for (const y of [-1, 1]) { box(.02, y * .141, 1.9, .76, .012, 1.52, 24); box(.02, y * .149, 1.96, .68, .006, 1.21, 34); for (let i = 0; i < 5; i++) box(.02, y * .149, 1.06 + i * .036, .74, .01, .016, 13); box(.24, y * .1425, 2.775, .36, .008, .09, 35); }
+      box(-.452, 0, 1.86, .012, .22, 1.96, 24); box(-.46, 0, 1.3, .012, .15, .22, 37); box(-.46, 0, 1.12, .012, .15, .08, 5); box(-.461, .045, 1.04, .014, .035, .035, 14); box(-.46, 0, 2.66, .008, .13, .13, 36); box(.02, 0, .03, .86, .34, .06, 13);
+      if (type === 'link5a') { post(0, 0, 2.9, 6.5, .17, .17, 20, 12); drum(); } break;
+    }
+    case 'link5': box(0, 0, 3.3, .34, .36, 6.6, 20); box(0, 0, .04, .42, .44, .08, 13); box(-.172, 0, 1.55, .012, .23, 1.02, 24); box(-.18, 0, 1.36, .012, .15, .24, 37); box(-.18, 0, 1.16, .012, .15, .1, 5); box(-.181, .045, 1.08, .014, .035, .035, 14); box(-.176, 0, 2.18, .008, .15, .15, 36); drum(); break;
+    case 'phone': box(0, 0, 1.15, .5, .62, 2.3, 5); box(-.24, 0, 1.45, .04, .5, 1.2, 24); box(-.28, .03, 1.42, .07, .26, .5, 20); box(-.31, -.13, 1.46, .05, .06, .26, 2); box(-.02, 0, 2.36, .62, .74, .14, 26); break;
     case 'shelter':
       for (const y of [-1.95, 1.95]) for (const x of [-.6, .52]) box(x, y, 1.2, .07, .07, 2.4, 5);
       box(-.02, 0, 2.45, 1.5, 4.25, .1, 5); box(-.6, 0, 1.3, .03, 3.8, 1.9, 12); box(-.04, 1.95, 1.25, 1.02, .13, 1.85, 5); box(-.04, 1.88, 1.28, .9, .02, 1.65, 11); box(-.04, 2.025, 1.28, .9, .02, 1.65, 11); box(-.32, -.35, .47, .4, 2.3, .06, 5); for (const y of [-1.3, .6]) box(-.32, y, .23, .06, .06, .46, 5); break;
@@ -57,10 +66,25 @@ export function model(type) {
     case 'lamp': // cobra-head pole, arm toward the street
       post(0, 0, 0, .5, .16, .13, 5); post(0, 0, .5, 8.3, .095, .055, 5, 6); rod([0, 0, 8.1], [1.25, 0, 8.75], .04, 5, 5); rod([1.25, 0, 8.75], [2.25, 0, 8.85], .035, 5, 5); box(2.5, 0, 8.86, .72, .28, .1, 5); box(2.52, 0, 8.78, .62, .31, .07, 7); break;
     case 'glow': add(new THREE.OctahedronGeometry(.34), 2.5, 0, 8.8, 7); break;
-    case 'head': { // pole at the far right corner, one signal over the street and one on the pole
-      post(0, 0, 0, 5.35, .1, .07, 5, 7); rod([0, 0, 5.2], [0, -3.7, 5.45], .045, 5, 5);
-      for (const [x, y, z] of [[.1, -3.6, 4.85], [.2, .02, 3.2]]) { box(x, y, z, .2, .32, 1, 0); for (let i = 0; i < 3; i++) { add(new THREE.CylinderGeometry(.115, .115, .04, 10).rotateZ(Math.PI / 2), x + .115, y, z + .31 - i * .31, 8 + i); box(x + .19, y, z + .44 - i * .31, .2, .27, .02, 0); } } break;
-    }
+    // Traffic lights: an eight-sided steel pole with an arm over the street, held up by a rod; a yellow three-lens head; and a walk signal with its countdown
+    case 'mast3': case 'mast5': case 'mast6': { const L = { 3: 3.6, 5: 5.2, 6: 6.8 }[type[4]]; post(0, 0, 0, .12, .27, .27, 5, 8); post(0, 0, .12, .72, .19, .15, 5, 8); post(0, 0, .72, 6.95, .125, .078, 5, 8); post(0, 0, 6.95, 7.03, .09, .03, 5, 8); rod([0, 0, 5.98], [0, -L * .5, 6.06], .055, 5, 7); rod([0, -L * .5, 6.06], [0, -L - .12, 6.08], .042, 5, 7); rod([0, 0, 6.82], [0, -L * .66, 6.1], .014, 5, 4); rod([0, -L, 6.08], [0, -L, 5.86], .035, 5, 5); break; }
+    case 'post': post(0, 0, 0, .1, .19, .19, 5, 8); post(0, 0, .1, .55, .14, .11, 5, 8); post(0, 0, .55, 4.15, .072, .06, 5, 8); post(0, 0, 4.15, 4.22, .07, .02, 5, 8); break;
+    case 'head': box(0, 0, 0, .19, .35, 1.06, 0); for (let i = 0; i < 3; i++) { const z = .345 - i * .345; add(new THREE.CylinderGeometry(.148, .148, .03, 16).rotateZ(Math.PI / 2), .1, 0, z, 24); add(new THREE.CylinderGeometry(.138, .138, .03, 16).rotateZ(Math.PI / 2), .106, 0, z, 8 + i); hood(.1, 0, z, .16, .2); box(-.1, 0, z, .02, .29, .29, 0); } break;
+    case 'walk': box(0, 0, 0, .2, .47, .45, 0); box(.1, 0, 0, .012, .43, .41, 33); box(.17, 0, .222, .16, .47, .014, 0); for (const s of [-1, 1]) box(.15, s * .228, .06, .12, .014, .33, 0); box(-.17, 0, .1, .16, .06, .05, 0); box(-.17, 0, -.1, .16, .06, .05, 0); break;
+    case 'entry': { // stairs down to the subway: green railings on three sides, a globe on each side of the way in. x runs down the stairs
+      const L = 5, W = 1.7; box(0, 0, .03, L, W, .05, 2); for (let i = 0; i < 7; i++) box(-L / 2 + .2 + i * .3, 0, .06, .045, W - .1, .014, i < 3 ? 25 : 5); for (const s of [-1, 1]) box(0, s * (W / 2 + .07), .09, L + .2, .16, .18, 6); box(L / 2 + .07, 0, .09, .16, W + .3, .18, 6);
+      for (const s of [-1, 1]) { const y = s * (W / 2 + .07); box(0, y, 1.1, L, .055, .06); box(0, y, .3, L, .035, .04); box(0, y, .93, L, .035, .04); for (let x = -L / 2 + .14; x < L / 2; x += .14) box(x, y, .62, .018, .018, .64); for (const x of [-L / 2, 0, L / 2]) box(x, y, .62, .09, .09, 1.2);
+        post(-L / 2, y, 1.2, 2.75, .045, .038, 0, 8); post(-L / 2, y, 2.72, 2.78, .1, .1, 0, 10); add(new THREE.SphereGeometry(.2, 14, 7, 0, 6.2832, 0, Math.PI / 2).rotateX(Math.PI / 2), -L / 2, y, 2.96, 38); add(new THREE.SphereGeometry(.2, 14, 7, 0, 6.2832, Math.PI / 2, Math.PI / 2).rotateX(Math.PI / 2), -L / 2, y, 2.96, 39); }
+      const x = L / 2 + .07; box(x, 0, 1.1, .055, W, .06); box(x, 0, .3, .035, W, .04); for (let y = -W / 2 + .14; y < W / 2; y += .14) box(x, y, .62, .018, .018, .64); break; }
+    case 'entryup': { // covered stairs up to an elevated line
+      const N = 26, L = 8.2, H = 4.7, W = 1.9, a = Math.atan2(H, L), S = Math.hypot(L, H), slab = (y, up, w, h, p) => { const g = new THREE.BoxGeometry(S, w, h); g.rotateY(-a); add(g, 0, y, H / 2 + up, p); };
+      for (let i = 0; i < N; i++) box(-L / 2 + (i + .5) * L / N, 0, (i + .5) * H / N, L / N + .03, W, .06, i % 1 ? 5 : 6); slab(0, -.22, W, .08, 13); for (const s of [-1, 1]) { slab(s * W / 2, .45, .06, 1.15, 0); slab(s * W / 2, 1.72, .025, 1.1, 12); slab(s * (W / 2 + .03), 1.06, .07, .07, 0); }
+      slab(0, 2.42, W + .5, .09, 0); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const x = -L / 2 + i * L / 4, z = i * H / 4; box(x, s * (W / 2 + .04), z / 2 + 1.2, .11, .11, z + 2.4); }
+      box(L / 2 + 1.1, 0, H, 2.2, W, .12, 6); for (const s of [-1, 1]) box(L / 2 + 1.1, s * W / 2, H + .7, 2.2, .06, 1.3); box(L / 2 + 1.1, 0, H + 2.42, 2.4, W + .5, .09); for (const s of [-1, 1]) box(L / 2 + 2.1, s * (W / 2 + .04), H / 2 + 1.2, .13, .13, H + 2.4); break; }
+    case 'lift': { // a street elevator: steel frame, glass, a blue band
+      const W = 2.2, H = 3.1; box(0, 0, .08, W, W, .16, 6); for (const x of [-1, 1]) for (const y of [-1, 1]) box(x * W / 2, y * W / 2, H / 2, .14, .14, H, 5); for (const s of [-1, 1]) { box(0, s * W / 2, 1.5, W - .1, .03, 2.7, 12); box(s * W / 2, 0, s < 0 ? 2.55 : 1.5, .03, W - .1, s < 0 ? .6 : 2.7, 12); box(0, s * W / 2, 1.1, W, .06, .06, 5); }
+      box(-W / 2, 0, 1.15, .05, 1.2, 2.2, 22); box(-W / 2 - .02, 0, 1.15, .03, .02, 2.2, 13); box(0, 0, H + .06, W + .36, W + .36, .16, 13); for (const s of [-1, 1]) { box(s * (W / 2 + .03), 0, 2.86, .03, W + .1, .26, 26); box(0, s * (W / 2 + .03), 2.86, W + .1, .03, .26, 26); } break; }
+    case 'bollard': post(0, 0, 0, .05, .1, .1, 13, 8); post(0, 0, .05, .92, .045, .045, 25, 8); post(0, 0, .62, .7, .048, .048, 6, 8); post(0, 0, .78, .86, .048, .048, 6, 8); break;
     case 'moto':
       for (const x of [-.68, .7]) { add(new THREE.TorusGeometry(.26, .075, 5, 12).rotateX(Math.PI / 2), x, 0, .33, 2); } box(.02, 0, .55, .8, .26, .36, 13); box(.1, 0, .83, .5, .3, .2); box(-.42, 0, .82, .62, .26, .1, 2); rod([.7, 0, .33], [.42, 0, 1.02], .04, 5); rod([.4, -.34, 1.05], [.4, .34, 1.05], .025, 2); box(.62, 0, .84, .1, .18, .16, 3); box(-.76, 0, .82, .05, .16, .08, 4);
       rod([-.28, 0, .92], [-.02, 0, 1.4], .18, 13); for (const s of [-1, 1]) { rod([.02, s * .17, 1.3], [.38, s * .28, 1.07], .06, 13); rod([-.24, s * .15, .92], [.14, s * .2, .48], .09, 2); } add(new THREE.SphereGeometry(.155, 8, 6), .06, 0, 1.58, 0); break;
