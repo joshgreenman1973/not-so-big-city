@@ -404,16 +404,34 @@ On 589,055 sloped tiers, the share of held-back laser points within half a meter
 
 The Survey against laser view shows the gap for every building that could be checked, 1,004,225 of 1,082,840. It shows the difference before any correction. Buildings with a rebuilt shape are dark gray there.
 
+## Fences
+
+The city has no file of private fences, so most of the ones here are estimates. They follow the lines between lots in the city's [tax lot outlines](https://data.cityofnewyork.us/d/i38t-6if2), wherever at least one side is a house or small apartment building. That comes to about 5,100 miles. None are drawn in front yards, against a wall or down a driveway two houses share.
+
+About seven in 10 estimated stretches are wood and the rest are chain link, and about one line in seven is left open. Those shares are assumptions, and so are the heights: 1.8 meters for wood and 1.2 or 1.5 for chain link.
+
+The 2017 laser scan was used to test whether fences follow lot lines. In parts of 12 neighborhoods, something between 0.9 and 2.7 meters tall stood on 31% to 64% of the spots checked along lot lines, against 22% to 39% of spots 1.5 meters to the side. The scan can't tell a fence from a hedge, so it wasn't used to place any.
+
+About 540 more miles come from OpenStreetMap contributors, who mapped where they are. The map often gives the type. Where it doesn't, the model draws metal pickets. Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License.
+
+## Fire escapes
+
+Fire escapes are drawn on 51,420 buildings. For 36,446 of them, a city housing inspector's [violation](https://data.cityofnewyork.us/d/wvxf-dwi5) mentions one. Violations for not having a fire escape don't count.
+
+The other 14,974 are estimates. Apartment buildings of three to seven floors were grouped by class, height and era. A group gets fire escapes if at least 35% of its buildings have such a violation. That share understates how common they are, because many buildings with a fire escape were never cited for one. Violations are common on five- and six-story walk-ups from before 1948 and rare on buildings finished after 1968, so no estimate falls on a building dated later than that.
+
+Many violations say whether the fire escape is at the front or the rear, and the model follows that. Otherwise it goes on the front. How many a building has, where they sit along the wall and how they look are all approximate. Tap a building to see whether its fire escape is on record or estimated.
+
 ## What isn't here
 
-- Real windows, doors, cornices, fire escapes and shop signs. No citywide survey records them.
+- Real windows, doors, cornices and shop signs. No citywide survey records them.
 - Sewers and water mains. NYC Open Data has no map of them.
 - Freight trains, and the JFK AirTrain's and railroads' third rails, overhead wires, switches and signals.
-- Most fences, benches in playgrounds, sandboxes, seesaws and other small play equipment, speed humps, curb ramps, trash at the curb and vendors who sell things other than food.
+- Benches in playgrounds, sandboxes, seesaws and other small play equipment, speed humps, curb ramps, trash at the curb and vendors who sell things other than food.
 - Mezzanines and passages inside subway stations.
 - Columns under elevated lines, and the lower roadways of two-level bridges and highways.
 - Water in basements, subway stations and tunnels during a flood.
-- Fences, walls and guard posts, including the ones around the jails on Rikers Island. The model also treats that island's roads like any others, though the public can't drive on them.
+- Walls and guard posts, including the ones around the jails on Rikers Island. The model also treats that island's roads like any others, though the public can't drive on them.
 - Buildings finished or torn down since the footprints file was last updated.
 
 Floor lines are an option, off by default. They divide a building's height evenly by its recorded number of floors, which is a guess about where the floors are.

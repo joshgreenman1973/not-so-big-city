@@ -6,6 +6,7 @@ import * as THREE from './vendor/three.module.min.js';
 import * as S from './shaders.js';
 import * as F from './shopfront.js';
 import { shops } from './shops.js';
+import * as Y from './yards.js';
 import { icon } from './start.js';
 import { nyNow, daysIn, crossing, utcOffset } from './time.js';
 import { search, normalize } from './search.js';
@@ -89,6 +90,7 @@ const kinds = {
   trunk: { color: mat(S.treeVS(true), S.treeFS(true)), depth: mat(S.treeVS(true), S.depthFS, sh) },
   place: { color: mat(S.placeVS, S.placeFS, { side: THREE.DoubleSide }), depth: mat(S.placeVS, S.depthFS, sh) },
   fix: { color: mat(S.fixVS, S.solidFS(false)), depth: mat(S.fixVS, S.depthFS, sh) },
+  fence: { color: mat(Y.fenceVS, Y.fenceFS, { side: THREE.DoubleSide }), depth: mat(Y.fenceVS, Y.fenceDepth, sh) }, escape: { color: mat(Y.escapeVS, Y.escapeFS, { side: THREE.DoubleSide }), depth: mat(Y.escapeVS, Y.escapeDepth, sh) },
   pts: { color: mat(S.ptVS, S.ptFS), depth: mat(S.ptVS, S.depthFS, sh), pick: mat(S.ptVS, S.pickFS) },
   tank: { color: mat(S.tankVS, S.solidFS(false)), depth: mat(S.tankVS, S.depthFS, sh), pick: mat(S.tankVS, S.pickFS) },
   edge: { color: mat(S.edgeVS, S.edgeFS, { side: THREE.DoubleSide }) }, apron: { color: mat(S.apronVS, S.apronFS) },
@@ -107,7 +109,7 @@ function add(kind, geo, x, y, set, z0, z1, r, order = 0) {
   m.set = set; scene.add(m); objs.add(m); return m;
 }
 THREE.Vector2.prototype.isVector = THREE.Vector3.prototype.isVector = true;
-const drop = m => { if (!m) return; scene.remove(m); objs.delete(m); const g = m.geometry; if (g.isInstancedBufferGeometry) { g.deleteAttribute('position'); g.deleteAttribute('normal'); g.setIndex(null); } if (g.index === G125 || g.index === G63) g.setIndex(null); g.dispose(); };
+const drop = m => { if (!m) return; scene.remove(m); objs.delete(m); const g = m.geometry; if (g.isInstancedBufferGeometry) { for (const k of ['position', 'normal', 'aK']) g.deleteAttribute(k); g.setIndex(null); } if (g.index === G125 || g.index === G63) g.setIndex(null); g.dispose(); };
 function pass(p, grouped = false) {
   for (const m of objs) {
     // Beyond the end of the 1700–1750 m blend the fragment shader would
@@ -255,6 +257,13 @@ async function shopTile(t) {
 }
 function shopSee(t, d = 0) { const T = t.shop; if (!T?.m) return; const on = shopOn && !data() && U.uYr.value > 2500 && !film?.on, far = small ? .6 : 1; T.m.forEach(m => { m.visible = on && t.fade >= 1 && (m.kind === 'shop' ? d < 1300 * far : m.kind === 'sign' ? d < 620 * far : d < 950 * far && U.uDusk.value > .01); }); }
 let shopOn = true;
+// fences and fire escapes, for the tiles close enough to see them
+const yard = Y.yards(); yard.ready.then(() => poke());
+async function yardTile(t) {
+  t.yard = 1; try { const T = await yard.load(t.k); if (near.get(t.k) !== t || !t.set) { T.fence?.dispose(); T.escape?.dispose(); return; } T.m = [];
+    for (const k of ['fence', 'escape']) if (T[k]) { const m = add(k, T[k], t.x, t.y, { uFade: 1 }, T.lo, T.hi, 262); t.m.push(m); T.m.push(m); } t.yard = T; yardSee(t, 0); touched(t); poke(); } catch { t.yard = (t.yries = (t.yries || 0) + 1) < 3 ? 0 : 2; }
+}
+function yardSee(t, d = 0) { if (!t.yard?.m) return; const on = yard.on && U.uYr.value > 2500 && t.fade >= 1; for (const m of t.yard.m) m.visible = on && d < (m.kind === 'fence' ? 800 : 900) * (small ? .55 : 1); }
 function unload(t) { if (t.shop?.m) shop.remove(t.shop); t.m.forEach(drop); if (t.tab) t.tab.dispose(); t.g?.forEach(m => { gScene.remove(m); m.geometry.dispose(); }); t.cov?.forEach(x => x.dispose()); near.delete(t.k); maskA[t.j * 96 + t.i] = 0; maskT.needsUpdate = true; if (sel && sel.t === t) sel.m = null; }
 function nearR() { return st.walk ? Math.min(Q.near, 1500) : st.d > 7500 ? 0 : clamp(st.d * .62 + 520, 600, Q.near) * (st.d > 5200 ? .8 : 1); }
 function plan() {
@@ -434,7 +443,7 @@ function frame(t) {
   }
   const h = st.walk ? st.pz ?? 2 : cam.position.z, k = clamp((h - 60) / 900, 0, 1), bg = U.uBg.value; bg.set(mix(.26, .046, k), mix(.345, .102, k), mix(.44, .15, k)); if (blocky()) (st.walk ? bg.set(.66, .86, 1) : bg.set(.05, .11, .36)).multiplyScalar(mix(1, st.walk ? .14 : .4, U.uNight.value)); else bg.multiplyScalar(st.mode ? 1 : mix(1, .5, U.uNight.value)); U.uFog.value = st.walk ? st.pz == null ? 1 / 9000 : 1 / 20000 : 1 / Math.max(16000, st.d * 7); dome.light(st.sun, dome.jd || 0); dome.air(st.mode ? null : sky.w.air); sky.air(st.walk ? 60 : st.d, data());
   { const busy = new Set(); for (const k of near.values()) if (k.state) busy.add((k.i >> 2) + '_' + (k.j >> 2)); for (const [q, b] of blocks) if (b.land) b.land.clear = !busy.has(q); } U.uMode.value = st.mode; clips(); const e = cam.position; parks_.near(st.x, st.y, st.d); for (const g of parks_.groves) { const x = e.x + C0 - g.x, y = e.y + C0 - g.y; g.see(x, y, e.z, Math.hypot(x, y, e.z), 1); } { const now = U.uYr.value > 2500; for (const m of parks_.parts) m.visible = now; } for (const k of near.values()) if (k.state) { const d = Math.hypot(k.x - C0 - e.x, k.y - C0 - e.y, st.walk ? 0 : e.z), px = 6 * U.uPx.value / Math.max(d, 1); if (k.tree) k.tree(e.x + C0 - k.x,e.y + C0 - k.y,e.z,d,clamp(px/2.2,.25,1));
-    if (!k.shop && shop.on && shopOn && !data() && k.fade >= 1 && d < (small ? 520 : 1000) && shop.has(k.k)) shopTile(k); shopSee(k, d); if (k.fix) k.fix.visible = d < 900; if (k.land) { const w = d > 1000 ? G63 : G125; if (k.land.geometry.index !== w) k.land.geometry.setIndex(w); } } if (tankM) tankM.visible = (st.walk || st.d < 7000) && U.uYr.value > 2500;
+    if (!k.shop && shop.on && shopOn && !data() && k.fade >= 1 && d < (small ? 520 : 1000) && shop.has(k.k)) shopTile(k); shopSee(k, d); if (!k.yard && yard.on && k.fade >= 1 && d < (small ? 480 : 850) && yard.has(k.k)) yardTile(k); yardSee(k, d); if (k.fix) k.fix.visible = d < 900; if (k.land) { const w = d > 1000 ? G63 : G125; if (k.land.geometry.index !== w) k.land.geometry.setIndex(w); } } if (tankM) tankM.visible = (st.walk || st.d < 7000) && U.uYr.value > 2500;
   // Terrain, harbor apron and ships must all see the same tide in this frame.
   U.uTide.value = mv.tide = st.now && cast.tide && !wet.now ? cast.tide.z : 0;
   if (!wet.now?.sea) lift.uLift = mv.tide;
@@ -572,6 +581,7 @@ async function select(t, id, at) {
   rows.push(['Height', `${ft(hgt)} feet (${hgt.toFixed(1)} m) to its ${src === 2 ? 'highest surveyed point, spires and masts included' : src === 3 ? 'highest point' : 'highest roof'}`]); rows.push(['Ground', `${ft(base + gr)} feet above sea level`]); if (wet.id) { const w = await wetWalls(t, i); if (!sel || sel.t !== t || sel.id !== id) return; if (w) rows.push(w); } if (fl) rows.push(['Floors', String(fl)]); if (mt && !/determin/i.test(mt)) rows.push(['Material', mt.replace(/;.*/, '').toLowerCase().replace(/^./, c => c.toUpperCase()) + ', per the city’s landmarks file']); if (arch && !/determin/i.test(arch)) rows.push(['Architect', arch]); if (style && !/determin/i.test(style)) rows.push(['Style',style]);
   if (hd) rows.push(['Landmark',hd]);
   if (I.bin[i] < 6e6) rows.push(['Building ID',String(I.bin[i])]);
+  { const e = main && t.yard?.known?.get(I.bin[i]); if (e != null) rows.push(['Fire escape', e ? 'Mentioned in a city housing violation. Its position is approximate' : 'Estimated from the building’s type, height and age']); }
   if (I.tank[i]) rows.push(['Water tanks', `${I.tank[i]} on file with the city. The model draws a tank only where the laser scan shows one`]); if (BAD.has(I.bin[i])) rows.push(['Year built', 'Not shown. The recorded year can’t be right']); else if (yr > 1700 && yr < 1950 && +bbl !== 2026050040) rows.push(['Year on file', `${yr}${main ? '' : ' for the whole lot'}. City records are very unreliable before the mid-20th century`]); if (bbl === '2026050040' || +bbl === 2026050040) rows.push(['Year built', yr > 1700 ? String(yr) : 'Not shown. The city’s file dates nearly every building on Rikers Island to 1933, but its jails opened over decades, starting in 1932']);
   const how = src === 3 ? ['Shape rebuilt from the readings of the 2017 laser scan.', 'Shape assembled from the pieces of this building that OpenStreetMap contributors have mapped.', 'Shape drawn from published dimensions and the city’s outline.', 'No map had this building at its full height, so its height comes from the plans its builder filed with the Department of Buildings. Its outline comes from the city or OpenStreetMap or, where neither has one, is estimated from the tax lot and the floor area filed.'][ev] : src === 1 ? 'Outline from the city’s current building file. It was built or altered after the 2014 survey, so it has a single height, not roof tiers.' : src === 2 ? 'Free-form shape from the city’s 2014 aerial survey.' : 'Roof tiers and walls from the city’s 2014 aerial survey.', how2 = src === 3 ? '' : ev === 2 ? ' Roof slope recovered from the 2017 laser scan.' : ev === 1 ? ' Roof height corrected from the 2017 laser scan, which disagreed with the survey.' : '';
   const chk = src === 3 ? err <= 100 ? `As a test, some laser readings were left out of the work: ${err} percent of those on the roof fall within 1 m of this shape.` : err === 126 ? 'The 2017 laser scan couldn’t be used to check it. ' + (ev === 2 ? 'The heights where its sides step back were read from photographs, and the height of its base is a guess.' : 'The height of its lowest floors is estimated from the lot’s floor area.') : ev ? 'The 2017 laser scan couldn’t be used to check it.' : 'Sculpture, latticework and railings are simplified.' : err === 127 ? 'The laser scan has too few clean readings here to check it.' : Math.abs(err / 20) < .1 ? 'Survey and laser agree within 10 cm.' : `The 2014 survey reads ${Math.abs(err / 20).toFixed(1)} m ${err > 0 ? 'higher' : 'lower'} than the 2017 laser.`;
@@ -766,6 +776,7 @@ function nowUI() {
 $('#wxNow').onclick = () => { wxPick = false; if (!st.now) $('#nw').click(); nowUI(); hashSoon(); };
 function setWeather(id) { sky.set(id); for (const b of $('#wxs').children) b.setAttribute('aria-pressed', b.dataset.w === sky.id); light(); if (st.sun) icon($('#sky'), sky.w.icon || (st.sun.alt < 0 ? 'moon' : 'sun')); poke(); }
 $('#wxs').onclick = e => { const w = e.target.dataset.w; if (!w) return; wxPick = true; sky.auto = false; sky.wind(null); setWeather(w); nowUI(); sunUI(); hashSoon(); };
+$('#yards').onchange = e => { yard.on = e.target.checked; for (const t of near.values()) yardSee(t); shDirty.fill(1); poke(); };
 $('#shopOn').onchange = e => { shopOn = e.target.checked; for (const t of near.values()) shopSee(t); refreshShops(); hashSoon(); poke(); };
 $('#shedOn').onchange = e => { U.uShed.value = +e.target.checked; shDirty.fill(1); hashSoon(); poke(); };
 $('#elev').onchange = e => { U.uElev.value = +e.target.checked; $('#elevLeg').hidden = !e.target.checked; hashSoon(); poke(); };

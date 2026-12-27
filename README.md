@@ -48,6 +48,7 @@ The data comes from public files. `bake/fetch.sh` downloads the city, MTA and fe
 26. `places.py` (after `bridges.py` and `cover_read.py`; `--fetch` downloads its OpenStreetMap extracts) builds Little Island and the High Line's gardens into `site/places.bin`. `streetlife.py` (after `traffic.py`; `--fetch` downloads its records) writes plazas, open streets, licensed cafes and part-time bus lane hours to `site/streetlife.json`. `doors.py` is shared with `deliver.py`.
 27. `fetch_ships.py` downloads the ship positions near the city for June 22, 2024, using `ranged.py`, and `ships.py` (after `harbor.py`) packs them into `site/ships.json`.
 28. `blocks.py` joins buildings into the shapes for the color-block view, `site/blocks.bin` and `site/uses.png`.
+29. `fences.py` places fences along tax lot lines and from OpenStreetMap, `escapes.py` places fire escapes from housing violations and building types, and `yards.py` packs both into `site/yards/`. They read lot outlines and OpenStreetMap fences saved in `raw/lots/`, and lists of building numbers from the violations file saved in `raw/escapes/`.
 29. `method.py` writes the methodology, reading its figures from the build.
 
 ## Credits
