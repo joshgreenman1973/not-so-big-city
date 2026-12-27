@@ -8,6 +8,7 @@ import * as S from './shaders.js';
 import * as F from './shopfront.js';
 import { shops } from './shops.js';
 import * as Y from './yards.js';
+import * as FR from './fronts.js';
 import { boogie } from './boogie.js';
 import { icon } from './start.js';
 import { nyNow, daysIn, crossing, utcOffset } from './time.js';
@@ -67,6 +68,7 @@ const WALLK = [[8, 'red or brown brick', 'brick'], [14, 'tan brick', 'brick'], [
 const wallText = m => { const q = m - 16, how = Math.floor(q / 60), [, a, b] = WALLK.find(w => q % 60 < w[0]), up = s => s[0].toUpperCase() + s.slice(1); return how === 2 ? 'Color mapped by an OpenStreetMap contributor' : how === 1 ? `${up(b)}, on record. The shade is an estimate` : `Drawn as ${a}. This is an estimate; no record was found`; };
 // the color-block view: other, houses, apartments, offices, shops, hotels, public; water shallow to deep; planted ground, streets, other ground, sand
 const BLOCKS = ['#8f8a80','#ffc629','#ff5533','#474a5c','#8b3df0','#ff8fc0','#00a6a6','#2f6bff','#1c4fe0','#133bb8','#2fb457','#fffaf0','#e6d9bd','#ffe59a'];
+const STRIPE = 'repeating-linear-gradient(135deg,#8b3df0 0 3px,#ff5533 3px 9px)'; // apartments over shops
 const FLOODS = ['#a8f3ff','#19cfff','#5fe3ff']; // floodwater, brighter than any building or river color
 const data = () => st.mode > 0 && st.mode < 6, blocky = () => st.mode === 6 || st.mode === 7 && turning, painted = () => st.mode === 7 && !turning; let turning = false; // turning: the model is swinging overhead before the painting fades in
 const U = {
@@ -97,6 +99,7 @@ const kinds = {
   place: { color: mat(S.placeVS, S.placeFS, { side: THREE.DoubleSide }), depth: mat(S.placeVS, S.depthFS, sh) },
   fix: { color: mat(S.fixVS, S.solidFS(false)), depth: mat(S.fixVS, S.depthFS, sh) },
   fence: { color: mat(Y.fenceVS, Y.fenceFS, { side: THREE.DoubleSide }), depth: mat(Y.fenceVS, Y.fenceDepth, sh) }, escape: { color: mat(Y.escapeVS, Y.escapeFS, { side: THREE.DoubleSide }), depth: mat(Y.escapeVS, Y.escapeDepth, sh) },
+  door: { color: mat(FR.doorVS, FR.doorFS, { side: THREE.DoubleSide }), depth: mat(FR.doorVS, S.depthFS, sh) }, cornice: { color: mat(FR.corniceVS, FR.corniceFS, { side: THREE.DoubleSide }), depth: mat(FR.corniceVS, S.depthFS, sh) },
   pts: { color: mat(S.ptVS, S.ptFS), depth: mat(S.ptVS, S.depthFS, sh), pick: mat(S.ptVS, S.pickFS) },
   tank: { color: mat(S.tankVS, S.solidFS(false)), depth: mat(S.tankVS, S.depthFS, sh), pick: mat(S.tankVS, S.pickFS) },
   edge: { color: mat(S.edgeVS, S.edgeFS, { side: THREE.DoubleSide }) }, apron: { color: mat(S.apronVS, S.apronFS) },
@@ -115,7 +118,7 @@ function add(kind, geo, x, y, set, z0, z1, r, order = 0) {
   m.set = set; scene.add(m); objs.add(m); return m;
 }
 THREE.Vector2.prototype.isVector = THREE.Vector3.prototype.isVector = true;
-const drop = m => { if (!m) return; scene.remove(m); objs.delete(m); const g = m.geometry; if (g.isInstancedBufferGeometry) { for (const k of ['position', 'normal', 'aK']) g.deleteAttribute(k); g.setIndex(null); } if (g.index === G125 || g.index === G63) g.setIndex(null); g.dispose(); };
+const drop = m => { if (!m) return; scene.remove(m); objs.delete(m); const g = m.geometry; if (g.isInstancedBufferGeometry) { for (const k of ['position', 'normal', 'aK', 'aS', 'aQ']) g.deleteAttribute(k); g.setIndex(null); } if (g.index === G125 || g.index === G63) g.setIndex(null); g.dispose(); };
 function pass(p, grouped = false) {
   for (const m of objs) {
     // Beyond the end of the 1700–1750 m blend the fragment shader would
@@ -270,6 +273,13 @@ async function yardTile(t) {
     for (const k of ['fence', 'escape']) if (T[k]) { const m = add(k, T[k], t.x, t.y, { uFade: 1 }, T.lo, T.hi, 262); t.m.push(m); T.m.push(m); } t.yard = T; yardSee(t, 0); touched(t); poke(); } catch { t.yard = (t.yries = (t.yries || 0) + 1) < 3 ? 0 : 2; }
 }
 function yardSee(t, d = 0) { if (!t.yard?.m) return; const on = yard.on && U.uYr.value > 2500 && t.fade >= 1; for (const m of t.yard.m) m.visible = on && d < (m.kind === 'fence' ? 800 : 900) * (small ? .55 : 1); }
+// front doors, stoops and cornices
+const fronts = FR.fronts(); fronts.ready.then(() => poke());
+async function frontTile(t) {
+  t.front = 1; try { const T = await fronts.load(t.k); if (near.get(t.k) !== t || !t.set) { T.door?.dispose(); T.cornice?.dispose(); return; } T.m = [];
+    for (const k of ['door', 'cornice']) if (T[k]) { const m = add(k, T[k], t.x, t.y, { uFade: 1 }, T.lo, T.hi, 262); t.m.push(m); T.m.push(m); } t.front = T; frontSee(t, 0); touched(t); poke(); } catch { t.front = (t.ftries = (t.ftries || 0) + 1) < 3 ? 0 : 2; }
+}
+function frontSee(t, d = 0) { if (!t.front?.m) return; const on = fronts.on && st.mode === 0 && U.uYr.value > 2500 && t.fade >= 1; for (const m of t.front.m) m.visible = on && d < (m.kind === 'door' ? 650 : 1400) * (small ? .55 : 1); }
 function unload(t) { if (t.shop?.m) shop.remove(t.shop); t.m.forEach(drop); if (t.tab) t.tab.dispose(); t.g?.forEach(m => { gScene.remove(m); m.geometry.dispose(); }); t.cov?.forEach(x => x.dispose()); near.delete(t.k); maskA[t.j * 96 + t.i] = 0; maskT.needsUpdate = true; if (sel && sel.t === t) sel.m = null; }
 function nearR() { return st.walk ? Math.min(Q.near, 1500) : st.d > 7500 ? 0 : clamp(st.d * .62 + 520, 600, Q.near) * (st.d > 5200 ? .8 : 1); }
 function plan() {
@@ -457,7 +467,7 @@ function frame(t) {
   }
   const h = st.walk ? st.pz ?? 2 : cam.position.z, k = clamp((h - 60) / 900, 0, 1), bg = U.uBg.value; bg.set(mix(.26, .046, k), mix(.345, .102, k), mix(.44, .15, k)); if (blocky()) (st.walk ? bg.set(.66, .86, 1) : bg.set(.05, .11, .36)).multiplyScalar(mix(1, st.walk ? .14 : .4, U.uNight.value)); else bg.multiplyScalar(st.mode ? 1 : mix(1, .5, U.uNight.value)); U.uFog.value = st.walk ? st.pz == null ? 1 / 9000 : 1 / 20000 : 1 / Math.max(16000, st.d * 7); dome.light(st.sun, dome.jd || 0); dome.air(st.mode ? null : sky.w.air); sky.air(st.walk ? 60 : st.d, data());
   { const busy = new Set(); for (const k of near.values()) if (k.state) busy.add((k.i >> 2) + '_' + (k.j >> 2)); for (const [q, b] of blocks) if (b.land) b.land.clear = !busy.has(q); } U.uMode.value = turning ? 6 : st.mode; clips(); const e = cam.position; parks_.near(st.x, st.y, st.d); for (const g of parks_.groves) { const x = e.x + C0 - g.x, y = e.y + C0 - g.y; g.see(x, y, e.z, Math.hypot(x, y, e.z), 1); } { const now = U.uYr.value > 2500; for (const m of parks_.parts) m.visible = now; } for (const k of near.values()) if (k.state) { const d = Math.hypot(k.x - C0 - e.x, k.y - C0 - e.y, st.walk ? 0 : e.z), px = 6 * U.uPx.value / Math.max(d, 1); if (k.tree) k.tree(e.x + C0 - k.x,e.y + C0 - k.y,e.z,d,clamp(px/2.2,.25,1));
-    if (!k.shop && shop.on && shopOn && !data() && k.fade >= 1 && d < (small ? 520 : 1000) && shop.has(k.k)) shopTile(k); shopSee(k, d); if (!k.yard && yard.on && k.fade >= 1 && d < (small ? 480 : 850) && yard.has(k.k)) yardTile(k); yardSee(k, d); if (k.fix) k.fix.visible = d < 900; if (k.land) { const w = d > 1000 ? G63 : G125; if (k.land.geometry.index !== w) k.land.geometry.setIndex(w); } } if (tankM) tankM.visible = (st.walk || st.d < 7000) && U.uYr.value > 2500;
+    if (!k.shop && shop.on && shopOn && !data() && k.fade >= 1 && d < (small ? 520 : 1000) && shop.has(k.k)) shopTile(k); shopSee(k, d); if (!k.yard && yard.on && k.fade >= 1 && d < (small ? 480 : 850) && yard.has(k.k)) yardTile(k); yardSee(k, d); if (!k.front && fronts.on && st.mode === 0 && k.fade >= 1 && d < (small ? 700 : 1300) && fronts.has(k.k)) frontTile(k); frontSee(k, d); if (k.fix) k.fix.visible = d < 900; if (k.land) { const w = d > 1000 ? G63 : G125; if (k.land.geometry.index !== w) k.land.geometry.setIndex(w); } } if (tankM) tankM.visible = (st.walk || st.d < 7000) && U.uYr.value > 2500;
   // Terrain, harbor apron and ships must all see the same tide in this frame.
   U.uTide.value = mv.tide = st.now && cast.tide && !wet.now ? cast.tide.z : 0;
   if (!wet.now?.sea) lift.uLift = mv.tide;
@@ -700,7 +710,7 @@ const LEG = [
   () => `<div class="bar" style="background:linear-gradient(90deg,#5c4d9e,#339ebd 40%,#fad45c 78%,#fafaf2)"></div><div class="ends"><span>1870</span><span>2025</span></div><p>Year built, from city records. They’re very unreliable before the mid-20th century: 79 percent of the years before 1950 end in 0 or 5. Gray means unknown.</p>`,
   () => `<div class="bar" style="background:linear-gradient(90deg,#3d6e96,#3dc7c4 10%,#ffd455 40%,#ff5238)"></div><div class="ends"><span>0 ft</span><span>200 ft</span><span>500+ ft</span></div><p>Approximate height above the base. Distant buildings use simplified roofs.</p>`,
   () => key(useColors.map((color,i)=>[color,USES[i]]))+'<p>Estimated from lot classes. Unclassified buildings default to apartments.</p>',
-  () => key([1,2,3,4,5,6,0].map(i=>[BLOCKS[i],USES[i]]).concat([[BLOCKS[8],'Water, darker where deeper'],[BLOCKS[10],'Grass and plants'],[BLOCKS[11],'Streets']]))+'<p>The same city in solid colors, by how each building is used. From farther away, buildings with the same use on a block join into one shape at their average height. At night, a building is brighter when more of its lights would be on.</p>',
+  () => key([1,2,3,4,5,6,0].map(i=>[BLOCKS[i],USES[i]]).concat([[STRIPE,'Stripes: shops at street level'],[BLOCKS[8],'Water, darker where deeper'],[BLOCKS[10],'Grass and plants'],[BLOCKS[11],'Streets']]))+'<p>The same city in solid colors, by how each building is used. From farther away, buildings with the same use on a block join into one shape at their average height. At night, a building is brighter when more of its lights would be on.</p>',
   () => '<p>On the streets</p>'+key([['#cc261c','Cars. A small red square is a red light'],['#1c3ea0','SUVs, vans, trucks and buses'],['#f6c919','Streets, and taxis passing through'],['#707070','People walking and bikes (small squares)'],['#181816','Trains, with the subway line’s number or letter']])+'<p>Between them</p>'+key([['#cc261c','Apartments'],['#1c3ea0','Offices'],['#f6c919','Houses and shops'],['#c4c4bc','Hotels, hospitals and public buildings'],['#b2cde2','Water'],['#c4d9aa','Parks']])+'<p>After Piet Mondrian’s “Broadway Boogie Woogie.” Streets are squared off to a grid, and everything that moves lights up the square it is in. Only the bigger buildings are drawn, at roughly their size, and a lighter center marks one taller than about 90 feet. From far away, the bands are main roads and subway lines.</p>'];
 
 const key = a => a.map(([c, t]) => `<div class="k"><i style="background:${c}"></i>${t}</div>`).join('');
@@ -718,7 +728,7 @@ function setMode(m) { const was = st.mode; st.mode = m; if (was === 7 && m !== 7
   const summary=['','Survey sources','Survey vs. laser','Year built','Height','Building use','Color blocks','Boogie woogie'][m];
   const shortLabels=['Survey','Laser','Correction','New outline','Rebuilt','Mapped','Drawn','Filed plans'];
   const short=m===7 ? '<span class="row">Streets '+key([['#cc261c','Cars'],['#1c3ea0','Trucks, buses'],['#707070','People, bikes'],['#181816','Trains']])+'</span><span class="row">Blocks '+key([['#cc261c','Apartments'],['#1c3ea0','Offices'],['#f6c919','Houses, shops'],['#c4c4bc','Public']])+'</span>' : m===1 ? key([0,2,1,3,5,6,7,8].map((i,j)=>[EV[i],shortLabels[j]])) :
-    m===6 ? key([1,2,3,4,5,6].map(i=>[BLOCKS[i],['','Houses','Apartments','Offices','Shops, work','Hotels, hospitals','Public'][i]])) :
+    m===6 ? key([1,2,3,4,5,6].map(i=>[BLOCKS[i],['','Houses','Apartments','Offices','Shops, work','Hotels, hospitals','Public'][i]]).concat([[STRIPE,'Shops below']])) :
     m===5 ? key(['Other','Houses','Apartments','Offices','Shops','Hotels','Public'].map((v,i)=>[useColors[i],v])) :
     $('#leg').innerHTML.split('<p>')[0];
   legend.innerHTML='<b>'+summary+'</b>'+short; hashSoon(); poke(); }
@@ -805,6 +815,7 @@ function setWeather(id) { sky.set(id); for (const b of $('#wxs').children) b.set
 $('#wxs').onclick = e => { const w = e.target.dataset.w; if (!w) return; wxPick = true; sky.auto = false; sky.wind(null); setWeather(w); nowUI(); sunUI(); hashSoon(); };
 $('#boards').onchange = e => { boards_.on = e.target.checked; poke(); };
 $('#yards').onchange = e => { yard.on = e.target.checked; for (const t of near.values()) yardSee(t); shDirty.fill(1); poke(); };
+$('#fronts').onchange = e => { fronts.on = e.target.checked; for (const t of near.values()) frontSee(t); shDirty.fill(1); poke(); };
 $('#shopOn').onchange = e => { shopOn = e.target.checked; for (const t of near.values()) shopSee(t); refreshShops(); hashSoon(); poke(); };
 $('#shedOn').onchange = e => { U.uShed.value = +e.target.checked; shDirty.fill(1); hashSoon(); poke(); };
 $('#elev').onchange = e => { U.uElev.value = +e.target.checked; $('#elevLeg').hidden = !e.target.checked; hashSoon(); poke(); };

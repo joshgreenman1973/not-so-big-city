@@ -450,6 +450,21 @@ The other 14,974 are estimates. Apartment buildings of three to seven floors wer
 
 Many violations say whether the fire escape is at the front or the rear, and the model follows that. Otherwise it goes on the front. How many a building has, where they sit along the wall and how they look are all approximate. Tap a building to see whether its fire escape is on record or estimated.
 
+## Stoops, front doors and cornices
+
+No citywide file says which buildings have a stoop or a cornice, what their front doors look like or where along the wall they are. All of these are estimates. They show the kind of front a building of that sort usually has. They don't show the front of any particular building.
+
+- **Which side.** The door goes on the wall facing the nearest street, unless a storefront takes up that wall.
+- **How high.** For 19,167 buildings in historic districts, the city's [landmarks building database](https://data.cityofnewyork.us/d/gpmc-yuvp) names an architectural style, and the height of the steps follows from it. An Italianate or Neo-Grec row house gets a stoop of 5 to 6 feet, for example, and a Colonial Revival house a few low steps. Everywhere else the height comes from the building's class, age and number of floors, and from whether it stands in a row. 77,347 buildings get a stoop higher than 28 inches.
+- **Cornices.** 170,343 walls facing a street get one. They go on row houses and walk-ups with a recorded year of 1932 or earlier and on historic district buildings in styles that usually had them. Many real ones have been removed, so about one in eight buildings outside the districts goes without.
+- **Colors and details.** Door colors, railings and brackets are drawn, with no record behind them.
+
+Turn them off under Layers.
+
+## Building use in color blocks
+
+Color blocks gives each building the color of its main use, going by the building class in the city's [tax lot file](https://data.cityofnewyork.us/d/64uk-42ks). Purple stripes on the roof and a purple band at street level mark 62,499 buildings with shops under something else, mostly apartments. For 52,151 of them the class itself says so. For 5,620 more, the lot has retail space on record along with homes, offices or hotel rooms. The other 4,728 have a mapped storefront in the model. From farther away, buildings with the same mix of uses on a block join into one shape at their average height.
+
 ## How current it is
 
 Trains, buses, weather and the tide are live when the clock is set to now. The files below are downloaded again every Monday morning. If a download fails, or its size changes more than expected, the model keeps the last good copy, and the date here stays the same.

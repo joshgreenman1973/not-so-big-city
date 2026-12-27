@@ -4,7 +4,7 @@ NB=json.load(open('work/newer/stats.json')); _f=pickle.load(open('work/newer/fix
 s=json.load(open('work/tileindex.json'))['stats']; old=s['b']; s['b']=json.load(open('site/years.json'))['all']; RS=json.load(open('work/residents.json')); a=json.load(open('work/accuracy_raw.json')); g=json.load(open('work/dem_check.json')); A=pd.read_pickle('work/attrs.pkl'); t=np.load('work/trees.npz'); m=json.load(open('site/manifest.json')); f=a['flat']; p=a['pitched']; n=lambda x:f'{int(x):,}'; import pickle, collections; pk=lambda q:pickle.load(open(q,'rb')); trips=lambda q:collections.Counter(str(k) for o in pk(q)['out'] for k in o['svc']); TR=trips('work/trains.pkl'); BU=trips('work/buses.pkl'); TK=json.load(open('work/tankcount.json'))['n']; km=[float(x) for x in re.findall(r'float64\(([\d.]+)\)',open('work/r1.log').read().split('kinds (under')[1])[:3]]; KM=dict(mi=float(re.search(r'km ([\d.]+)',open('work/r1.log').read()).group(1))*.621371,under=km[0]/sum(km)); DEEPS='191 St (173 feet), 190 St (140), 34 St-Hudson Yards (126), 72 St on the Q (105), Lexington Av/63 St (100), Roosevelt Island (89), Grand Central on the 7 (71), Times Sq on the 7 (52), 14 St-Union Sq on the L (43), Fulton St on the A and C (38) and Flushing-Main St (36)'; new=int((A.src==1).sum()); mb=sum(os.path.getsize(q) for q in glob.glob('site/**/*',recursive=True) if os.path.isfile(q))/1e6
 FACD=json.load(open('work/facade.json')); import pandas as _pd; _y=_pd.read_pickle('work/attrs.pkl').year; _o=_y[(_y>1700)&(_y<1950)]; _n=_y[_y>=1990]; YB=dict(old=len(_o),round=(_o%5==0).mean(),new=(_n%5==0).mean(),turn=int(_y.between(1899,1901).sum()))
 _s=[v for v in json.load(open('work/shapes/steady.json')).values() if v['kept'] and not v.get('mapped')]; _q=lambda a:sorted(a)[len(a)//2]; SY=dict(n=len(_s),old=_q([v['old'] for v in _s]),new=_q([v['laser'][0] for v in _s]))
-HP=json.load(open('work/shapes/stats.json'))
+HP=json.load(open('work/shapes/stats.json')); FRO=json.load(open('work/fronts.json')); MXU=json.load(open('work/mixed.json'))
 CURBS=json.load(open('site/curbs/index.json'))['counts']; TREES=json.load(open('work/roadtrees.json')); NT=json.load(open('work/nottrees.json')); CV=json.load(open('work/cover.json'))
 SG=json.load(open('site/signs/index.json'))['counts']; SK=SG['kinds']; SC=json.load(open('site/signals/index.json'))['counts']; EN=json.load(open('site/entrances.json'))['counts']
 R=json.load(open('site/roads/index.json')); PL=R['lights']['plans']; MV=R['moved']; BL=R['bikelanes']; BUSL=R['buslanes']; V=R['volumes']; LT=R['lights']; MX=R['mix']; DP=R['stopped']; AIR=json.load(open('work/air/stats.json')); SH=json.load(open('work/sheds.json')); SE=json.load(open('site/w/sensors.json'))
@@ -462,6 +462,21 @@ Fire escapes are drawn on 51,420 buildings. For 36,446 of them, a city housing i
 The other 14,974 are estimates. Apartment buildings of three to seven floors were grouped by class, height and era. A group gets fire escapes if at least 35% of its buildings have such a violation. That share understates how common they are, because many buildings with a fire escape were never cited for one. Violations are common on five- and six-story walk-ups from before 1948 and rare on buildings finished after 1968, so no estimate falls on a building dated later than that.
 
 Many violations say whether the fire escape is at the front or the rear, and the model follows that. Otherwise it goes on the front. How many a building has, where they sit along the wall and how they look are all approximate. Tap a building to see whether its fire escape is on record or estimated.
+
+## Stoops, front doors and cornices
+
+No citywide file says which buildings have a stoop or a cornice, what their front doors look like or where along the wall they are. All of these are estimates. They show the kind of front a building of that sort usually has. They don't show the front of any particular building.
+
+- **Which side.** The door goes on the wall facing the nearest street, unless a storefront takes up that wall.
+- **How high.** For {n(FRO['style_on_record'])} buildings in historic districts, the city's [landmarks building database](https://data.cityofnewyork.us/d/gpmc-yuvp) names an architectural style, and the height of the steps follows from it. An Italianate or Neo-Grec row house gets a stoop of 5 to 6 feet, for example, and a Colonial Revival house a few low steps. Everywhere else the height comes from the building's class, age and number of floors, and from whether it stands in a row. {n(FRO['stoop_over_28_inches'])} buildings get a stoop higher than 28 inches.
+- **Cornices.** {n(FRO['cornice'])} walls facing a street get one. They go on row houses and walk-ups with a recorded year of 1932 or earlier and on historic district buildings in styles that usually had them. Many real ones have been removed, so about one in eight buildings outside the districts goes without.
+- **Colors and details.** Door colors, railings and brackets are drawn, with no record behind them.
+
+Turn them off under Layers.
+
+## Building use in color blocks
+
+Color blocks gives each building the color of its main use, going by the building class in the city's [tax lot file](https://data.cityofnewyork.us/d/64uk-42ks). Purple stripes on the roof and a purple band at street level mark {n(MXU['all'])} buildings with shops under something else, mostly apartments. For {n(MXU['cls'])} of them the class itself says so. For {n(MXU['lot'])} more, the lot has retail space on record along with homes, offices or hotel rooms. The other {n(MXU['shop'])} have a mapped storefront in the model. From farther away, buildings with the same mix of uses on a block join into one shape at their average height.
 
 ## How current it is
 
