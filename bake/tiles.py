@@ -7,8 +7,8 @@ T=500.; OUT='site/t'; KN=['flat','lean','gable','hip']
 # recorded construction years that can't be right: a permit years later, or a building the records call older than its own street (from the year-built map)
 BADYEAR=[1023728,1025451,1090495,4003487,3329438,1043902,1028714,1082634,1000811,1016046,1085493,1022577,1043853,1035406,1023455,1085588,1081693,1085695,3000250,3392981,1087080,1013572]
 def use(A):
-    """1 house, 2 apartments, 3 offices, 4 stores and workplaces, 5 hotels and hospitals, 6 schools and public buildings, 0 garages and sheds"""
-    c=A.cls.fillna('').astype(str).values; f=np.array([x[:1] for x in c]); u=np.full(len(c),4,np.uint8); u[np.isin(f,['A','B'])]=1; u[np.isin(f,['C','D','R','S','N',''])]=2; u[f=='O']=3; u[np.isin(f,['H','I'])]=5; u[np.isin(f,['W','Y','M','P','J'])]=6; u[np.isin(c,['RB'])]=3; u[np.isin(c,['RK','RG','RW'])]=4; u[(A.feature_code.values==5110)|(f=='G')]=0; return u
+    """1 house, 2 apartments, 3 offices, 4 stores and workplaces, 5 hotels and hospitals, 6 schools and public buildings, 0 garages and sheds. Condominiums that hold only businesses count as what they are; worker.js repeats that rule"""
+    c=A.cls.fillna('').astype(str).values; f=np.array([x[:1] for x in c]); u=np.full(len(c),4,np.uint8); u[np.isin(f,['A','B'])]=1; u[np.isin(f,['C','D','R','S','N',''])]=2; u[f=='O']=3; u[np.isin(f,['H','I'])]=5; u[np.isin(f,['W','Y','M','P','J'])]=6; fl=np.nan_to_num(pd.to_numeric(A.floors,errors='coerce').to_numpy(float)); u[np.isin(c,['RK','RG','RW','RS','RC','R5','RI'])]=4; u[(c=='RB')|(np.isin(c,['RC','R5','RI'])&(fl>=7))]=3; u[np.isin(c,['RH','RA'])]=5; u[(A.feature_code.values==5110)|(f=='G')]=0; return u
 def decks():
     "bridge decks, without the few the city's files map entirely outside the city, such as the Atlantic Beach Bridge"
     for r in pickle.load(open('work/decks.pkl','rb')):

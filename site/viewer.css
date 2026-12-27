@@ -252,3 +252,7 @@ body:has(#evening[open])>:not(#c,#evening,script){visibility:hidden}
 
 #paint{z-index:1;pointer-events:none}
 .painting #lab,.painting #ov{display:none}
+
+#paint.fade{animation:paintin .9s ease-out}@keyframes paintin{from{opacity:0}}
+#key .row{display:block}#key .row+.row{margin-top:2px}@media(max-width:560px){.painting #key b{display:none}.painting #key{padding:6px 8px;font-size:12px}.painting #key .k{margin:0 4px}}#key .k i{outline:1px solid #ffffff40}
+@media(prefers-reduced-motion:reduce){#paint.fade{animation:none}}
