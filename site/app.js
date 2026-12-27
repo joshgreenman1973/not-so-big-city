@@ -599,7 +599,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 function tap(x, y) {
-  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = painted() ? null : pick(x, y); if (!meas) { const l = mv.xOn && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const s = stationAt(x, y); if (s) return scard(s); const bo = !mv.xOn && boards_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (bo) return ocard(bo); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
+  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = painted() ? null : pick(x, y); if (!meas) { const l = LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return l[4].pen ? pcard(l[4]) : scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const s = stationAt(x, y); if (s) return scard(s); const bo = !mv.xOn && boards_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (bo) return ocard(bo); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
   if (dbl && !st.walk) { flyTo({ x: h.x, y: h.y, d: Math.max(120, st.d * .4) }, 800); return; }
   if (h.tile?.info && h.id < h.tile.info.bin.length) select(h.tile, h.id, h); else if (st.walk) { if (st.pz == null) st.go = h; } else if ((U.uElev.value || wet.id || st.d < 1700) && st.d < 9000 && (groundZ(h.x, h.y) > .2 || wet.id && wet.at(h.x, h.y))) gcard(h); else { select(null); if (st.d > 5200 || !near.size || Math.hypot(h.x-st.x,h.y-st.y)>nearR()) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
 }
@@ -916,7 +916,29 @@ function stations() { if (STA || !mv.sub) return STA; STA = []; for (const x of 
 function names() {
   LB = [];
   const on = mv.xOn && mv.x > .4 && st.d < 26000 && stations(); let k = 0; if (on) { const L_ = []; for (const s of STA) { const p = mv.project(s.x, s.y, s.z + 2, W_, H_); s.p = null; if (p && p[0] > 4 && p[0] < W_ - 20 && p[1] > 60 && p[1] < H_ - 60) { s.p = p; L_.push(s); } } L_.sort((a, b) => (a.p[2] - b.p[2]) - (a.r.length - b.r.length) * st.d * .02); const B = [], max = small ? 16 : 46; for (const s of L_) { if (k >= max) break; const w = (s.n.length + s.r.length * .9 + 2) * 6.6 + 8, x = s.p[0] + 7, y = s.p[1]; if (x + w > W_ || B.some(b => x < b[2] && x + w > b[0] && y - 9 < b[3] && y + 9 > b[1])) continue; B.push([x - 8, y - 9, x + w, y + 9]); LB.push([x - 2, y - 9, x + w, y + 9, s]); let e = pool[k]; if (!e) { e = document.createElementNS('http://www.w3.org/2000/svg', 'text'); e.innerHTML = '<tspan></tspan><tspan class="r" dx="6"></tspan>'; labS.append(e); pool.push(e); } e.setAttribute('x', x.toFixed(1)); e.setAttribute('y', (y + 4).toFixed(1)); e.children[0].textContent = s.n; e.children[1].textContent = s.r.replace(/_/g, ' '); e.style.display = ''; k++; } }
+  if (!on) k = pens();
   for (; k < pool.length; k++) pool[k].style.display = 'none';
+}
+// Zoo yards by name, with a word on why one is empty
+function pens() {
+  if (!fauna.on || !fauna.zooNear || st.d > 900 || painted()) return 0;
+  const L = [], B = []; let k = 0;
+  for (const e of fauna.zoos.pens) { const p = mv.project(e.x, e.y, e.z + 3, W_, H_); if (p && p[0] > 4 && p[0] < W_ - 20 && p[1] > 60 && p[1] < H_ - 60) L.push([e, p]); }
+  L.sort((a, b) => a[1][2] - b[1][2]);
+  for (const [e, p] of L) {
+    if (k >= (small ? 7 : 16)) break;
+    const why = !(e.m >> fauna.month & 1) ? 'indoors for the winter' : fauna.alt < -.1 && !e.swim && !e.night ? 'in for the night' : '', w = (e.name.length + why.length) * 7 + 14, x = p[0] - w / 2, y = p[1];
+    if (x < 4 || x + w > W_ - 4 || B.some(b => x < b[2] && x + w > b[0] && y - 10 < b[3] && y + 10 > b[1])) continue;
+    B.push([x, y - 10, x + w, y + 10]); LB.push([x, y - 10, x + w, y + 10, { pen: e, why }]);
+    let t = pool[k]; if (!t) { t = document.createElementNS('http://www.w3.org/2000/svg', 'text'); t.innerHTML = '<tspan></tspan><tspan class="r" dx="6"></tspan>'; labS.append(t); pool.push(t); }
+    t.setAttribute('x', x.toFixed(1)); t.setAttribute('y', (y + 4).toFixed(1)); t.children[0].textContent = e.name; t.children[1].textContent = why; t.style.display = ''; k++;
+  }
+  return k;
+}
+function pcard({ pen: e, why }) {
+  select(null); const [a, b, c, d] = e.box; flyTo({ x: e.x, y: e.y, d: clamp(Math.max(c - a, d - b) * .75 + 28, 45, 110), tilt: 40 });
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(e.name)}</h2>${why ? `<p class="sub">${why === 'in for the night' ? 'In for the night. Set the clock to daytime to see them' : 'Indoors for the winter. Pick a warmer month to see them'}</p>` : ''}<p class="how">${esc(e.note || '')}</p>`;
+  $('#card').hidden = false; $('#card').scrollTop = 0; $('#card .x').onclick = () => select(null);
 }
 function stationAt(x, y) { if (!mv.xOn || !stations()) return null; let b = null, d = 16; for (const s of STA) { const p = mv.project(s.x, s.y, s.z + 2, W_, H_); if (!p) continue; const e = Math.hypot(p[0] - x, p[1] - y); if (e < d) { d = e; b = s; } } return b; }
 function scard(s) { select(null); const T = { Subway: 'Underground', 'Open Cut': 'Open cut' }, G = new Map(); for (const x of s.all) { const dz = x[3] - x[4], k = [T[x[8]] || x[8] || (x[5] === 0 ? 'Underground' : x[5] === 2 ? 'Elevated' : 'Open air'), x[5] === 0 ? (x[9] ? `${x[8] ? 'Platform' : 'Platforms about'} ${x[9]} feet below the street, as published` : x[8] ? `Drawn ${ft(-dz)} feet below the street. No measured depth is published` : `Drawn ${ft(-dz)} feet below the street. That depth is an estimate`) : dz > 2 ? `${ft(dz)} feet above the street, from the laser scan` : dz < -2 ? `${ft(-dz)} feet below the street, in the open` : 'At street level'].join('|'); G.set(k, [...(G.get(k) || []), ...x[6].split(' ').map(q => q.replace(/_/g, ' '))]); }
@@ -963,7 +985,9 @@ function visit(hit) {
     if (!mv.xOn) $('#bSub').click();
     flyTo({x:s.x,y:s.y,d:750,az:0,tilt:55,then:()=>scard(s)});
   } else if (hit.d) {
-    flyTo({x:hit.x,y:hit.y,d:hit.d,az:hit.az,tilt:hit.t});
+    if (hit.zoo) { if (past()) $('#yrx').click(); if (mv.xOn) $('#bSub').click(); if (st.mode) setMode(0); $('#wild').checked = true; }
+    const v = hit.warm && st.day > 95 && st.day < 300 ? hit.warm : hit;
+    flyTo({x:v.x,y:v.y,d:v.d,az:v.az,tilt:v.t});
   } else {
     const point=hit.coords ? PJ(...hit.coords) : {x:hit.x,y:hit.y};
     const d=clamp((hit.h||0)*1.39,310,2400);
@@ -972,7 +996,8 @@ function visit(hit) {
     }});
   }
 }
-places.push(...[['Bronx Zoo','Bronx',32153,39352,170,20,52],['Central Park Zoo','Manhattan',24406,30485,120,30,50],['Queens Zoo','Queens',34787,27975,190,20,50],['Prospect Park Zoo','Brooklyn',24986,19095,150,20,50],['New York Aquarium','Brooklyn',24158,8970,120,350,52],['Staten Island Zoo','Staten Island',12240,14607,150,20,52]].map(([name,meta,x,y,d,az,t])=>({name,meta,match:normalize(name+' '+meta+' animals'),x,y,d,az,t,secret:1})));
+// Each zoo opens on animals that are outdoors all year. In the warm months the Bronx Zoo opens on the giraffes.
+places.push(...[['Bronx Zoo','Bronx',32347,39480,72,335,46],['Central Park Zoo','Manhattan',24407,30488,62,30,46],['Queens Zoo','Queens',34795,28004,72,20,46],['Prospect Park Zoo','Brooklyn',24987,19130,70,20,46],['New York Aquarium','Brooklyn',24160,8960,66,350,46],['Staten Island Zoo','Staten Island',12189,14606,58,20,46]].map(([name,meta,x,y,d,az,t],i)=>({name,meta,match:normalize(name+' '+meta+' animals'),x,y,d,az,t,zoo:1,secret:i>0,...(i?{}:{warm:{x:32153,y:39352,d:110,az:20,t:48}})})));
 setTimeout(() => pools().then(L => { for (const [n, , a, r] of L) if (!/Wading|Diving/.test(n)) { const X = r[0].filter((_, i) => !(i % 2)), Y = r[0].filter((_, i) => i % 2), m = v => (Math.min(...v) + Math.max(...v)) / 20; places.push({ name: n, meta: 'Outdoor pool', match: normalize(n + ' swimming outdoor'), x: m(X), y: m(Y), d: a > 900 ? 230 : 120, az: 20, t: 50, secret: 1 }); } }), 6000);
 places.push({name:'The Panorama',meta:'Queens Museum',match:'panorama of the city of new york queens museum',film:1,secret:1});
 places.splice(3,0,
