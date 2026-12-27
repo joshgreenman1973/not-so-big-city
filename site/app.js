@@ -280,11 +280,15 @@ function plan() {
   if (near.size > Q.keep || (r === 0 && near.size > 24)) { const L_ = [...near.values()].filter(t => t.state && t.used < now - 400).sort((a, b) => a.used - b.used); let n = near.size - (r === 0 ? 24 : Q.keep); while (n-- > 0 && L_.length) unload(L_.shift()); }
 }
 // ---------- far blocks
-let cityReady = 0;
+let cityReady = 0, shown = false, drawn = false;
+// The opening picture fades once the blocks around the view are in and a frame has been drawn.
+function reveal() { shown = true; if (!drawn) return; const p = $('#still'); if (p && !p.classList.contains('off')) { poke(); setTimeout(() => p.classList.add('off'), 250); setTimeout(() => p.remove(), 1300); } }
 async function loadCity() {
-  const res = await get('city0.bin'); if (!res.ok) throw new Error('city0'); const buf = await res.arrayBuffer(); const f = focus(), L_ = man.blocks.slice().sort((a, b) => Math.hypot(a[0] * 2000 + 1000 - f.x, a[1] * 2000 + 1000 - f.y) - Math.hypot(b[0] * 2000 + 1000 - f.x, b[1] * 2000 + 1000 - f.y));
-  await Promise.all(L_.map(async ([i, j, o, n, sb, z0, z1]) => {
-    const chunk = buf.slice(o, o + n);
+  const res = await get('city0.bin'); if (!res.ok || !res.body) throw new Error('city0'); const f = focus(), size = man.blocks.reduce((n, b) => Math.max(n, b[2] + b[3]), 0), buf = new Uint8Array(size), rd = res.body.getReader(), jobs = [];
+  // The blocks are stored nearest the opening view first and drawn as they arrive.
+  const away = b => Math.hypot(b[0] * 2000 + 1000 - f.x, b[1] * 2000 + 1000 - f.y), near_ = man.blocks.filter(b => away(b) < 5500).length; let have = 0, next = 0, got = 0;
+  const one = async ([i, j, o, n, sb, z0, z1]) => {
+    const chunk = buf.slice(o, o + n).buffer;
     const r = await work({ t: 'far', buf: chunk }, [chunk]), x = i * 2000 + 1000, y = j * 2000 + 1000, b = { i, j, x, y, dem: r.dem, m: [], sb, z0, z1, boxes: [] }; blocks.set(i + '_' + j, b); const B = new THREE.Vector2(i * 4, j * 4 + 0), set = { uS: .05, uDeck: 0, uBlock: B };
     if (r.b) add('far', geom(r.b), x, y, { ...set, uTab: tabTex(r.b.tab, r.b.tabh) }, z0 - 5, z1 + 5, 1100);
     if (r.t) { const g = geom(r.t); if (!r.t.idx) g.setIndex(G32); b.land = add('farland', g, x, y, { ...set, uImg: null, uHas: 0, uImgB: v3(i * 2000 - C0, j * 2000 - C0, 0) }, z0 - 5, z1 + 5, 1010, 5); }
@@ -292,7 +296,10 @@ async function loadCity() {
       $('#load').textContent = 'Loading New York · ' + Math.round(cityReady * 100 / man.blocks.length) + '%';
       poke();
     }
-  })); shDirty = shDirty.map(v => v || 1); poke();
+    if (away([i, j]) < 5500 && ++got === near_) reveal();
+  };
+  for (;;) { const { done, value } = await rd.read(); if (done) break; if (have + value.length > size) throw new Error('city0'); buf.set(value, have); have += value.length; while (next < man.blocks.length && man.blocks[next][2] + man.blocks[next][3] <= have) jobs.push(one(man.blocks[next++])); }
+  if (next < man.blocks.length) throw new Error('city0'); await Promise.all(jobs); reveal(); shDirty = shDirty.map(v => v || 1); poke();
 }
 function addBox(b, x, lv) { const m = add('box', inst(boxGeo, { aA: iattr(x.a, 4), aB: iattr(x.b, 4), aC: iattr(x.c, 4) }, x.n), b.x, b.y, { uS: .05, uBlock: new THREE.Vector2(b.i * 4, b.j * 4) }, b.z0 - 5, Math.max(b.z1, b.z0 + 40), 1050); m.userData.n = x.n; m.userData.lv = lv; b.boxes.push(m); shDirty = shDirty.map(v => v || 1); }
 let boxLoads = 0, imgLoads = 0;
@@ -1109,6 +1116,28 @@ function go(hash) {
   const f=$('#flood'); f.value=wet.want; if(f.value!==wet.want) f.value=wet.want=''; wet.set(wet.want).then(waterUI); poke();
 }
 addEventListener('hashchange',()=>go(location.hash));
+// ---------- a first visit: a line about the model and a few things to try
+if ($('#intro') && !$('#intro').hidden) {
+  const box=$('#intro'), done=()=>{ box.hidden=true; };
+  box.querySelector('.x').onclick=done;
+  for(const e of ['pointerdown','wheel']) $('#c').addEventListener(e,done,{once:true,passive:true});
+  addEventListener('keydown',e=>{ if(e.target===$('#c')||e.key==='Escape') done(); });
+  $('#find').addEventListener('focusin',done); $('#bar').addEventListener('click',done); $('#actions').addEventListener('click',done);
+  const under=v=>v.x>22000&&v.x<25300&&v.y>22600&&v.y<25500; // on the Manhattan and Williamsburg bridges, where the roads and steel hide them
+  const train=()=>mv.vis.filter(v=>v.s?.kind===1 && !under(v) && v.z-groundZ(v.x,v.y)>4).sort((a,b)=>Math.hypot(a.x-st.x,a.y-st.y)-Math.hypot(b.x-st.x,b.y-st.y))[0];
+  box.onclick=async e=>{
+    const what=e.target.closest('[data-try]')?.dataset.try; if(!what) return; done();
+    if(what==='find') $('#q').focus();
+    if(what==='paint') setMode(7);
+    if(what==='flood') go('#20900,20300,1000,25,26,0,303,1000,fc~sandy,2026,1');
+    if(what==='train') {
+      let v=train();
+      if(!v) { flyTo({x:29285,y:27842,d:1500,az:284,tilt:24}); for(let i=0;i<14&&!v;i++) { await new Promise(r=>setTimeout(r,500)); v=train(); } }
+      if(!v) return notify('No train is above ground nearby right now. Try again in a minute.');
+      vcard(v); follow(); vsel.key=''; vtick(); poke();
+    }
+  };
+}
 // ---------- start
 addEventListener('resize', size);
 // a link from Every Building carries the longitude, latitude and zoom of its map
@@ -1128,12 +1157,12 @@ window.__m = { boards: boards_, PJ, fleet: fleet_, roads, occ, fauna, shop, sign
 async function startMap() {
   [U.uAll.value,U.uGlow.value]=await Promise.all([tex('far/all.webp'),tex('glow.png')]);
   U.uGlow.value.generateMipmaps=false; U.uGlow.value.minFilter=THREE.LinearFilter;
-  requestAnimationFrame(frame); plan();
+  requestAnimationFrame(frame); plan(); drawn = true; if (shown) reveal();
   edge().catch(()=>notify('City boundary unavailable.')); apron().catch(e => console.error("apron", e));
 }
 await Promise.all([loadCity(), startMap()]);
 const schedules = mv.load();
-$('#load').hidden=true;
+$('#load').hidden=true; reveal();
 st.z=groundZ(st.x,st.y); poke();
 tanks().then(m=>{tankM=m;shDirty=shDirty.map(v=>v||1);poke();}).catch(()=>notify('Water tank details unavailable.'));
 wet.load().then(()=>{ $('#flood').value=wet.want; if($('#flood').value!==wet.want) $('#flood').value=wet.want=''; return wet.set(wet.want); }).then(waterUI).catch(()=>{ notify('Flood maps couldn’t load.'); $('#flood').disabled=true; });

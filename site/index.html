@@ -11,8 +11,11 @@
 <meta property="og:image" content="https://joshgreenman1973.github.io/not-so-big-city/card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A 3D model of Lower Manhattan seen from the harbor"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#111311">
 <link rel="stylesheet" href="viewer.css">
+<link rel="modulepreload" href="app.js"><link rel="modulepreload" href="vendor/three.module.min.js"><link rel="modulepreload" href="vendor/three.core.min.js"><link rel="modulepreload" href="shaders.js">
+<link rel="preload" href="manifest.json" as="fetch" crossorigin><link rel="preload" href="city0.bin" as="fetch" crossorigin><link rel="preload" href="far/all.webp" as="fetch" crossorigin>
 </head>
 <body>
+<div id="still" hidden aria-hidden="true"></div>
 <canvas id="c" tabindex="0" aria-label="3D map. Drag to pan, right-drag or slide two fingers sideways to rotate, scroll to zoom. Press the question mark key for controls."></canvas>
 <canvas id="paint" hidden aria-label="The city as a moving painting"></canvas>
 <svg id="lab" aria-hidden="true"></svg><svg id="ov" aria-hidden="true"></svg>
@@ -30,6 +33,17 @@
     <button id="share" title="Copy a link to this view">Share</button>
   </nav>
 </header>
+<section id="intro" class="box" hidden aria-labelledby="introh">
+  <button class="x" aria-label="Close introduction">Close</button>
+  <h2 id="introh">All of New York City</h2>
+  <p>More than a million buildings, under the sky outside right now. Trains and buses run where they’re reported or scheduled to be.</p>
+  <div class="tries">
+    <button data-try="find">Find your building</button>
+    <button data-try="train">Follow a train</button>
+    <button data-try="flood">See where Sandy reached</button>
+    <button data-try="paint">See it as a painting</button>
+  </div>
+</section>
 <div id="maptools" role="group" aria-label="Camera controls">
   <button id="north" class="box" title="Face north (N)" aria-label="Face north"><svg viewBox="0 0 44 44" aria-hidden="true"><g id="needle"><path fill="#fff" d="M22 11 16 27 22 24 28 27Z"/><path fill="#80847f" d="M22 36 16 27 22 24 28 27Z"/><text x="22" y="9.5" text-anchor="middle" fill="currentColor">N</text></g></svg></button>
   <div class="box">
