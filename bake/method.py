@@ -435,6 +435,16 @@ Boogie woogie, the third view, is modeled on Piet Mondrian's painting ["Broadway
 - **Water, parks and names.** Water is the model's own. Parks of an acre or more are from the city's [parks file](https://data.cityofnewyork.us/d/enfh-gkve), and neighborhood names from its [neighborhood map](https://data.cityofnewyork.us/d/9nt8-h7nd). Edges are rounded to the grid, so they are only roughly in place.
 - **From far away.** The bands are main roads and subway lines, and the squares are trains.
 
+## Billboards
+
+The model has 690 billboards and advertising signs, 91 of them around Times Square. The ads on them are made up.
+
+- **From permits.** 266 come from the city's file of [sign permit applications](https://data.cityofnewyork.us/d/nyis-y4yr), which was last updated in January 2024. It gives an address, an area in square feet and a height above the curb. Only advertising signs of 60 square feet or more are used, and only if the application was approved or a permit was issued. Around Times Square, applications of 500 square feet or more that were still in process count too. The card for each sign says which it is.
+- **From OpenStreetMap.** 418 more were mapped by [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, many of them along highways. Few list a size, so most are drawn at a common one, 48 feet by 14 feet along big roads.
+- **One Times Square.** The permit file has little on this building. Its six screens are drawn by hand and their sizes are estimates. The large screen on the Marriott Marquis has its size from the file and was put on the Broadway side by hand.
+- **What is estimated.** No source gives a sign's shape or which wall it is on. Each one goes on a wall long enough to hold it, preferably one facing a wide street, near the height on file. Signs that didn't fit, and permitted signs that stand on the ground, are left out.
+- **What is missing.** Signs put up since the file was last updated, signs without a permit on file and ads on buses, trains and bus shelters.
+
 ## Fences
 
 The city has no file of private fences, so most of the ones here are estimates. They follow the lines between lots in the city's [tax lot outlines](https://data.cityofnewyork.us/d/i38t-6if2), wherever at least one side is a house or small apartment building. That comes to about 5,100 miles. None are drawn in front yards, against a wall or down a driveway two houses share.

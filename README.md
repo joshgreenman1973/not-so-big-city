@@ -51,6 +51,7 @@ The data comes from public files. `bake/fetch.sh` downloads the city, MTA and fe
 29. `fences.py` places fences along tax lot lines and from OpenStreetMap, `escapes.py` places fire escapes from housing violations and building types, and `yards.py` packs both into `site/yards/`. They read lot outlines and OpenStreetMap fences saved in `raw/lots/`, and lists of building numbers from the violations file saved in `raw/escapes/`.
 30. `boogie.py` sorts street centerlines into three ranks for the painting view, `site/boogie.bin`. It also uses `site/blocks.bin`. `boogiemap.py` (right after it) packs street, park and neighborhood names, water and parks for the same view, `site/boogiemap.bin`.
 31. `facades.py` gives every building without a landmark material a wall color, `site/facade.bin`, from `raw/facade/` (the city's facade filings and an OpenStreetMap download) and estimates. Run it after `reshape.py` and before `far.py` and `pack_misc.py`.
+32a. `boards.py` places billboards, `site/boards.json`, from `raw/signs/` (three downloads of the city's sign permit file, d/nyis-y4yr, without the columns that name people) and `raw/facade/ads.json` (OpenStreetMap). `site/boards.js` draws the made-up ads.
 32. `method.py` writes the methodology, reading its figures from the build.
 
 ## Credits
