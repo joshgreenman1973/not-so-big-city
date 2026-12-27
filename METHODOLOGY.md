@@ -314,6 +314,17 @@ Most objects stand at their published coordinates, in a standard size and shape,
 - **Sidewalks** come from the city's survey. They were checked against [Sidewalk Widths NYC](https://www.sidewalkwidths.nyc/), a map by Meli Harvey made from the same city file: at 60,000 spots along its sidewalks, 97% were on a sidewalk in this model. Of those, 69% had a width within a foot of the map's and 88% within 2 feet.
 - **Street lights.** The city maintains [nearly 400,000](https://www.nyc.gov/html/dot/html/infrastructure/streetlights.shtml) and doesn't publish a list of where they stand. The model has 291,627. Of those, 21,147 are at real positions, from OpenStreetMap or the city's list of [poles reserved for phone antennas](https://data.cityofnewyork.us/d/tbgj-tdd6). The other 270,480 are spaced by rule along the blocks, about one every 27 meters. Selecting a light says which kind it is. The total falls short of the city's because the rule skips spots that don't fit. Each light comes on at its own moment around dusk. How far its light spreads is assumed.
 
+## Ships in the harbor
+
+Tugs, barges, container ships, tankers, sightseeing boats and other vessels replay one recorded day, from 8 p.m. June 21 to 8 p.m. June 22, 2024, at the same time of day whatever date you choose. The positions come from NOAA's [vessel traffic archive](https://github.com/NOAA-OCM/ocm-marinecadastre-ais-vessel-traffic), which collects what each vessel's own transmitter reported to the U.S. Coast Guard's receivers. That Saturday is used because the 2024 files give a time for every position. The 2026 files give tracks without them.
+
+- **How many.** The model carries 447 vessels, 395 of which moved that day. Only what sailed inside the city limits appears, so ships docked in Newark, Elizabeth and Bayonne are missing. Many small boats carry no transmitter and aren't here.
+- **Ferries.** NYC Ferry and Staten Island Ferry boats in the record are left out, because the model already runs them on their timetables. Other ferries that crossed city water that day are in.
+- **Position.** Reports are about 70 seconds apart, and the model draws a straight line between them. A report marks the antenna, not the middle of the ship. Longer vessels are shifted by a fixed amount so their hulls sit in the water where they dock. A docked boat that reports no heading is turned to fit its berth.
+- **Size and shape.** Length and width are what each vessel reported, with estimates where it reported none. There are 12 generic shapes. The colors, containers and deck details are made up. A tug that reports the length of its whole tow is drawn with a barge, unless the whole tow wouldn't fit where the tug docked.
+- **Season.** Sailboats and pleasure boats appear only from May through October.
+- **Names.** Names of commercial vessels are shown. Pleasure boats and law enforcement boats are left unnamed.
+
 ## Planes and helicopters
 
 - **Live helicopters.** With the clock at the current time, helicopters are drawn where their own transmitters last reported them, about half a minute behind, by way of [Rotor](https://joshgreenman1973.github.io/rotor-motion/).

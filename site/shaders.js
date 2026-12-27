@@ -541,6 +541,18 @@ void main(){
   vec3 c=p==1?vec3(.12,.18,.24):p==2||p==22?vec3(.09,.1,.12):p==5?vec3(.72,.76,.79):p==16?vec3(.22,.33,.47):p==20?vec3(.45,.5,.55):p==21?vec3(.16,.17,.19):vC;
   vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; o=finish(lit(c,n,vW,shadow(vW,n))+lin(c)*(.1+uNight*.22),vW);
 }`;
+// ---------- ships
+export const shipVS = COMMON + `
+in vec3 position,normal; in float part; in vec4 pose,size,tint; out vec3 vW,vN,vC,vQ; flat out float vPart,vId;
+void main(){ vec3 q=position*size.xyz, m=normalize(normal/size.xyz); float c=cos(pose.w),s=sin(pose.w); vQ=position; vPart=part; vId=size.w; vC=tint.rgb; vW=pose.xyz+vec3(c*q.x-s*q.y,s*q.x+c*q.y,q.z); vN=vec3(c*m.x-s*m.y,s*m.x+c*m.y,m.z); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
+export const shipFS = COMMON + LIGHT + HID + `
+in vec3 vW,vN,vC,vQ; flat in float vPart,vId; layout(location=0) out vec4 o; float h1(float x){ return fract(sin(x*12.9898)*43758.5453); }
+void main(){
+  if(hid()) discard; int p=int(vPart+.5); vec3 c=p==0?vC:p==1?vec3(.88,.89,.88):p==2?vec3(.13,.19,.24):p==3?vec3(.36,.17,.13):p==5?vec3(.10,.11,.12):p==6?vec3(.78,.70,.52):p==7?vec3(.58,.61,.62):p==8?vec3(.95,.95,.91):p==9?vec3(.36,.09,.07):vec3(.5), glow=vec3(0.);
+  if(p==4){ const vec3 B[8]=vec3[8](vec3(.55,.13,.11),vec3(.10,.25,.45),vec3(.68,.33,.10),vec3(.12,.35,.27),vec3(.55,.57,.58),vec3(.80,.79,.74),vec3(.38,.10,.18),vec3(.08,.38,.52)); c=B[int(h1(floor((vQ.x+.46)/.058)*7.+floor((vQ.y+.47)/.134)*31.+floor((vQ.z-13.)/2.6)*113.+vId)*7.99)]; }
+  if(p==2&&uNight>.02) glow=vec3(1.,.82,.55)*uNight*.8*step(.35,h1(floor(vQ.x*60.)+floor(vQ.y*9.)*17.+floor(vQ.z*.4)*5.+vId));
+  vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; c=wx(c,n,p==3||p==4?1.:.4); o=finish(lit(c,n,vW,uNight<.999?shadow(vW,n):1.)+glow,vW);
+}`;
 export const lampVS = COMMON + `
 in vec3 position; in vec4 spot,tone; out vec3 vT; void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(spot.xyz,1.); gl_PointSize=clamp(spot.w*uPx/max(gl_Position.w,1.)*2.2,3.,26.); vT=tone.rgb+position*0.; }`;
 export const lampFS = COMMON + HID + `
