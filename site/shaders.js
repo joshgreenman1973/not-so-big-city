@@ -42,7 +42,10 @@ vec4 pack4(uint u){ return vec4(float(u&255u),float((u>>8)&255u),float((u>>16)&2
 void pick(vec3 w,float id){ if(uPickWhat<.5) oC=pack4(id<-.5?0u:uint(id)+1u+uint(uPickTile)*32768u); else oC=pack4(uint(distance(w,uCam)*50.)); }
 `;
 const ALBEDO = `
-uniform vec3 uBld, uDeckC, uMatC[15], uEv[9];
+uniform vec3 uBld, uDeckC, uMatC[15], uEv[9], uWall[60];
+// codes over 15 are colors from facades.py; this gives the kind of wall each one is: 1 brick, 3 stone, 2 brownstone, 5 siding, 6 stucco, 8 concrete, 9 metal, 15 glass
+float kind(float m){ if(m<15.5) return m; float i=mod(m-16.,60.); return i<18.5?1.:i<23.5?3.:i<27.5?8.:i<30.5?2.:i<38.5?15.:i<49.5?5.:i<53.5?6.:9.; }
+float lot(float y,float b){ return fract(sin(y*7.13+floor(b*20.+.5)*1.37)*43758.5453); }
 // how worn a building looks: from its year, less for the many that have been cleaned or painted since
 float aged(float y,float h){ return y<1700.?.5:pow(clamp((min(uYr,2027.)-y)/110.,0.,1.),.75)*(.45+.65*fract(sin(h*12.9898)*43758.5453)); }
 vec3 ramp(float t){ t=clamp(t,0.,1.); vec3 a=vec3(.36,.30,.62),b=vec3(.20,.62,.74),c=vec3(.98,.83,.36),d=vec3(.98,.98,.95); return t<.4?mix(a,b,t/.4):t<.78?mix(b,c,(t-.4)/.38):mix(c,d,(t-.78)/.22); }
@@ -56,7 +59,7 @@ vec3 albedo(float year,float mat,float ev,float err,float height,float useCode){
       h<200.?mix(vec3(.24,.78,.77),vec3(1.,.83,.33),(h-50.)/150.):
       mix(vec3(1.,.83,.33),vec3(1.,.32,.22),clamp((h-200.)/300.,0.,1.));
   }
-  if(uMode<.5){ return mat>.5?uMatC[int(mat+.5)]:uBld; }
+  if(uMode<.5){ return mat>15.5?min(uWall[int(mod(mat-16.,60.)+.5)]*vec3(1.2,1.19,1.17)+.015,vec3(.95)):mat>.5?uMatC[int(mat+.5)]:uBld; }
   if(uMode<1.5){ return ev>3.5&&ev<4.5?uEv[3]:uEv[int(ev+.5)]; }
   if(uMode<2.5){ if(err>90.) return vec3(.33); float e=clamp(abs(err)/3.,0.,1.); vec3 c=err>0.?vec3(1.,.36,.2):vec3(.28,.5,1.); return mix(vec3(.93),c,pow(e,.6)*smoothstep(.12,.5,abs(err))); }
   return year<1700.?vec3(.33):ramp((year-1870.)/155.);
@@ -106,39 +109,40 @@ export const PAL_N = 28;
 const PAINT = 'const vec3 uPaint[14]=vec3[14](vec3(.6),vec3(.53,.70,.62),vec3(.86,.68,.27),vec3(.90,.91,.90),vec3(.82,.79,.72),vec3(.72,.20,.17),vec3(.64,.39,.28),vec3(.68,.67,.64),vec3(.55,.58,.60),vec3(.40,.53,.29),vec3(.86,.74,.36),vec3(.27,.31,.27),vec3(.62,.72,.80),vec3(.37,.26,.20));';
 export const solidVS = far => COMMON + ALBEDO + `
 in vec4 aPos, aNrm; ${far ? '' : `in vec2 aWal; ${PAINT}`} uniform sampler2D uTab; uniform float uS, uDeck, uShed; uniform vec2 uBlock;
-out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge; flat out int vKey;
+out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge, vLot; flat out int vKey;
 void main(){
-  vMt=-1.; vAge=.45;
+  vMt=-1.; vAge=.45; vLot=-1.;
   vec3 p; float id=aPos.w; vec4 A=vec4(0.),B=vec4(0.); vec3 c; vUse=-1.; vKey=0; vP=${far ? 'vec2(0.)' : 'aWal*.05'};
   if(uDeck>.5){ p=vec3(aPos.xy*uS,aPos.z*.01); B.w=aPos.w; c=!DATA?${far ? 'uDeckC' : '(aPos.w>8.5?vec3(.67,.70,.73):uDeckC)'}:uMode<1.5?uEv[2]:vec3(.55); vId=-1.; vF=vec4(2.,0.,0.,0.); }
-  else { int i=int(id+.5); ivec2 t=ivec2((i&255)*2,i>>8); A=texelFetch(uTab,t,0); B=texelFetch(uTab,t+ivec2(1,0),0); p=vec3(aPos.xy*uS,(aPos.z+32768.)*.01+A.x); c=albedo(A.y,A.z,A.w,B.x,B.z,floor(B.w/16.)); vId=${far ? '-1.' : 'id'}; vF=vec4((aPos.z+32768.)*.01,B.z,B.y,aNrm.w); float l=floor(B.w+.5); vUse=floor(l/16.); B.w=l-vUse*16.; vKey=int(id)*37+int(A.x*20.); vMt=A.z; vAge=aged(A.y,float(int(id)%977)+fract(A.x))*(A.z>5.5&&A.z<6.5?.4:1.); if(uYr<2500.){ float g=A.y<1700.?0.:clamp((uYr-A.y+1.)/1.6,0.,1.); if(g<=0.||aNrm.w>4.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z=A.x+(p.z-A.x)*g*(2.-g); } }
-  ${far ? '' : `if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); if(!DATA) c=uPaint[k]; vUse=-1.; vMt=-1.; vP=vec2(0.); vAge=.1; }`}
-  ${far ? '' : `if(uDeck<.5&&aNrm.w>4.5){ if(uShed<.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z-=20.; vF.x-=20.; int k=int(aWal.x+.5); c=DATA?vec3(.5):k==0?vec3(.13,.31,.20):k==1?vec3(.46,.40,.32):k==2?vec3(.30,.27,.23):k==3?vec3(.42,.45,.47):vec3(.9,.88,.8); vUse=-1.; vP=vec2(0.); }`}
+  else { int i=int(id+.5); ivec2 t=ivec2((i&255)*2,i>>8); A=texelFetch(uTab,t,0); B=texelFetch(uTab,t+ivec2(1,0),0); p=vec3(aPos.xy*uS,(aPos.z+32768.)*.01+A.x); c=albedo(A.y,A.z,A.w,B.x,B.z,floor(B.w/16.)); vId=${far ? '-1.' : 'id'}; vF=vec4((aPos.z+32768.)*.01,B.z,B.y,aNrm.w); float l=floor(B.w+.5); vUse=floor(l/16.); B.w=l-vUse*16.; vKey=int(id)*37+int(A.x*20.); vMt=kind(A.z); vLot=lot(A.y,A.x); if(uMode<.5) c*=.92+.16*fract(vLot*7.3); vAge=aged(A.y,float(int(id)%977)+fract(A.x))*(vMt>5.5&&vMt<6.5?.4:1.); if(uYr<2500.){ float g=A.y<1700.?0.:clamp((uYr-A.y+1.)/1.6,0.,1.); if(g<=0.||aNrm.w>4.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z=A.x+(p.z-A.x)*g*(2.-g); } }
+  ${far ? '' : `if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); if(!DATA) c=uPaint[k]; vUse=-1.; vMt=-1.; vLot=-1.; vP=vec2(0.); vAge=.1; }`}
+  ${far ? '' : `if(uDeck<.5&&aNrm.w>4.5){ if(uShed<.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z-=20.; vF.x-=20.; int k=int(aWal.x+.5); vLot=-1.; c=DATA?vec3(.5):k==0?vec3(.13,.31,.20):k==1?vec3(.46,.40,.32):k==2?vec3(.30,.27,.23):k==3?vec3(.42,.45,.47):vec3(.9,.88,.8); vUse=-1.; vP=vec2(0.); }`}
   ${far ? `int l=int(B.w+.5); vFade=texelFetch(uMask,ivec2(uBlock)+ivec2(l&3,l>>2),0).r; if(vFade>.996){gl_Position=vec4(2.,2.,2.,0.);return;}` : `vFade=0.;`}
   vN=aNrm.xyz/127.; vC=c; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.));
 }`;
 // the Queens Museum with its roof drawn back, for the hidden opening: x runs along the building, uCut.y is how far each half has slid
 export const OPENED = 'if(uCut.x>-1.&&abs(vId-uCut.x)<.5){ vec2 d=vW.xy-vec2(10965.9,4057.8), q=vec2(d.x*.38175-d.y*.92426,d.x*.92426+d.y*.38175); if(abs(q.x)<uCut.y&&(n.z>.2||abs(q.y)<25.8&&abs(q.x)<63.5)) discard; }';
 export const solidFS = far => COMMON + LIGHT + NIGHT + GRAIN + `
-in vec3 vW,vN,vC; in vec4 vF; in vec2 vP; flat in float vId, vFade, vUse, vMt, vAge; flat in int vKey; uniform float uFade, uFloors, uDeck; ${far ? '' : 'uniform vec2 uCut;'} layout(location=0) out vec4 o;
+in vec3 vW,vN,vC; in vec4 vF; in vec2 vP; flat in float vId, vFade, vUse, vMt, vAge, vLot; flat in int vKey; uniform float uFade, uFloors, uDeck; ${far ? '' : 'uniform vec2 uCut;'} layout(location=0) out vec4 o;
 void main(){
   ${far ? `if(ign(gl_FragCoord.xy)<vFade) discard;` : `if(ign(gl_FragCoord.xy)>=uFade) discard;`}
   if(FLAT&&uDeck<.5&&uBk>.5&&ign(gl_FragCoord.xy+3.)<smoothstep(1700.,1750.,distance(vW,uCam))) discard;
-  vec3 n=normalize(vN), c=FLAT?(uDeck>.5?uFl[11]:vC*(1.+.13*(fract(float(vKey)*.6180339)-.5))):wx(uMode<.5?worn(vC,vW,n,vAge,vF.x,vF.y-vF.x):vC,n,uDeck>.5?.3:1.); ${far ? '' : OPENED}
+  vec3 n=normalize(vN), wall=vC; if(uMode<.5&&uDeck<.5&&vLot>-.5&&n.z>(vUse>.5&&vUse<1.5?.3:.8)){ float r=fract(vLot*31.7); wall=n.z<.96&&vUse>.5&&vUse<1.5?(r<.3?vec3(.47,.46,.45):r<.55?vec3(.57,.50,.44):r<.78?vec3(.55,.57,.59):r<.94?vec3(.66,.62,.56):vec3(.56,.37,.31)):(r<.42?vec3(.80,.795,.78):r<.68?vec3(.89,.88,.86):r<.84?vec3(.67,.66,.64):r<.95?vec3(.75,.72,.66):vec3(.50,.49,.48)); } // roofs: shingles on houses, silver coat, gravel or tar on flat ones. Drawn, not recorded
+  vec3 c=FLAT?(uDeck>.5?uFl[11]:vC*(1.+.13*(fract(float(vKey)*.6180339)-.5))):wx(uMode<.5?worn(wall,vW,n,vAge,vF.x,vF.y-vF.x):vC,n,uDeck>.5?.3:1.); ${far ? '' : OPENED}
   ${far ? '' : `if(vId>-.5&&abs(vId-uSel)<.5) c=FLAT?vec3(.04,.04,.05):mix(c,vec3(1.,.82,.25),.85);
   if(uFloors>.5&&vF.w>.5&&vF.w<1.5&&vF.z>.9){ float fh=vF.y/vF.z; if(fh>2.2&&fh<7.5){ float q=vF.x/fh, w=fwidth(q); float ln=1.-smoothstep(0.,1.,abs(fract(q+.5)-.5)/max(w,.02)); c*=1.-.32*ln*(1.-smoothstep(.12,.5,w)); } }`}
-  ${far ? '' : `if(uMode<.5&&vMt>-.5&&vF.w>.5&&vF.w<1.5&&abs(n.z)<.3){ float dc=distance(vW,uCam); if(dc<220.){ // courses and joints within a couple of hundred meters, for scale. Bricks are drawn only where the landmarks file says brick
-    float k=1.-smoothstep(110.,220.,dc); int m=int(vMt+.5); bool br=m==1||m==10||m==11; vec2 z=br?vec2(.2127,.0667):m==5?vec2(4.,.15):m==9||m==7?vec2(1.5,3.4):m==8?vec2(2.4,1.2):m>1&&m<5?vec2(1.22,.61):vF.z>7.||vUse>2.5&&vUse<4.5&&vF.z>3.?vec2(1.5,1.):vec2(.61,.2033), a=vec2(vP.y>0.?vP.x:dot(vW.xy,vec2(-n.y,n.x)),vF.x)/z; a.x+=.5*mod(floor(a.y),2.);
+  ${far ? '' : `if(uMode<.5&&vMt>-.5&&vF.w>.5&&vF.w<1.5&&abs(n.z)<.3){ float dc=distance(vW,uCam); if(dc<220.){ // courses and joints within a couple of hundred meters, for scale. Bricks go on walls recorded or estimated to be brick
+    float k=1.-smoothstep(110.,220.,dc); int m=int(vMt+.5); if(m==15) m=9; bool br=m==1||m==10||m==11; vec2 z=br?vec2(.2127,.0667):m==5?vec2(4.,.15):m==9||m==7?vec2(1.5,3.4):m==8?vec2(2.4,1.2):m>1&&m<5?vec2(1.22,.61):vF.z>7.||vUse>2.5&&vUse<4.5&&vF.z>3.?vec2(1.5,1.):vec2(.61,.2033), a=vec2(vP.y>0.?vP.x:dot(vW.xy,vec2(-n.y,n.x)),vF.x)/z; a.x+=.5*mod(floor(a.y),2.);
     float w=max(fwidth(a.x),fwidth(a.y)); c*=1.+k*(1.-smoothstep(.4,1.2,w))*(br?.17:m==6?0.:.05)*(spot(floor(a))-.5); c*=1.-k*seams(a,vec2(.0045)/z)*(br?.16:m==5?.24:m==6?0.:z.y>.9?.075:.10);
     c*=1.-k*.16*exp(-max(vF.x,0.)*2.6); float t=vF.y-vF.x; if(vF.z>1.5&&t>-.05){ float f=fwidth(t)+.01; c*=1.+k*(.07*smoothstep(.34+f,.34,t)-.22*smoothstep(.34-f,.34,t)*smoothstep(.46+f,.42,t)); } } }`}
   float s=uNight<.999?shadow(vW,n):1.; if(uMode<.5) c*=1.+.16*grain(vW); vec3 L=lit(c,n,vW,s);
   if(uMode<.5&&uDusk+uWin>0.){ if(uDusk>0.) L+=lin(c)*street(vW.xy,vF.x)*(vF.w>1.5?.5:n.z>.5?.05:.62)*pooled(vW); if(vUse>-.5&&vF.w>.5&&vF.w<1.5&&vF.x>.6&&abs(n.z)<.3){ vec2 q;
     float fh=vUse>2.5&&vUse<4.5?3.9:3.1; ${far ? `q=vec2(dot(vW.xy,vec2(-n.y,n.x))/3.+5000.,vF.x/fh); int key=int(floor(dot(vW.xy,n.xy)/12.));` : `if(vF.z>.9){ float g=vF.y/vF.z; if(g>2.3&&g<6.5) fh=g; } float w=vP.y>2.?clamp(vP.x/vP.y,.0005,.9995)*max(1.,floor(vP.y/2.9)):-1.; q=vec2(w<0.?dot(vW.xy,vec2(-n.y,n.x))/3.+5000.:w,vF.x/fh); int key=vKey+int(floor(vP.y*3.+.03));`}
     if(vUse<1.5&&vF.x>8.5){} else { vec3 v=normalize(vW-uCam); float fc=abs(dot(n,v)), w=distance(vW,uCam);
-      ${far ? '' : `if(uWin>0.&&w<1900.){ vec2 g=pane(q,key,vUse); vec3 r=reflect(v,n); float gz=.10+.62*pow(1.-fc,4.); vec3 gl=mix(vec3(.012,.016,.021),lin(vec3(.70,.69,.65))*(uSky*.5+uSunCol*.18*s),g.y*.62)+lin(skyc(vec3(r.xy,max(r.z,.02))))*gz*mix(.45,1.,smoothstep(-.1,.3,r.z)); float tr=1.-smoothstep(70.,190.,w); if(tr>0.){ vec2 qw=max(fwidth(q),1e-4), W=vUse>2.5&&vUse<4.5?vec2(.43,.28):vec2(.22,.25), f=fract(q)-vec2(.5,.52), p2=vec2(3.,fh); // glass set back in the wall, with frames, sills and lintels
+      ${far ? '' : `if(uWin>0.&&w<1900.){ float pu=vMt>14.5?3.:vUse; vec2 g=pane(q,key,pu); vec3 r=reflect(v,n); float gz=.07+.62*pow(1.-fc,4.); vec3 gl=mix(vec3(.012,.016,.021),lin(vec3(.70,.69,.65))*(uSky*.5+uSunCol*.18*s),g.y*.45)+lin(skyc(vec3(r.xy,max(r.z,.02))))*gz*mix(.45,1.,smoothstep(-.1,.3,r.z)); float tr=1.-smoothstep(70.,190.,w); if(tr>0.){ vec2 qw=max(fwidth(q),1e-4), W=pu>2.5&&pu<4.5?vec2(.43,.28):vec2(.22,.25), f=fract(q)-vec2(.5,.52), p2=vec2(3.,fh); // glass set back in the wall, with frames, sills and lintels
         vec2 i=(W-abs(f))*p2; float top=(W.y-f.y)*p2.y, sx=dot(uSunDir.xy,vec2(-n.y,n.x)); gl*=mix(1.,smoothstep(.05,.16,top)*.58+.42,tr)*mix(1.,mix(.6,1.,smoothstep(.03,.11,(W.x-sign(sx)*f.x)*p2.x)),tr); gl=mix(gl,L*.6,tr*.8*(1.-smoothstep(.035,.035+qw.x*3.,i.x)*smoothstep(.035,.035+qw.y*fh,i.y)));
-        if(vUse<2.5||vUse>4.5){ float bx=1.-smoothstep(.05,.05+qw.x*1.5,abs(f.x)-W.x), d=(-W.y-f.y)*p2.y, u=(f.y-W.y)*p2.y, e=.01+qw.y*fh; L*=1.+tr*bx*(.12*smoothstep(-e,e,d)*smoothstep(.13+e,.13-e,d)-.28*smoothstep(.13-e,.13+e,d)*smoothstep(.24,.13,d)+.08*smoothstep(-e,e,u)*smoothstep(.2+e,.2-e,u)); if(d>.1){ float sx2=f.x*p2.x; L*=1.-tr*bx*vAge*.34*exp(-(d-.13)/.42)*smoothstep(.1,.16,d)*smoothstep(.34,.7,texture(uLeaves,vec3((f.x+floor(q.x))*p2.x*.12,floor(q.y)*.13,.4)).r); } } }
-      L=mix(L,gl,g.x*uWin*(vUse<.5?.3:.88)*(1.-smoothstep(700.,1900.,w))); }`}
+        if(pu<2.5||pu>4.5){ float bx=1.-smoothstep(.05,.05+qw.x*1.5,abs(f.x)-W.x), d=(-W.y-f.y)*p2.y, u=(f.y-W.y)*p2.y, e=.01+qw.y*fh; L*=1.+tr*bx*(.12*smoothstep(-e,e,d)*smoothstep(.13+e,.13-e,d)-.28*smoothstep(.13-e,.13+e,d)*smoothstep(.24,.13,d)+.08*smoothstep(-e,e,u)*smoothstep(.2+e,.2-e,u)); if(d>.1){ float sx2=f.x*p2.x; L*=1.-tr*bx*vAge*.34*exp(-(d-.13)/.42)*smoothstep(.1,.16,d)*smoothstep(.34,.7,texture(uLeaves,vec3((f.x+floor(q.x))*p2.x*.12,floor(q.y)*.13,.4)).r); } } }
+      L=mix(L,gl,g.x*uWin*(vUse<.5?.3:.96)*(1.-smoothstep(1000.,1900.,w))); }`}
       if(uDusk>0.) L+=windows(q,key,vUse)*smoothstep(.02,.22,fc); } } }
   ${far ? '' : 'if(vF.w>5.5) L+=vec3(1.,.86,.6)*1.6*uDusk;'}
   if(FLAT&&vUse>-.5) L+=lin(c)*vec3(1.,.86,.62)*uNight*chance(vUse)*(n.z>.55?1.15:.8); // at night, brighter where more windows would be lit
@@ -152,11 +156,11 @@ export const pickFS = COMMON + PICKOUT + `in vec3 vW; flat in float vId; void ma
 
 // small buildings, far away: one box each
 export const boxVS = COMMON + ALBEDO + `
-in vec3 position, normal; in vec4 aA, aB, aC; uniform vec2 uBlock; out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge; flat out int vKey;
-void main(){ vMt=-1.; vAge=.45;
+in vec3 position, normal; in vec4 aA, aB, aC; uniform vec2 uBlock; out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge, vLot; flat out int vKey;
+void main(){ vMt=-1.; vAge=.45; vLot=lot(aC.x==0.?0.:aC.x+1799.,aA.z*.05);
   vP=vec2(0.); vUse=floor(aC.w+.5); vKey=0; int l=int(aB.w+.5); vFade=texelFetch(uMask,ivec2(uBlock)+ivec2(l&3,(l>>2)&3),0).r; if(vFade>.996){gl_Position=vec4(2.,2.,2.,0.);return;}
   float a=aB.z/256.*3.14159265, c=cos(a), s=sin(a); vec2 q=position.xy*aB.xy*.25; float h=aA.w*.125; if(uYr<2500.){ float g=aC.x==0.?0.:clamp((uYr-aC.x-1798.)/1.6,0.,1.); if(g<=0.){gl_Position=vec4(2.,2.,2.,0.);return;} h*=g*(2.-g); } vec3 p=vec3(aA.xy*.05+vec2(q.x*c-q.y*s,q.x*s+q.y*c),aA.z*.05+position.z*h);
-  vN=vec3(normal.x*c-normal.y*s,normal.x*s+normal.y*c,normal.z); vC=albedo(aC.x==0.?0.:aC.x+1799.,aC.y,float((l>>4)&7),(aC.z-128.)==127.?99.:(aC.z-128.)/20.,h,vUse); vAge=aged(aC.x==0.?0.:aC.x+1799.,fract(aA.x*.013)+aA.y*.01); vF=vec4(position.z*h,h,1.,abs(normal.z)<.5?1.:0.); vId=-1.;
+  vN=vec3(normal.x*c-normal.y*s,normal.x*s+normal.y*c,normal.z); vC=albedo(aC.x==0.?0.:aC.x+1799.,aC.y,float((l>>4)&7),(aC.z-128.)==127.?99.:(aC.z-128.)/20.,h,vUse); if(uMode<.5) vC*=.92+.16*fract(vLot*7.3); vAge=aged(aC.x==0.?0.:aC.x+1799.,fract(aA.x*.013)+aA.y*.01); vF=vec4(position.z*h,h,1.,abs(normal.z)<.5?1.:0.); vId=-1.;
   vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.));
 }`;
 
@@ -315,8 +319,8 @@ export const leafDepth = COMMON + leafNoise + 'void main(){foliage();}';
 export const leafPick = COMMON + leafNoise + PICKOUT + 'void main(){foliage();pick(vW,-1.);}';
 // street fixtures at their recorded points, standard sizes
 export const fixVS = COMMON + `
-in vec3 position, normal; in vec4 aA; in float aR; out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge; flat out int vKey;
-void main(){ vMt=-1.; vAge=.45; vP=vec2(0.); vUse=-1.; vKey=0; vFade=0.; vId=-1.; vF=vec4(0.); int k=int(aA.w+.5); vec3 d=k==2?vec3(1.15,.6,.04):vec3(0.); vC=vec3(.27,.29,.3); if(DATA) vC=vec3(.4);
+in vec3 position, normal; in vec4 aA; in float aR; out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge, vLot; flat out int vKey;
+void main(){ vMt=-1.; vLot=-1.; vAge=.45; vP=vec2(0.); vUse=-1.; vKey=0; vFade=0.; vId=-1.; vF=vec4(0.); int k=int(aA.w+.5); vec3 d=k==2?vec3(1.15,.6,.04):vec3(0.); vC=vec3(.27,.29,.3); if(DATA) vC=vec3(.4);
   float c=cos(aR),s=sin(aR); vec3 q=position*d; vec3 p=aA.xyz+vec3(q.x*c-q.y*s,q.x*s+q.y*c,q.z); vN=vec3(normal.x*c-normal.y*s,normal.x*s+normal.y*c,normal.z); vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.)); }`;
 
 // laser points on bridges: a disc per point, lying in the surface it was measured on. Cables and railings are small round dots
@@ -359,8 +363,8 @@ void main(){ vec2 vV=mend(vU); vec3 c=texture(uC,vV).rgb; if(uAo>0.&&texture(uD,
 
 // water tanks: a drum with a cone roof at the measured place, size and height; its legs reach the roof
 export const tankVS = COMMON + `
-in vec3 position, normal; in vec4 aA; in vec2 aB; out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge; flat out int vKey;
-void main(){ vMt=-1.; vAge=.45; vFade=0.; vId=-1.; vP=vec2(0.); vUse=-1.; vKey=0; vF=vec4(40.,0.,0.,0.); float ev=aA.w-aB.x*aB.y, bt=max(aA.z+.6,ev-min(4.2,aB.x*1.75)); float z=position.z<.5?aA.z:position.z<1.5?bt:position.z<2.5?ev:aA.w; vec3 p=vec3(aA.xy+position.xy*aB.x,z); vN=normal.z>.1?normalize(vec3(normal.xy*aB.y,1.)):normal; vAge=.55+.5*fract(aA.x*.37); vC=!DATA?(position.z>1.9&&normal.z>.1?vec3(.68,.64,.58):vec3(.58,.52,.45)):vec3(.5); vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.)); }`;
+in vec3 position, normal; in vec4 aA; in vec2 aB; out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge, vLot; flat out int vKey;
+void main(){ vMt=-1.; vLot=-1.; vAge=.45; vFade=0.; vId=-1.; vP=vec2(0.); vUse=-1.; vKey=0; vF=vec4(40.,0.,0.,0.); float ev=aA.w-aB.x*aB.y, bt=max(aA.z+.6,ev-min(4.2,aB.x*1.75)); float z=position.z<.5?aA.z:position.z<1.5?bt:position.z<2.5?ev:aA.w; vec3 p=vec3(aA.xy+position.xy*aB.x,z); vN=normal.z>.1?normalize(vec3(normal.xy*aB.y,1.)):normal; vAge=.55+.5*fract(aA.x*.37); vC=!DATA?(position.z>1.9&&normal.z>.1?vec3(.68,.64,.58):vec3(.58,.52,.45)):vec3(.5); vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.)); }`;
 
 // trains, buses and boats, drawn over the finished picture and hidden by comparing with its depth
 export const HID = `uniform sampler2D uD; uniform vec2 uNF; float lz(float z){ z=z*2.-1.; return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x)); }

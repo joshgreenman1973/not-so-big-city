@@ -2,7 +2,7 @@
 import json, re, pickle, pandas as pd, numpy as np, os, glob
 NB=json.load(open('work/newer/stats.json')); _f=pickle.load(open('work/newer/fix.pkl','rb')); SM=NB['small']; NX=dict(map=sum(e['how']=='map' for e in _f['extra']),lot=sum(e['how']=='lot' for e in _f['extra']),over=7)
 s=json.load(open('work/tileindex.json'))['stats']; old=s['b']; s['b']=json.load(open('site/years.json'))['all']; RS=json.load(open('work/residents.json')); a=json.load(open('work/accuracy_raw.json')); g=json.load(open('work/dem_check.json')); A=pd.read_pickle('work/attrs.pkl'); t=np.load('work/trees.npz'); m=json.load(open('site/manifest.json')); f=a['flat']; p=a['pitched']; n=lambda x:f'{int(x):,}'; import pickle, collections; pk=lambda q:pickle.load(open(q,'rb')); trips=lambda q:collections.Counter(str(k) for o in pk(q)['out'] for k in o['svc']); TR=trips('work/trains.pkl'); BU=trips('work/buses.pkl'); TK=json.load(open('work/tankcount.json'))['n']; km=[float(x) for x in re.findall(r'float64\(([\d.]+)\)',open('work/r1.log').read().split('kinds (under')[1])[:3]]; KM=dict(mi=float(re.search(r'km ([\d.]+)',open('work/r1.log').read()).group(1))*.621371,under=km[0]/sum(km)); DEEPS='191 St (173 feet), 190 St (140), 34 St-Hudson Yards (126), 72 St on the Q (105), Lexington Av/63 St (100), Roosevelt Island (89), Grand Central on the 7 (71), Times Sq on the 7 (52), 14 St-Union Sq on the L (43), Fulton St on the A and C (38) and Flushing-Main St (36)'; new=int((A.src==1).sum()); mb=sum(os.path.getsize(q) for q in glob.glob('site/**/*',recursive=True) if os.path.isfile(q))/1e6
-import pandas as _pd; _y=_pd.read_pickle('work/attrs.pkl').year; _o=_y[(_y>1700)&(_y<1950)]; _n=_y[_y>=1990]; YB=dict(old=len(_o),round=(_o%5==0).mean(),new=(_n%5==0).mean(),turn=int(_y.between(1899,1901).sum()))
+FACD=json.load(open('work/facade.json')); import pandas as _pd; _y=_pd.read_pickle('work/attrs.pkl').year; _o=_y[(_y>1700)&(_y<1950)]; _n=_y[_y>=1990]; YB=dict(old=len(_o),round=(_o%5==0).mean(),new=(_n%5==0).mean(),turn=int(_y.between(1899,1901).sum()))
 _s=[v for v in json.load(open('work/shapes/steady.json')).values() if v['kept'] and not v.get('mapped')]; _q=lambda a:sorted(a)[len(a)//2]; SY=dict(n=len(_s),old=_q([v['old'] for v in _s]),new=_q([v['laser'][0] for v in _s]))
 HP=json.load(open('work/shapes/stats.json'))
 CURBS=json.load(open('site/curbs/index.json'))['counts']; TREES=json.load(open('work/roadtrees.json')); NT=json.load(open('work/nottrees.json')); CV=json.load(open('work/cover.json'))
@@ -64,7 +64,7 @@ A model leaves out most of what makes the city worth knowing. This one can say a
 - **Corrected heights.** Where at least half of a tier's laser points sit at one level, and that level is more than 0.75 meters from the 2014 height, the laser's level is used. That changed {n(s['laser'])} buildings that have no sloped tier, and some that do.
 
 - **Stray laser points.** The 2017 scan has false readings about 600 meters up over parts of central Queens. The model ignores any laser reading above 480 meters. The highest roof in the model is at 473.
-- **What is drawn on.** Up close, walls get joints, window frames, sills and a coping line, and sidewalks get 5-foot squares lined up with the nearest street. None of that is surveyed. Bricks appear only on buildings that the landmarks file says are brick.
+- **What is drawn on.** Up close, walls get joints, window frames, sills and a coping line, and sidewalks get 5-foot squares lined up with the nearest street. None of that is surveyed. Bricks appear on walls recorded or estimated to be brick.
 - **Wear.** Stains, streaks, patches and dust are drawn too. Older buildings get more, by their recorded year, less a random amount because many have been cleaned or repainted. No record says how worn any building, street or vehicle is.
 
 ## Ground, water and streets
@@ -389,7 +389,14 @@ At any other time, or when another button is pressed, weather is a choice and th
 
 ## Color
 
-Most buildings are white because no city file records what they are made of. Color marks the main material of landmarked buildings, from the [landmarks building database](https://data.cityofnewyork.us/d/gpmc-yuvp), which names one for {n((A.mat>0).sum())} buildings.
+No city file records the color of every building. Wall colors here come from four sources, and tapping a building says which one it has.
+
+- **Landmarks file.** The city's [landmarks building database](https://data.cityofnewyork.us/d/gpmc-yuvp) names the main material of {n(FACD['landmark'])} buildings. The shade for each material is chosen.
+- **Facade inspections.** Owners of buildings over six stories must file [facade inspection reports](https://data.cityofnewyork.us/d/xubg-57si) that list wall materials. Those reports, with some materials mapped by [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, cover {n(FACD['filed'])} more. The material is on record, but the shade is an estimate.
+- **Mapped colors.** OpenStreetMap contributors have recorded a wall color for {n(FACD['mapped'])} more buildings, nearly all of them in Manhattan. Each is drawn in the closest of 57 colors.
+- **Estimates.** The other {n(FACD['est'])} buildings, about 95 percent, are estimates. A building taller than 75 feet takes the color of a mapped building close to it in age and height, and of the same kind where possible. A shorter one gets a material and shade by chance, at odds set by its type, age, borough and whether it touches its neighbors. For example, a detached one-family house from before 1940 has a 62 percent chance of siding, 25 percent of brick and 13 percent of stucco. Those odds are assumptions, not survey results. Attached houses of the same type and year on a block usually match.
+
+Any single estimate can be wrong. Glass walls get wider windows. Roof colors are drawn, not recorded: shingle colors on houses, and silver coating, gravel or tar on flat roofs.
 
 ## The color-block view
 

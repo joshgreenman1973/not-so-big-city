@@ -246,10 +246,13 @@ function roadMask(g) {
   };
 }
 
+// wall colors from facades.py, in the order each square lists its buildings
+let WALLS = null; const walls = () => WALLS ??= get('facade.bin').then(async r => { if (!r.ok) throw new Error('facade'); const b = await gunzip(await r.arrayBuffer()), n = new DataView(b.buffer, b.byteOffset).getUint32(0, true); return { at: JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))), b: b.subarray(4 + n) }; }).catch(() => { WALLS = null; return null; });
 async function near(url) {
-  const [ti, tj] = url.match(/(\d+)-(\d+)\.bin/).slice(1).map(Number), [res, shed, cov] = await Promise.all([get(url), sheds(), cover(ti, tj).catch(() => null)]); if (!res.ok) throw new Error(res.status + ' ' + url);
+  const [ti, tj] = url.match(/(\d+)-(\d+)\.bin/).slice(1).map(Number), [res, shed, wall, cov] = await Promise.all([get(url), sheds(), walls(), cover(ti, tj).catch(() => null)]); if (!res.ok) throw new Error(res.status + ' ' + url);
   const g = open(await gunzip(await res.arrayBuffer())), out = {};
   const b = buildings(g, .02, false, shed, ti * 500 + 250, tj * 500 + 250);
+  const wa = wall?.at[ti + '-' + tj], mm = g.get('mat'); if (wa && mm?.length === wa[1]) for (let i = 0; i < mm.length; i++) if (!mm[i]) mm[i] = wall.b[wa[0] + i];
   if (b) { const t = table(g, b.n, b.top, false); out.b = { pos: b.pos, nrm: b.nrm, wal: b.wal, idx: b.idx, n: b.n, tab: t.data, tabh: t.h }; out.info = {}; for (const k of ['bin', 'base', 'year', 'cls', 'fl', 'mat', 'src', 'tank', 'err', 'fc', 'gr']) out.info[k] = g.get(k).slice(); out.info.top = b.top; out.info.shed = b.under; out.info.shedAsof = shed?.asof; const O = out.info.occ = occupancy(b.foot), R = []; for (let i = 0; i < b.rim.length; i += 3) { const x = b.rim[i + 1], y = b.rim[i + 2], k = (y | 0) * 500 + (x | 0); if (x >= 0 && y >= 0 && x < 500 && y < 500 && O[k >> 3] >> (k & 7) & 1) continue; R.push(b.rim[i], Math.round(x * 20), Math.round(y * 20)); } out.info.rim = Int16Array.from(R); }
   const tv = g.get('tv'); if (tv) for (let i = 0; i < tv.length; i++) tv[i] -= 12500; // stored from the square's corner, drawn from its center
   const t = terrain(g, 125, 4, .02, 250, tv); if (t) { out.t = { pos: t.pos, nrm: t.nrm, idx: t.idx, lo: t.lo, hi: t.hi }; out.dem = t.dem; }

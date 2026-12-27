@@ -43,7 +43,7 @@ nav{columns:2;column-gap:28px;margin:22px 0 10px;font-size:15px;line-height:1.35
 </ul>
 <ul>
 <li><b>Stray laser points.</b> The 2017 scan has false readings about 600 meters up over parts of central Queens. The model ignores any laser reading above 480 meters. The highest roof in the model is at 473.</li>
-<li><b>What is drawn on.</b> Up close, walls get joints, window frames, sills and a coping line, and sidewalks get 5-foot squares lined up with the nearest street. None of that is surveyed. Bricks appear only on buildings that the landmarks file says are brick.</li>
+<li><b>What is drawn on.</b> Up close, walls get joints, window frames, sills and a coping line, and sidewalks get 5-foot squares lined up with the nearest street. None of that is surveyed. Bricks appear on walls recorded or estimated to be brick.</li>
 <li><b>Wear.</b> Stains, streaks, patches and dust are drawn too. Older buildings get more, by their recorded year, less a random amount because many have been cleaned or repainted. No record says how worn any building, street or vehicle is.</li>
 </ul>
 <h2 id="ground-water-and-streets">Ground, water and streets</h2>
@@ -350,7 +350,14 @@ nav{columns:2;column-gap:28px;margin:22px 0 10px;font-size:15px;line-height:1.35
 <p>Tidal water rises and falls with <a href="https://tidesandcurrents.noaa.gov/stationhome.html?id=8518750">NOAA’s gauge at the Battery</a>, read every six minutes. The same level is used everywhere, though high tide comes at different times around the city. The shoreline doesn’t move, and the live tide is off whenever a flood map is showing.</p>
 <p>At any other time, or when another button is pressed, weather is a choice and the tide stands still. Weather changes the light, the haze and what lies on the ground, and nothing else: rain doesn’t cause flooding here, and traffic keeps its usual pace in snow. Some people carry umbrellas. Where water would stand is a separate choice, under Flood.</p>
 <h2 id="color">Color</h2>
-<p>Most buildings are white because no city file records what they are made of. Color marks the main material of landmarked buildings, from the <a href="https://data.cityofnewyork.us/d/gpmc-yuvp">landmarks building database</a>, which names one for 33,843 buildings.</p>
+<p>No city file records the color of every building. Wall colors here come from four sources, and tapping a building says which one it has.</p>
+<ul>
+<li><b>Landmarks file.</b> The city’s <a href="https://data.cityofnewyork.us/d/gpmc-yuvp">landmarks building database</a> names the main material of 33,843 buildings. The shade for each material is chosen.</li>
+<li><b>Facade inspections.</b> Owners of buildings over six stories must file <a href="https://data.cityofnewyork.us/d/xubg-57si">facade inspection reports</a> that list wall materials. Those reports, with some materials mapped by <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, cover 11,940 more. The material is on record, but the shade is an estimate.</li>
+<li><b>Mapped colors.</b> OpenStreetMap contributors have recorded a wall color for 2,885 more buildings, nearly all of them in Manhattan. Each is drawn in the closest of 57 colors.</li>
+<li><b>Estimates.</b> The other 1,034,172 buildings, about 95 percent, are estimates. A building taller than 75 feet takes the color of a mapped building close to it in age and height, and of the same kind where possible. A shorter one gets a material and shade by chance, at odds set by its type, age, borough and whether it touches its neighbors. For example, a detached one-family house from before 1940 has a 62 percent chance of siding, 25 percent of brick and 13 percent of stucco. Those odds are assumptions, not survey results. Attached houses of the same type and year on a block usually match.</li>
+</ul>
+<p>Any single estimate can be wrong. Glass walls get wider windows. Roof colors are drawn, not recorded: shingle colors on houses, and silver coating, gravel or tar on flat roofs.</p>
 <h2 id="the-color-block-view">The color-block view</h2>
 <p>The button with four colored squares redraws the same city in solid colors. Nothing is added or taken out of the data. Taps, search, time, weather, flooding, trains and traffic work the same way.</p>
 <ul>

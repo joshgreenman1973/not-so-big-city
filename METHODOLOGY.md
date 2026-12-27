@@ -44,7 +44,7 @@ A model leaves out most of what makes the city worth knowing. This one can say a
 - **Corrected heights.** Where at least half of a tier's laser points sit at one level, and that level is more than 0.75 meters from the 2014 height, the laser's level is used. That changed 24,173 buildings that have no sloped tier, and some that do.
 
 - **Stray laser points.** The 2017 scan has false readings about 600 meters up over parts of central Queens. The model ignores any laser reading above 480 meters. The highest roof in the model is at 473.
-- **What is drawn on.** Up close, walls get joints, window frames, sills and a coping line, and sidewalks get 5-foot squares lined up with the nearest street. None of that is surveyed. Bricks appear only on buildings that the landmarks file says are brick.
+- **What is drawn on.** Up close, walls get joints, window frames, sills and a coping line, and sidewalks get 5-foot squares lined up with the nearest street. None of that is surveyed. Bricks appear on walls recorded or estimated to be brick.
 - **Wear.** Stains, streaks, patches and dust are drawn too. Older buildings get more, by their recorded year, less a random amount because many have been cleaned or repainted. No record says how worn any building, street or vehicle is.
 
 ## Ground, water and streets
@@ -376,7 +376,14 @@ At any other time, or when another button is pressed, weather is a choice and th
 
 ## Color
 
-Most buildings are white because no city file records what they are made of. Color marks the main material of landmarked buildings, from the [landmarks building database](https://data.cityofnewyork.us/d/gpmc-yuvp), which names one for 33,843 buildings.
+No city file records the color of every building. Wall colors here come from four sources, and tapping a building says which one it has.
+
+- **Landmarks file.** The city's [landmarks building database](https://data.cityofnewyork.us/d/gpmc-yuvp) names the main material of 33,843 buildings. The shade for each material is chosen.
+- **Facade inspections.** Owners of buildings over six stories must file [facade inspection reports](https://data.cityofnewyork.us/d/xubg-57si) that list wall materials. Those reports, with some materials mapped by [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, cover 11,940 more. The material is on record, but the shade is an estimate.
+- **Mapped colors.** OpenStreetMap contributors have recorded a wall color for 2,885 more buildings, nearly all of them in Manhattan. Each is drawn in the closest of 57 colors.
+- **Estimates.** The other 1,034,172 buildings, about 95 percent, are estimates. A building taller than 75 feet takes the color of a mapped building close to it in age and height, and of the same kind where possible. A shorter one gets a material and shade by chance, at odds set by its type, age, borough and whether it touches its neighbors. For example, a detached one-family house from before 1940 has a 62 percent chance of siding, 25 percent of brick and 13 percent of stucco. Those odds are assumptions, not survey results. Attached houses of the same type and year on a block usually match.
+
+Any single estimate can be wrong. Glass walls get wider windows. Roof colors are drawn, not recorded: shingle colors on houses, and silver coating, gravel or tar on flat roofs.
 
 ## The color-block view
 
