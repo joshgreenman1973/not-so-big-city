@@ -60,6 +60,7 @@ const EV = ['#e9e9e6', '#ffd23f', '#3cc8d8', '#ff6a45', '#e9e9e6', '#4fd18b', '#
 const MATC = ['#eeeeec', '#c9998a', '#ab8778', '#ddd6c6', '#c3c0b9', '#d2cfc3', '#e2ddd1', '#b6bbbd', '#c4c3bf', '#a9bac3', '#dac7a6', '#b3aba5', '#f3f2ee', '#d4a98e', '#4a4448'];
 // the color-block view: other, houses, apartments, offices, shops, hotels, public; water shallow to deep; planted ground, streets, other ground, sand
 const BLOCKS = ['#8f8a80','#ffc629','#ff5533','#474a5c','#8b3df0','#ff8fc0','#00a6a6','#2f6bff','#1c4fe0','#133bb8','#2fb457','#fffaf0','#e6d9bd','#ffe59a'];
+const FLOODS = ['#a8f3ff','#19cfff','#5fe3ff']; // floodwater, brighter than any building or river color
 const data = () => st.mode > 0 && st.mode < 6, blocky = () => st.mode === 6;
 const U = {
   uFl: { value: BLOCKS.map(hex) }, uBk: { value: 0 }, uUse: { value: Object.assign(new THREE.DataTexture(new Uint8Array(4), 1, 1), { needsUpdate: true }) },
@@ -611,7 +612,7 @@ function qcard(s) {
 }
 function waterUI() {
   const n = wet.now, L = $('#floodLeg'); if (!n) { L.innerHTML = '<p>Pick a storm or a tide to see where water would stand.</p>'; return; }
-  const mi = k => k / 2.589988, say = k => { const v = mi(k); return v < 10 ? v.toFixed(1) : String(Math.round(v)); }, [a, b, c] = n.km2, keys = []; if (n.kind === 'rain') keys.push([TINT[0], '4 inches to a foot of water'], [TINT[1], 'A foot or more']); if (c) keys.push([TINT[2], n.kind === 'surge' ? 'Covered by the surge' : n.kind === 'tide' ? 'Under water at high tide' : 'High tide']);
+  const T = blocky() ? FLOODS : TINT, mi = k => k / 2.589988, say = k => { const v = mi(k); return v < 10 ? v.toFixed(1) : String(Math.round(v)); }, [a, b, c] = n.km2, keys = []; if (n.kind === 'rain') keys.push([T[0], '4 inches to a foot of water'], [T[1], 'A foot or more']); if (c) keys.push([T[2], n.kind === 'surge' ? 'Covered by the surge' : n.kind === 'tide' ? 'Under water at high tide' : 'High tide']);
   L.innerHTML = key(keys) + `<p>${esc(FLOOD[n.id][1])}</p><p>${n.kind === 'rain' ? `Rain puts about ${say(a + b)} square miles outside buildings under 4 inches or more.${c ? ` High tide covers another ${say(c)}.` : ''}` : `About ${say(c)} square miles outside buildings.`}</p>`;
 }
 function trySelectBin() {
@@ -658,7 +659,7 @@ const LEG = [
   () => key([1,2,3,4,5,6,0].map(i=>[BLOCKS[i],USES[i]]).concat([[BLOCKS[8],'Water, darker where deeper'],[BLOCKS[10],'Grass and plants'],[BLOCKS[11],'Streets']]))+'<p>The same city in solid colors, by how each building is used. From farther away, buildings with the same use on a block join into one shape at their average height. At night, a building is brighter when more of its lights would be on.</p>'];
 
 const key = a => a.map(([c, t]) => `<div class="k"><i style="background:${c}"></i>${t}</div>`).join('');
-function setMode(m) { st.mode = m; light(); $('#cb').setAttribute('aria-pressed', m === 6); $('#cb').title = m === 6 ? 'Back to the model' : 'See the city as blocks of color'; document.querySelectorAll('#modes button').forEach((b, i) => b.setAttribute('aria-pressed', i === m)); $('#leg').innerHTML = LEG[m]();
+function setMode(m) { st.mode = m; U.uWc.value = (m === 6 ? FLOODS : TINT).map(hex); waterUI(); light(); $('#cb').setAttribute('aria-pressed', m === 6); $('#cb').title = m === 6 ? 'Back to the model' : 'See the city as blocks of color'; document.querySelectorAll('#modes button').forEach((b, i) => b.setAttribute('aria-pressed', i === m)); $('#leg').innerHTML = LEG[m]();
   const legend=$('#key');
   legend.hidden=!m; document.body.classList.toggle('keyed',m>0);
   const summary=['','Survey sources','Survey vs. laser','Year built','Height','Building use','Color blocks'][m];

@@ -637,6 +637,7 @@ in vec3 vW,vQ; uniform vec2 uWFar; uniform float uT,uRise; uniform vec3 uShal,uD
 void main(){ float d=distance(vW,uCam), c; vec3 a; vec2 p=vW.xy;
   ${sea ? 'vec2 u=(p+24000.)/48000.; c=smoothstep(.25,.6,texture(uSeaM,vec2(u.x,1.-u.y)).r); a=mix(uShal,uDeep,.55);' : 'float e=fwidth(vQ.x)+.02; c=smoothstep(.5-e,.5+e,vQ.x); a=mix(mix(uWc[0],uWc[1],vQ.y),uWc[2],vQ.z);'}
   c*=(1.-smoothstep(uWFar.x,uWFar.y,d))*smoothstep(0.,.25,uRise); if(c<.01||hid()) discard;
+  if(FLAT){ o=finish(lit(${sea?'uFl[7]':'a'},vec3(0.,0.,1.),vW,1.),vW); o.a=c; return; }
   vec3 v=normalize(uCam-vW); float rough; vec2 g=slopes(p,d/uPx/sqrt(max(v.z,.03)),${sea ? '.9' : '.3'},rough); vec3 n=normalize(vec3(-g,1.));
   float f=fres(max(dot(n,v),.02),rough), s=uNight<.999?shadow(vW,vec3(0.,0.,1.)):0.;
   vec3 L=lin(a)*(uSky*.95+uSunCol*max(uSunDir.z,0.)*s*.8+vec3(.05,.06,.075)*uNight); vec3 r=reflect(-v,n); r.z=abs(r.z)+.004; r=normalize(r); vec4 M=mirror(vW,r,d,${steps}); L=mix(L,mix(uSkyOn>.5?lin(skyc(r)):uSky*.75,M.rgb,M.a),f*.92); L+=uSunCol*glint(n,v,rough)*s*(1.-uNight);
