@@ -164,8 +164,9 @@ export const coverFS = `precision highp float; precision highp int; in vec2 vP; 
 export const groundFS = `precision highp float; in vec3 vC; out vec4 o; void main(){ o=vec4(vC,1.); }`;
 
 export const terrainVS = COMMON + `
-in vec4 aPos, aNrm; uniform float uS; out vec3 vW,vN; out float vD; flat out float vId;
-void main(){ vec3 p=vec3(aPos.xy*uS*1.0005,aPos.z*.05); vD=aPos.w*.05; // a hair wider than its square, so neighbors overlap and no gap opens between them
+in vec4 aPos, aNrm; uniform float uS,uTide; out vec3 vW,vN; out float vD; flat out float vId;
+void main(){ vec3 p=vec3(aPos.xy*uS*1.0005,aPos.z*.05); vD=aPos.w*.05; if(vD>.05&&abs(p.z)<.3) p.z+=uTide*smoothstep(.1,1.5,vD); // tidal water rises and falls, pinned at the bank
+  // a hair wider than its square, so neighbors overlap and no gap opens between them
   vN=aNrm.xyz/127.; vId=-1.; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.)); }`;
 export const terrainFS = far => COMMON + LIGHT + NIGHT + GRAIN + `
 in vec3 vW,vN; in float vD; uniform float uFade; uniform vec3 uShal,uDeep; uniform float uDepthK; uniform vec2 uSwim; uniform vec3 uShut[3]; uniform sampler2D uAll; uniform sampler2D uWet; uniform float uWetOn,uWNear,uElev; uniform vec3 uPav; uniform vec2 uWFar; uniform vec3 uWc[3]; layout(location=0) out vec4 o;
@@ -544,8 +545,8 @@ in vec4 vT; layout(location=0) out vec4 o; void main(){ if(hid()) discard; o=vT;
 // ---------- water surface
 // Ripples at four sizes. px is the width of a pixel out there, in metres; ripples too small to see turn into roughness instead.
 const RIPPLE = `
-uniform sampler2D uWave, uShot; uniform float uWT; uniform mat4 uVP;
-vec2 slopes(vec2 p, float px, float amp, out float rough){
+uniform sampler2D uWave, uShot; uniform float uWT,uSeaAmp; uniform mat4 uVP;
+vec2 slopes(vec2 p, float px, float amp, out float rough){ amp*=uSeaAmp;
   vec2 s=vec2(0.); rough=.0007; const vec4 O[4]=vec4[4](vec4(67.,.046,.35,2.6),vec4(21.,.058,1.45,1.5),vec4(6.7,.066,2.75,.85),vec4(2.15,.062,4.2,.46));
   for(int i=0;i<4;i++){ vec4 q=O[i]; float a=q.y*amp, w=1.-smoothstep(q.x*.018,q.x*.11,px); rough+=a*a*(1.-w*w); if(w<.01) continue;
     float c=cos(q.z),n=sin(q.z); vec2 u=vec2(p.x*c+p.y*n,p.y*c-p.x*n)/q.x; vec2 A=(texture(uWave,u-vec2(uWT*q.w/q.x,0.)).rg-.5)*6., B=(texture(uWave,u.yx*.79+vec2(.37-uWT*q.w*.7/q.x,uWT*.11/q.x)).rg-.5)*6.; A=(A+B.yx)*.7071; s+=vec2(A.x*c-A.y*n,A.x*n+A.y*c)*a*w; }
@@ -610,10 +611,12 @@ export const buoyFS = `precision highp float; in vec4 vB; layout(location=0) out
 const FALL = `in vec3 position; in float aE; uniform float uT,uBox; out float vA;
 vec3 fall(vec3 v){ vec3 o=uCam-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])*uBox*.44, c=o/uBox, p=fract(position+v*uT-c)-.5; vA=smoothstep(.5,.34,max(max(abs(p.x),abs(p.y)),abs(p.z))); return p*uBox+o; }`;
 export const rainVS = COMMON + FALL + `
-void main(){ vec3 v=vec3(.07,.03,-.62)*(.85+.3*fract(position.x*37.)); vec3 p=fall(v)-v*aE*.06*uBox; vA*=1.-.7*aE; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+uniform vec2 uBlow;
+void main(){ vec3 v=vec3(uBlow,-.62)*(.85+.3*fract(position.x*37.)); vec3 p=fall(v)-v*aE*.06*uBox; vA*=1.-.7*aE; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 export const rainFS = COMMON + HID + `in float vA; layout(location=0) out vec4 o; void main(){ if(hid()) discard; o=vec4(mix(vec3(.86,.90,.94),vec3(.62,.68,.78),uNight),vA*mix(.5,.3,uNight)); }`;
 export const snowVS = COMMON + FALL + `
-void main(){ float r=fract(position.y*53.); vec3 p=fall(vec3(.03,.018,-.085)*(.7+.6*r)); p.xy+=vec2(sin(uT*(.6+r)+position.x*40.),cos(uT*(.5+r)+position.z*40.))*.006*uBox; vec4 q=projectionMatrix*viewMatrix*vec4(p,1.); gl_Position=q; gl_PointSize=clamp(uPx*uBox*(.0016+.0016*r)/max(q.w,.01),uPx*.0011,uPx*.0095); }`;
+uniform vec2 uBlow;
+void main(){ float r=fract(position.y*53.); vec3 p=fall(vec3(uBlow*.45,-.085)*(.7+.6*r)); p.xy+=vec2(sin(uT*(.6+r)+position.x*40.),cos(uT*(.5+r)+position.z*40.))*.006*uBox; vec4 q=projectionMatrix*viewMatrix*vec4(p,1.); gl_Position=q; gl_PointSize=clamp(uPx*uBox*(.0016+.0016*r)/max(q.w,.01),uPx*.0011,uPx*.0095); }`;
 export const snowFS = COMMON + HID + `in float vA; layout(location=0) out vec4 o; void main(){ float r=length(gl_PointCoord*2.-1.); if(r>1.||hid()) discard; o=vec4(mix(vec3(.985),vec3(.72,.77,.86),uNight),vA*(1.-smoothstep(.35,1.,r))*mix(.92,.6,uNight)); }`;
 
 // ---------- the sky: a full-screen backdrop drawn before anything else

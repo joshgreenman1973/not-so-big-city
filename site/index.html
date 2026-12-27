@@ -71,9 +71,10 @@
   <div class="row"><button id="pp">Pause</button><select id="sp" aria-label="Speed"><option value="1">Real time</option><option value="10">10× speed</option><option value="60">1 min per second</option><option value="600">10 min per second</option></select><button id="nw">Now</button></div>
   <button id="watchSunset" type="button">Watch sunset here<small>30 sec</small></button>
   <h3 id="wxh">Weather</h3>
-  <div class="presets" id="wxs" role="group" aria-labelledby="wxh"><button data-w="clear" aria-pressed="true">Clear</button><button data-w="cloudy" aria-pressed="false">Cloudy</button><button data-w="rain" aria-pressed="false">Rain</button><button data-w="snow" aria-pressed="false">Snow</button><button data-w="fog" aria-pressed="false">Fog</button></div>
+  <div class="presets" id="wxs" role="group" aria-labelledby="wxh"><button id="wxNow" aria-pressed="false">Right now</button><button data-w="clear" aria-pressed="true">Clear</button><button data-w="cloudy" aria-pressed="false">Cloudy</button><button data-w="rain" aria-pressed="false">Rain</button><button data-w="snow" aria-pressed="false">Snow</button><button data-w="fog" aria-pressed="false">Fog</button></div>
+  <p class="note" id="wxNote" hidden></p>
   <p class="note">Weather changes only how the city looks. To see where water would stand, use Flood.</p>
-  <p class="note">Trains and ferries follow published schedules. <span id="busNote">Buses follow the timetable.</span> Window lights are simulated.</p>
+  <p class="note"><span id="railNote">Trains and ferries follow published schedules.</span> <span id="busNote">Buses follow the timetable.</span> Window lights are simulated.</p>
 </section>
 <section id="traffic" class="pan box" aria-label="On the street">
   <h2>On the street</h2><button class="x" aria-label="Close street controls">Close</button>

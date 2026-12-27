@@ -179,7 +179,7 @@ dialog::backdrop{background:#000000b0}
 #elevLeg{margin:2px 0 6px}#elevLeg .bar{background:linear-gradient(90deg,#2e6b80,#459490 10%,#78b385 22%,#b5c780 38%,#e3c773 54%,#de9654 70%,#b35e40 84%,#733333)}
 #floodLeg,#sensorLeg{font-size:13px;color:var(--muted);margin:12px 0;text-wrap:pretty}#floodLeg p,#sensorLeg p{margin-top:7px}#sensorLeg{margin-top:2px}#water .k i{flex:none}
 @media(min-width:761px){#water{margin-left:-40px}}
-#sun h3{margin:12px 0 6px;font-size:14px}#wxs button[aria-pressed=true]{background:#fff;color:var(--bg);border-color:#fff}
+#sun h3{margin:12px 0 6px;font-size:14px}#wxs{display:grid;grid-template-columns:repeat(3,1fr)}#wxs button[aria-pressed=true]{background:#fff;color:var(--bg);border-color:#fff}
 
 .acts{display:flex;gap:8px;margin:0 0 13px}
 .acts button,.wide{border:1px solid #ffffff59;font-size:14px;min-height:38px;padding:6px 12px;text-align:center}

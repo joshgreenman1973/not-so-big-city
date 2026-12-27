@@ -1,4 +1,4 @@
-// Weather you can pick. It changes the light, the haze and what's on the ground. It isn't a forecast and doesn't change traffic or flooding.
+// Weather you can pick, or the weather now in Central Park. It changes the light, the haze and what's on the ground. It doesn't change traffic or flooding.
 import * as THREE from './vendor/three.module.min.js';
 import * as S from './shaders.js';
 // sun and sky: how much light gets through, by day. air: color of the haze, how far it takes over the sky, its strength at the distance you're looking, and the shortest it can cut the view (m). lamps: how far lights come on by day
@@ -12,6 +12,9 @@ export function weather({ R, U, cam, small }) {
   const me = { id: 'clear', get w() { return WX[me.id]; } }, still = matchMedia('(prefers-reduced-motion:reduce)'), scene = new THREE.Scene(), D = { uD: { value: null }, uNF: { value: new THREE.Vector2() }, uT: { value: 0 }, uBox: { value: 60 } };
   const seeds = (n, two) => { const g = new THREE.BufferGeometry(), a = new Float32Array(n * (two ? 6 : 3)), e = new Float32Array(n * (two ? 2 : 1)); for (let i = 0; i < n; i++) { const p = [Math.random(), Math.random(), Math.random()]; a.set(p, i * (two ? 6 : 3)); if (two) { a.set(p, i * 6 + 3); e[i * 2 + 1] = 1; } } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('aE', new THREE.BufferAttribute(e, 1)); return g; };
   const mat = (v, f) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, ...D }, transparent: true, depthTest: false, depthWrite: false, vertexShader: v, fragmentShader: f }), rain = new THREE.LineSegments(seeds(small ? 2600 : 6000, true), mat(S.rainVS, S.rainFS)), snow = new THREE.Points(seeds(small ? 2600 : 6500), mat(S.snowVS, S.snowFS)); for (const m of [rain, snow]) { m.frustumCulled = false; m.visible = false; scene.add(m); }
+  // what the last hourly report amounts to, as one of the five kinds of weather
+  me.kind = p => { const say = [p.textDescription, ...(p.presentWeather || []).map(w => w.weather)].join(' ').toLowerCase(), see = p.visibility?.value, sky = (p.cloudLayers || []).map(l => l.amount); return /snow|sleet|ice pellets|flurr/.test(say) ? 'snow' : /rain|drizzle|shower|thunder/.test(say) ? 'rain' : /fog/.test(say) || see && see < 1200 ? 'fog' : sky.some(a => a === 'OVC' || a === 'BKN') || /overcast|mostly cloudy/.test(say) ? 'cloudy' : 'clear'; };
+  me.wind = (speed, from) => { const k = speed === null ? null : Math.max(0, speed), a = (from ?? 0) * Math.PI / 180; U.uSeaAmp.value = k === null ? 1 : Math.min(1.7, .5 + k / 9); if (k === null) U.uBlow.value.set(.07, .03); else U.uBlow.value.set(-Math.sin(a) * k * .045, -Math.cos(a) * k * .045); };
   me.falling = () => (me.id === 'rain' || me.id === 'snow') && !me.hold && !still.matches && !document.hidden;
   me.set = id => { me.id = WX[id] ? id : 'clear'; rain.visible = id === 'rain'; snow.visible = id === 'snow'; };
   // called when the light is worked out

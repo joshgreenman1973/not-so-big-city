@@ -10,6 +10,8 @@ import { icon } from './start.js';
 import { nyNow, daysIn, crossing, utcOffset } from './time.js';
 import { search, normalize } from './search.js';
 import { liveBuses } from './live.js';
+import { liveRail } from './liverail.js';
+import { nowcast } from './nowcast.js';
 import { weather, WX } from './weather.js';
 import { heavens, julian } from './sky.js';
 import { people } from './people.js';
@@ -57,7 +59,7 @@ const U = {
   uZen: { value: v3() }, uHor: { value: v3() }, uAft: { value: v3() }, uSunT: { value: v3(0, 0, 1) }, uSkyOn: { value: 1 }, uYr: { value: 9999 }, uPool: { value: 0 }, uSwim: { value: new THREE.Vector2() }, uShut: { value: [v3(11574, 18321, 29), v3(-2460, 2252, 27), v3(-2307, -4068, 67)] }, // Haffen and Tony Dapolito, closed in 2026, and Red Hook, which opened late
   uWin: { value: 1 }, uDay: { value: 172 },
   uPh: { value: YEAR_OF.map(k => new THREE.Vector4(k[0], k[1], k[2] || -99, k[3] || -90)) }, uFc: { value: YEAR_OF.map(k => hex(k[4])) }, uBc: { value: YEAR_OF.map(k => hex(k[5])) },
-  uShed: { value: 1 }, uRain: { value: 0 }, uSnow: { value: 0 }, ...wetUniforms(),
+  uSeaAmp: { value: 1 }, uBlow: { value: new THREE.Vector2(.07, .03) }, uTide: { value: 0 }, uShed: { value: 1 }, uRain: { value: 0 }, uSnow: { value: 0 }, ...wetUniforms(),
   uCam: { value: v3() }, uSunDir: { value: v3(0, 0, 1) }, uSunCol: { value: v3() }, uSky: { value: v3() }, uGnd: { value: v3() }, uBg: { value: v3() }, uFog: { value: 0 }, uMode: { value: 0 }, uPx: { value: 1 }, uSel: { value: -9 }, uNight: { value: 0 }, uDusk: { value: 0 }, uClk: { value: 12 }, uSeed: { value: 0 }, uHome: { value: new THREE.Vector4() }, uWork: { value: new THREE.Vector4() }, uGlow: { value: null },
   uMask: { value: null }, uSh0: { value: null }, uSh1: { value: null }, uSM0: { value: new THREE.Matrix4() }, uSM1: { value: new THREE.Matrix4() }, uSI: { value: new THREE.Vector4(1, 1, Q.sh, Q.sh) },
   uBld: { value: hex(P.building) }, uDeckC: { value: hex('#b3b6b6') }, uMatC: { value: MATC.map(hex) }, uEv: { value: EV.map(hex) }, uUses: { value: useColors.map(hex) }, uFloors: { value: 0 }, uPav: { value: v3(.87, .49, 0) }, uShal: { value: hex(P.shallow) }, uDeep: { value: hex(P.deep) }, uDepthK: { value: P.depth },
@@ -335,6 +337,8 @@ let planTimer, lastPlan = 0, tPrev = 0, lastMv = 0; const mv = movers({ R, U, wo
 // the feed is large, so it stops when nobody has touched the page for a while, and on phones it runs only close in
 let seenAt = performance.now(); for (const q of ['pointerdown', 'wheel', 'keydown']) addEventListener(q, () => { seenAt = performance.now(); }, { passive: true, capture: true });
 const live = mv.live = liveBuses({ mv, PJ: (a, b) => PJ(a, b), groundZ, small, wanted: () => st.now && mv.showBus && !mv.xOn && performance.now() - seenAt < (small ? 180000 : 900000) && !(small && (st.d > 6000 || navigator.connection?.saveData)), changed: () => { busNote(); if (vsel && !vsel.v.live && vsel.v.s?.kind === 0 && live.good()) select(null); poke(); } });
+const lr = mv.rt = liveRail({ mv, small, wanted: () => st.now && (mv.showSub || mv.xOn) && performance.now() - seenAt < (small ? 180000 : 900000) && !(small && (st.d > 9000 && !mv.xOn || navigator.connection?.saveData)), changed: () => { railNote(); if (vsel && (vsel.v.rt ? !lr.trains.has(vsel.v.rt.id) : vsel.v.s && vsel.v.q >= 0 && lr.covers(vsel.v.s, vsel.v.s.pr[vsel.v.p]))) select(null); poke(); } });
+function railNote() { const all = lr.good('sub') && lr.good('lirr') && lr.good('mnr'); $('#railNote').textContent = lr.state === 'live' && lr.good() ? `${all ? 'Subway, Long Island Rail Road and Metro-North trains' : 'Most subway and commuter trains'} are where the MTA’s live arrival times put them. Updated at ${hm(nyNow(new Date(lr.at * 1000)).min)} Other trains and ferries follow published schedules.` : lr.state === 'loading' ? 'Getting live train times from the MTA.' : lr.state === 'failed' ? 'Live train times aren’t coming through, so trains and ferries follow published schedules.' : 'Trains and ferries follow published schedules.' + (st.now ? '' : ' Set the clock to now for live trains.'); }
 const air = aircraft({ R, U, cam, work, groundZ, PJ: (a, b) => PJ(a, b), poke, small, wanted: () => st.now && !mv.xOn && performance.now() - seenAt < (small ? 180000 : 900000), changed: () => { airNote(); if (vsel?.v.air && !air.where(vsel.v.air)) select(null); } });
 function airNote() { $('#airNote').textContent = air.state === 'live' ? 'Aircraft are where they reported being about 15 seconds ago.' : air.state === 'heli' ? 'Helicopters are where they reported being about half a minute ago. Planes replay Dec. 16 and 17, 2026.' : air.state === 'loading' ? 'Getting live aircraft positions.' : (air.state === 'failed' ? 'Live aircraft positions aren’t coming through, so these flights' : 'These flights') + ' replay a real day: Dec. 16 and 17, 2026.'; }
 function busNote() { const n = live.good() ? `Buses are where the MTA last reported them. Updated at ${hm(nyNow(new Date(live.at)).min)}` : live.state === 'loading' ? 'Getting live bus positions from the MTA.' : live.state === 'failed' ? 'Live bus positions aren’t coming through, so buses follow the timetable.' : st.now ? 'Buses follow the timetable. Live positions start when you zoom in or move the map.' : 'Buses follow the timetable. Set the clock to now for live positions.'; $('#busNote').textContent = $('#busNote2').textContent = n; }
@@ -419,6 +423,7 @@ function show(dt) { const past = U.uYr.value < 2500; // the city by year shows b
   if (!past && !mv.xOn && mv.x<.5) folk.draw(new Date(YEAR,0,st.day).getMonth(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) fauna.draw(focus(), rt.depthTexture, NF.value);
   if (mv.ready && !past) { mv.draw(rt.depthTexture, NF.value, W_, H_, dt); if (!evening && vsel && !vsel.v.air) vtick(); if (mv.x > 0 && mv.x < 1) names(); }
+  U.uTide.value = mv.tide = cast.tide && !wet.now ? cast.tide.z : 0;
   if (!mv.xOn && mv.x < .5) { const f = focus(), r = roads.ready ? roads.range(f) : 0; wet.draw(f, r, rt.depthTexture, NF.value); if (wet.version !== wetSeen) { wetSeen = wet.version; const on = !!wet.id; roads.flood(on ? wet.over : null); folk.flood(on ? wet.over : null); fauna.flood(on ? wet.over : null); mv.wet = on ? wet.over : null; mv.sea = wet.now?.sea ? wet.level : null; lift.uLift = wet.now?.sea ? wet.level(18200, 22000) : 0; poke(); } } if (!mv.xOn && mv.x < .5) { if (!past) { air.draw(st.min * 60, rt.depthTexture, NF.value, vsel?.v.air); if (!evening && vsel?.v.air) vtick(); } if (!st.mode) sky.draw(st.walk ? 45 : st.d, rt.depthTexture, NF.value); } stats.shows = (stats.shows || 0) + 1;
 }
 const bench = n => { const q = window.requestAnimationFrame, b = new Uint8Array(4), g = R.getContext(), T = []; window.requestAnimationFrame = () => 0; for (let i = 0; i < n * 2; i++) { const t = performance.now(); if (i < n) dirty = true; else { dirty = false; lastMv = 0; } if (i < n) frame(t); else show(.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); T.push(performance.now() - t); } window.requestAnimationFrame = q; const md = a => a.sort((x, y) => x - y)[a.length >> 1]; return { full: +md(T.slice(0, n)).toFixed(1), moving: +md(T.slice(n)).toFixed(1), size: [canvas.width, canvas.height] }; };
@@ -714,10 +719,20 @@ $('#watchSunset').onclick = async e => {
 };
 const setT = () => { st.now = false; sunUI(); hashSoon(); };
 $('#sd').oninput = e => { st.day = +e.target.value; setT(); }; $('#sm').oninput = e => { st.min = +e.target.value; setT(); };
-$('#pp').onclick = () => { if (st.now || st.rate) { st.was = st.now ? 1 : st.rate; st.rate = 0; } else st.rate = st.was || 60; setT(); }; $('#sp').onchange = e => { st.rate = +e.target.value; setT(); }; $('#nw').onclick = () => { st.now = true; st.rate = 1; tick(0); sunUI(); hashSoon(); };
+$('#pp').onclick = () => { if (st.now || st.rate) { st.was = st.now ? 1 : st.rate; st.rate = 0; } else st.rate = st.was || 60; setT(); }; $('#sp').onchange = e => { st.rate = +e.target.value; setT(); }; $('#nw').onclick = () => { st.now = true; wxPick = false; st.rate = 1; tick(0); sunUI(); hashSoon(); };
 $('#ck').onchange = e => { mv.showBus = mv.showSub = e.target.checked; if (!e.target.checked && vsel) select(null); hashSoon(); poke(); };
+// the weather and tide as they are, while the clock is on now. Picking another kind of weather by hand turns the weather part off
+const cast = nowcast({ wanted: () => st.now && performance.now() - seenAt < 18e5, changed: () => nowUI() }); let wxPick = false;
+function nowUI() {
+  const w = !wxPick && cast.wx, t = cast.tide, k = w ? sky.kind(w.p) : ''; if (w) { if (sky.id !== k && !film?.on) { setWeather(k); sunUI(); } } else if (sky.auto) { sky.auto = false; if (!wxPick) { setWeather('clear'); sunUI(); } } sky.auto = !!w; sky.wind(w ? w.wind : null, w ? w.from : null); 
+  for (const b of $('#wxs').children) b.setAttribute('aria-pressed', b.id === 'wxNow' ? !!w : !w && b.dataset.w === sky.id); const say = [], at = x => hm(nyNow(new Date(x)).min);
+  if (w) say.push(`${w.place} at ${at(w.at)}: ${[(w.text || sky.w.name).toLowerCase(), w.temp === null ? '' : Math.round(w.temp * 1.8 + 32) + ' degrees', w.wind === null ? '' : w.wind < .5 ? 'no wind' : `wind ${Math.round(w.wind * 2.23694)} mph${w.from === null ? '' : ' from the ' + ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(w.from / 45) % 8]}`].filter(Boolean).join(', ')}, from the National Weather Service. Waves follow the wind.`);
+  if (t && !wet.now) { const f = t.z / .3048, up = cast.was && Math.abs(t.z - cast.was.z) > .004 ? t.z > cast.was.z ? ' and rising' : ' and falling' : ''; say.push(`Tidal water is drawn ${Math.abs(f) < .1 ? 'at' : `${Math.abs(f).toFixed(1)} feet ${f < 0 ? 'below' : 'above'}`} its usual level in this model${up}, from NOAA’s gauge at the Battery at ${at(t.at)} The same level is used all over the city.`); }
+  const n = $('#wxNote'); n.hidden = !say.length; n.textContent = say.join(' '); poke();
+}
+$('#wxNow').onclick = () => { wxPick = false; if (!st.now) $('#nw').click(); nowUI(); hashSoon(); };
 function setWeather(id) { sky.set(id); for (const b of $('#wxs').children) b.setAttribute('aria-pressed', b.dataset.w === sky.id); light(); if (st.sun) icon($('#sky'), sky.w.icon || (st.sun.alt < 0 ? 'moon' : 'sun')); poke(); }
-$('#wxs').onclick = e => { const w = e.target.dataset.w; if (!w) return; setWeather(w); sunUI(); hashSoon(); };
+$('#wxs').onclick = e => { const w = e.target.dataset.w; if (!w) return; wxPick = true; sky.auto = false; sky.wind(null); setWeather(w); nowUI(); sunUI(); hashSoon(); };
 $('#shopOn').onchange = e => { shopOn = e.target.checked; for (const t of near.values()) shopSee(t); refreshShops(); hashSoon(); poke(); };
 $('#shedOn').onchange = e => { U.uShed.value = +e.target.checked; shDirty.fill(1); hashSoon(); poke(); };
 $('#elev').onchange = e => { U.uElev.value = +e.target.checked; $('#elevLeg').hidden = !e.target.checked; hashSoon(); poke(); };
@@ -748,7 +763,7 @@ function ocard(o) {
   $('#card .x').onclick=()=>select(null);
 }
 function vcard(v) { select(null); vsel = { v, key: '' }; vtick(); poke(); }
-const vwhere = v => v.rider ? roads.rider(v.rider) : v.air ? air.where(v.air) : v.live ? (live.good() ? live.where(v.live) : null) : mv.where(v.s, v.q, v.off, st.min * 60), vhead = (v, w) => (v.live || v.air || v.rider ? Math.PI / 2 - w.h : mv.heading(v.s, w.p, w.d)) / RAD;
+const vwhere = v => v.rider ? roads.rider(v.rider) : v.air ? air.where(v.air) : v.rt ? (lr.trains.has(v.rt.id) ? lr.where(v.rt) : null) : v.live ? (live.good() ? live.where(v.live) : null) : mv.where(v.s, v.q, v.off, st.min * 60), vhead = (v, w) => (v.live || v.air || v.rider ? Math.PI / 2 - w.h : mv.heading(v.s, w.p, w.d)) / RAD;
 const KEEP = { gw: 'GW', lga: 'LGA', jfk: 'JFK', wtc: 'WTC', les: 'LES', si: 'SI', nypd: 'NYPD', qns: 'Queens', bklyn: 'Brooklyn' }, tidy = s => String(s).toLowerCase().replace(/^select bus /, '').replace(/[a-z0-9']+/g, (q, i) => KEEP[q] || (i && /^(via|to|and|of|at|the)$/.test(q) ? q : q[0].toUpperCase() + q.slice(1))), busName = r => /-SBS$/.test(r) ? r.replace('-SBS', ' Select Bus') : r + ' bus';
 function lcard(v) { // a bus from the MTA's live feed
   const b = v.live, w = vwhere(v); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const ago = Math.max(0, Math.round((Date.now() - b.stamp) / 10000) * 10), key = [b.stamp, ago, b.stop, !!st.fol].join(); if (key === vsel.key) return; vsel.key = key; const due = Date.parse(b.when), rows = [];
@@ -767,6 +782,12 @@ function acard(v) { // a plane or helicopter
   const src = k.hex ? air.state === 'heli' ? 'The aircraft’s own transmitter reported this, about half a minute ago. Relayed by Rotor.' : 'The aircraft’s own transmitter reported this, about 15 seconds ago. Data from <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>.' : 'Recorded from the aircraft’s own transmitter on Dec. 16 or 17, 2026. Data from <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a>.';
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(line ? line + (/^(UPS|FedEx|Kalitta|Atlas)/.test(line) ? ' cargo plane' : ' flight') : what)}</h2>${line ? `<p class="sub">${what}</p>` : ''}<dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">${src} The paint is generic.${!w.ground && st.d > 5000 ? ' It’s drawn larger than life from this far away.' : ''}</p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
 }
+function rtcard(v) { // a subway or commuter train from the MTA's live feeds
+  const b = v.rt, s = b.s, w = vwhere(v); if (!w || w.kd === 3) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const ago = Math.max(0, Math.round((Date.now() - b.stamp) / 10000) * 10), nx = lr.next(b), key = [w.k, w.kd, Math.round(w.z), nx?.name, nx?.at, ago, !!st.fol].join(); if (key === vsel.key) return; vsel.key = key;
+  const r = s.h.routes[b.r], when = t => hm(nyNow(new Date(t * 1000)).min), g = groundZ(w.x, w.y), up = ft(Math.abs(w.z - g)), rows = [['Next stop', nx ? `${nx.name || 'Outside the city'}, ${when(nx.at)}` : 'Last stop']]; if (b.to && nx && nx.name !== b.to) rows.push(['Ends', `${b.to}, ${when(b.end)}`]); rows.push(['Track', w.kd === 0 ? `In a tunnel, drawn ${up} feet below the ground. That depth is an estimate` : w.kd === 2 ? `On a structure, ${up} feet above the ground` : 'In the open, at ground level'], ['Reported', ago < 100 ? `${ago} seconds ago` : `${Math.round(ago / 60)} minutes ago`]);
+  const name = s.kind === 2 ? RAILCO[r[0]] : r[0] === 'SI' ? 'Staten Island Railway train' : /S$|^H$/.test(r[0]) ? cap(r[2]) : r[0].replace('X', '') + (r[0].endsWith('X') ? ' express' : '') + ' train';
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2><p class="sub">${esc(s.kind === 2 ? [b.name, b.to && 'to ' + b.to].filter(Boolean).join(', ') : 'To ' + b.to)}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">A live report from the MTA. It gives the time this train reaches each station, so its spot between stations is worked out from those times.${s.kind === 2 ? ' Which track it’s on is a guess.' : ''} <a href="method.html#live-trains">How it works</a></p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
+}
 const maker = s => String(s).replace(/[A-Z]{4,}/g, q => q[0] + q.slice(1).toLowerCase()).replace(/\bA-(?=\d)/, 'A');
 function tcard(v) { // a railroad train, AirTrain or the tram
   const s = v.s, w = mv.where(s, v.q, v.off, st.min * 60 + (vsel.wrap || 0)); if (!w || w.kd === 3) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const a = s.po[w.p], T0 = (s.ts[v.q] - v.off) / 60, r = s.h.routes[s.pr[w.p]], [to, from] = s.heads[s.ph[w.p]].split('|'); let nx = Math.min(w.k + 1, w.n - 1); const key = [w.k, w.kd, Math.round(w.z), !!st.fol].join(); if (key === vsel.key) return; vsel.key = key;
@@ -778,7 +799,7 @@ function tcard(v) { // a railroad train, AirTrain or the tram
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(title)}</h2><p class="sub">${esc(sub)}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">${how} <a href="method.html#railroads">How it works</a></p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
 }
 function vtick() {
-  if (vsel.v.air) return acard(vsel.v); if (vsel.v.rider) return rcard(vsel.v); if (vsel.v.live) return lcard(vsel.v); if (vsel.v.s?.kind === 2) return tcard(vsel.v); const { v } = vsel, s = v.s, w = mv.where(s, v.q, v.off, st.min * 60 + (vsel.wrap || 0)); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const a = s.po[w.p], last = w.k >= w.n - 1, nx = Math.min(w.k + 1, w.n - 1), T0 = (s.ts[v.q] - v.off) / 60, r = s.h.routes[s.pr[w.p]], key = [w.k, w.kd, Math.round(w.z), !!st.fol].join(); if (key === vsel.key) return; vsel.key = key;
+  if (vsel.v.air) return acard(vsel.v); if (vsel.v.rider) return rcard(vsel.v); if (vsel.v.live) return lcard(vsel.v); if (vsel.v.rt) return rtcard(vsel.v); if (vsel.v.s?.kind === 2) return tcard(vsel.v); const { v } = vsel, s = v.s, w = mv.where(s, v.q, v.off, st.min * 60 + (vsel.wrap || 0)); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const a = s.po[w.p], last = w.k >= w.n - 1, nx = Math.min(w.k + 1, w.n - 1), T0 = (s.ts[v.q] - v.off) / 60, r = s.h.routes[s.pr[w.p]], key = [w.k, w.kd, Math.round(w.z), !!st.fol].join(); if (key === vsel.key) return; vsel.key = key;
   const when = m => hm(((m % 1440) + 1440) % 1440), name = s.kind === 1 ? (r[0] === 'SI' ? 'Staten Island Railway train' : /S$|^H$/.test(r[0]) ? cap(r[2]) : r[0].replace('X', '') + (r[0].endsWith('X') ? ' express' : '') + ' train') : s.kind ? r[1].replace(/ ferry$/i, '') + (r[0] === 'SIF' ? ' Ferry' : ' ferry') : busName(r[0]), g = groundZ(w.x, w.y), up = ft(Math.abs(w.z - g)), rows = [['Next stop', last ? 'Last stop' : `${stopName(s, s.ps[a + nx])}, ${when(T0 + s.pa[a + nx] * w.du / 60)}`], ['Started', `${stopName(s, s.ps[a])}, ${when(T0)}`], ['Ends', `${stopName(s, s.ps[a + w.n - 1])}, ${when(T0 + w.du / 60)}`]];
   if (s.kind === 1) rows.push(['Track', w.kd === 0 ? `In a tunnel, drawn ${up} feet below the ground. That depth is an estimate` : w.kd === 2 ? `On a structure, ${up} feet above the ground` : 'In the open, at ground level']); else if (!s.kind && w.kd === 1) rows.push(['Road', `On a bridge or ramp, ${up} feet above what’s below`]);
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2><p class="sub">To ${esc(s.heads[s.ph[w.p]].replace(/^Select Bus /, ''))}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">${s.kind === 3 ? 'The ferry’s published timetable and route line set its place.' : 'The MTA timetable sets its place'}${s.kind === 3 ? '' : s.kind ? ', on the MTA’s own track map.' : ', on the MTA’s route line, moved to the right side of the street.'} It isn’t a live report.</p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
@@ -943,7 +964,7 @@ let ht;
 const optKey=i=>i>10?'d':i>9?'v':String(i);
 function viewHash(snapshot=false) {
   const f=focus(), live=st.now&&!snapshot;
-  const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+sky.w.key+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+
+  const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+(live&&sky.auto?'':sky.w.key)+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+
     roads.options.map((id,i)=>$('#'+id).checked?'':optKey(i)).join('')+($('#wild').checked?'':'z')+(tool.past?'y'+Math.floor(tool.past):'')+(st.walk&&st.pz!=null?'p'+Math.round(st.pz*10):'')+(wet.want?'~'+wet.want:'');
   const round=x=>Math.round(x*10)/10;
   const fields=[round(f.x),round(f.y),round(st.d),round(st.az),round(st.walk?st.look:st.tilt),st.mode,
@@ -982,7 +1003,7 @@ function fromHash() {
   mv.xOn=a[8].includes('s'); $('#bSub').setAttribute('aria-pressed',mv.xOn);
   U.uFloors.value=+($('#fl').checked=a[8].includes('l'));
   mv.showBus=mv.showSub=$('#ck').checked=!a[8].includes('h');
-  air.on=$('#planes').checked=!a[8].includes('a'); U.uShed.value=+($('#shedOn').checked=!a[8].includes('k')); shopOn=$('#shopOn').checked=!a[8].includes('b'); setWeather(Object.keys(WX).find(k=>WX[k].key&&a[8].includes(WX[k].key))||'clear');
+  air.on=$('#planes').checked=!a[8].includes('a'); U.uShed.value=+($('#shedOn').checked=!a[8].includes('k')); shopOn=$('#shopOn').checked=!a[8].includes('b'); { const k=Object.keys(WX).find(k=>WX[k].key&&a[8].includes(WX[k].key)); wxPick=!!k; setWeather(k||'clear'); }
   U.uElev.value=+($('#elev').checked=a[8].includes('e')); $('#elevLeg').hidden=!U.uElev.value; if(a[8].includes('q')) $('#sensors').click(); wet.want=flood||'';
   roads.options.forEach((id,i)=>$('#'+id).checked=!a[8].includes(optKey(i))); $('#wild').checked=!a[8].includes('z');
   if(a[8].startsWith('w')) {
@@ -1017,7 +1038,7 @@ if(!fromHash()) Object.assign(st,start(),arrive());
 size();
 if(st.now) Object.assign(st,nyNow());
 sunUI(); setMode(st.mode); applyCam();
-window.__m = { occ, fauna, shop, sign, tool, go, folk, wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
+window.__m = { PJ, occ, fauna, shop, sign, tool, go, folk, wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
 // The base meshes can download and decode while the ground textures load.
 // Start painting as soon as the textures are ready, as before.
 async function startMap() {
