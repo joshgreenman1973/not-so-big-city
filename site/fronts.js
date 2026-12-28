@@ -212,13 +212,14 @@ export function windowUnits(t,small) {
     const floors=tab[o+5], H=tab[o+6], width=len*.05;
     if(H<5 || H>67 || floors>20) continue;
     // Same grid as WALLGRID in shaders.js, including three-across row houses.
-    const pitch=floors>.9?H/floors:0, fh=pitch>2.3 && pitch<6.5?pitch:3.1;
+    const pitch=floors>.9?H/floors:0, fh0=pitch>2.3 && pitch<6.5?pitch:3.1;
     const row=width>3.6 && width<9 && H<18.5;
     const cols=row ? Math.round(width/1.9) : Math.max(1,Math.floor(width/2.9));
     const half=row ? Math.min(.31,Math.max(.20,.51*cols/width))*width/cols : width/cols*.22;
-    const bottom=(P[i+2]+32768)*.01, top=(Math.min(P[i+10],P[i+14])+32768)*.01;
+    const bottom=(P[i+2]+32768)*.01, top=(Math.min(P[i+10],P[i+14])+32768)*.01, whole=Math.floor(floors+.25), each=top/Math.max(whole,1);
+    const rows=floors>.9 && H-top<6 && each>2.45 && each<6.5?whole:Math.max(1,Math.floor(top/fh0+.5)), fh=top/rows; if(fh<2.3) continue;
     const seed=Math.imul(t.info.bin[id],1597334677)^Math.imul(P[i],3812015801)^Math.imul(P[i+1],2654435761);
-    for(let j=1;(j+.79)*fh<=top;j++){
+    for(let j=1;j<rows;j++){
       if((j+.27)*fh<bottom+.06) continue;
       const planted=((Math.imul(seed^j,0x9e3779b1)>>>24)<(row?48:23));
       for(let k=0;k<cols;k++){

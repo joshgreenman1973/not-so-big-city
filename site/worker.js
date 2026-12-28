@@ -38,14 +38,14 @@ async function wet(url) {
 
 // growable typed arrays
 class Mesh {
-  constructor(cap = 1 << 15) { this.p = new Int16Array(cap * 4); this.n = new Int8Array(cap * 4); this.i = new Uint32Array(cap * 3); this.w = new Int16Array(cap * 2); this.v = 0; this.t = 0; }
+  constructor(cap = 1 << 15) { this.p = new Int16Array(cap * 4); this.n = new Int8Array(cap * 4); this.i = new Uint32Array(cap * 3); this.w = new Int16Array(cap * 2); this.h = new Int16Array(cap * 2); this.v = 0; this.t = 0; }
   room(v, t) {
-    if ((this.v + v) * 4 > this.p.length) { const c = Math.max(this.p.length * 2, (this.v + v) * 4); const p = new Int16Array(c), n = new Int8Array(c); p.set(this.p); n.set(this.n); this.p = p; this.n = n; const w = new Int16Array(c / 2); w.set(this.w); this.w = w; }
+    if ((this.v + v) * 4 > this.p.length) { const c = Math.max(this.p.length * 2, (this.v + v) * 4); const p = new Int16Array(c), n = new Int8Array(c); p.set(this.p); n.set(this.n); this.p = p; this.n = n; const w = new Int16Array(c / 2); w.set(this.w); this.w = w; const h = new Int16Array(c / 2); h.set(this.h); this.h = h; }
     if (this.t + t > this.i.length) { const q = new Uint32Array(Math.max(this.i.length * 2, this.t + t)); q.set(this.i); this.i = q; }
   }
-  vert(x, y, z, id, nx, ny, nz, k, a = 0, l = 0) { const o = this.v * 4; this.w[this.v * 2] = a; this.w[this.v * 2 + 1] = l; this.p[o] = x; this.p[o + 1] = y; this.p[o + 2] = z; this.p[o + 3] = id; this.n[o] = nx * 127; this.n[o + 1] = ny * 127; this.n[o + 2] = nz * 127; this.n[o + 3] = k; return this.v++; }
+  vert(x, y, z, id, nx, ny, nz, k, a = 0, l = 0, t = 0, b = 0) { const o = this.v * 4; this.h[this.v * 2] = t; this.h[this.v * 2 + 1] = b; this.w[this.v * 2] = a; this.w[this.v * 2 + 1] = l; this.p[o] = x; this.p[o + 1] = y; this.p[o + 2] = z; this.p[o + 3] = id; this.n[o] = nx * 127; this.n[o + 1] = ny * 127; this.n[o + 2] = nz * 127; this.n[o + 3] = k; return this.v++; }
   tri(a, b, c) { this.i[this.t++] = a; this.i[this.t++] = b; this.i[this.t++] = c; }
-  done() { return { pos: this.p.slice(0, this.v * 4), nrm: this.n.slice(0, this.v * 4), wal: this.w.slice(0, this.v * 2), idx: this.v < 65536 ? Uint16Array.from(this.i.subarray(0, this.t)) : this.i.slice(0, this.t) }; }
+  done() { return { pos: this.p.slice(0, this.v * 4), nrm: this.n.slice(0, this.v * 4), wal: this.w.slice(0, this.v * 2), tb: this.h.slice(0, this.v * 2), idx: this.v < 65536 ? Uint16Array.from(this.i.subarray(0, this.t)) : this.i.slice(0, this.t) }; }
 }
 const clip = (P, a, b, c) => { // keep a*x+b*y+c >= 0; P flat [x,y,...]
   const o = []; const n = P.length;
@@ -80,7 +80,7 @@ function buildings(g, S /* metres per xy unit */, far, shed, ox, oy) {
   const top = new Float32Array(n), foot = [], rim = [], K = 1 / S; let r = 0, o = 0, p = 0;
   const wall = (id, ax, ay, bx, by, za, zb, l, sgn, s0 = 0, s1 = 1, full = 0) => { // za, zb, l in cm above base
     if (za <= l + 1 && zb <= l + 1) return; let dx = bx - ax, dy = by - ay; const len = Math.hypot(dx, dy); if (len < .5) return; const nx = dy / len * sgn, ny = -dx / len * sgn;
-    const F = Math.min(32000, (full || len) * S * 20), A = F * s0, B = F * s1; M.room(4, 6); const a = M.vert(ax, ay, l - 32768, id, nx, ny, 0, 1, A, F), b = M.vert(bx, by, l - 32768, id, nx, ny, 0, 1, B, F), c = M.vert(bx, by, Math.max(zb, l) - 32768, id, nx, ny, 0, 1, B, F), d = M.vert(ax, ay, Math.max(za, l) - 32768, id, nx, ny, 0, 1, A, F);
+    const F = Math.min(32000, (full || len) * S * 20), A = F * s0, B = F * s1, t = Math.max(1, Math.min(za, zb) / 2 | 0), u = l / 2 | 0; M.room(4, 6); const a = M.vert(ax, ay, l - 32768, id, nx, ny, 0, 1, A, F, t, u), b = M.vert(bx, by, l - 32768, id, nx, ny, 0, 1, B, F, t, u), c = M.vert(bx, by, Math.max(zb, l) - 32768, id, nx, ny, 0, 1, B, F, t, u), d = M.vert(ax, ay, Math.max(za, l) - 32768, id, nx, ny, 0, 1, A, F, t, u);
     if (sgn > 0) { M.tri(a, b, c); M.tri(a, c, d); } else { M.tri(b, a, d); M.tri(b, d, c); }
   };
   for (let b = 0; b < n; b++) {
@@ -258,7 +258,7 @@ async function near(url) {
   const b = buildings(g, .02, false, shed, ti * 500 + 250, tj * 500 + 250);
   const wa = wall?.at[ti + '-' + tj], mm = g.get('mat'); if (wa && mm?.length === wa[1]) for (let i = 0; i < mm.length; i++) if (!mm[i]) mm[i] = wall.b[wa[0] + i];
   condos(g); { const a = mx?.at[ti + '-' + tj], u = g.get('us'); if (a && u?.length === a[1]) for (let i = 0; i < u.length; i++) u[i] = mx.b[a[0] + i] || u[i]; } // shops under something else
-  if (b) { const t = table(g, b.n, b.top, false); out.b = { pos: b.pos, nrm: b.nrm, wal: b.wal, idx: b.idx, n: b.n, tab: t.data, tabh: t.h }; out.info = {}; for (const k of ['bin', 'base', 'year', 'cls', 'fl', 'mat', 'src', 'tank', 'err', 'fc', 'gr']) out.info[k] = g.get(k).slice(); out.info.top = b.top; out.info.shed = b.under; out.info.shedAsof = shed?.asof; const O = out.info.occ = occupancy(b.foot), R = []; for (let i = 0; i < b.rim.length; i += 3) { const x = b.rim[i + 1], y = b.rim[i + 2], k = (y | 0) * 500 + (x | 0); if (x >= 0 && y >= 0 && x < 500 && y < 500 && O[k >> 3] >> (k & 7) & 1) continue; R.push(b.rim[i], Math.round(x * 20), Math.round(y * 20)); } out.info.rim = Int16Array.from(R); }
+  if (b) { const t = table(g, b.n, b.top, false); out.b = { pos: b.pos, nrm: b.nrm, wal: b.wal, tb: b.tb, idx: b.idx, n: b.n, tab: t.data, tabh: t.h }; out.info = {}; for (const k of ['bin', 'base', 'year', 'cls', 'fl', 'mat', 'src', 'tank', 'err', 'fc', 'gr']) out.info[k] = g.get(k).slice(); out.info.top = b.top; out.info.shed = b.under; out.info.shedAsof = shed?.asof; const O = out.info.occ = occupancy(b.foot), R = []; for (let i = 0; i < b.rim.length; i += 3) { const x = b.rim[i + 1], y = b.rim[i + 2], k = (y | 0) * 500 + (x | 0); if (x >= 0 && y >= 0 && x < 500 && y < 500 && O[k >> 3] >> (k & 7) & 1) continue; R.push(b.rim[i], Math.round(x * 20), Math.round(y * 20)); } out.info.rim = Int16Array.from(R); }
   const tv = g.get('tv'); if (tv) for (let i = 0; i < tv.length; i++) tv[i] -= 12500; // stored from the square's corner, drawn from its center
   const t = terrain(g, 125, 4, .02, 250, tv); if (t) { out.t = { pos: t.pos, nrm: t.nrm, idx: t.idx, lo: t.lo, hi: t.hi }; out.dem = t.dem; }
   out.g = ground(g); if (cov) out.cov = cov; const s = decks(g, .02); if (s) out.s = s;

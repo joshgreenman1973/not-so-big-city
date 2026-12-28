@@ -150,6 +150,11 @@ def playground(P,p,eq):
         elif q['t']=='structure' and real(q): e=structure(q); out+=e; n['structure']+=bool(e)
     done=[np.array(o[1:3]) for o in out]; far=lambda c,r:all(np.hypot(*(c-d))>r for d in done)
     S=[np.array(e[2:]) for e in eq if e[1] in('swing','swings','basketswing')]; S=[c for c in S if far(c,3.4)]
+    for c in list(S): # a set someone outlined, or counted the seats of
+        w=SW.get((round(c[0],2),round(c[1],2)))
+        if not w: continue
+        u,k,tot,src=w; S=[x for x in S if x is not c]; u=LONG(g) if u is None else u; n['swing_osm']+=1
+        for j in range(k): out.append((TOT if tot else SWING,*(c+u*(j+.5-k/2)*3.1),u,src))
     while S: # mapped seats stand about 1.5 m apart in a row
         row=[S.pop()]; grew=True
         while grew:
@@ -195,18 +200,29 @@ def veg(x,y):
     "share of each spot the city's 2017 land cover survey saw as tree canopy"
     a,b=cover.inverse(x,y); r=np.floor((CV.transform.f-b)/-CV.transform.e).astype(int); c=np.floor((a-CV.transform.c)/CV.transform.a).astype(int); return CB[np.clip(r,0,CV.height-1),np.clip(c,0,CV.width-1)]/36.
 def init():
-    global X,K,F,P,TX,TR,BG,BT,H,EQ,CV,CB
+    global X,K,F,P,TX,TR,BG,BT,H,EQ,CV,CB,SW
     CV=rasterio.open('raw/cover/cover3ft.tif'); CB=CV.read(2)
     X=points(); K=cKDTree(X[:,:2]); F,P=pickle.load(open('work/parks/list.pkl','rb')); t=np.load('work/trees.npz'); q=t['h']>0; TX=np.c_[t['x'],t['y'],t['r']][q]; TR=cKDTree(TX[:,:2]); BG=sh.from_wkb(np.load('work/fp_model.npy',allow_pickle=True)); BT=sh.STRtree(BG); H=cKDTree(np.array([f['g'].centroid.coords[0] for f in F if f['k']=='handball']))
-    E=[]; 
+    E=[]; SW={}
     for e in ps.osm():
         t=e.get('tags',{})
         if 'playground' not in t or t.get('leisure')=='playground' or t.get('indoor')=='yes': continue
         if e['type']=='node': c=[e['lon'],e['lat']]
         elif e.get('geometry'): c=[np.mean([q['lon'] for q in e['geometry']]),np.mean([q['lat'] for q in e['geometry']])]
         else: continue
-        E.append(('',t['playground'],*planim.model(np.array([c]))[0]))
+        xy=planim.model(np.array([c]))[0]; E.append(('',t['playground'],*xy)); w=swingset(e,t); w and SW.__setitem__((round(xy[0],2),round(xy[1],2)),w)
     EQ=E
+# what someone who knows the playground says about a set on OpenStreetMap: way id -> tags to add
+KNOWN={1479481375:dict(baby='yes',capacity='6')}   # P.S. 282, Park Slope: six toddler seats
+def swingset(e,t):
+    "direction of the bar (None if unknown), number of two-seat frames, toddler seats or not, and source, from an outline or a seat count"
+    if 'swing' not in t['playground'] or t['playground']=='basketswing': return None
+    k=KNOWN.get(e['id']); t={**t,**(k or {})}; cap=int(t['capacity']) if str(t.get('capacity','')).isdigit() else 0; u=None; fit=0
+    if e.get('geometry') and len(e['geometry'])>3:
+        q=sh.Polygon(planim.model(np.array([[p['lon'],p['lat']] for p in e['geometry']]))); _,a,L,W=ps.rect(q)
+        if L>1.2*W and L>8: u=a; fit=int(np.clip((L-3)//3.1,1,4))   # the bar runs along the long side, with 1.5 m clear at each end
+    if u is None and cap<3 and t.get('baby')!='yes': return None
+    return u,(min(6,-(-cap//2)) if cap>1 else fit or 1),t.get('baby')=='yes',6 if k else 2
 def rows(gear,G,extra=0):
     if not gear: return []
     A=np.array([[g[0],g[1],g[2],np.arctan2(g[3][1],g[3][0]),g[4]] for g in gear]); z=G(A[:,1],A[:,2]); return [v for a,h in zip(A,z) for v in (int(a[0]),round(a[1]*10),round(a[2]*10),round(h*10),round(a[3]*1000),int(a[4]),extra)]
