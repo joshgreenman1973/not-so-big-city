@@ -133,10 +133,10 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
       to.push(a);
     }
   }
-  function plan(f) {
+  function plan(f, positionsOnly) {
     const range = api.range(f);
     if (!range && !radius) return;
-    const key = [Math.round(f.x / 60), Math.round(f.y / 60), Math.round(range / 80), cache.size].join(); if (last === key) return;
+    const key = [Math.round(f.x / 60), Math.round(f.y / 60), Math.round(range / 80), cache.size, positionsOnly].join(); if (last === key) return;
     projectionDirty = true;
     last = key; cx = f.x; cy = f.y; radius = range; paths = []; points.length = heads.length = walks.length = poles.length = 0; fresh = true;
     if (!range) {
@@ -157,9 +157,11 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
         if (loading.has(q) || bad.get(q) > 2 || loading.size >= 3) continue; loading.add(q);
         work({ t: 'json', url: 'roads/' + q + '.bin' }).then(r => cache.set(q, unpack(r))).catch(() => { bad.set(q, (bad.get(q) || 0) + 1); if (bad.get(q) === 3) notify('Some street details couldn’t load.'); }).finally(() => { loading.delete(q); last = ''; poke(); }); continue;
       }
-      if (!data.sig) { data.sig = {}; work({ t: 'json', url: 'signals/' + q + '.bin' }).then(r => { if (cache.get(q) === data) { data.sig = r; last = ''; poke(); } }).catch(() => { }); }
+      if (!positionsOnly && !data.sig) { data.sig = {}; work({ t: 'json', url: 'signals/' + q + '.bin' }).then(r => { if (cache.get(q) === data) { data.sig = r; last = ''; poke(); } }).catch(() => { }); }
       if (D.info?.has.has(q) && !data.doors) { data.doors = 1; work({ t: 'json', url: 'deliver/' + q + '.bin' }).then(r => { if (cache.get(q) === data) { D.block(q, r); poke(); } }).catch(() => { }); }
-      data.mesh ||= stripe(data); for (const p of data.paths) if ((p.x - cx) ** 2 + (p.y - cy) ** 2 < (range + p.length) ** 2) paths.push(p);
+      for (const p of data.paths) if ((p.x - cx) ** 2 + (p.y - cy) ** 2 < (range + p.length) ** 2) paths.push(p);
+      if (positionsOnly) continue;
+      data.mesh ||= stripe(data);
       const near = (a, n, f) => { for (let j = 0; j < a.length; j += n) { const x = a[j] * .1, y = a[j + 1] * .1; if ((x - cx) ** 2 + (y - cy) ** 2 < 640000) f(x, y, a[j + 2] * .1, a[j + 3] * .001, a[j] * 97 + a[j + 1], j); } };
       near(data.curb, 4, (x, y, z, angle, id) => points.push({ parked: true, x, y, z, angle, id })); for (const field in FIX) near(data[field] || [], 4, (x, y, z, angle, id) => points.push({ field, x, y, z, angle: field === 'docks' ? angle + Math.PI / 2 : angle, id }));
       const S = data.sig, sg = (a, j) => ({ node: a[j + 4], g: a[j + 5] / 10 | 0, n: a[j + 5] % 10, off: a[j + 6] });
@@ -179,11 +181,11 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     const t = api.clock, dt = Math.abs(t - b.t), k = b.last === undefined ? 1 : Math.min(1, dt * .7); b.last = t; b.dx += ((q ? q.x - x : 0) - b.dx) * k; b.dy += ((q ? q.y - y : 0) - b.dy) * k;
     if (q) { if (b.road === q.road && dt > 0) b.v = clamp((q.s - b.s) / dt, 0, 18); b.road = q.road; b.s = q.s; b.lane = q.lane; b.on = bn; } b.t = t; b.seen = bn; return b;
   };
-  api.draw = (f, seconds, day, month, tex, nearFar) => {
+  api.draw = (f, seconds, day, month, tex, nearFar, positionsOnly = false) => {
     if (!meta) return;
     const count = api.counts = { parked: 0, fixtures: 0, vehicles: 0 };
     drawn.length = api.near.length = api.moving.length = api.sirens = 0;
-    plan(f);
+    plan(f, positionsOnly);
     if (!radius) { signs.clear(); plates.clear(); stairs(0, 0, 1e4); carts.draw(0, 0, 0, false, f); courts.draw(0, 0, 1e4, false); life.hide(); return; }
     const flags = Object.fromEntries(api.options.map(q => [q, $(q).checked]));
     const motor = api.level = profile(meta.motor[day], seconds), bike = profile(meta.bike[month][day], seconds); F.stop = meta.stopped ? profile(meta.stopped.hours[day], seconds) : 0; F.school = day ? 0 : clamp(1 - Math.abs(seconds / 3600 - 7.6) / 1.6, 0, 1) + clamp(1 - Math.abs(seconds / 3600 - 15.1) / 1.6, 0, 1); ex = cam.position.x + C0; ey = cam.position.y + C0; ez = cam.position.z; matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); for (const b of all) b.n = 0;
@@ -193,6 +195,8 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
       let warm = 0; if (F.time !== null && !F.buses(list) && !F.step(seconds, motor, bike)) { F.reset(); D.reset(); fresh = true; }
       if (fresh) { fresh = false; if (F.load(paths, motor, bike) > .5) { D.again(); const now = performance.now(); warm = now - leap < 700 ? 10 : 36; leap = now; } } if (warm) F.jump(seconds, motor, bike, warm); else if (F.time === null) F.time = seconds;
       D.on = flags.riders; D.plan(cx, cy, seconds / 60, api.dow ?? 1, seconds, profile); D.fill(small ? 2 : 3); shown++;
+      // Boogie woogie reads F directly. Skip projecting and drawing the hidden 3D street.
+      if (positionsOnly) return;
       const rider = v => { const c = v.c, { x, y, z, h } = v, d2 = (x - ex) ** 2 + (y - ey) ** 2 + (z - ez) ** 2, w = c.at ||= {}; w.x = x; w.y = y; w.z = z; w.h = h; w.n = shown; if (!D.on || d2 > 302500 || !visible(x, y, z, 4)) return; count.riders = (count.riders || 0) + 1; add((c.type === 14 ? 'moped' : 'ebike') + (c.off ? 'P' : ''), x, y, z, h, BOX[c.box], v.slope, !c.off); if (d2 < 48400) put(shade, x, y, z + .05, h, 2.1, .95, v.slope, 0); if (d2 < 40000) drawn.push({ rider: c, x, y, z }); }; D.each(rider);
       const near1 = api.near; F.each(null, v => {
         if (v.c.trip) return rider(v);
@@ -204,6 +208,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
         add(far && (type === 0 || type === 3 || type === 5) ? 'dot' : close(NAMES[type], d2, c.paint < 0), x, y, z, h, tint, slope, on); if (d2 < 48400 && type !== 2) put(shade, x, y, z + .05, h, LONG[type] + .5, WIDE[type] + .55, slope, 0);
       });
     }
+    if (positionsOnly) return;
     const dusk = U.uDusk.value, lit = dusk > .3;
     projectStreet();
     signs.draw(ex, ey, ez, flags.fixtures, drawn); plates.draw(ex, ey, ez, flags.fixtures, drawn); stairs(ex, ey, ez, flags.fixtures, drawn, add); carts.draw(ex, ey, ez, flags.carts, f, { minute: seconds / 60, dow: api.dow ?? 1, month, day: api.day || 1, weather: api.weather?.(), wet: F.wet }, drawn, add, soft); courts.draw(ex, ey, ez, flags.parks, drawn, add, soft); life.draw(ex, ey, ez, flags.carts, { minute: seconds / 60, dow: api.dow ?? 1, month, day: api.day || 1, weather: api.weather?.(), wet: F.wet, seconds }, drawn, add, soft, carts.folk); api.more?.(ex, ey, ez, drawn, add);

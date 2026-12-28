@@ -2,8 +2,19 @@
 const boroughs = ['', 'Manhattan', 'Bronx', 'Brooklyn', 'Queens', 'Staten Island'];
 const aliases = {street:'st',saint:'st',theatre:'theater',avenue:'av',ave:'av',road:'rd',boulevard:'blvd',place:'pl',drive:'dr',lane:'ln',court:'ct',east:'e',west:'w',north:'n',south:'s',parkway:'pkwy',square:'sq'};
 export function normalize(s) {
-  return s.toLowerCase().replace(/(\d+)(st|nd|rd|th)\b/g,'$1').replace(/[.’']/g,'')
-    .replace(/[^a-z0-9]+/g,' ').trim().split(' ').map(w=>Object.hasOwn(aliases,w)?aliases[w]:w).join(' ');
+  return s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/(\d+)(st|nd|rd|th)\b/g,'$1').replace(/[.’']/g,'')
+    .replace(/[^a-z0-9]+/g,' ').trim()
+    .replace(/\b(?:public school|p\s*s)\s*0*(\d+)\b/g,'ps $1')
+    .replace(/\b([imj])\s*(?:h\s*)?s\s*0*(\d+)\b/g,'$1s $2')
+    .split(' ').map(w=>Object.hasOwn(aliases,w)?aliases[w]:w).join(' ');
+}
+// A numbered school often has a longer official name between its number
+// and borough, e.g. “P.S. 321 William Penn” for “ps321 brooklyn”.
+export function schoolQuery(term) {
+  const match = /^((?:ps|is|js|ms) [0-9]+) (?:the )?(manhattan|bronx|brooklyn|queens|staten island)$/.exec(term);
+  if (!match) return null;
+  const borough = boroughs.findIndex(name => name.toLowerCase() === match[2]);
+  return (name, bin) => Math.floor(bin/1e6) === borough && (' '+name+' ').includes(' '+match[1]+' ');
 }
 export function businessName(s) {
   return s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
@@ -13,7 +24,7 @@ export function businessKey(word) {
   return (word.charCodeAt(0)*961+word.charCodeAt(1)*31+word.charCodeAt(2))%96;
 }
 import { kindOf } from './names.js';
-export function search({places, stations, work, format, visit, focus}) {
+export function search({places, stations, work, format, visit, focus, vessels}) {
   const stores=new Map();
   async function storefronts(value) {
     const query=businessName(value), word=query.split(' ').find(w=>w.length>=3);
@@ -38,7 +49,7 @@ export function search({places, stations, work, format, visit, focus}) {
   }
   const form = document.querySelector('#find'), q = form.querySelector('input');
   const results = form.querySelector('#res'), feedback = form.querySelector('#feedback');
-  let hits = [], current = -1, generation = 0, timer, remote;
+  let hits = [], current = -1, generation = 0, submitted = -1, timer, remote;
   const cache = new Map();
   function shard(key) {
     if (!cache.has(key)) {
@@ -79,6 +90,9 @@ export function search({places, stations, work, format, visit, focus}) {
       }
     }
     highlight(hits.indexOf(active)); feedback.textContent=note;
+    // Enter can beat the compressed local index or the address service.
+    // A later edit or closing the list invalidates that submission.
+    if(submitted===generation && hits.length) choose(hits[0]);
   }
   function cancel() { generation++; clearTimeout(timer); remote?.abort(); }
   function close() { cancel(); form.classList.remove('on'); q.setAttribute('aria-expanded','false'); highlight(-1); }
@@ -93,11 +107,13 @@ export function search({places, stations, work, format, visit, focus}) {
     const local=matches(places).slice(0,5);
     const stops=(stations()||[]).map(s=>({name:s.n,meta:s.r.replace(/_/g,' '),station:s,match:normalize(s.n)}));
     const train=matches(stops).slice(0,4);
+    const ships=term.length>=3 && /[a-z]/.test(term) ? vessels?.(term) || [] : [];
     const groups=[['Places',local],['Stations',train]];
     if(term.length<2) return draw(groups);
     draw(groups,'Searching…');
     let failed=false;
-    const shops=storefronts(value).catch(()=>[]), inst=/[a-z]{2}|^[ij]?ps? ?\d/.test(term)&&term.length>2?institutions().then(r=>matches(r).slice(0,14)).catch(()=>[]):[];
+    const school=schoolQuery(term);
+    const shops=storefronts(value).catch(()=>[]), inst=/[a-z]{2}|^[ij]?ps? ?\d/.test(term)&&term.length>2?institutions().then(r=>r.filter(x=>x.match.includes(term)||school?.(x.match,x.bin))).catch(()=>[]):[];
     const number=/^(\d+)/.exec(term);
     try {
       const rows=await shard(number ? Number(number[1])%100 : 'names');
@@ -113,9 +129,15 @@ export function search({places, stations, work, format, visit, focus}) {
     civic=civic.filter(r=>!known.some(h=>h.bin&&h.bin===r.bin&&(h.match.startsWith(r.match)||r.match===normalize(h.name)))).sort((a,b)=>rank(a)-rank(b)||dist(a)-dist(b)).slice(0,5);
     businesses=businesses.filter(s=>!civic.some(r=>r.bin===s.bin&&businessName(r.name)===s.match));
     groups.splice(number?2:1,0,['Schools, worship, culture and health',civic],['Storefronts',businesses]);
+    if(ships.length) groups.splice(ships[0].rank===0?1:groups.length,0,['Ships in the recording',ships]);
     if(train.some(x=>x.match.startsWith(term))) { const i=groups.findIndex(g=>g[0]==='Stations'); groups.splice(1,0,groups.splice(i,1)[0]); }
+    // A group led by exactly what was typed comes first: the Empire State
+    // Building before a hotel with those words in its name.
+    const exact=g=>g[1].length && normalize(g[1][0].name)===term ? 0 : 1;
+    if(!number) groups.sort((a,b)=>exact(a)-exact(b));
     if(id!==generation) return;
     draw(groups);
+    if(id!==generation) return;
     if(value.length<3 || local.length || (!number && hits.length) || hits.length>=6) {
       if(!hits.length) feedback.textContent=failed?'Local index unavailable.':'Keep typing to narrow your search.';
       return;
@@ -144,7 +166,11 @@ export function search({places, stations, work, format, visit, focus}) {
     e.preventDefault();
     highlight(e.key==='ArrowDown'?(current+1)%hits.length:current<=0?hits.length-1:current-1);
   };
-  form.onsubmit=e=>{e.preventDefault();if(hits.length)choose(hits[Math.max(0,current)]);};
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if(hits.length) choose(hits[Math.max(0,current)]);
+    else if(q.value.trim()) submitted=generation;
+  };
   results.onmousedown=e=>e.preventDefault();
   form.onfocusout=e=>{if(!form.contains(e.relatedTarget))close();};
   document.addEventListener('pointerdown',e=>{if(!form.contains(e.target))close();});

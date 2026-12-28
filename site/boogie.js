@@ -6,16 +6,54 @@ const css = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`, hash = n => { let t
 const PLANE = [null, 'yellow', 'red', 'blue', 'yellow', 'gray', 'gray'];
 const unzip = async u => { const r = await fetch(u); if (!r.ok) throw Error(u); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
 export function boogie({ canvas, st, roads, folk, mv, size, poke }) {
-  const me = { ready: false, cell: 16 }, x = canvas.getContext('2d', { alpha: false }); let S = null, B = null, G = null, M = null, asked = false, key = '', shown = 0; const lit = new Map();
+  const me = { ready: false, cell: 16 }, x = canvas.getContext('2d', { alpha: false }); let S = null, B = null, G = null, M = null, loading = null, key = '', shown = 0; const lit = new Map();
   async function load() {
-    const later = unzip('blocks.bin'), named = unzip('boogiemap.bin').catch(() => null), a = await unzip('boogie.bin');
-    { const [n, m] = new Uint32Array(a, 0, 2), len = new Uint16Array(a, 8, n), o = 8 + n * 2 + (n % 2) * 2, xy = new Uint16Array(a, o, m * 2), k = new Uint8Array(a, o + m * 4, n), at = new Uint32Array(n + 1), box = new Float32Array(n * 4); for (let i = 0; i < n; i++) { at[i + 1] = at[i] + len[i]; let q = [1e9, 1e9, -1e9, -1e9]; for (let j = at[i]; j < at[i + 1]; j++) { const X = xy[j * 2], Y = xy[j * 2 + 1]; q = [Math.min(q[0], X), Math.min(q[1], Y), Math.max(q[2], X), Math.max(q[3], Y)]; } box.set(q, i * 4); } S = { n, at, xy, k, box }; } const b = await later, m = await named; if (m) { const H = new DataView(m).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(m, 4, H))); M = { ...h, of: new Uint16Array(m.slice(4 + H, 4 + H + S.n * 2)), a: new Uint8Array(m, 4 + H + S.n * 2) }; }
+    const [a, b, m] = await Promise.all([unzip('boogie.bin'), unzip('blocks.bin'), unzip('boogiemap.bin').catch(() => null)]);
+    { const [n, m] = new Uint32Array(a, 0, 2), len = new Uint16Array(a, 8, n), o = 8 + n * 2 + (n % 2) * 2, xy = new Uint16Array(a, o, m * 2), k = new Uint8Array(a, o + m * 4, n), at = new Uint32Array(n + 1), box = new Float32Array(n * 4); for (let i = 0; i < n; i++) { at[i + 1] = at[i] + len[i]; let q = [1e9, 1e9, -1e9, -1e9]; for (let j = at[i]; j < at[i + 1]; j++) { const X = xy[j * 2], Y = xy[j * 2 + 1]; q = [Math.min(q[0], X), Math.min(q[1], Y), Math.max(q[2], X), Math.max(q[3], Y)]; } box.set(q, i * 4); } S = { n, at, xy, k, box }; } if (m) { const H = new DataView(m).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(m, 4, H))); M = { ...h, of: new Uint16Array(m.slice(4 + H, 4 + H + S.n * 2)), a: new Uint8Array(m, 4 + H + S.n * 2) }; }
     { const H = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, H))); let o = 4 + H; const read = (T, n) => { const v = new T(b, o, n); o += v.byteLength; return v; }, xy = read(Uint16Array, h.v * 2), z = read(Uint16Array, h.n); read(Int16Array, h.n); const len = read(Uint8Array, h.n), use = read(Uint8Array, h.n), at = new Uint32Array(h.n + 1), mid = new Uint16Array(h.n * 2); for (let i = 0; i < h.n; i++) { at[i + 1] = at[i] + len[i]; let X = 0, Y = 0; for (let j = at[i]; j < at[i + 1]; j++) { X += xy[j * 2]; Y += xy[j * 2 + 1]; } mid[i * 2] = X / len[i]; mid[i * 2 + 1] = Y / len[i]; } B = { n: h.n, xy, z, use, at, mid }; }
     me.ready = true; poke();
   }
-  me.want = () => { if (!asked) { asked = true; load().catch(() => setTimeout(() => { asked = false; }, 15000)); } };
+  me.want = () => loading ||= load().then(() => true, () => { loading = null; return false; });
   // the direction most of the streets around a point run, within a quarter turn
-  me.bearing = (X, Y, r) => { if (!S) return null; let c = 0, s = 0; for (let i = 0; i < S.n; i++) { const b = i * 4; if (S.box[b] > X + r || S.box[b + 2] < X - r || S.box[b + 1] > Y + r || S.box[b + 3] < Y - r) continue; for (let j = S.at[i]; j < S.at[i + 1] - 1; j++) { const x0 = S.xy[j * 2], y0 = S.xy[j * 2 + 1], dx = S.xy[j * 2 + 2] - x0, dy = S.xy[j * 2 + 3] - y0; if (Math.hypot(x0 - X, y0 - Y) > r) continue; const L = Math.hypot(dx, dy), a = Math.atan2(dx, dy) * 4; c += Math.cos(a) * L; s += Math.sin(a) * L; } } return c || s ? Math.atan2(s, c) / 4 / RAD : null; };
+  me.bearing = (X, Y, r) => {
+    if (!S) return null;
+    // A straight avenue may run for miles with no vertex in the view.
+    // Weight only the part of each segment inside the local circle.
+    const lengths = new Float64Array(90), bearings = [];
+    for (let i = 0; i < S.n; i++) {
+      const b = i * 4;
+      if (S.box[b] > X + r || S.box[b + 2] < X - r || S.box[b + 1] > Y + r || S.box[b + 3] < Y - r) continue;
+      for (let j = S.at[i] * 2; j < (S.at[i + 1] - 1) * 2; j += 2) {
+        const x = S.xy[j], y = S.xy[j + 1], dx = S.xy[j + 2] - x, dy = S.xy[j + 3] - y;
+        const L = Math.hypot(dx, dy);
+        if (!L) continue;
+        const across = ((X - x) * dy - (Y - y) * dx) / L;
+        if (Math.abs(across) >= r) continue;
+        const along = ((X - x) * dx + (Y - y) * dy) / L;
+        const reach = Math.sqrt(r * r - across * across);
+        const length = Math.min(L, along + reach) - Math.max(0, along - reach);
+        if (length <= 0) continue;
+        const angle = (Math.atan2(dx, dy) / RAD + 180) % 90;
+        lengths[Math.round(angle) % 90] += length;
+        bearings.push(angle, length);
+      }
+    }
+    if (!bearings.length) return null;
+    // Average the dominant grid without pulling it toward diagonal streets.
+    let axis = 0, best = 0;
+    for (let i = 0; i < 90; i++) {
+      const weight = lengths[(i + 89) % 90] + lengths[i] + lengths[(i + 1) % 90];
+      if (weight > best) { axis = i; best = weight; }
+    }
+    let sum = 0, total = 0;
+    for (let i = 0; i < bearings.length; i += 2) {
+      const delta = (bearings[i] - axis + 135) % 90 - 45;
+      if (Math.abs(delta) > 3) continue;
+      sum += delta * bearings[i + 1];
+      total += bearings[i + 1];
+    }
+    return axis + sum / total;
+  };
   function scale() { const [W, H] = size(), fov = (W < H ? 46 : 34) * RAD, mpp = 2 * st.d * Math.tan(fov / 2) / H, px = Math.max(12, Math.min(22, Math.min(W, H) / 36)), want = px * mpp, c = 8 * 2 ** (Math.round(Math.log2(want / 8) * 2) / 2); return { W, H, mpp, c }; }
   // turn the map onto the grid: streets first, main ones before side streets, then a color plane for the biggest building on each patch
   function layout({ W, H, mpp, c }) {
@@ -55,7 +93,7 @@ export function boogie({ canvas, st, roads, folk, mv, size, poke }) {
   const letter = v => { const r = v.s.h?.routes?.[v.r ?? v.s.pr?.[v.p]]?.[0] || ''; return v.s.kind === 1 ? ({ GS: 'S', FS: 'S', H: 'S', SI: 'SIR' }[r] || r[0] || '') : ''; };
   const subway = () => { const s = mv.sub, seen = new Set(), out = []; for (let q = 0; q < s.fo.length - 1; q++) { const l = []; let fresh = 0; for (let i = s.fo[q]; i < s.fo[q + 1]; i++) { const X = s.F[i * 3], Y = s.F[i * 3 + 1], e = l[l.length - 1]; if (e && Math.hypot(X - e[0], Y - e[1]) < 90) continue; l.push([X, Y]); const k = Math.round(X / 150) + '_' + Math.round(Y / 150); if (!seen.has(k)) { fresh++; seen.add(k); } } if (l.length > 3 && fresh > 6) out.push(l); } return out; };
   me.draw = now => {
-    me.want(); const z = scale(), { W, H, mpp, c } = z, dpr = Math.min(2, devicePixelRatio || 1); if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); } x.setTransform(dpr, 0, 0, dpr, 0, 0); x.fillStyle = css(INK.white); x.fillRect(0, 0, W, H); if (!me.ready) return; layout(z);
+    const z = scale(), { W, H, mpp, c } = z, dpr = Math.min(2, devicePixelRatio || 1); if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); } x.setTransform(dpr, 0, 0, dpr, 0, 0); x.fillStyle = css(INK.white); x.fillRect(0, 0, W, H); if (!me.ready) return; layout(z);
     const px = c / mpp, cu = G.U(st.x, st.y), cv = G.V(st.x, st.y), sx = u => W / 2 + (u - cu) * px, sy = v => H / 2 - (v - cv) * px, box = (l, d, r, t, e = 0) => { const X = sx(l), Y = sy(t); x.fillRect(X - e, Y - e, sx(r) - X + e * 2, sy(d) - Y + e * 2); }; me.at = (a, b) => [cu + (a - W / 2) / px, cv - (b - H / 2) / px]; me.cell = c;
     for (let j = 0; j < G.h; j++) { let s = 0; for (let i = 1; i <= G.w; i++) { const k = G.land[j * G.w + s]; if (i < G.w && G.land[j * G.w + i] === k) continue; if (k) { x.fillStyle = css(INK[k === 1 ? 'water' : k === 2 ? 'park' : 'out']); box(G.u0 + s, G.v0 + j, G.u0 + i, G.v0 + j + 1, .3); } s = i; } }
     for (const p of G.planes) { const j = (hash(p.n + 3) - .5) * .5; x.fillStyle = css(INK[p.ink]); box(p.l + .12, p.d + .12 + (j > 0 ? j : 0), p.r - .12 + (j < 0 ? j : 0), p.t - .12); if (p.in) { const w = p.r - p.l, h = p.t - p.d, a = w * (.3 + .3 * hash(p.n + 11)), b = h * (.3 + .3 * hash(p.n + 13)), u = p.l + .5 + (w - a - 1) * hash(p.n + 17), v = p.d + .5 + (h - b - 1) * hash(p.n + 19); x.fillStyle = css(INK[p.in]); box(u, v, u + a, v + b); } }

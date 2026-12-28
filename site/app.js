@@ -19,6 +19,7 @@ import { liveBuses } from './live.js';
 import { liveRail } from './liverail.js';
 import { nowcast } from './nowcast.js';
 import { places as gardens } from './places.js';
+import { voyage, recordTime, replayMinute } from './voyage.js';
 import { harbor } from './ships.js';
 import { blockView } from './blocks.js';
 import { weather, WX } from './weather.js';
@@ -457,6 +458,21 @@ function updateTraffic() {
 let evening = null;
 function tick(el) { // the clock
   if (evening) return evening.step(el);
+  if (vsel?.playing) {
+    const { run } = vsel, time = recordTime(st.min * 60), end = run.t[run.n-1];
+    // Respect a manual time change. Otherwise finish on the last report,
+    // even when a slow frame would have carried us past it or past midnight.
+    if (st.now || st.rate !== 60 || time < run.t[0] || time > end) vsel.playing = false;
+    else if (time + el * st.rate >= end) {
+      if (st.min > replayMinute(end)) {
+        st.day++;
+        if (st.day > daysIn(YEAR)) { st.day = 1; YEAR++; }
+      }
+      pauseAt(replayMinute(end));
+      if (st.fol) ride(0);
+      return;
+    }
+  }
   if (st.now) { const n = nyNow(); YEAR = n.year; st.day = n.day; st.min = n.min; } else if (st.rate) { st.min += el * st.rate / 60; while (st.min >= 1440) { st.min -= 1440; if (++st.day > daysIn(YEAR)) { st.day = 1; YEAR++; } } }
   const gap = Math.max(1, st.rate / 60 * .45); if (st.ld !== st.day || Math.abs(st.min - st.lm) >= gap) { light(); poke(); } if (Math.floor(st.min) !== st.shown) sunUI(1);
 }
@@ -494,18 +510,20 @@ function frame(t) {
   stats.frames++; lastMv = t; show(dt); label(); names(); updateCameraUI();
 }
 function show(dt) { if (painted() && !st.walk && !film?.on && stats.frames) { // the painting needs only the places of things, not the 3D picture
-    mv.all = true; if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate); mv.all = false; if (st.d < 5500) { folk.move(focus(), st.min * 60, dayType(0) > 0); roads.dow = dow(0); roads.day = st.day; roads.clock = st.min * 60; roads.draw(focus(), st.min * 60, dayType(0), new Date(YEAR, 0, st.day).getMonth(), rt.depthTexture, NF.value); } paint_.draw(performance.now()); stats.shows = (stats.shows || 0) + 1; return; }
+    mv.all = true; if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate); mv.all = false; if (st.d < 5500) { folk.move(focus(), st.min * 60, dayType(0) > 0); roads.dow = dow(0); roads.day = st.day; roads.clock = st.min * 60; roads.draw(focus(), st.min * 60, dayType(0), new Date(YEAR, 0, st.day).getMonth(), null, null, true); } paint_.draw(performance.now()); stats.shows = (stats.shows || 0) + 1; return; }
   const past = U.uYr.value < 2500; // the city by year shows buildings, not today's traffic
   // the finished city, then everything that moves
-  fM.uniforms.uDim.value = mv.x; quad.material = fM; R.setRenderTarget(null); R.clear(); R.render(qS, gCam); if (!st.mode && mv.x < .5) tide.draw(rt, NF.value, past ? [] : (mv.boats || []).concat(fleet_.wakes));
+  fM.uniforms.uDim.value = mv.x; quad.material = fM; R.setRenderTarget(null); R.clear(); R.render(qS, gCam);
   fleet_.place(st.min * 60, new Date(YEAR, 0, st.day).getMonth()); roads.clock = st.min * 60; if (past) mv.vis.length = 0; else if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate);
+  if (!st.mode && mv.x < .5) tide.draw(rt, NF.value, past ? [] : (mv.boats || []).concat(fleet_.wakes));
   if (!past && !mv.xOn && mv.x<.5) { folk.move(focus(), st.min * 60, dayType(0) > 0); folk.shadows(); fauna.move(focus(), st.sun.alt, new Date(YEAR,0,st.day).getMonth(), st.day, st.min); }
   if (!past && !mv.xOn && mv.x<.5 && !data()) boards_.draw(st.walk ? 0 : st.d, rt.depthTexture, NF.value); else boards_.seen = false;
   if (!past && !mv.xOn && mv.x<.5) roads.dow=dow(0), roads.day=st.day, roads.draw(focus(),st.min*60,dayType(0),new Date(YEAR,0,st.day).getMonth(),rt.depthTexture,NF.value);
   if (!past && !mv.xOn && mv.x<.5) folk.draw(new Date(YEAR,0,st.day).getMonth(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) fauna.draw(focus(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x < .5 && !data()) fleet_.draw(rt.depthTexture, NF.value);
-  if (mv.ready && !past) { mv.draw(rt.depthTexture, NF.value, W_, H_, dt); if (!evening && vsel && !vsel.v.air) vtick(); if (mv.x > 0 && mv.x < 1) names(); }
+  if (mv.ready && !past) { mv.draw(rt.depthTexture, NF.value, W_, H_, dt); if (!evening && vsel && !vsel.v.air && !vsel.v.ship) vtick(); if (mv.x > 0 && mv.x < 1) names(); }
+  if (!evening && vsel?.v.ship) vtick();
   if (!mv.xOn && mv.x < .5) { const f = focus(), r = roads.ready ? roads.range(f) : 0; wet.draw(f, r, rt.depthTexture, NF.value); if (wet.version !== wetSeen) { wetSeen = wet.version; const on = !!wet.id; roads.flood(on ? wet.over : null); folk.flood(on ? wet.over : null); fauna.flood(on ? wet.over : null); mv.wet = on ? wet.over : null; mv.sea = wet.now?.sea ? wet.level : null; lift.uLift = wet.now?.sea ? wet.level(18200, 22000) : mv.tide; nowUI(); poke(); } } if (!mv.xOn && mv.x < .5) { if (!past) { air.draw(st.min * 60, rt.depthTexture, NF.value, vsel?.v.air); if (!evening && vsel?.v.air) vtick(); } if (!data()) sky.draw(st.walk ? 45 : st.d, rt.depthTexture, NF.value); } stats.shows = (stats.shows || 0) + 1;
 }
 const bench = n => { const q = window.requestAnimationFrame, b = new Uint8Array(4), g = R.getContext(), T = []; window.requestAnimationFrame = () => 0; for (let i = 0; i < n * 2; i++) { const t = performance.now(); if (i < n) dirty = true; else { dirty = false; lastMv = 0; } if (i < n) frame(t); else show(.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); T.push(performance.now() - t); } window.requestAnimationFrame = q; const md = a => a.sort((x, y) => x - y)[a.length >> 1]; return { full: +md(T.slice(0, n)).toFixed(1), moving: +md(T.slice(n)).toFixed(1), size: [canvas.width, canvas.height] }; };
@@ -526,6 +544,8 @@ function occ(x, y) { const t = near.get((x / 500 | 0) + '-' + (y / 500 | 0)); if
 function step(dx, dy) { if (st.pz != null) return; const n = Math.ceil(Math.hypot(dx, dy) / .5) || 1; for (let i = 0; i < n; i++) { const x = dx / n, y = dy / n, inn = occ(st.ex, st.ey); if (inn || !occ(st.ex + x * 1.6, st.ey + y * 1.6)) { st.ex += x; st.ey += y; } else if (!occ(st.ex + x * 1.6, st.ey)) st.ex += x; else if (!occ(st.ex, st.ey + y * 1.6)) st.ey += y; } hashSoon(); poke(); }
 function move(dt, t) {
   twoFingers();
+  // Panning or zooming can cancel the camera flight before its callback runs.
+  if (turnFlight && fly !== turnFlight) turnFlight.then();
   if (fly) { const u = clamp((t - fly.t0) / fly.ms, 0, 1), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, a = fly.a; st.x = a.x + fly.dx * e; st.y = a.y + fly.dy * e; const l = mix(Math.log(a.d), Math.log(fly.d1), e), hump = Math.sin(Math.PI * u) ** 2 * Math.max(0, Math.log(fly.up) - Math.max(Math.log(a.d), Math.log(fly.d1))); st.d = Math.exp(l + hump); st.az = a.az + fly.da * e; st.tilt = mix(a.tilt, fly.t1, e); lim(); if (u >= 1) { const f = fly.then; fly = null; f && f(); } }
   if (st.go) { const dx = st.go.x - st.ex, dy = st.go.y - st.ey, l = Math.hypot(dx, dy), s = Math.min(l, dt * clamp(l * 1.6, 3, 40)), x = st.ex, y = st.ey; if (l < .4) st.go = null; else { step(dx / l * s, dy / l * s); if (Math.hypot(st.ex - x, st.ey - y) < s * .2) st.go = null; } }
   if (!keys.size) return; const k = c => keys.has(c), f = (k('ArrowUp') || k('KeyW') ? 1 : 0) - (k('ArrowDown') || k('KeyS') ? 1 : 0), s = (k('ArrowRight') || k('KeyD') ? 1 : 0) - (k('ArrowLeft') || k('KeyA') ? 1 : 0), r = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0), a = st.az * RAD;
@@ -599,7 +619,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 function tap(x, y) {
-  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = painted() ? null : pick(x, y); if (!meas) { const l = LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return l[4].pen ? pcard(l[4]) : scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const s = stationAt(x, y); if (s) return scard(s); const bo = !mv.xOn && boards_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (bo) return ocard(bo); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
+  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = painted() ? null : pick(x, y); if (!meas) { const l = !painted() && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return l[4].pen ? pcard(l[4]) : scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); if (painted()) return select(null); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const s = stationAt(x, y); if (s) return scard(s); const bo = !mv.xOn && boards_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (bo) return ocard(bo); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
   if (dbl && !st.walk) { flyTo({ x: h.x, y: h.y, d: Math.max(120, st.d * .4) }, 800); return; }
   if (h.tile?.info && h.id < h.tile.info.bin.length) select(h.tile, h.id, h); else if (st.walk) { if (st.pz == null) st.go = h; } else if ((U.uElev.value || wet.id || st.d < 1700) && st.d < 9000 && (groundZ(h.x, h.y) > .2 || wet.id && wet.at(h.x, h.y))) gcard(h); else { select(null); if (st.d > 5200 || !near.size || Math.hypot(h.x-st.x,h.y-st.y)>nearR()) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
 }
@@ -609,6 +629,7 @@ const BAD = new Set([1023728, 1025451, 1090495, 4003487, 3329438, 1043902, 10287
 let SHED = null; const sheds = () => SHED ??= fetch('https://joshgreenman1973.github.io/nyc-sidewalk-sheds/data/sheds.json').then(r => r.ok ? r.json() : []).then(a => new Map(a.map(x => [+x.bin, x]))).catch(() => new Map()), apd = s => { const [y, m, d] = s.split('-').map(Number); return `${MO[m - 1]} ${d}, ${y}`; };
 function LL(x, y) { let o = -73.95, a = 40.7; for (let i = 0; i < 6; i++) { const p = PJ(o, a), k = 111120; o += (x - p.x) / (k * Math.cos(a * RAD)); a += (y - p.y) / k; } return [a.toFixed(6), o.toFixed(6)]; } // model metres to latitude and longitude
 async function select(t, id, at) {
+  if (vsel?.playing && !st.now && st.rate === 60) pauseAt(st.min);
   vsel = null; st.fol = null; pendBin = 0; wet.pick = null; hashSoon(); if (sel && sel.t.b) sel.t.b.set.uSel = -9; if (sel?.t.shop?.uni) sel.t.shop.uni.uSel = -9; poke(); if (!t) { sel = null; $('#card').hidden = true; return; } sel = { t, id, at }; if (t.b) t.b.set.uSel = id; if (t.shop?.uni) t.shop.uni.uSel = id; const I = t.info, i = id; let D = det.get(t.k); if (!D) { try {
     const near = work({ t: 'json', url: `about/${t.k}.bin` }).catch(() => null); D = await work({ t: 'json', url: `d/${t.k}.bin` }); D.about = await near;
     if(det.size >= 24) det.delete(det.keys().next().value);
@@ -729,12 +750,48 @@ const LEG = [
 
 const key = a => a.map(([c, t]) => `<div class="k"><i style="background:${c}"></i>${t}</div>`).join('');
 const paint_ = boogie({ canvas: $('#paint'), st, roads, folk, mv, size: () => [W_, H_], poke });
-let before = null; // the camera to go back to
-function painting(on, live) {
-  const P = $('#paint'); if (!on) { const mid = turning; turning = false; P.hidden = true; document.body.classList.remove('painting'); if (before && (mid || st.tilt > 89)) flyTo({ tilt: before.tilt, az: before.az }, 900); before = null; return; }
-  if (st.walk) setWalk(false); if (mv.xOn) $('#bSub').click(); tool.year(0); select(null); paint_.want(); if (!before) before = { tilt: st.tilt > 89 ? 46 : st.tilt, az: st.az };
-  turning = live; const reveal = () => { if (st.mode !== 7) return; turning = false; P.hidden = false; P.classList.toggle('fade', live); document.body.classList.add('painting'); poke(); }; if (!live) reveal();
-  const turn = () => { if (st.mode !== 7) return; const b = paint_.bearing(st.x, st.y, Math.min(1500, st.d * .5)); if (b === null) return setTimeout(turn, 120); let d = b - st.az; d = ((d % 90) + 135) % 90 - 45; flyTo({ tilt: 90, az: st.az + d, then: reveal }, 1100); }; turn();
+let before = null, turnFlight = null;
+async function painting(on, live) {
+  const P = $('#paint');
+  if (!on) {
+    const mid = turning;
+    turning = false;
+    turnFlight = null;
+    P.hidden = true;
+    document.body.classList.remove('painting');
+    if (before && (mid || st.tilt > 89)) flyTo({ tilt: before.tilt, az: before.az }, 900);
+    before = null;
+    return;
+  }
+  if (st.walk) setWalk(false);
+  if (mv.xOn) $('#bSub').click();
+  tool.year(0);
+  select(null);
+  const origin = before = { tilt: st.tilt > 89 ? 46 : st.tilt, az: st.az };
+  turning = true;
+  const ready = await paint_.want();
+  if (before !== origin || st.mode !== 7) return;
+  if (!ready) {
+    setMode(6);
+    notify('Boogie woogie couldn’t load. Try again in a moment.');
+    return;
+  }
+  const reveal = () => {
+    if (before !== origin || st.mode !== 7) return;
+    turnFlight = null;
+    turning = false;
+    st.tilt = 90;
+    P.hidden = false;
+    P.classList.toggle('fade', live);
+    document.body.classList.add('painting');
+    poke();
+  };
+  // Preserve the exact rotation in a saved overhead view.
+  if (!live && st.tilt === 90) return reveal();
+  const b = paint_.bearing(st.x, st.y, clamp(st.d * .5, 180, 1500)) ?? st.az;
+  const d = ((b - st.az) % 90 + 135) % 90 - 45;
+  flyTo({ tilt: 90, az: st.az + d, then: reveal }, 1100);
+  turnFlight = fly;
 }
 function setMode(m) { const was = st.mode; st.mode = m; if (was === 7 && m !== 7) painting(false); else if (m === 7 && (was !== 7 || $('#paint').hidden && !turning)) painting(true, was !== 7 && stats.frames > 2); U.uWc.value = (m === 6 ? FLOODS : TINT).map(hex); waterUI(); light(); $('#cb').setAttribute('aria-pressed', m > 5); $('#cb').title = m === 6 ? 'See the city as a painting' : m === 7 ? 'Back to the model' : 'See the city as blocks of color'; document.querySelectorAll('#modes button').forEach((b, i) => b.setAttribute('aria-pressed', i === m)); $('#leg').innerHTML = LEG[m]();
   const legend=$('#key');
@@ -861,7 +918,7 @@ function ocard(o) {
   $('#card .x').onclick=()=>select(null);
 }
 function vcard(v) { select(null); vsel = { v, key: '' }; vtick(); poke(); }
-const vwhere = v => v.ship ? fleet_.where(v.ship) : v.rider ? roads.rider(v.rider) : v.air ? air.where(v.air) : v.rt ? (lr.trains.has(v.rt.id) ? lr.where(v.rt) : null) : v.live ? (live.good() ? live.where(v.live) : null) : mv.where(v.s, v.q, v.off, st.min * 60), vhead = (v, w) => (v.live || v.ship || v.air || v.rider ? Math.PI / 2 - w.h : mv.heading(v.s, w.p, w.d)) / RAD;
+const vwhere = v => v.ship ? fleet_.where(v.ship,st.min*60) : v.rider ? roads.rider(v.rider) : v.air ? air.where(v.air) : v.rt ? (lr.trains.has(v.rt.id) ? lr.where(v.rt) : null) : v.live ? (live.good() ? live.where(v.live) : null) : mv.where(v.s, v.q, v.off, st.min * 60), vhead = (v, w) => (v.live || v.ship || v.air || v.rider ? Math.PI / 2 - w.h : mv.heading(v.s, w.p, w.d)) / RAD;
 const KEEP = { gw: 'GW', lga: 'LGA', jfk: 'JFK', wtc: 'WTC', les: 'LES', si: 'SI', nypd: 'NYPD', qns: 'Queens', bklyn: 'Brooklyn' }, tidy = s => String(s).toLowerCase().replace(/^select bus /, '').replace(/[a-z0-9']+/g, (q, i) => KEEP[q] || (i && /^(via|to|and|of|at|the)$/.test(q) ? q : q[0].toUpperCase() + q.slice(1))), busName = r => /-SBS$/.test(r) ? r.replace('-SBS', ' Select Bus') : r + ' bus';
 function lcard(v) { // a bus from the MTA's live feed
   const b = v.live, w = vwhere(v); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const ago = Math.max(0, Math.round((Date.now() - b.stamp) / 10000) * 10), key = [b.stamp, ago, b.stop, !!st.fol].join(); if (key === vsel.key) return; vsel.key = key; const due = Date.parse(b.when), rows = [];
@@ -880,10 +937,74 @@ function acard(v) { // a plane or helicopter
   const src = k.hex ? air.state === 'heli' ? 'The aircraft’s own transmitter reported this, about half a minute ago. Relayed by Rotor.' : 'The aircraft’s own transmitter reported this, about 15 seconds ago. Data from <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>.' : 'Recorded from the aircraft’s own transmitter on Dec. 16 or 17, 2026. Data from <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a>.';
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(line ? line + (/^(UPS|FedEx|Kalitta|Atlas)/.test(line) ? ' cargo plane' : ' flight') : what)}</h2>${line ? `<p class="sub">${what}</p>` : ''}<dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">${src} The paint is generic.${!w.ground && st.d > 5000 ? ' It’s drawn larger than life from this far away.' : ''}</p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
 }
-function shipcard(v) { // a vessel from the recorded day
-  const s = v.ship, w = vwhere(v); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const mph = Math.round(w.v * 2.23694), key = [mph, !!st.fol].join(); if (key === vsel.key) return; vsel.key = key;
-  const rows = [['Speed', mph > 0 ? `About ${mph} mph` : 'Not moving'], ['Length', `${ft(s.L).toLocaleString('en-US')} feet, ${s.q ? 'an estimate. It reports the length of its whole tow' : 'as reported'}`]];
-  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(s.n || s.w)}</h2>${s.n ? `<p class="sub">${s.w}</p>` : ''}<dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">Recorded from its own transmitter at this time of day on June 21 or 22, 2024, and replayed whatever date you choose. Its look is generic. <a href="method.html#ships-in-the-harbor">How it works</a></p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
+function pauseAt(min) {
+  if (vsel) vsel.playing = false;
+  if (st.now || st.rate) st.was = st.now ? 1 : st.rate;
+  st.rate = 0;
+  st.min = min;
+  setT();
+  poke();
+}
+// Leave room for the stern above the bottom sheet on a phone, and for
+// the bow beside the information panel on narrower desktop screens.
+function shipRange(ship, following = false) {
+  const bottom = W_ <= 760 || H_ <= 540;
+  const room = Math.max(85, W_/2 - (W_ <= 900 ? 400 : 430));
+  const factor = bottom ? 4.25 : following ? 3.85 : clamp(.82 * H_ / room, 3.65, 6);
+  return Math.max(following ? 120 : 150, ship.L * factor);
+}
+function shipcard(v) {
+  const s = v.ship, w = vwhere(v);
+  if (!w) return select(null);
+  vsel.w = w;
+  // Keep the range control mounted while moving, even as speed changes.
+  if (vsel.run !== w.run) {
+    vsel.run = w.run;
+    const card = $('#card');
+    card.innerHTML = `<button class="x" aria-label="Close">Close</button>
+      <h2>${esc(s.n || s.w)}</h2>${s.n ? `<p class="sub">${esc(s.w)}</p>` : ''}
+      <p class="links"><button id="fo"></button><button id="playTrip" title="Follow this vessel at one minute per second on the city clock"></button></p>
+      <div class="voyage"></div>
+      <dl><dt>Speed</dt><dd id="shipSpeed"></dd><dt>Length</dt><dd>${ft(s.L)} feet, ${s.q ? 'an estimate. It reports the length of its whole tow' : 'as reported'}</dd></dl>
+      <p class="how">Recorded June 21–22, 2024. The model replays this vessel’s reports at the same time of day on any date. Its look is generic. <a href="method.html#ships-in-the-harbor">How it works</a></p>`;
+    card.hidden = false;
+    card.scrollTop = 0;
+    $('#card .x').onclick = () => select(null);
+    $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vbtn(); poke(); };
+    const chart = card.querySelector('.voyage');
+    vsel.chart = voyage(chart, w.run, hm, min => {
+      const point = fleet_.where(s,min*60);
+      if (!point) return;
+      if (st.walk) setWalk(false);
+      fly = null;
+      st.x = point.x; st.y = point.y; st.z = point.z;
+      pauseAt(min);
+    });
+    const play = $('#playTrip');
+    play.hidden = chart.hidden;
+    play.onclick = () => {
+      if (vsel.playing) return pauseAt(st.min);
+      const run = vsel.run;
+      if (recordTime(st.min * 60) >= run.t[run.n-1] - .5) st.min = replayMinute(run.t[0]);
+      if (st.walk) setWalk(false);
+      fly = null;
+      st.fol = v;
+      st.fz = null;
+      st.rate = 60;
+      vsel.playing = true;
+      setT();
+      ride(0);
+      poke();
+    };
+    vsel.key = '';
+  }
+  vsel.chart(w);
+  const mph = Math.round(w.v * 2.23694), key = [mph, !!st.fol, !!vsel.playing].join();
+  if (key === vsel.key) return;
+  vsel.key = key;
+  $('#playTrip').textContent = vsel.playing ? 'Pause trip' : 'Play trip at 60×';
+  $('#shipSpeed').textContent = mph ? `About ${mph} mph` : 'Not moving';
+  $('#fo').textContent = st.fol ? 'Stop following' : 'Follow it';
 }
 function rtcard(v) { // a subway or commuter train from the MTA's live feeds
   const b = v.rt, s = b.s, w = vwhere(v); if (!w || w.kd === 3) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const ago = Math.max(0, Math.round((Date.now() - b.stamp) / 10000) * 10), nx = lr.next(b), key = [w.k, w.kd, Math.round(w.z), nx?.name, nx?.at, ago, !!st.fol].join(); if (key === vsel.key) return; vsel.key = key;
@@ -908,7 +1029,7 @@ function vtick() {
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2><p class="sub">To ${esc(s.heads[s.ph[w.p]].replace(/^Select Bus /, ''))}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">${s.kind === 3 ? 'The ferry’s published timetable and route line set its place.' : 'The MTA timetable sets its place'}${s.kind === 3 ? '' : s.kind ? ', on the MTA’s own track map.' : ', on the MTA’s route line, moved to the right side of the street.'} It isn’t a live report.</p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
 }
 const vbtn = () => { if (vsel) { vsel.key = ''; vtick(); } };
-function follow() { if (st.walk) setWalk(false); const { v, w } = vsel; if ((v.s?.kind === 1 || v.s?.kind === 2) && w.kd === 0 && !mv.xOn) $('#bSub').click(); if (st.rate > 10) { st.rate = 10; st.now = false; sunUI(); } const tr = v.air || v.s?.kind === 1 || v.s?.kind === 2, hd = vhead(v, w), off = tr ? 24 : 6; flyTo({ x: w.x, y: w.y, d: v.ship ? clamp(v.ship.L * 3.2, 120, 900) : v.rider ? 85 : v.air ? clamp(air.span(v.air) * 9, 120, 480) : tr ? 420 : 170, az: hd + off, tilt: tr ? 26 : 34, then: () => { if (vsel?.v !== v) return; st.fol = v; st.fz = st.az; st.fo = off; } }, 1200); }
+function follow() { if (st.walk) setWalk(false); const { v, w } = vsel; if ((v.s?.kind === 1 || v.s?.kind === 2) && w.kd === 0 && !mv.xOn) $('#bSub').click(); if (st.rate > 10) { st.rate = 10; st.now = false; sunUI(); } const tr = v.air || v.s?.kind === 1 || v.s?.kind === 2, hd = vhead(v, w), off = tr ? 24 : 6; flyTo({ x: w.x, y: w.y, d: v.ship ? shipRange(v.ship, true) : v.rider ? 85 : v.air ? clamp(air.span(v.air) * 9, 120, 480) : tr ? 420 : 170, az: hd + off, tilt: v.ship && w.v < .5 ? 58 : tr ? 26 : 34, then: () => { if (vsel?.v !== v) return; st.fol = v; st.fz = st.az; st.fo = off; } }, 1200); }
 function ride(el) { if (!vsel || !st.fol) { st.fol = null; return; } const w = vwhere(st.fol); if (!w) { st.fol = null; return; } st.x = w.x; st.y = w.y; st.z += (w.z - st.z) * .2; if (st.fz !== null) { if (Math.abs(((st.az - st.fz + 540) % 360) - 180) > .01) st.fz = null; else { const g = vhead(st.fol, w) + st.fo; st.az += (((g - st.az + 900) % 360) - 180) * Math.min(1, el * 1.4); st.fz = st.az; } } poke(); }
 // ---------- stations, named while the subway shows
 let STA = null, LB = []; const labS = $('#lab'), pool = [];
@@ -961,11 +1082,13 @@ function visit(hit) {
   if (hit.ship) {
     if (past()) $('#yrx').click();
     if (mv.xOn) $('#bSub').click();
-    if (data()) setMode(0);
+    if (data() || st.mode===7) setMode(0);
     fleet_.on=$('#boats').checked=true;
-    const w=fleet_.where(hit.ship,st.min*60);
+    const w=fleet_.where(hit.ship,(hit.replay ?? st.min)*60);
     if (!w) return notify('This vessel has left the recorded area.');
-    flyTo({x:w.x,y:w.y,d:clamp(hit.ship.L*3.6,150,1550),az:(w.c+64)%360,tilt:29,
+    if (hit.replay!=null) pauseAt(hit.replay);
+    flyTo({x:w.x,y:w.y,d:shipRange(hit.ship),az:(w.c+64)%360,tilt:w.v<.5?58:29, // a docked boat can sit behind a pier shed
+
       then:()=>vcard({ship:hit.ship})});
     hashSoon();
   } else if (hit.store) {
@@ -989,6 +1112,7 @@ function visit(hit) {
     const v = hit.warm && st.day > 95 && st.day < 300 ? hit.warm : hit;
     flyTo({x:v.x,y:v.y,d:v.d,az:v.az,tilt:v.t});
   } else {
+    if (st.mode===7) setMode(0);
     const point=hit.coords ? PJ(...hit.coords) : {x:hit.x,y:hit.y};
     const d=clamp((hit.h||0)*1.39,310,2400);
     flyTo({...point,d,tilt:38,then:()=>{
@@ -1002,14 +1126,14 @@ setTimeout(() => pools().then(L => { for (const [n, , a, r] of L) if (!/Wading|D
 places.push({name:'The Panorama',meta:'Queens Museum',match:'panorama of the city of new york queens museum',film:1,secret:1});
 places.splice(3,0,
   {name:'Little Island',meta:'Manhattan',match:'little island hudson river park pier 55',x:21147,y:27615,d:246,az:65,t:38},
-  {name:'The High Line',meta:'Manhattan',match:'the high line highline chelsea',x:21410,y:27750,d:185,az:29,t:48},
-  {name:'New York Harbor',meta:'Upper Bay',match:'new york harbor upper bay ships boats',x:18950,y:20050,d:5100,az:17,t:28},
+  {name:'The High Line',meta:'Manhattan',match:'the high line highline chelsea',x:21621,y:28252,d:175,az:25,t:54},
+  {name:'New York Harbor',meta:'Upper Bay · Search for a ship by name or type',match:'new york harbor upper bay ships boats',x:18950,y:20050,d:5100,az:17,t:28},
   {name:'Central Park',meta:'Manhattan',match:'central park manhattan trees',x:24460,y:31100,d:290,az:345,t:36},
   {name:'Times Square',meta:'Manhattan',match:'times square times sq manhattan',...PJ(-73.98513,40.758),d:610,az:28,t:44},
   {name:'The Unisphere',meta:'Flushing Meadows Corona Park',match:'unisphere flushing meadows corona park worlds world’s fair globe queens',x:35115,y:28116,d:250,az:293,t:19},
   {name:'One World Trade Center',meta:'Manhattan',match:'one world trade center 1 world trade center freedom tower wtc',x:20909,y:24397,h:1408,bin:1088469},
   {name:'Prospect Park',meta:'Brooklyn',match:'prospect park brooklyn',...PJ(-73.968,40.66),d:1530,az:11,t:42});
-const finder = search({places,stations,work,focus,vessels:term=>fleet_.find(term,st.min*60),format:s=>ord(tc(s)),visit});
+const finder = search({places,stations,work,focus,vessels:term=>fleet_.find(term,st.min*60,hm),format:s=>ord(tc(s)),visit});
 $('#q').addEventListener('focus',()=>{closeMenus();keys.clear();});
 for(const [button, panel] of Object.entries(menus)) {
   $(panel+' .x').onclick=()=>{closeMenus();$('#'+button).focus();};
@@ -1161,6 +1285,8 @@ function go(hash) {
   evening?.close();
   leaveTools(); finder.clear(); tool.year(0); const old=location.href; history.replaceState(null,'',hash);
   if(!fromHash()) { history.replaceState(null,'',old); return; }
+  // A saved camera replaces both the painting and its return flight.
+  if (before) { before = null; painting(false); }
   if(st.now) { st.rate=1; Object.assign(st,nyNow()); }
   st.z=groundZ(st.x,st.y); sunUI(); setMode(st.mode); applyCam(); shDirty=[2,2];
   const f=$('#flood'); f.value=wet.want; if(f.value!==wet.want) f.value=wet.want=''; wet.set(wet.want).then(waterUI); poke();

@@ -269,3 +269,19 @@ body:has(#evening[open])>:not(#c,#evening,script){visibility:hidden}
 #sound .waves,#sound[aria-pressed=true] .mute{display:none}#sound[aria-pressed=true] .waves{display:inline}#sound[aria-pressed=true]{background:#fff;color:var(--bg)}
 
 #card .one{margin:0 0 14px}#card .one a{color:inherit;font-weight:700;text-underline-offset:3px}
+
+.voyage{margin:14px 0 6px}
+.voyage svg{display:block;width:100%;background:#123247;overflow:hidden}
+.voyage div{display:flex;align-items:baseline;justify-content:space-between;gap:5px;margin-top:6px;font:13px/1.4 var(--sans);font-variant-numeric:tabular-nums;color:var(--muted)}
+.voyage strong{color:var(--sun)}
+.voyage input{accent-color:var(--sun)}
+@media(max-width:760px){.voyage svg{height:100px}}
+
+@media(max-width:760px){
+  #card:has(.voyage:not([hidden])){max-height:min(31dvh,calc(100dvh - var(--above) - var(--top) - 132px));padding-block:12px}
+  #card:has(.voyage) h2{font-size:19px;margin-bottom:2px}
+  #card:has(.voyage) .sub{margin:0 0 5px;font-size:13px}
+  #card:has(.voyage) .links{margin:0}
+  .voyage{margin:6px 0 0}
+  .voyage svg{height:clamp(60px,10dvh,102px)}
+}
