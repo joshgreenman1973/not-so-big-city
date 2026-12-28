@@ -126,6 +126,13 @@ export function stick() {
   return indexTree(new THREE.Float32BufferAttribute(p,4),new THREE.Float32BufferAttribute(n,3));
 }
 
+// The square of soil a street tree stands in, cut into nine so it can follow a slope.
+export function pit() {
+  const p=[],n=[],q=(x,y)=>{p.push(x/3-.5,y/3-.5,0,0);n.push(0,0,1);};
+  for(let i=0;i<3;i++) for(let j=0;j<3;j++) for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) q(i+a,j+b);
+  return indexTree(new THREE.Float32BufferAttribute(p,4),new THREE.Float32BufferAttribute(n,3));
+}
+
 // A tiled noise volume gives foliage stable detail as the camera turns.
 // Mipmaps average away the small gaps when viewed from a distance.
 export function foliageTexture() {
@@ -160,7 +167,8 @@ export function treeBatch({p,q}, make, meshes, small) {
     [make('trunk',meshes.stick,{aA:soft.aA,aB:soft.aB},count),soft],
     [make('tree',meshes.mid,{aA:mid.aA,aB:mid.aB},count),mid],
     [make('tree',meshes.close,{aA:close.aA,aB:close.aB},count),close],
-    [make('trunk',meshes.wood,{aA:wood.aA,aB:wood.aB},count),wood]
+    [make('trunk',meshes.wood,{aA:wood.aA,aB:wood.aB},count),wood],
+    ...(meshes.pit?[[make('pit',meshes.pit,{aA:wood.aA,aB:wood.aB},count),wood]]:[])
   ];
   const groups=[far,soft,mid,close,wood];
   // The source order never changes. If all group memberships are unchanged,

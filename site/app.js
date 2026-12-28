@@ -4,7 +4,7 @@ import { restriction } from './curbs.js';
 import { aircraft, PORTS } from './air.js';
 import { billboards } from './boards.js';
 import { traffic } from './traffic.js';
-import { canopy, crown, stick, foliageTexture, treeBatch } from './trees.js';
+import { canopy, crown, stick, pit, foliageTexture, treeBatch } from './trees.js';
 import * as THREE from './vendor/three.module.min.js';
 import * as S from './shaders.js';
 import * as F from './shopfront.js';
@@ -28,7 +28,7 @@ import { people } from './people.js';
 import { wild } from './wild.js';
 import { sea, seaUniforms } from './sea.js';
 import { tools } from './tools.js';
-import { signs } from './signs.js';
+import { signs, frameTexture } from './signs.js';
 import { YEAR_OF } from './seasons.js';
 import { water, wetUniforms, TINT, SENSOR } from './water.js';
 import { movers } from './move.js';
@@ -82,7 +82,7 @@ const U = {
   uSeaAmp: { value: 1 }, uBlow: { value: new THREE.Vector2(.07, .03) }, uTide: { value: 0 }, uShed: { value: 1 }, uRain: { value: 0 }, uSnow: { value: 0 }, ...wetUniforms(),
   uCam: { value: v3() }, uSunDir: { value: v3(0, 0, 1) }, uSunCol: { value: v3() }, uSky: { value: v3() }, uGnd: { value: v3() }, uBg: { value: v3() }, uFog: { value: 0 }, uMode: { value: 0 }, uPx: { value: 1 }, uSel: { value: -9 }, uNight: { value: 0 }, uDusk: { value: 0 }, uClk: { value: 12 }, uSeed: { value: 0 }, uHome: { value: new THREE.Vector4() }, uWork: { value: new THREE.Vector4() }, uGlow: { value: null },
   uMask: { value: null }, uSh0: { value: null }, uSh1: { value: null }, uSM0: { value: new THREE.Matrix4() }, uSM1: { value: new THREE.Matrix4() }, uSI: { value: new THREE.Vector4(1, 1, Q.sh, Q.sh) },
-  uBld: { value: hex(P.building) }, uDeckC: { value: hex('#b3b6b6') }, uMatC: { value: MATC.map(hex) }, uWall: { value: [...WALLS, ...Array(60 - WALLS.length).fill('#cccccc')].map(hex) }, uEv: { value: EV.map(hex) }, uUses: { value: useColors.map(hex) }, uFloors: { value: 0 }, uPav: { value: v3(.87, .49, 0) }, uShal: { value: hex(P.shallow) }, uDeep: { value: hex(P.deep) }, uDepthK: { value: P.depth },
+  uBld: { value: hex(P.building) }, uDeckC: { value: hex('#b3b6b6') }, uMatC: { value: MATC.map(hex) }, uWall: { value: [...WALLS, ...Array(60 - WALLS.length).fill('#cccccc')].map(hex) }, uEv: { value: EV.map(hex) }, uUses: { value: useColors.map(hex) }, uFloors: { value: 0 }, uPav: { value: v3(.87, .49, 0) }, uWay: { value: frameTexture() }, uWayC: { value: new THREE.Vector4(0, 0, 0, 0) }, uShal: { value: hex(P.shallow) }, uDeep: { value: hex(P.deep) }, uDepthK: { value: P.depth },
   uPic: { value: null }, uRect: { value: new THREE.Vector4(0, 0, 1, 1) }, ...seaUniforms(), uLeaves: { value: foliageTexture() }, uAll: { value: null }, uC0: { value: null }, uC1: { value: null }, uC2: { value: null }, uCB0: { value: new THREE.Vector4(0, 0, 1, 0) }, uCB1: { value: new THREE.Vector4(0, 0, 1, 0) }, uCB2: { value: new THREE.Vector4(0, 0, 1, 0) }, uPtW: { value: 0 }
 };
 const L = () => ({ uLift: { value: 0 }, uCut: { value: new THREE.Vector2(-9, 0) }, uTab: { value: null }, uS: { value: .02 }, uDeck: { value: 0 }, uBlock: { value: new THREE.Vector2() }, uFade: { value: 1 }, uPickTile: { value: 0 }, uPickWhat: Lw, uImg: { value: null }, uImgB: { value: v3() }, uHas: { value: 0 } });
@@ -100,6 +100,7 @@ const kinds = {
   tree: { color: mat(S.treeVS(false), S.treeFS(false)), depth: mat(S.treeVS(false), S.leafDepth, sh), pick: mat(S.treeVS(false), S.leafPick) },
   grove: { color: mat(S.treeVS(false,true), S.treeFS(false,true)), depth: mat(S.treeVS(false,true), S.depthFS, sh), pick: mat(S.treeVS(false,true), S.pickFS) },
   bush: { color: mat(S.treeVS(false,true), S.treeFS(false)), depth: mat(S.treeVS(false,true), S.depthFS, sh), pick: mat(S.treeVS(false,true), S.pickFS) },
+  pit: { color: mat(S.pitVS, S.pitFS, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }) },
   trunk: { color: mat(S.treeVS(true), S.treeFS(true)), depth: mat(S.treeVS(true), S.depthFS, sh) },
   place: { color: mat(S.placeVS, S.placeFS, { side: THREE.DoubleSide }), depth: mat(S.placeVS, S.depthFS, sh) },
   fix: { color: mat(S.fixVS, S.solidFS(false)), depth: mat(S.fixVS, S.depthFS, sh) },
@@ -155,7 +156,7 @@ const G125 = gridIdx(125), G32 = gridIdx(32), G63 = (() => { const c = [...Array
 const boxGeo = (() => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0, .5); const i = [...g.index.array].filter((_, q) => !(q >= 30)); return { p: g.attributes.position, n: g.attributes.normal, i: attr(new Uint16Array(i), 1) }; })();
 // BoxGeometry side order: +x -x +y -y +z -z; the last (underside) is dropped
 const [CR,TK] = canopy();
-const trees = {close:canopy(true)[0], mid:CR, soft:crown(2), stick:stick(), far:crown(1), wood:TK};
+const trees = {close:canopy(true)[0], mid:CR, soft:crown(2), stick:stick(), far:crown(1), wood:TK, pit:pit()};
 function inst(base, attrs, n) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', base.p); g.setAttribute('normal', base.n); if (base.i) g.setIndex(base.i); for (const k in attrs) g.setAttribute(k, attrs[k]); g.instanceCount = n; return g; }
 
 // ---------- tile mask: which 500 m tiles are drawn in full
@@ -194,7 +195,7 @@ const curve = (T, h) => { for (let i = 1; i < T.length; i++) if (h <= T[i][0]) {
 // share of people asleep, by hour: American Time Use Survey, 2015-19, table A-3. The rest are working assumptions; the method page says so.
 const ASLEEP = [[12, .05], [18.5, .027], [19.5, .031], [20.5, .061], [21.5, .172], [22.5, .421], [23.5, .692], [24.5, .851], [25.5, .916], [26.5, .942], [27.5, .95], [28.5, .91], [29.5, .843], [30.5, .65], [31.5, .418], [32.5, .243], [33.5, .136], [34.5, .073], [36, .05]],
   HOME = [[12, .3], [15, .36], [16, .43], [17, .53], [18, .65], [19, .76], [20, .84], [21, .9], [22, .95], [24, 1], [29, 1], [30, .97], [31, .87], [32, .67], [33, .5], [36, .3]], OFFICE = [[12, .9], [16, .92], [17, .86], [18, .63], [19, .43], [20, .31], [21, .23], [22, .17], [24, .09], [27, .06], [29, .08], [30, .16], [31, .42], [32, .72], [33, .9], [36, .9]],
-  TV = [[12, .1], [17, .12], [19, .2], [20.5, .3], [22.5, .34], [24, .3], [26, .22], [30, .1], [36, .1]], // of lit rooms at home, the share with a television on: assumed
+  TV = [[12, .07], [17, .08], [19, .13], [20.5, .18], [22.5, .2], [24, .18], [26, .14], [30, .07], [36, .07]], // of lit rooms at home, the share with a television on: assumed
   STORE = [[12, .92], [19, .9], [20, .76], [21, .54], [22, .36], [24, .17], [27, .1], [30, .16], [32, .45], [34, .88], [36, .92]], PUBLIC = [[12, .7], [16, .5], [18, .3], [20, .2], [22, .1], [24, .06], [29, .06], [30, .15], [32, .55], [36, .7]];
 function light() {
   const s = sun(); st.sun = s; dome.light(s, julian(YEAR, st.day, st.min, utcOffset(YEAR, st.day, st.min))); U.uSkyOn.value = st.mode ? 0 : 1; U.uDay.value = st.day; { const S = season(st.day); U.uSwim.value.set(S === 1 ? 1 : 0, S); U.uShut.value[2].z = st.day < 199 ? 67 : 0; } if (shop.clock(st.min, dow(0))) { refreshShops(); poke(); } const al = s.alt / RAD, a = Math.max(s.alt, 2.5 * RAD), up = Math.pow(clamp((al + .8) / 8, 0, 1), .6), w = clamp(al / 28, 0, 1), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, nt = 1 - sm(-8, 3, al), h = st.min / 60, hh = h < 12 ? h + 24 : h, wk = [0, 6].includes(dow(h < 12 && h > 4 ? 0 : h < 12 ? -1 : 0));

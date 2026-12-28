@@ -217,8 +217,28 @@ in vec4 aPos, aNrm; uniform float uS,uTide; out vec3 vW,vN; out float vD; flat o
 void main(){ vec3 p=vec3(aPos.xy*uS*1.0005,aPos.z*.05); vD=aPos.w*.05; if(vD>.05&&abs(p.z)<.3) p.z+=uTide*smoothstep(.1,1.5,vD); // tidal water rises and falls, pinned at the bank
   // a hair wider than its square, so neighbors overlap and no gap opens between them
   vN=aNrm.xyz/127.; vId=-1.; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.)); }`;
-export const terrainFS = far => COMMON + LIGHT + NIGHT + GRAIN + `
-in vec3 vW,vN; in float vD; uniform float uFade; uniform vec3 uShal,uDeep; uniform float uDepthK; uniform vec2 uSwim; uniform vec3 uShut[3]; uniform sampler2D uAll; uniform sampler2D uWet; uniform float uWetOn,uWNear,uElev; uniform vec3 uPav; uniform vec2 uWFar; uniform vec3 uWc[3]; layout(location=0) out vec4 o;
+// A sidewalk the way it gets built: each stretch of frontage poured at its own time, with its own color, slab size and joints. W: the nearest street's direction, a point on it and how likely old bluestone is.
+const WALK = `
+float edge(float e, float w, float half_){ return (1.-smoothstep(half_,half_+w*1.1,e))*(1.-smoothstep(.14,.42,w)); }
+vec3 walk(vec3 c, vec2 x, vec4 W, float k){
+  vec2 u=vec2(cos(W.x),sin(W.x)), v=vec2(-u.y,u.x), d=x-W.yz; float t=dot(d,u), s=dot(d,v), sd=s<0.?-1.:1., a=abs(s), wtx=abs(dot(dFdx(x),u))+abs(dot(dFdy(x),u)), wsx=abs(dot(dFdx(x),v))+abs(dot(dFdy(x),v));
+  vec2 id=floor(W.yz*3.)+sd*17.; float stone=W.w, L=stone>.5?13.4:26.8; float b=floor(t/L), h=spot(vec2(b,id.x+id.y*.37)), n=h<.38?1.:h<.8?2.:stone>.5?2.:4.; // one, two or four neighbors to a stretch
+  float t1=(t/L-b)*n, m=floor(t1); vec2 key=vec2(b*4.+m,id.x*.61+id.y); float f=t1-m, w0=L/n, r1=spot(key), r2=spot(key+3.1), r3=spot(key+7.7), r4=spot(key+11.3);
+  float odds=stone>1.5?.42:stone>.5?.16:.012, tint=stone>1.5?.30:.05; bool blue=r1<odds, dark=!blue&&r1<odds+tint; float tt=f*w0, g=0., cut=0.; vec3 k0=c;
+  float col=blue?1.35+.5*r2:r2<.62?1.524:r2<.82?1.22:1.83; // slab width out from the building line: 5 feet for most, 4 or 6 for some
+  float p=(a+r4*col)/col, ri=floor(p), pf=p-ri; float len=blue?1.1+1.5*spot(vec2(ri,key.x)):r3<.8?1.524:1.22, q=(tt+(blue?len*spot(vec2(ri+5.,key.y)):.35*r3))/len, ci=floor(q), qf=q-ci; vec2 cell=vec2(ci+key.x*7.,ri+key.y);
+  float ep=(.5-abs(pf-.5))*col, eq=(.5-abs(qf-.5))*len, es=min(tt,w0-tt); float one=spot(cell);
+  if(blue){ c=mix(vec3(.50,.53,.55),vec3(.56,.55,.52),r3)*(.90+.20*one); c=mix(c,mix(vec3(.47,.44,.42),vec3(.60,.61,.60),spot(cell+4.)),step(.72,spot(cell+8.))*.7); }
+  else { c*=.90+.17*r3; c*=mix(vec3(1.02,1.,.955),vec3(.975,1.,1.03),r4); if(dark) c*=vec3(.70,.725,.745); c*=1.+k*.055*(one-.5); float re=spot(cell+7.); c*=1.+k*(re>.955?(dark?.20:.09):re<.05?-.13:0.); } // now and then one slab is newer or older than its neighbors
+  float jw=blue?.004+.007*r4:.0025+.003*r4, js=max(edge(ep,wsx,jw),edge(eq,wtx,jw)), deep=blue?.42:.16+.16*r2;
+  if(!blue&&r4>.45){ float bd=max(edge(abs(ep-.055),wsx,.002),edge(abs(eq-.055),wtx,.002)); c*=1.+k*(.055*(1.-smoothstep(.05,.06,min(ep,eq)))*(1.-smoothstep(.02,.08,max(wsx,wtx)))-.07*bd); } // the smooth border a trowel leaves beside each joint
+  c*=1.-k*deep*js; c*=1.-k*.30*edge(es,wtx,.008); // where one pour stops and the next starts
+  if(spot(cell+2.)<(blue?.10:.07)&&k>0.){ vec2 z=vec2(qf-.5,pf-.5)*vec2(len,col); float an=6.283*spot(cell+6.), l=dot(z,vec2(cos(an),sin(an)))+.13*(texture(uLeaves,vec3(x*.35,.5)).r-.5)+.05*(texture(uLeaves,vec3(x*1.7,.3)).r-.5); c*=1.-k*.34*edge(abs(l),max(wsx,wtx),.004); } // a cracked slab
+  return c;
+}
+`;
+export const terrainFS = far => COMMON + LIGHT + NIGHT + GRAIN + (far ? '' : WALK) + `
+in vec3 vW,vN; in float vD; uniform float uFade; uniform vec3 uShal,uDeep; uniform float uDepthK; uniform vec2 uSwim; uniform vec3 uShut[3]; uniform sampler2D uAll; uniform sampler2D uWet; uniform float uWetOn,uWNear,uElev; uniform vec3 uPav; uniform highp sampler2D uWay; uniform vec4 uWayC; uniform vec2 uWFar; uniform vec3 uWc[3]; layout(location=0) out vec4 o;
 vec3 hyp(float h){ const float s[8]=float[8](0.,5.,10.,20.,40.,80.,160.,400.); const vec3 k[8]=vec3[8](vec3(.18,.42,.50),vec3(.27,.58,.56),vec3(.47,.70,.52),vec3(.71,.78,.50),vec3(.89,.78,.45),vec3(.87,.59,.33),vec3(.70,.37,.25),vec3(.45,.20,.20)); vec3 c=k[0]; for(int i=0;i<7;i++) c=mix(c,k[i+1],clamp((h-s[i])/(s[i+1]-s[i]),0.,1.)); return c; }
 ${far ? `uniform sampler2D uImg; uniform vec3 uImgB; uniform vec2 uBlock; uniform float uHas; float near(vec2 t){ return (t.x<0.||t.y<0.||t.x>=96.||t.y>=96.)?0.:texelFetch(uMask,ivec2(floor(t)),0).r; }` : `uniform sampler2D uC0,uC1,uC2; uniform vec4 uCB0,uCB1,uCB2;`}
 vec3 all_(vec2 w){ vec2 u=(w+vec2(24000.,26000.))/vec2(48000.,50000.); return texture(uAll,vec2(u.x,1.-u.y)).rgb; }
@@ -236,12 +256,15 @@ void main(){
   ${far ? '' : `if(wt>0.){ float k=1.-exp(-max(vD,.1)/uDepthK); c=mix(c,mix(uShal,uDeep,k),wt); }`}
   n=normalize(mix(n,vec3(0.,0.,1.),wt)); if(DATA) c=mix(c,vec3(dot(c,vec3(.3,.6,.1)))*(wt>.5?.55:.62),.85);
   if(uMode<.5){ float lu=dot(c,vec3(.3,.59,.11)); c*=mix(vec3(1.),vec3(.81,.80,.775),smoothstep(.735,.760,lu)*(1.-smoothstep(.788,.806,lu))*(1.-smoothstep(.03,.06,max(max(c.r,c.g),c.b)-min(min(c.r,c.g),c.b)))*(1.-wt)*(1.-pl)); } // paved yards and lots, a shade darker than sidewalks
+  vec3 clean=c; // before stains, snow and rain, so streetlight falls evenly
   float pave=(1.-smoothstep(.57,.70,dot(c,vec3(.3,.59,.11))))*(1.-smoothstep(.05,.10,max(max(c.r,c.g),c.b)-min(min(c.r,c.g),c.b)));
   ${far ? '' : `if(uMode<.5){ float dc=distance(vW,uCam), nr=1.-smoothstep(60.,460.,dc), lu=dot(c,vec3(.3,.59,.11)), side=smoothstep(.77,.84,lu)*(1.-smoothstep(.05,.10,max(max(c.r,c.g),c.b)-min(min(c.r,c.g),c.b)))*(1.-wt);
-    vec2 q=vec2(dot(x,uPav.xy),dot(x,vec2(-uPav.y,uPav.x)))/1.524; float j=seams(q,vec2(.005)), k=1.-smoothstep(60.,150.,dc); // 5-foot flags lined up with the nearest street
-    float fl=spot(floor(q)+7.); c*=1.-side*nr*(.15+uPav.z*k*(.24*j+.09*(spot(floor(q))-.5)+.10*step(.86,fl)-.10*step(fl,.06)));
+    vec2 q=vec2(dot(x,uPav.xy),dot(x,vec2(-uPav.y,uPav.x)))/1.524; float k=1.-smoothstep(60.,150.,dc); c*=1.-side*nr*.15;
+    vec2 wt_=(x-uWayC.xy)/uWayC.z; if(side>.05&&uWayC.w>0.&&max(abs(wt_.x),abs(wt_.y))<.5){ vec4 W=texture(uWay,wt_+.5); if(W.x>-9.){ c=mix(c,walk(c,x,W,k),side*(1.-smoothstep(150.,235.,dc)));
+      vec2 v=vec2(-sin(W.x),cos(W.x)); v*=dot(x-W.yz,v)<0.?1.:-1.; vec4 g=texture(uC0,(x+v*.2-uCB0.xy)/uCB0.z*.5+.5); float gl=dot(g.rgb,vec3(.3,.59,.11))/max(g.a,.01), cb=side*k*(1.-smoothstep(.64,.74,gl))*step(.5,g.a)*(1.-smoothstep(.7,.95,e0)), along=dot(x-W.yz,vec2(-v.y,v.x)); // the curb: a strip of granite, concrete or steel along the street
+      float kind=spot(floor(W.yz)+floor(along/42.)), jt=edge((.5-abs(fract(along/2.1)-.5))*2.1,abs(dot(dFdx(x),vec2(-v.y,v.x)))+abs(dot(dFdy(x),vec2(-v.y,v.x))),.006); vec3 cs=kind<.3?vec3(.60,.615,.62):kind<.75?vec3(.73,.73,.71):vec3(.50,.50,.49); c=mix(c,cs*(1.-.25*jt),cb*.9); } }
     float bl=blot(vec3(x,3.)); c*=1.-side*nr*.22*smoothstep(-.02,.16,bl); // worn, stained and replaced flags
-    if(k>0.&&side>.1){ vec2 gq=x/.42, gi=floor(gq), gf=fract(gq)-.5-.3*(vec2(spot(gi),spot(gi+3.))-.5)*2.; float gr=.022+.03*spot(gi+9.), gw=fwidth(gq.x); c*=1.-side*k*.30*step(spot(gi+5.),.30)*(1.-smoothstep(gr/.42,gr/.42+gw+.01,length(gf)))*(1.-smoothstep(.08,.3,gw)); } // gum
+    if(k>0.&&side>.1){ vec2 gq=x/.42, gi=floor(gq), gf=fract(gq)-.5-.3*(vec2(spot(gi),spot(gi+3.))-.5)*2.; float gr=.008+.013*spot(gi+9.), gw=fwidth(gq.x); c*=1.-side*k*.26*step(spot(gi+5.),.10+.5*smoothstep(-.03,.12,bl))*(1.-smoothstep(gr/.42,gr/.42+gw+.01,length(gf)))*(1.-smoothstep(.08,.3,gw)); } // gum
     if(k>0.&&pave>.1&&side<.5){ vec2 pq=vec2(q.x*1.524/7.3,q.y*1.524/3.1), pi=floor(pq), pf=fract(pq); float r1=spot(pi+2.), r2=spot(pi+4.), r3=spot(pi+6.); // cuts and patches, cracks, drips
       vec2 h=vec2(.14+.30*r2,.16+.26*r3), e=h-abs(pf-.5), pw=fwidth(pq)+.002; float in_=smoothstep(-pw.x,pw.x,e.x)*smoothstep(-pw.y,pw.y,e.y), rim=in_*(1.-smoothstep(.0,.012+pw.x,e.x)*smoothstep(.0,.03+pw.y,e.y)); float on=step(r1,.15)*uPav.z*pave*(1.-wt)*k;
       c*=1.-on*(in_*(r2>.45?.13:-.09)+rim*.14); float ck=abs(texture(uLeaves,vec3(x*.021,.35)).r+.35*texture(uLeaves,vec3(x*.09,.8)).r-.675); c*=1.-pave*(1.-wt)*k*.20*(1.-smoothstep(.006,.022,ck))*smoothstep(.0,.08,bl)*(1.-smoothstep(.1,.5,fwidth(x.x)*2.)); c*=1.-pave*(1.-wt)*nr*.08*smoothstep(.0,.17,bl); } float a=texture(uLeaves,vec3(x*.06,.2)).r-.5, b=texture(uLeaves,vec3(x*2.3,.7)).r-.5; c*=1.+(1.-side)*pave*(1.-wt)*nr*(.13*a+.16*b*k); }`}
@@ -252,7 +275,7 @@ void main(){
     c=mix(mix(mix(uFl[12],uFl[11],way),uFl[13],sa),uFl[ui],fd*.94); way*=1.-fd; c=mix(c,uFl[10],g); c=mix(c,vec3(.93,.96,.98),uSnow*.8*(1.-way)); c=mix(c,vD>14.?uFl[9]:vD>5.?uFl[8]:uFl[7],smoothstep(.3,.7,wt)); c=mix(c,pf>.5?vec3(.25,.88,.95):vec3(.72,.90,.93),pl); c*=1.-.12*uRain*(1.-wt); }
   if(uElev>0.&&wt<.5){ float h=vW.z/.3048, q=h/10., w=max(fwidth(q),1e-4), l=abs(fract(q-.5)-.5)/w; vec3 e=hyp(h)*mix(1.,clamp(dot(c,vec3(.3,.59,.11))/.62,.55,1.25),.4); e*=mix(mix(.74,1.,smoothstep(.5,1.5,l)),1.,smoothstep(.18,.5,w)); c=mix(c,e,uElev*.94); }
   if(uWetOn>0.){ vec2 u=(x+24000.)/48000.; vec3 q=texture(uWet,vec2(u.x,1.-u.y)).rgb; float a=smoothstep(.05,.42,q.r)*uWetOn*mix(1.,smoothstep(uWFar.x,uWFar.y,distance(vW,uCam)),uWNear)*(1.-wt); vec2 k=clamp(q.gb/max(q.r,.01),0.,1.); c=mix(c,mix(mix(uWc[0],uWc[1],k.x),uWc[2],k.y),a*.92); }
-  float s=uNight<.999?shadow(vW,n):1.; vec3 L=lit(c,n,vW,mix(s,1.,wt*.55)); if(FLAT) L+=vec3(1.,.58,.16)*way*uNight*.30; if(uDusk>0.&&uMode<.5){ float lu=dot(c,vec3(.3,.59,.11)), sat=max(max(c.r,c.g),c.b)-min(min(c.r,c.g),c.b), road=(1.-smoothstep(.57,.70,lu))*(1.-smoothstep(.05,.10,sat)); vec2 ua=(x+vec2(24000.,26000.))/vec2(48000.,50000.); vec3 cw=textureLod(uAll,vec2(ua.x,1.-ua.y),3.5).rgb; road*=mix(.22,1.,smoothstep(.585,.66,dot(cw,vec3(.3,.59,.11)))); // wide paving, such as runways, isn't lit like a street
+  float s=uNight<.999?shadow(vW,n):1.; vec3 L=lit(c,n,vW,mix(s,1.,wt*.55)); if(FLAT) L+=vec3(1.,.58,.16)*way*uNight*.30; if(uDusk>0.&&uMode<.5){ float lu=dot(clean,vec3(.3,.59,.11)), sat=max(max(clean.r,clean.g),clean.b)-min(min(clean.r,clean.g),clean.b), road=max(1.-smoothstep(.57,.70,lu),.8*smoothstep(.77,.82,lu))*(1.-smoothstep(.05,.10,sat)); vec2 ua=(x+vec2(24000.,26000.))/vec2(48000.,50000.); vec3 cw=textureLod(uAll,vec2(ua.x,1.-ua.y),3.5).rgb; road*=mix(.22,1.,smoothstep(.585,.66,dot(cw,vec3(.3,.59,.11)))); // wide paving, such as runways, isn't lit like a street
   L+=street(vW.xy,0.)*(1.-wt*.985)*mix(.03,.34,road)*(1.+min(distance(vW,uCam)/9000.,1.6))*pooled(vW); }
   if(uRain>0.&&!FLAT){ float f=pow(1.-max(normalize(uCam-vW).z,0.),4.); L=mix(L,uSky*1.15+street(vW.xy,0.)*.35,uRain*(1.-wt)*(.02+.4*f)*mix(.45,1.,pave)); }
   if(DATA) L+=wt*uSunCol*.03*pow(1.-max(normalize(uCam-vW).z,0.),4.);
@@ -308,6 +331,25 @@ void main(){
   gl_Position=projectionMatrix*(modelViewMatrix*vec4(local,1.));
 }`;
 
+// The pit a street tree stands in. It turns to match the street, sits back from the curb and shows only where there is sidewalk under it.
+export const pitVS = COMMON + `
+in vec4 position; in vec3 normal; in vec4 aA, aB; uniform highp sampler2D uWay; uniform vec4 uWayC; out vec3 vW; out vec2 vQ; flat out float vSd;
+void main(){
+  vec2 x=(modelMatrix*vec4(aA.xy,0.,1.)).xy, t=(x-uWayC.xy)/uWayC.z; vSd=aB.w/255.; vQ=vec2(0.); vW=vec3(0.);
+  vec4 W=uWayC.w>0.&&max(abs(t.x),abs(t.y))<.5?textureLod(uWay,t+.5,0.):vec4(-99.);
+  bool over=(int(aB.y+.5)&3)==2&&aB.z>254.; if(W.x<-9.||over||uMode>.5){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  vec2 u=vec2(cos(W.x),sin(W.x)), v=vec2(-u.y,u.x); if(dot(x-W.yz,v)<0.) v=-v; float r=fract(vSd*57.3); vec2 z=vec2(r<.25?1.5:r<.6?1.9:r<.85?2.4:3.1,r<.4?1.2:1.5);
+  vQ=position.xy*z; vW=vec3(x+u*vQ.x+v*(vQ.y+z.y*.5-.32),aA.z+.03); vQ=(vec2(.5)-abs(position.xy))*z; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
+}`;
+export const pitFS = COMMON + LIGHT + NIGHT + GRAIN + `
+in vec3 vW; in vec2 vQ; flat in float vSd; uniform float uDay; uniform sampler2D uC0; uniform vec4 uCB0; layout(location=0) out vec4 o;
+void main(){
+  vec2 a=(vW.xy-uCB0.xy)/uCB0.z; if(max(abs(a.x),abs(a.y))>.93) discard; vec4 g=texture(uC0,a*.5+.5); vec3 q=g.rgb/max(g.a,.01); if(g.a<.5||dot(q,vec3(.3,.59,.11))<.785||max(max(q.r,q.g),q.b)-min(min(q.r,q.g),q.b)>.07) discard;
+  float e=min(vQ.x,vQ.y), px=max(fwidth(e),.002), r=fract(vSd*91.7), n=texture(uLeaves,vec3(vW.xy*.9,.3)).r-.5, m=texture(uLeaves,vec3(vW.xy*3.1,.6)).r-.5; vec3 c=mix(vec3(.33,.27,.21),vec3(.43,.36,.28),r)*(1.+.5*n+.5*m);
+  float warm=smoothstep(95.,135.,uDay)*(1.-smoothstep(300.,335.,uDay)); c=mix(c,vec3(.30,.40,.20)*(1.+.7*m),step(.62,r)*smoothstep(-.10,.04,n)*(.25+.75*warm)); // some are planted
+  if(r<.34){ vec2 b=vW.xy/.21; float rim=1.-smoothstep(.12,.12+px,e); c=mix(c,vec3(.58,.57,.55)*(.86+.28*spot(floor(b))),rim); } else c*=mix(.62,1.,smoothstep(0.,.05+px,e)); // a border of paving stones, or a bare edge
+  vec3 N=vec3(0.,0.,1.); c=wx(c,N,1.); float s=uNight<.999?shadow(vW,N):1.; vec3 L=lit(c,N,vW,s); if(uDusk>0.) L+=lin(c)*street(vW.xy,0.)*.45*pooled(vW); o=finish(L,vW);
+}`;
 const leafNoise = `
 uniform highp sampler3D uLeaves;
 in vec3 vW,vN,vC; in float vHeight, vLeaf;
@@ -582,7 +624,7 @@ void main(){
   // Snow sticks unevenly on travelled pavement. Let the paint show through.
   float cover=uSnow*(.30+.43*wear(vW.xy*.41));
   float k=on*min(vA*1.35,1.)*smoothstep(.07,.16,vA)*(1.-cover)*(.71+.27*wear(vW.xy*1.7)); if(k<.01) discard;
-  vec3 n=vec3(0.,0.,1.); o=finish(wx(lit(tint,n,vW,shadow(vW,n)),n,.35),vW); o.a=k;
+  vec3 n=vec3(0.,0.,1.); o=finish(wx(lit(tint,n,vW,shadow(vW,n)),n,vK>13.5&&vK<14.5?.12:.35),vW); o.a=k;
 }`;
 export const shadeFS = COMMON + HID + `
 in vec2 vP; layout(location=0) out vec4 o; void main(){ if(hid()) discard; vec2 e=1.-smoothstep(.62,1.,abs(vP)); o=vec4(vec3(1.-.55*e.x*e.y),0.); }`;
