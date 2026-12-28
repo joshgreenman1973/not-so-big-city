@@ -55,7 +55,8 @@ The data comes from public files. `bake/fetch.sh` downloads the city, MTA and fe
 31. `facades.py` gives every building without a landmark material a wall color, `site/facade.bin`, from `raw/facade/` (the city's facade filings and an OpenStreetMap download) and estimates. Run it after `reshape.py` and before `far.py` and `pack_misc.py`. Do not publish what `pack_misc.py` writes as is: it overwrites the bridge files in `site/br/` and the manifest's `bridges`, which `nj_bridges.py` and `goethals.py` extend. After a color change, keep only the manifest's `blocks`, restore the rest and `site/br/` from git, then run `nearfirst.py`.
 32a. `boards.py` places billboards, `site/boards.json`, from `raw/signs/` (three downloads of the city's sign permit file, d/nyis-y4yr, without the columns that name people) and `raw/facade/ads.json` (OpenStreetMap). `site/boards.js` draws the made-up ads.
 32b. `nearfirst.py` puts the blocks nearest the opening view first in `site/city0.bin`. Run it after anything that rewrites that file. The pictures in `site/still/` match the opening view set in `pack_misc.py`; retake them if it moves.
-32. `method.py` writes the methodology, reading its figures from the build.
+32. `about.py` ties schools, houses of worship, arts venues, libraries, colleges, hospitals and landmark sites to buildings and gives every building its districts: `site/about/` (one small file per square, read on a click) and `site/search/places.bin` (read on the first typed name). It reads `docs/data/` of the nyc-everything-map repository, passed as an argument, and the city files in `raw/about/`. Run it after `address.py` and `explore.py`, and again whenever `tiles.py` runs, because it numbers buildings the way the squares do.
+33. `method.py` writes the methodology, reading its figures from the build.
 
 ## Keep it current
 

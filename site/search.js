@@ -1,6 +1,6 @@
 // Small, independently compressed address shards keep search off the initial load.
 const boroughs = ['', 'Manhattan', 'Bronx', 'Brooklyn', 'Queens', 'Staten Island'];
-const aliases = {street:'st',avenue:'av',ave:'av',road:'rd',boulevard:'blvd',place:'pl',drive:'dr',lane:'ln',court:'ct',east:'e',west:'w',north:'n',south:'s',parkway:'pkwy',square:'sq'};
+const aliases = {street:'st',saint:'st',theatre:'theater',avenue:'av',ave:'av',road:'rd',boulevard:'blvd',place:'pl',drive:'dr',lane:'ln',court:'ct',east:'e',west:'w',north:'n',south:'s',parkway:'pkwy',square:'sq'};
 export function normalize(s) {
   return s.toLowerCase().replace(/(\d+)(st|nd|rd|th)\b/g,'$1').replace(/[.’']/g,'')
     .replace(/[^a-z0-9]+/g,' ').trim().split(' ').map(w=>Object.hasOwn(aliases,w)?aliases[w]:w).join(' ');
@@ -12,6 +12,7 @@ export function businessName(s) {
 export function businessKey(word) {
   return (word.charCodeAt(0)*961+word.charCodeAt(1)*31+word.charCodeAt(2))%96;
 }
+import { kindOf } from './names.js';
 export function search({places, stations, work, format, visit, focus}) {
   const stores=new Map();
   async function storefronts(value) {
@@ -50,6 +51,11 @@ export function search({places, stations, work, format, visit, focus}) {
     }
     return cache.get(key);
   }
+  // schools, houses of worship, arts venues, libraries, colleges and hospitals; fetched the first time a name is typed
+  let named;
+  const institutions=()=>named??=work({t:'json',url:'search/places.bin'}).then(rows=>rows.map(([name,k,d,x,y,bin,h,address])=>({
+    name,x,y,bin,h,match:normalize(name),meta:[kindOf(k,d),address&&format(address),boroughs[Math.floor(bin/1e6)]].filter(Boolean).join(' · ')
+  }))).catch(e=>{named=null;throw e;});
   function highlight(index) {
     results.querySelector('[aria-selected=true]')?.setAttribute('aria-selected','false');
     current=index;
@@ -91,7 +97,7 @@ export function search({places, stations, work, format, visit, focus}) {
     if(term.length<2) return draw(groups);
     draw(groups,'Searching…');
     let failed=false;
-    const shops=storefronts(value).catch(()=>[]);
+    const shops=storefronts(value).catch(()=>[]), inst=/[a-z]{2}|^[ij]?ps? ?\d/.test(term)&&term.length>2?institutions().then(r=>matches(r).slice(0,14)).catch(()=>[]):[];
     const number=/^(\d+)/.exec(term);
     try {
       const rows=await shard(number ? Number(number[1])%100 : 'names');
@@ -101,8 +107,12 @@ export function search({places, stations, work, format, visit, focus}) {
       const list=found.filter(x=>!seen.has(x.bin)&&seen.add(x.bin)).slice(0,6);
       groups.splice(1,0,[number?'Tax lot addresses':'Buildings',list]);
     } catch { failed=true; }
-    const businesses=await shops;
-    groups.splice(number?2:1,0,['Storefronts',businesses]);
+    let businesses=await shops, civic=await inst;
+    if(id!==generation) return;
+    const near=focus(), dist=r=>(r.x-near.x)**2+(r.y-near.y)**2, rank=r=>r.match===term?0:r.match.startsWith(term)?1:2, known=groups.flatMap(g=>g[1]);
+    civic=civic.filter(r=>!known.some(h=>h.bin&&h.bin===r.bin&&(h.match.startsWith(r.match)||r.match===normalize(h.name)))).sort((a,b)=>rank(a)-rank(b)||dist(a)-dist(b)).slice(0,5);
+    businesses=businesses.filter(s=>!civic.some(r=>r.bin===s.bin&&businessName(r.name)===s.match));
+    groups.splice(number?2:1,0,['Schools, worship, culture and health',civic],['Storefronts',businesses]);
     if(train.some(x=>x.match.startsWith(term))) { const i=groups.findIndex(g=>g[0]==='Stations'); groups.splice(1,0,groups.splice(i,1)[0]); }
     if(id!==generation) return;
     draw(groups);
