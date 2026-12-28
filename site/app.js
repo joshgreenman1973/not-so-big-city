@@ -1309,7 +1309,8 @@ let ahead = null, aheadWant = false, aheadLoad = null, aheadL = null, aheadSet =
 async function setAhead(on) {
   aheadWant = on; $('#bFuture').setAttribute('aria-pressed', on); whenUI();
   if (on && !ahead) try {
-    await (aheadLoad ||= import('./future.js').then(async q => { aheadL = [q.LEVELS, q.LEVEL]; const a = q.future({ R, U, cam, groundZ, work, small: small || touch, poke, flags: $('#flags'), open: a => futureCard(a) }); await a.load(); a.items = q.ITEMS; ahead = a; }));
+    await (aheadLoad ||= import('./future.js').then(async q => { aheadL = [q.LEVELS, q.LEVEL]; const a = q.future({ R, U, cam, groundZ, work, small: small || touch, poke, flags: $('#flags'), open: a => futureCard(a) }); for (let i = 0; i < 80 && blocks.size < man.blocks.length; i++) await new Promise(r => setTimeout(r, 250)); // the ground has to be in before anything is set on it
+      await a.load(); a.items = q.ITEMS; ahead = a; }));
   } catch (e) { console.warn(e); aheadLoad = null; aheadWant = false; $('#bFuture').setAttribute('aria-pressed', false); closeMenus(); return notify('The future couldn’t load. Try again.'); }
   if (ahead) { ahead.on = aheadWant; if (aheadSet) { aheadRead(aheadSet); aheadSet = null; } if (!aheadWant) ahead.side = null; } aheadBody(); splitUI(); poke();
 }

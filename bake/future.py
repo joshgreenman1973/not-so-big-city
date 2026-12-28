@@ -57,7 +57,9 @@ WORKS=[('Kennedy: New Terminal One',-73.7897,40.6434,'A $9.5 billion internation
 BUILDING=('Battery Park City flood','Wagner Park','Rufus King Park','The Battery’s raised wharf','Kennedy','Midtown Bus','Hudson Tunnel','125th','116th','106th','Hunts Point','Parkchester','Morris Park','Co-op City','Brooklyn jail','Gowanus Canal','East Side Coastal','Etihad','Willets Point homes','Arthur Ashe','Brooklyn Bridge–Montgomery')
 def works():
     X=xy([(w[1],w[2]) for w in WORKS]); g=[e['geometry'] for e in json.load(open('raw/capital/osm.json'))['elements'] if e.get('tags',{}).get('name')=='Second Avenue Subway Phase 2']
-    return [[w[0],round(float(x)),round(float(y)),w[3],*w[4],int(any(w[0].startswith(q) for q in BUILDING))] for w,(x,y) in zip(WORKS,X)],[np.round(xy([(p['lon'],p['lat']) for p in q])).astype(int).ravel().tolist() for q in g]
+    shapes.init(); T=sh.STRtree(shapes.fp); D=pd.read_pickle('work/newer/drawn.pkl').drop_duplicates('bin').set_index('bin').top; top=np.nan_to_num(D.reindex(shapes.A.bin.astype(int)).values)      # a label over a building stands on its roof
+    roof=lambda x,y:round(float(max([top[i] for i in T.query(sh.Point(x,y),'intersects')]+[0])),1)
+    return [[w[0],round(float(x)),round(float(y)),w[3],*w[4],int(any(w[0].startswith(q) for q in BUILDING)),roof(x,y)] for w,(x,y) in zip(WORKS,X)],[np.round(xy([(p['lon'],p['lat']) for p in q])).astype(int).ravel().tolist() for q in g]
 def save(d):
     d['work'],d['q']=works(); open('site/future.bin','wb').write(gzip.compress(json.dumps(d,separators=(',',':'),ensure_ascii=False).encode(),9,mtime=0))
 AMC='https://raw.githubusercontent.com/NYCDOB/ActiveNB_A1enlargements/gh-pages/data/Active%20NB_Alt%201%20Enlargement%20Permits%20BIS%20and%20DOB%20NOW.csv'      # behind nyc.gov's Active Major Construction map

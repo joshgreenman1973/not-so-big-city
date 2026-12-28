@@ -19,7 +19,7 @@ const styles = new WeakMap(), hits = [], point = new THREE.Vector3();
 let marks;
 const labels = [];
 async function load() {
-  const r = await fetch('only.bin?v=227e01e2');
+  const r = await fetch('only.bin?v=2c367b25');
   if (!r.ok) throw new Error('only.bin ' + r.status);
   const buf = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const len = new DataView(buf).getUint32(0,true);

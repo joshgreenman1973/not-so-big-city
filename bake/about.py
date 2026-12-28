@@ -22,7 +22,16 @@ def grade(g):
     a,_,b=g.partition('-'); w={'PK':'pre-K','3K':'3-K','K':'kindergarten'}; t=' to '.join(w.get(x,x) for x in (a,b) if x); return ('grades ' if a.isdigit() else '')+(t if a.isdigit() or not b.isdigit() else t.replace(' to ',' to grade '))
 SN=lambda s:re.sub(r'\b(\d+)m\b',r'\1',re.sub(r'\b(P\.?S\.?|I\.?S\.?|J\.?H\.?S\.?|M\.?S\.?|P\.S\./I\.S\.) 0+(\d)',r'\1 \2',s))
 SC={r[0]:SN(r[1]) for r in rd('schools')}
-for r in rd('schools'): add('s',SN(r[1]),r[2],r[3],grade(r[5]))
+# schools: every district, charter and private school in the author's schools atlas; affiliation and grades of the private ones from the federal survey the atlas uses
+AT=json.load(open('raw/schools/atlas.json')); AT=AT if isinstance(AT,list) else AT['schools']; PS=pd.read_csv('raw/schools/pss/pss2324_pu_csv.zip',dtype=str,encoding='latin1',usecols=['PPIN','ORIENT','LOGR2024','HIGR2024']); PS=PS.set_index(PS.PPIN.str.zfill(8))
+FA={'1':'Catholic','2':'African Methodist Episcopal','4':'Assembly of God','5':'Baptist','8':'Christian','10':'Church of God','14':'Episcopal','15':'Quaker','16':'Greek Orthodox','17':'Islamic','18':'Jewish','20':'Lutheran','21':'Lutheran','23':'Lutheran','25':'Methodist','26':'Pentecostal','27':'Presbyterian','28':'Seventh-day Adventist'}
+GR=lambda c:'PK' if c==2 else 'K' if c in(3,4) else str(max(1,c-5))
+for r in AT:
+    SC[r['dbn']]=SN(r['name']); d=grade(r['grades']); 
+    if r['sector']=='charter': d='charter'+(', '+d if d else '')
+    if r['sector']=='private':
+        q=PS.loc[r['dbn'][5:]]; lo_,hi_=int(q.LOGR2024),int(q.HIGR2024); g='' if lo_==1 else grade(GR(lo_)+('-'+GR(hi_) if GR(hi_)!=GR(lo_) else '')); d=', '.join(x for x in ('private',FA.get(q.ORIENT,'religious' if q.ORIENT!='30' else ''),g) if x)
+    add('s',SN(r['name']),r['lat'],r['lon'],d); P[-1].update(ad=r['address'] or '',sec=r['sector'],id=r['dbn'])
 def faith(s):
     a,_,b=s.partition(' — '); a={'Evangelical (other)':'Evangelical','Protestant (other)':'Protestant','Unspecified':'','Mue':'','Nondenominational':'Nondenominational Christian'}.get(a,a); return a+(f', {b}' if b and 'nspecified' not in b else '')
 for r in rd('worship'): add('w',r[0],r[2],r[3],faith(r[1]))
@@ -36,15 +45,25 @@ for r in rd('artsvenues'): add('l' if r[1]=='library' else 'a',r[0],r[2],r[3],AR
 P=pd.DataFrame(P); P=P[P.la.astype(float).between(40.4,41)&P.lo.astype(float).between(-74.4,-73.6)].reset_index(drop=True); X=planim.model(P[['lo','la']].values.astype(float)); print('usable points',len(P),int(np.isfinite(X).all(1).sum())); P['x'],P['y']=X[:,0],X[:,1]
 nz=lambda s:re.sub(r'[^a-z0-9]+',' ',s.lower().replace("’",'').replace("'",'').replace('.','').replace('saint','st').replace('theatre','theater')).strip(); P['m']=P.n.map(nz)
 # the same place listed twice close together: keep the first
-T=sh.STRtree(sh.points(X)); i,j=T.query(sh.points(X),predicate='dwithin',distance=150); base=lambda s:re.sub(r'\b(library|branch|the|public|new york)\b','',s).strip(); bm=P.m.map(base).values; k=P.k.values; near=(i<j)&((P.m.values[i]==P.m.values[j])|((k[i]=='l')&(k[j]=='l')&(bm[i]==bm[j]))); drop=np.zeros(len(P),bool); drop[j[near]]=True; P=P[~drop].reset_index(drop=True); lap(len(P),'places,',int(drop.sum()),'repeats left out',P.k.value_counts().to_dict())
+T=sh.STRtree(sh.points(X)); i,j=T.query(sh.points(X),predicate='dwithin',distance=150); base=lambda s:re.sub(r'\b(library|branch|the|public|new york)\b','',s).strip(); bm=P.m.map(base).values; k=P.k.values; near=(i<j)&(((P.m.values[i]==P.m.values[j])&~((k[i]=='s')&(k[j]!='s')))|((k[i]=='l')&(k[j]=='l')&(bm[i]==bm[j]))); drop=np.zeros(len(P),bool); drop[j[near]]=True; P=P[~drop].reset_index(drop=True); lap(len(P),'places,',int(drop.sum()),'repeats left out',P.k.value_counts().to_dict())
 # ---- point to building
 want={'s':('W',60),'w':('M',25),'c':('W',60),'h':('I',150),'l':('PWYJ',25),'a':('',0)}; hand=json.load(open('bake/about_hand.json')) if os.path.exists('bake/about_hand.json') else {}
 binat={int(b):q for q,b in zip(idx,A.bin.values[idx])}; G=FP[idx]; B=np.full(len(P),-1); how=np.empty(len(P),object); pt=sh.points(P[['x','y']].values)
 i,j=tree.query(pt,predicate='dwithin',distance=150); dist=sh.distance(pt[i],G[j]); near=collections.defaultdict(list)
 for a,b,d in zip(i,j,dist): near[a].append((d,idx[b]))
+ST=dict(ST='STREET',AVE='AVENUE',AV='AVENUE',RD='ROAD',PL='PLACE',BLVD='BOULEVARD',DR='DRIVE',PKWY='PARKWAY',LN='LANE',CT='COURT',TER='TERRACE',E='EAST',W='WEST',N='NORTH',S='SOUTH',HWY='HIGHWAY',SQ='SQUARE',FT='FORT',MT='MOUNT',EXPY='EXPRESSWAY')
+def door(s): t=re.sub(r'[^A-Z0-9 -]','',re.sub(r'(\d+)(ST|ND|RD|TH)\b',r'\1',str(s).upper())).split(); return ' '.join([t[0].lstrip('0').replace('-','')]+[x if i==0 and x=='ST' else ST.get(x,x) for i,x in enumerate(t[1:])]) if t else ''
+PB=json.load(open('raw/schools/private_bin.json')); DO=np.array([door(a) if isinstance(a,str) else '' for a in A.addr.values],dtype=object); area=sh.area(FP)*A.height_roof.fillna(1).values.astype(float)
 for q in range(len(P)):
     c,R=want[P.k[q]]; L=sorted(near[q]); w=hand.get(P.n[q])
     if w is not None: B[q]=binat[w] if w else -1; how[q]='hand'; continue
+    if P.k[q]=='s' and P.sec[q]=='private':      # survey points sit on the street, so go by the address first, then by the kind of building
+        a=door(P.ad[q]); g=[b for d,b in L if a and DO[b]==a]
+        if g: B[q]=max(g,key=lambda b:area[b]); how[q]='address'; continue
+        z=PB.get(P.id[q]); b=binat.get(z[0]) if z and z[2]>=.8 and z[0]%1000000 else None      # the city's own address search gives the building number
+        if b is not None and sh.distance(FP[b],pt[q])<250: B[q]=b; how[q]='address'; continue
+        g=[b for d,b in L if d<=60 and cls[b]=='W'] or [b for d,b in L if d<=40 and cls[b]=='M']
+        if g: B[q]=g[0]; how[q]='kind'; continue
     if L and L[0][0]==0: B[q]=L[0][1]; how[q]='in'; continue
     g=[b for d,b in L if d<=R and cls[b] and cls[b] in c]
     if g: B[q]=g[0]; how[q]='kind'

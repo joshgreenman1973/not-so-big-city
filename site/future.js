@@ -52,7 +52,7 @@ export function future({ R, U, cam, groundZ, work, small, poke, flags, open }) {
   const put = (t, x, y, z, h, c = 0xffffff, size = 1) => { const b = batches[t]; if (b.n >= b.max) return; const i = b.n++, p = b.a[0].array, q = b.a[1].array; p[i * 4] = x - C0; p[i * 4 + 1] = y - C0; p[i * 4 + 2] = z; p[i * 4 + 3] = h; q[i * 4] = (c >> 16) / 255; q[i * 4 + 1] = (c >> 8 & 255) / 255; q[i * 4 + 2] = (c & 255) / 255; q[i * 4 + 3] = 1; b.a[2].array[i] = size; };
   // a small orange dot over anything imagined that is too far off to make out
   const DOTS = 700, dg = new THREE.BufferGeometry(), da = new THREE.BufferAttribute(new Float32Array(DOTS * 4), 4); da.setUsage(THREE.DynamicDrawUsage); dg.setAttribute('spot', da); dg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DOTS * 3), 3)); let dn = 0;
-  const dots = new THREE.Points(dg, raw({ vertexShader: COMMON + `in vec3 position; in vec4 spot; out float vS; void main(){ vS=spot.w; gl_Position=projectionMatrix*viewMatrix*vec4(spot.xyz,1.); gl_PointSize=spot.w; }`, fragmentShader: COMMON + HID + `in float vS; layout(location=0) out vec4 o; void main(){ float r=length(gl_PointCoord-.5)*vS; float e=vS*.5; if(r>e) discard; float in_=1.-smoothstep(e-vS*.17-.7,e-vS*.17+.7,r); o=vec4(mix(vec3(.07),vec3(1.,.42,.1),in_),(hid()?.28:1.)*(1.-smoothstep(e-1.,e,r))); }`, transparent: true, depthTest: false, depthWrite: false })); dots.frustumCulled = false; dots.renderOrder = 9; scene.add(dots);
+  const dots = new THREE.Points(dg, raw({ vertexShader: COMMON + `in vec3 position; in vec4 spot; out float vS; void main(){ vS=spot.w; gl_Position=projectionMatrix*viewMatrix*vec4(spot.xyz,1.); gl_PointSize=spot.w; }`, fragmentShader: COMMON + HID + `in float vS; layout(location=0) out vec4 o; void main(){ if(hid()) discard; float r=length(gl_PointCoord-.5)*vS; float e=vS*.5; if(r>e) discard; float in_=1.-smoothstep(e-vS*.17-.7,e-vS*.17+.7,r); o=vec4(mix(vec3(.07),vec3(1.,.42,.1),in_),1.-smoothstep(e-1.,e,r)); }`, transparent: true, depthTest: false, depthWrite: false })); dots.frustumCulled = false; dots.renderOrder = 9; scene.add(dots);
   const mark = (x, y, z, px) => { if (dn >= DOTS) return; const i = dn++ * 4; da.array[i] = x - C0; da.array[i + 1] = y - C0; da.array[i + 2] = z; da.array[i + 3] = px * R.domElement.width / innerWidth; };
   const seen = (kind, x, y, z, tall, d2, info, far, h, who) => { me.vis.push({ kind, x, y, z, tall, info, h, who }); me.n[kind] = (me.n[kind] || 0) + 1; if (d2 > 3600 && d2 < far * far) mark(x, y, z + tall + .9, d2 > 160000 ? 5 : 7); };
   // ---- planned buildings: see-through blocks with a line for every floor
@@ -117,13 +117,13 @@ void main(){ if(hid()) discard; vec3 n=normalize(vN); float px=length(fwidth(vW)
   const dash = (T, z, gap = 2) => { const o = [], n = Math.ceil(T.L / 60); for (let i = 0; i < n; i += gap) { const a = along(T, T.L * i / n), b = along(T, T.L * (i + 1) / n); o.push([a[0], a[1], z(i / n), b[0], b[1], z((i + 1) / n)]); } return o; };
   const hop = (u, top) => top * ease(clamp(Math.min(u, 1 - u) / .14, 0, 1));
   let W = [], spot = 0, cargo, sky = [], rail, faces = [], hubs = [], EV = [];
-  me.load = async () => { if (me.ready) return; const d = me.data = await work({ t: 'json', url: 'future.bin?v=8a57de70' }); B = d.b; for (const i of [0, 1, 2]) raise(B.filter(b => lvOf(b.s) === i), i); const c = me.data2 = await work({ t: 'json', url: 'climate.bin?v=68314442' }); defend(c); for (const p of c.tanks) { const T = pairs(p); ribbon('climate', T.slice(1).map((q, i) => [...T[i], groundZ(...T[i]) + .5, ...q, groundZ(...q) + .5]), .7); } for (const p of c.shade) (me.sails ||= []).push([p[0] / 10, p[1] / 10, p[2] * PI / 180]);
+  me.load = async () => { if (me.ready) return; const d = me.data = await work({ t: 'json', url: 'future.bin?v=94b1361b' }); B = d.b; for (const i of [0, 1, 2]) raise(B.filter(b => lvOf(b.s) === i), i); const c = me.data2 = await work({ t: 'json', url: 'climate.bin?v=68314442' }); defend(c); for (const p of c.tanks) { const T = pairs(p); ribbon('climate', T.slice(1).map((q, i) => [...T[i], groundZ(...T[i]) + .5, ...q, groundZ(...q) + .5]), .7); } for (const p of c.shade) (me.sails ||= []).push([p[0] / 10, p[1] / 10, p[2] * PI / 180]);
     { const G = [[], [], []]; me.spots = []; for (const [gi, q] of d.gone.entries()) { const V = G[lvOf(d.b[d.gone_b[gi]].s)]; const P = []; for (let i = 0; i < q.length; i += 2) P.push(new THREE.Vector2(q[i] / 10 - C0, q[i + 1] / 10 - C0)); for (const f of THREE.ShapeUtils.triangulateShape(P, [])) for (const i of f) V.push(P[i].x, P[i].y, 0); me.spots.push([P[0].x, P[0].y]); } me.gone = G.map(V => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); return g; }); }
     cargo = track(smooth(pairs(d.cargo))); const cz = [groundZ(...cargo.P[0]), groundZ(...cargo.P.at(-1))]; cargo.z = u => cz[0] + (cz[1] - cz[0]) * u + hop(u, 70); ribbon('drones', dash(cargo, cargo.z), 1);
     sky = d.air.map(([n, p]) => { const T = track(smooth(pairs(p))), a = groundZ(...T.P[0]), b = groundZ(...T.P.at(-1)); T.name = n; T.z = u => a + (b - a) * u + hop(u, 330); ribbon('taxis', dash(T, T.z, 3), 4); return T; });
     const P = []; for (let i = 0; i < d.ibx.length; i += 3) P.push([d.ibx[i] / 10, d.ibx[i + 1] / 10, d.ibx[i + 2] / 10]); rail = track(P); ribbon('rail', P.slice(1).map((q, i) => [P[i][0], P[i][1], P[i][2] + .6, q[0], q[1], q[2] + .6]), 1);
     for (const p of d.q) { const T = pairs(p), z = q => groundZ(...q) + 1.5; ribbon('works', T.slice(1).map((q, i) => [...T[i], z(T[i]), ...q, z(q)]), 1); }
-    W = d.work.map(([name, x, y, text, url, src, begun]) => { const el = document.createElement('button'); el.textContent = name; el.hidden = true; const w = { name, x, y, z: groundZ(x, y), text, url, src, el, lv: begun ? 0 : 2 }; el.onclick = () => open({ kind: 'works', w }); flags.append(el); return w; });
+    W = d.work.map(([name, x, y, text, url, src, begun, roof = 0]) => { const el = document.createElement('button'); el.textContent = name; el.hidden = true; const w = { name, x, y, z: groundZ(x, y), roof, text, url, src, el, lv: begun ? 0 : 2 }; el.onclick = () => open({ kind: 'works', w }); flags.append(el); return w; });
     faces = d.face.map(f => { const X = [0, 1, 2, 3].map(i => [f[i * 2] / 10, f[i * 2 + 1] / 10]), c = [0, 1].map(j => X.reduce((s, p) => s + p[j], 0) / 4), Y = X.map(p => { const L = Math.hypot(p[0] - c[0], p[1] - c[1]); return [c[0] + (p[0] - c[0]) * (1 + 9 / L), c[1] + (p[1] - c[1]) * (1 + 9 / L)]; }), T = track([...Y, Y[0]]); return { c, T, h: f[8] / 10, z: groundZ(c[0], c[1]) }; });
     hubs = d.hub.map(([n, x, y, H]) => ({ n, x, y, H })); EV = d.ev; me.count = { ...c.n, burst: c.burst, all: B.length, lv: [0, 1, 2].map(i => B.filter(b => b.lv === i).length), works: W.length, gone: d.ngone, begun: W.filter(w => !w.lv).length }; me.ready = true; poke(); };
   me.begin = () => { for (const b of Object.values(batches)) b.n = 0; dn = 0; me.vis.length = 0; me.n = {}; if (me.side !== null) M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); ex = cam.position.x + C0; ey = cam.position.y + C0; ez = cam.position.z; };
@@ -144,7 +144,45 @@ void main(){ if(hid()) discard; vec3 n=normalize(vN); float px=length(fwidth(vW)
   me.cargoAt = (t, dow) => { if (dow < 1 || dow > 5 || t < 32400 || t > 61200) return null; const q = (t - 32400) % 840, back = q >= 420, u = clamp((q % 420) / 240, 0, 1), w = back ? 1 - u : u, p = along(cargo, w * cargo.L); return [p[0], p[1], cargo.z(w), p[3] + (back ? PI : 0), u < 1]; };
   me.skyAt = (T, i, t) => { if (t < 25200 || t > 72000) return null; const run = T.L / 66, wait = 260, q = (t + i * 311) % (2 * (run + wait)), back = q >= run + wait, u = clamp((q % (run + wait)) / run, 0, 1), w = back ? 1 - u : u, p = along(T, w * T.L); return [p[0], p[1], T.z(w), p[3] + (back ? PI : 0), u < 1, back]; };
   // names standing over the public projects. Where two would overlap, the one listed first stays
-  function label(w, h) { const on = live('works') && (me.lv[0] || me.lv[1]) && flags.dataset.off !== '1', left = me.side === null ? 0 : me.side * w, used = [], q = new THREE.Vector3(); for (const p of W) { let show = false; if (on && me.lv[p.lv]) { const d = dist(p.x, p.y, p.z); if (d > 60 && d < 13000) { q.set(p.x - C0, p.y - C0, p.z + clamp(d * .045, 6, 110)).project(cam); const X = (q.x + 1) / 2 * w, Y = (1 - q.y) / 2 * h, L = (p.wide ||= p.name.length * 7 + 18) / 2; if (q.z < 1 && X > left + L && X < w - L && Y > 24 && Y < h - 70 && !used.some(u => Math.abs(u[0] - X) < u[2] + L && Math.abs(u[1] - Y) < 27)) { show = true; used.push([X, Y, L]); q.set(p.x - C0, p.y - C0, p.z).project(cam); p.el.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-100%)`; p.el.style.setProperty('--pole', clamp((1 - q.y) / 2 * h - Y, 0, 400).toFixed(0) + 'px'); } } } if (p.shown !== show) { p.shown = show; p.el.hidden = !show; } } }
+  // Each name stands on a line from its project's ground, or its building's roof. A small drawing asks the city's own depth picture
+  // which parts of the line something stands in front of. Those parts are dotted.
+  const STEPS = 12; let probe = null, asked = 0, waiting = false;
+  function ask(shown) {
+    if (waiting || !shown.length || performance.now() - asked < 120) return; asked = performance.now();
+    if (!probe) {
+      const n = W.length * STEPS, g = new THREE.BufferGeometry(), a = new THREE.BufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('spot', a); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+      const m = new THREE.Points(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uD: depth, uNF: nf, uV: { value: new THREE.Matrix4() } }, depthTest: false, depthWrite: false,
+        vertexShader: `precision highp float; precision highp sampler2D; in vec3 position; in vec4 spot; uniform sampler2D uD; uniform vec2 uNF; uniform mat4 uV; flat out float hide; float lz(float z){ z=z*2.-1.; return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x)); }
+          void main(){ vec4 c=uV*vec4(spot.xyz,1.); vec3 n=c.xyz/c.w*.5+.5; ivec2 s=textureSize(uD,0); float a=lz(n.z), b=lz(texelFetch(uD,clamp(ivec2(n.xy*vec2(s)),ivec2(0),s-1),0).r); hide=a>b+1.+.002*b?1.:0.; gl_Position=vec4((spot.w+.5)/${n}.*2.-1.,0.,0.,1.); gl_PointSize=1.; }`,
+        fragmentShader: `precision highp float; flat in float hide; layout(location=0) out vec4 o; void main(){ o=vec4(hide,0.,0.,1.); }` })); m.frustumCulled = false; const own = new THREE.Scene(); own.add(m); probe = { m, a, n, scene: own, rt: new THREE.WebGLRenderTarget(n, 1, { depthBuffer: false }), px: new Uint8Array(n * 4) };
+    }
+    let k = 0; for (const p of shown) for (let i = 0; i < STEPS; i++) probe.a.array.set([p.x - C0, p.y - C0, p.z + 1.5 + (p.lift - 1.5) * i / (STEPS - 1), k++], (k - 1) * 4);
+    probe.a.needsUpdate = true; probe.m.geometry.setDrawRange(0, k); probe.m.material.uniforms.uV.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    const was = R.getRenderTarget(), cut = R.getScissorTest(), wipe = R.autoClear; R.setScissorTest(false); R.autoClear = false; R.setRenderTarget(probe.rt); R.render(probe.scene, cam); R.setRenderTarget(was); R.setScissorTest(cut); R.autoClear = wipe; waiting = true;
+    R.readRenderTargetPixelsAsync(probe.rt, 0, 0, probe.n, 1, probe.px).then(px => shown.forEach((p, at) => {
+      // from the name down to the first thing in the way the line is solid
+      let i = STEPS - 1; while (i >= 0 && px[(at * STEPS + i) * 4] < 128) i--; const clear = i < 0 ? 1 : (STEPS - 1 - i) / STEPS;
+      if (p.clear !== clear) { p.clear = clear; p.el.style.setProperty('--clear', clear.toFixed(3)); p.el.classList.toggle('behind', clear < .1); }
+    })).catch(e => console.warn(e)).finally(() => { waiting = false; });
+  }
+  function label(w, h) {
+    const on = live('works') && (me.lv[0] || me.lv[1]) && flags.dataset.off !== '1', left = me.side === null ? 0 : me.side * w, used = [], shown = [], q = new THREE.Vector3();
+    for (const p of W) {
+      let show = false;
+      if (on && me.lv[p.lv]) {
+        p.z = groundZ(p.x, p.y) + p.roof; const d = dist(p.x, p.y, p.z);
+        if (d > 60 && d < 13000) {
+          p.lift = clamp(d * .045, 6, 110); q.set(p.x - C0, p.y - C0, p.z + p.lift).project(cam); const X = (q.x + 1) / 2 * w, Y = (1 - q.y) / 2 * h, L = (p.wide ||= p.name.length * 7 + 18) / 2;
+          if (q.z < 1 && X > left + L && X < w - L && Y > 24 && Y < h - 70 && !used.some(u => Math.abs(u[0] - X) < u[2] + L && Math.abs(u[1] - Y) < 27)) {
+            show = true; used.push([X, Y, L]); shown.push(p); q.set(p.x - C0, p.y - C0, p.z).project(cam);
+            p.el.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-100%)`; p.el.style.setProperty('--pole', clamp((1 - q.y) / 2 * h - Y, 0, 400).toFixed(0) + 'px');
+          }
+        }
+      }
+      if (p.shown !== show) { p.shown = show; p.el.hidden = !show; }
+    }
+    ask(shown);
+  }
   me.hush = () => { for (const p of W) if (p.shown) { p.shown = false; p.el.hidden = true; } };
   me.draw = (f, t, dow, tex, near, W_, H_, flat) => {
     if (!me.on || !me.ready) return; depth.value = tex; nf.value = near; uniforms.uView.value.set(W_ / 2, H_ / 2); now = performance.now() / 1000; uniforms.uBlink.value = now % 3600; uniforms.uW.value = 1.2;
