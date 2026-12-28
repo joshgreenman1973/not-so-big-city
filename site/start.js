@@ -1,10 +1,10 @@
 // A picture of the opening view stands in while the city downloads, by day or night.
-if (!location.hash && !new URLSearchParams(location.search).has('at')) {
+if (!location.hash && !new URLSearchParams(location.search).has('at') && !document.documentElement.classList.contains('hold')) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(new Date()).map(q => [q.type, +q.value]));
   const RAD = Math.PI / 180, day = (p.month - 1) * 30.44 + p.day, tilt = -23.44 * Math.cos((day + 10) * 2 * Math.PI / 365.25) * RAD, half = Math.acos(-Math.tan(40.7 * RAD) * Math.tan(tilt)) / RAD / 15;
   const noon = 11.93 + (day > 68 && day < 306 ? 1 : 0), h = p.hour + p.minute / 60, dark = h < noon - half || h > noon + half + .1;
   const el = document.querySelector('#still'); el.style.backgroundImage = `url(still/${innerWidth < innerHeight ? 'tall' : 'wide'}-${dark ? 'night' : 'day'}.webp)`; el.hidden = false;
-  document.querySelector('#intro').hidden = new URLSearchParams(location.search).has('panorama');
+  document.querySelector('#intro').hidden = false;
 }
 const icons = {
   search: '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
@@ -45,6 +45,7 @@ for (const dialog of document.querySelectorAll('dialog')) {
   });
 }
 function failure(message) {
+  document.documentElement.classList.remove('hold');
   const el = document.querySelector('#load');
   el.hidden = false;
   el.textContent = message + ' ';

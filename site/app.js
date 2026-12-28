@@ -1599,7 +1599,7 @@ roads.load().then(updateTraffic).catch(()=>{notify('Street details couldn’t lo
 await schedules;
 if(!mv.sub) { $('#bSub').disabled=true; mv.xOn=false; $('#bSub').setAttribute('aria-pressed',false); }
 if(!mv.sub || !mv.bus || !mv.fer) notify('Some transit schedules couldn’t load.');
-{ const q=new URLSearchParams(location.search); if(q.has('panorama')) { q.delete('panorama'); history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+location.hash); backOut(); } }
+{ const q=new URLSearchParams(location.search); if(q.has('panorama')) { q.delete('panorama'); history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+location.hash); const free=()=>document.documentElement.classList.remove('hold'); setTimeout(free,20000); backOut(8.6).then(()=>setTimeout(free,900)); } }
 poke();
 
 whenUI(); setInterval(whenUI, 400);
