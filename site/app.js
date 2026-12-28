@@ -552,7 +552,7 @@ function shot(n, r) {
 }
 const setFade = (t, v) => { if (!t?.state) return; t.fade = v; for (const s of t.set) s.uFade = v; maskA[t.j * 96 + t.i] = v * 255; maskT.needsUpdate = true; touched(t); };
 async function backOut(from = 0) {
-  try { if (!film) { let had = null, wx = '', wash = ''; const { panorama } = await import('./panorama.js'); film = panorama({ R, U, st, scene, cam, near, have, groundZ, small: small || touch, shot, flyTo, shut: SHUT, applyCam, poke, notify, start, redraw: () => { shDirty = [2, 2]; }, done: () => hashSoon(), fade: setFade,
+  try { if (!film) { let had = null, wx = '', wash = ''; const { panorama } = await import('./panorama.js?v=f35e50ac'); film = panorama({ R, U, st, scene, cam, near, have, groundZ, small: small || touch, shot, flyTo, shut: SHUT, applyCam, poke, notify, start, redraw: () => { shDirty = [2, 2]; }, done: () => hashSoon(), fade: setFade,
     // the little city holds still under museum lights: no weather, no floods, no trains. All of it comes back outside
     quiet: on => { if (on) { if (st.mode) setMode(0); had = [mv.showBus, mv.showSub, air.on]; wx = sky.id; wash = wet.want; mv.showBus = mv.showSub = air.on = false; if (wx !== 'clear') setWeather('clear'); if (wash) wet.set('').catch(() => {}); } else { film.wake(); film.roof(); if (wash) { wet.set(wash).then(waterUI).catch(() => {}); wash = ''; } } },
     wake: () => { if (had) { [mv.showBus, mv.showSub, air.on] = had; had = null; } if (wx && wx !== 'clear') { sky.hold = true; setWeather(wx); } wx = ''; }, roof: () => { if (sky.hold) { sky.hold = false; poke(); } } }); __m.film = film; } } catch { return notify('That view couldn’t load.'); }
@@ -1027,7 +1027,7 @@ $('#watchSunset').onclick = async e => {
   const button = e.currentTarget;
   button.disabled = true;
   try {
-    const { watchSunset } = await import('./sunset.js');
+    const { watchSunset } = await import('./sunset.js?v=7c7b65ce');
     if (evening || film?.on || !$('#sun').classList.contains('on')) return;
     const set = crossing(m => sun(m).alt, true), d = new Date(YEAR, 0, st.day);
     const date = MO[d.getMonth()] + ' ' + d.getDate();
@@ -1253,7 +1253,7 @@ let ahead = null, aheadWant = false, aheadLoad = null, aheadL = null, aheadSet =
 async function setAhead(on) {
   aheadWant = on; $('#bFuture').setAttribute('aria-pressed', on); whenUI();
   if (on && !ahead) try {
-    await (aheadLoad ||= import('./future.js').then(async q => { aheadL = [q.LEVELS, q.LEVEL]; const a = q.future({ R, U, cam, groundZ, work, small: small || touch, poke, flags: $('#flags'), open: a => futureCard(a) }); await a.load(); a.items = q.ITEMS; ahead = a; }));
+    await (aheadLoad ||= import('./future.js?v=c8f14bd9').then(async q => { aheadL = [q.LEVELS, q.LEVEL]; const a = q.future({ R, U, cam, groundZ, work, small: small || touch, poke, flags: $('#flags'), open: a => futureCard(a) }); await a.load(); a.items = q.ITEMS; ahead = a; }));
   } catch (e) { console.warn(e); aheadLoad = null; aheadWant = false; $('#bFuture').setAttribute('aria-pressed', false); $('#future').classList.remove('on'); return notify('The future couldn’t load. Try again.'); }
   if (ahead) { ahead.on = aheadWant; if (aheadSet) { aheadRead(aheadSet); aheadSet = null; } if (!aheadWant) ahead.side = null; } aheadBody(); splitUI(); poke();
 }
