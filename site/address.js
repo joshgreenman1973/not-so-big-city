@@ -1,6 +1,6 @@
 // One address on a page: sun at the front through the year, mapped flooding, people. bake/address.py works out the sun and the floods ahead of time.
 import { CL, ft, tc, esc, ord, kindOf, placeRows, designated } from './names.js';
-import { normalize, schoolQuery } from './search.js';
+import { normalize, schoolQuery, cityAddresses, alternate, PJ } from './search.js';
 import { utcOffset, daysIn, nyNow } from './time.js';
 const $ = s => document.querySelector(s), BORO = ['', 'Manhattan', 'the Bronx', 'Brooklyn', 'Queens', 'Staten Island'], RAD = Math.PI / 180, now = nyNow(), YEAR = now.year, DAYS = daysIn(YEAR);
 const unzip = async u => { const r = await fetch(u); if (!r.ok) throw Error(u); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }, rows = async u => JSON.parse(new TextDecoder().decode(await unzip(u)));
@@ -128,21 +128,33 @@ function draw(A, city, man) {
 <h2>In this building</h2>${dl(here)}<p class="note">From public lists of schools, houses of worship, arts venues, libraries, colleges and hospitals. The lists aren’t complete, and places move and close.</p>` : ''}${spots.length ? `
 <h2>Neighborhood and districts</h2>${dl(spots)}<p class="note">School zones are the latest the city has published, for the 2024–25 school year. Confirm a zone with the city’s <a href="https://schoolsearch.schools.nyc/">school search</a> and an evacuation zone with its <a href="https://maps.nyc.gov/hurricane/">zone finder</a>.</p>` : ''}
 <footer><p>These figures are estimates from public surveys and maps. <a href="method.html#address-pages">How they’re worked out</a></p>${bbl ? `<p><a href="https://zola.planning.nyc.gov/bbl/${bbl}">City property record</a></p>` : ''}${A.lms[0]?.[2] ? `<p><a href="${esc(A.lms[0][2])}">Landmark designation report</a></p>` : ''}</footer>`;
+  if(U.has('alias')) {
+    // Display only names we can verify against this building in our own index.
+    index('aliases').then(rows=>{
+      const other=rows.find(h=>h.bin===A.bin && h.name===U.get('alias'));
+      if(!other) return;
+      const note=document.createElement('p');
+      note.className='note';
+      note.textContent=other.name+' is another address for this building. The city lists '+name+' on the tax lot.';
+      $('#page .sub').after(note);
+    }).catch(()=>{});
+  }
   if (A.good) chart(A); $('#copy').onclick = async e => { try { await navigator.clipboard.writeText(location.href); e.target.textContent = 'Copied'; } catch { prompt('Copy this link', location.href); } };
 }
 // ---------- finding another address
 const q=$('#find input'), res=$('#res'), cache=new Map();
-let turn=0, hits=[], cur=-1, timer;
+let turn=0, hits=[], cur=-1, timer, remote;
 function index(key) {
   if(!cache.has(key)){
     if(cache.size>=8) cache.delete(cache.keys().next().value);
     const request=rows('search/'+key+'.bin').then(data=>data.map(row=>{
+      if(key==='aliases') return alternate(row);
       const place=key==='places', named=place||key==='names';
       const [label,x,y,bin,,address]=place?[row[0],...row.slice(3)]:row;
       const borough=BORO[Math.floor(bin/1e6)]?.replace(/^the /,'') || '';
       const name=named ? label : ord(tc(label));
       const meta=[place && kindOf(row[1],row[2]),named && address && ord(tc(address)),borough].filter(Boolean).join(' · ');
-      return {name,x,y,bin,meta,m:normalize(name+' '+borough),title:normalize(name)};
+      return {name,x,y,bin,meta,match:normalize(name+' '+borough),title:normalize(name)};
     })).catch(err=>{ cache.delete(key); throw err; });
     cache.set(key,request);
   }
@@ -150,6 +162,7 @@ function index(key) {
 }
 function reset() {
   clearTimeout(timer);
+  remote?.abort();
   turn++;
   cur=-1; hits=[];
   q.removeAttribute('aria-activedescendant');
@@ -175,7 +188,7 @@ async function go(h) {
       if(id!==turn) return;
       const n=new Uint32Array(b,0,1)[0];
       if(new Uint32Array(b,4,n).includes(h.bin)) {
-        location.href='address.html?t='+k+'&b='+h.bin;
+        location.href='address.html?t='+k+'&b='+h.bin+(h.alias?'&alias='+encodeURIComponent(h.name):'');
         return;
       }
     } catch { if(id!==turn) return; }
@@ -189,10 +202,12 @@ function light(i) {
   if(e){ e.setAttribute('aria-selected','true'); e.scrollIntoView({block:'nearest'}); q.setAttribute('aria-activedescendant',e.id); }
 }
 async function look(){
-  const my=++turn, v=normalize(q.value), number=v.match(/^\d+/)?.[0];
+  remote?.abort();
+  const my=++turn, value=q.value.trim(), v=normalize(value), number=v.match(/^\d+/)?.[0];
   if(v.length<3) return;
   const school=schoolQuery(v);
   const keys=number?[Number(number)%100]:['places','names'];
+  if(number && v.includes(' ')) keys.push('aliases');
   if(number && /[a-z]{3}/.test(v)) keys.push('places');
   const lists=await Promise.allSettled(keys.map(index));
   if(my!==turn) return;
@@ -200,19 +215,34 @@ async function look(){
   for(const [i,result] of lists.entries()){
     if(result.status!=='fulfilled') continue;
     for(const h of result.value){
-      const start=h.m.indexOf(v);
-      if(start===0 || (start>0 && typeof keys[i]==='string') || school?.(h.title,h.bin)) candidates.push(h);
+      const start=h.match.indexOf(v);
+      if(start===0 || h.plain?.startsWith(v) || (start>0 && (keys[i]==='names' || keys[i]==='places')) || school?.(h.title,h.bin)) candidates.push(h);
     }
   }
-  const rank=h=>h.title===v?0:h.m.startsWith(v)?1:2;
-  hits=candidates.sort((a,b)=>rank(a)-rank(b)||a.m.indexOf(v)-b.m.indexOf(v)||a.name.length-b.name.length)
+  const rank=h=>h.title===v?0:h.match.startsWith(v)?1:2;
+  hits=candidates.sort((a,b)=>rank(a)-rank(b)||a.match.indexOf(v)-b.match.indexOf(v)||a.name.length-b.name.length)
     .filter(h=>!seen.has(h.bin)&&seen.add(h.bin)).slice(0,8);
+  // A city address can point to a building with a different lot address.
+  // Use only results with a building identifier. go() verifies it in the model.
+  if(!hits.length && number && v.includes(' ')) {
+    note('Checking NYC addresses…');
+    remote=new AbortController();
+    try {
+      const city=await cityAddresses(value,AbortSignal.any([remote.signal,AbortSignal.timeout(6000)]));
+      if(my!==turn) return;
+      hits=city.filter(r=>r.bin && !seen.has(r.bin) && seen.add(r.bin))
+        .map(r=>({...r,...PJ(...r.coords),meta:[r.meta,'NYC address'].filter(Boolean).join(' · ')}));
+    } catch {
+      if(my!==turn) return;
+      return note('The city address service is unavailable. Try a building name or the address on the tax lot.');
+    }
+  }
   if(!hits.length) return note(lists.some(r=>r.status==='rejected')?'The list didn’t load. Try again.':'No match. Try a street number and name, or a school or venue.');
   res.innerHTML=hits.map((h,i)=>`<button type="button" id="h${i}" role="option" aria-selected="false" tabindex="-1">${esc(h.name)}<small>${esc(h.meta)}</small></button>`).join('');
   q.setAttribute('aria-expanded','true');
   [...res.children].forEach((b,i)=>{const hit=hits[i]; b.onclick=()=>go(hit);});
 }
-q.oninput=()=>{reset();timer=setTimeout(look,150);};
+q.oninput=()=>{reset();timer=setTimeout(look,/^\d/.test(q.value.trim())?250:150);};
 q.onkeydown=e=>{
   if(e.key==='Escape') return reset();
   if(e.key!=='ArrowDown' && e.key!=='ArrowUp') return;

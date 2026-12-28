@@ -24,11 +24,12 @@ export function unpackBlocks(buffer) {
     const edge = new Int16Array(total * 4), wall = new Int16Array(total * 4);
     const Index = total > 65535 ? Uint32Array : Uint16Array;
     const idx = new Index((total - count * 2) * 3);
-    let q = 0, used = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, top = 0;
+    let q = 0, used = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, top = 0, bottom = Infinity;
     for (; shape < end; shape++) {
       const n = size[shape], z = base[shape], t = z + height[shape], seed = shape * 97 % 251;
       const ring = xy.subarray(vertex * 2, (vertex + n) * 2);
       top = Math.max(top, t);
+      bottom = Math.min(bottom,z-60);
       let area = 0;
       for (let j = 0, k = n * 2 - 2; j < n * 2; k = j, j += 2)
         area += ring[k] * ring[j+1] - ring[j] * ring[k+1];
@@ -49,7 +50,7 @@ export function unpackBlocks(buffer) {
       vertex += n;
       q += n;
     }
-    groups.push({ pos, tag, edge, wall, idx: idx.subarray(0,used), bounds: [x0,y0,x1,y1,top/10] });
+    groups.push({ pos, tag, edge, wall, idx: idx.subarray(0,used), bounds: [x0,y0,x1,y1,top/10,bottom/10] });
   }
   if (shape !== h.n || vertex !== h.v) throw Error('Incomplete color blocks');
   return groups;

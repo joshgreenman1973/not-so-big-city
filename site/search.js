@@ -1,9 +1,21 @@
 // Small, independently compressed address shards keep search off the initial load.
 const boroughs = ['', 'Manhattan', 'Bronx', 'Brooklyn', 'Queens', 'Staten Island'];
 const aliases = {street:'st',saint:'st',theatre:'theater',avenue:'av',ave:'av',road:'rd',boulevard:'blvd',place:'pl',drive:'dr',lane:'ln',court:'ct',east:'e',west:'w',north:'n',south:'s',parkway:'pkwy',square:'sq'};
+// Shared by the viewer and the standalone address page. Same origin in model metres.
+const RAD = Math.PI / 180;
+export const PJ = (() => { const a = 6378137, f = 1 / 298.257222101, e = Math.sqrt(2 * f - f * f), m = p => Math.cos(p) / Math.sqrt(1 - e * e * Math.sin(p) ** 2), t = p => Math.tan(Math.PI / 4 - p / 2) / Math.pow((1 - e * Math.sin(p)) / (1 + e * Math.sin(p)), e / 2), p1 = (41 + 2 / 60) * RAD, p2 = (40 + 40 / 60) * RAD, p0 = (40 + 10 / 60) * RAD, n = Math.log(m(p1) / m(p2)) / Math.log(t(p1) / t(p2)), F = m(p1) / (n * t(p1) ** n), r = p => a * F * t(p) ** n; return (lon, lat) => { const th = n * (lon + 74) * RAD, q = r(lat * RAD); return { x: 300000 + q * Math.sin(th) - 912000 * .3048006096, y: r(p0) - q * Math.cos(th) - 119000 * .3048006096 }; }; })();
+const ordinals = 'zero first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth'.split(' ');
+export async function cityAddresses(value, signal) {
+  const r=await fetch('https://geosearch.planninglabs.nyc/v2/autocomplete?size=6&text='+encodeURIComponent(value),{signal});
+  if(!r.ok) throw new Error(r.status);
+  const {features}=await r.json();
+  return features.filter(f=>f.geometry?.coordinates?.every(Number.isFinite) && f.properties?.name)
+    .map(({properties:p,geometry:g})=>({name:p.name,meta:p.borough,coords:g.coordinates,bin:Number(p.addendum?.pad?.bin)||0}));
+}
 export function normalize(s) {
   return s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/(\d+)(st|nd|rd|th)\b/g,'$1').replace(/[.’']/g,'')
     .replace(/[^a-z0-9]+/g,' ').trim()
+    .replace(/\b([a-z]+)(?= (?:ave?|avenue|st|street)\b)/g,w=>ordinals.indexOf(w)>0?ordinals.indexOf(w):w)
     .replace(/\b(?:public school|p\s*s)\s*0*(\d+)\b/g,'ps $1')
     .replace(/\b([imj])\s*(?:h\s*)?s\s*0*(\d+)\b/g,'$1s $2')
     .split(' ').map(w=>Object.hasOwn(aliases,w)?aliases[w]:w).join(' ');
@@ -23,7 +35,15 @@ export function businessName(s) {
 export function businessKey(word) {
   return (word.charCodeAt(0)*961+word.charCodeAt(1)*31+word.charCodeAt(2))%96;
 }
-import { kindOf } from './names.js';
+import { kindOf, ord, tc } from './names.js';
+export function alternate([address,x,y,bin,h,lot,building]) {
+  const name=ord(tc(address)), borough=boroughs[Math.floor(bin/1e6)];
+  // The same address typed without its Queens hyphen isn't another address.
+  const alias=normalize(address)!==normalize(lot);
+  const meta=[building,borough,alias && 'Lot address '+ord(tc(lot))].filter(Boolean).join(' · ');
+  const match=normalize(name+' '+borough), plain=/^\d+-\d/.test(address) ? match.replace(' ','') : '';
+  return {name,x,y,bin,h,meta,match,plain,title:normalize(name),alias};
+}
 export function search({places, stations, work, format, visit, focus, vessels}) {
   const stores=new Map();
   async function storefronts(value) {
@@ -54,7 +74,7 @@ export function search({places, stations, work, format, visit, focus, vessels}) 
   function shard(key) {
     if (!cache.has(key)) {
       if(cache.size >= 6) cache.delete(cache.keys().next().value);
-      cache.set(key, work({t:'json',url:'search/'+key+'.bin'}).then(rows => rows.map(([label,x,y,bin,h,address])=>{
+      cache.set(key, work({t:'json',url:'search/'+key+'.bin'}).then(rows => key==='aliases' ? rows.map(alternate) : rows.map(([label,x,y,bin,h,address])=>{
         const borough = boroughs[Math.floor(bin/1e6)] || '';
         const name = format(label);
         return {name,x,y,bin,h,meta:borough,match:normalize(name+' '+borough),address};
@@ -115,6 +135,7 @@ export function search({places, stations, work, format, visit, focus, vessels}) 
     const school=schoolQuery(term);
     const shops=storefronts(value).catch(()=>[]), inst=/[a-z]{2}|^[ij]?ps? ?\d/.test(term)&&term.length>2?institutions().then(r=>r.filter(x=>x.match.includes(term)||school?.(x.match,x.bin))).catch(()=>[]):[];
     const number=/^(\d+)/.exec(term);
+    const other=number && term.includes(' ') ? shard('aliases').catch(()=>[]) : [];
     try {
       const rows=await shard(number ? Number(number[1])%100 : 'names');
       if(id!==generation) return;
@@ -123,6 +144,11 @@ export function search({places, stations, work, format, visit, focus, vessels}) 
       const list=found.filter(x=>!seen.has(x.bin)&&seen.add(x.bin)).slice(0,6);
       groups.splice(1,0,[number?'Tax lot addresses':'Buildings',list]);
     } catch { failed=true; }
+    const extra=(await other).filter(r=>(r.match.startsWith(term)||r.plain.startsWith(term))&&!groups.some(g=>g[1].some(v=>v.bin===r.bin)));
+    if(extra.length) {
+      extra.sort((a,b)=>(b.title===term)-(a.title===term)||a.name.length-b.name.length);
+      groups.splice(2,0,['Other addresses',extra.slice(0,5)]);
+    }
     let businesses=await shops, civic=await inst;
     if(id!==generation) return;
     const near=focus(), dist=r=>(r.x-near.x)**2+(r.y-near.y)**2, rank=r=>r.match===term?0:r.match.startsWith(term)?1:2, known=groups.flatMap(g=>g[1]);
@@ -134,7 +160,7 @@ export function search({places, stations, work, format, visit, focus, vessels}) 
     // A group led by exactly what was typed comes first: the Empire State
     // Building before a hotel with those words in its name.
     const exact=g=>g[1].length && normalize(g[1][0].name)===term ? 0 : 1;
-    if(!number) groups.sort((a,b)=>exact(a)-exact(b));
+    if(!number || extra[0]?.title===term) groups.sort((a,b)=>exact(a)-exact(b));
     if(id!==generation) return;
     draw(groups);
     if(id!==generation) return;
@@ -146,10 +172,9 @@ export function search({places, stations, work, format, visit, focus, vessels}) 
     timer=setTimeout(async()=>{
       remote=new AbortController();
       try {
-        const r=await fetch('https://geosearch.planninglabs.nyc/v2/autocomplete?size=6&text='+encodeURIComponent(value),{signal:remote.signal});
-        if(!r.ok) throw new Error(r.status);
-        const j=await r.json(); if(id!==generation)return;
-        const rows=j.features.map(f=>({name:f.properties.name,meta:f.properties.borough,coords:f.geometry.coordinates,bin:Number(f.properties.addendum?.pad?.bin)||0}))
+        const city=await cityAddresses(value,remote.signal);
+        if(id!==generation)return;
+        const rows=city
           .filter(a=>!hits.some(h=>(a.bin && a.bin===h.bin)||normalize(h.name+' '+h.meta)===normalize(a.name+' '+a.meta)));
         draw([...groups,['NYC addresses',rows]]);
         if(!hits.length) feedback.textContent='No match. Try a street number and name.';

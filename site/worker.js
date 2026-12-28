@@ -299,7 +299,17 @@ async function near(url) {
 function boxes(g) {
   const bx = g.get('bx'); if (!bx) return null; const n = bx.length / 2, a = new Int16Array(n * 4), b = new Uint8Array(n * 4), c = new Uint8Array(n * 4), bw = g.get('bw'), ba = g.get('ba'), bh = g.get('bh'), bb = g.get('bb'), by = g.get('by'), bm = g.get('bm'), be = g.get('be'), br = g.get('br'), bl = g.get('bl'), bu = g.get('bu');
   for (let i = 0; i < n; i++) { a[i * 4] = bx[i * 2]; a[i * 4 + 1] = bx[i * 2 + 1]; a[i * 4 + 2] = bb[i]; a[i * 4 + 3] = bh[i]; b[i * 4] = bw[i * 2]; b[i * 4 + 1] = bw[i * 2 + 1]; b[i * 4 + 2] = ba[i]; b[i * 4 + 3] = bl[i] | (be[i] & 7) << 4; c[i * 4] = by[i]; c[i * 4 + 1] = bm[i]; c[i * 4 + 2] = br[i] + 128; c[i * 4 + 3] = bu ? bu[i] : 0; }
-  return { a, b, c, n };
+  // Bound the actual buildings, including the full diagonal of rotated
+  // footprints. Many waterfront tiles have buildings in only one corner.
+  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+  for(let i=0;i<a.length;i+=4) {
+    const x=a[i]*.05, y=a[i+1]*.05, z=a[i+2]*.05;
+    const r=(b[i]+b[i+1])*.125+1;
+    x0=Math.min(x0,x-r); x1=Math.max(x1,x+r);
+    y0=Math.min(y0,y-r); y1=Math.max(y1,y+r);
+    z0=Math.min(z0,z-1); z1=Math.max(z1,z+a[i+3]*.125+1);
+  }
+  return { a, b, c, n, bounds:[x0,y0,z0,x1,y1,z1] };
 }
 async function far(buf) {
   const g = open(await gunzip(buf)), out = {}; const b = buildings(g, .05, true); if (b) { const t = table(g, b.n, b.top, true); out.b = { pos: b.pos, nrm: b.nrm, idx: b.idx, n: b.n, tab: t.data, tabh: t.h }; }

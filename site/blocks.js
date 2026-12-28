@@ -14,12 +14,14 @@ export function blockView({ U, scene: into, poke, work }) {
     t.generateMipmaps = false;
     const list = [];
     for (const {pos,tag,edge,wall,idx,bounds} of groups) {
-      const [x0,y0,x1,y1,top] = bounds;
+      const [x0,y0,x1,y1,top,bottom=-100] = bounds;
+      const box = new THREE.Box3(new THREE.Vector3(x0-1,y0-1,bottom-1),new THREE.Vector3(x1+1,y1+1,top+1));
       const sphere = new THREE.Sphere(new THREE.Vector3((x0+x1)/2,(y0+y1)/2,top/2), Math.hypot(x1-x0,y1-y0,top)/2+10);
       const roof = new THREE.BufferGeometry(), sides = new THREE.InstancedBufferGeometry();
       roof.setAttribute('position', new THREE.BufferAttribute(pos,3));
       roof.setAttribute('aT', new THREE.BufferAttribute(tag,2));
       roof.setIndex(new THREE.BufferAttribute(idx,1));
+      roof.boundingBox = sides.boundingBox = box;
       roof.boundingSphere = sphere;
       sides.setAttribute('position',quad);
       sides.setIndex(qi);
@@ -34,6 +36,13 @@ export function blockView({ U, scene: into, poke, work }) {
   }
   // shown only in the color picture. Taps still reach the buildings underneath
   me.set = on => { me.on = on; if (on && !asked) { asked = true; load().catch(() => setTimeout(() => { asked = false; if (me.on) poke(); }, 20000)); } U.uBk.value = on && me.ready ? 1 : 0; };
-  me.show = on => { const y = on && U.uBk.value > .5; for (const x of me.list) x.visible = y; };
+  me.show = (on, view) => {
+    const show = on && U.uBk.value > .5;
+    // Roof and walls use the same bounds. Test both together, before submitting either.
+    for(let i=0;i<me.list.length;i+=2) {
+      const roof=me.list[i], sides=me.list[i+1];
+      roof.visible=sides.visible=show && (!view || view.intersectsBox(roof.geometry.boundingBox));
+    }
+  };
   return me;
 }

@@ -556,7 +556,7 @@ Search, building cards and address pages name {sum(AB['n'].values()):,} places: 
 
 ## Search
 
-Addresses, places and stations are looked up in an index built from the same city and MTA files. If it has no match, the words typed are sent to the city's [GeoSearch](https://geosearch.planninglabs.nyc/) service.
+Addresses, places and stations are looked up in an index built from the same city and MTA files. A building can have several addresses. Both search boxes also look for addresses on active city business licenses that match the building number (BIN) and fall within 120 meters of its center. For example, 350 Fifth Avenue and the tax lot address, 338 Fifth Avenue, both lead to the Empire State Building. The numbers above front doors come from the tax lot address when the model can match the doorway to a building wall. The door's location and appearance are estimates. The map can also send a query, and the address page can send an unmatched street address, to the city's [GeoSearch](https://geosearch.planninglabs.nyc/) service.
 
 ## Position
 

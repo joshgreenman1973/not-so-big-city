@@ -14,7 +14,7 @@ import * as FR from './fronts.js';
 import { boogie } from './boogie.js';
 import { icon } from './start.js';
 import { nyNow, daysIn, crossing, utcOffset } from './time.js';
-import { search, normalize } from './search.js';
+import { search, normalize, PJ } from './search.js';
 import { liveBuses } from './live.js';
 import { liveRail } from './liverail.js';
 import { nowcast } from './nowcast.js';
@@ -113,6 +113,7 @@ const kinds = {
   glow: { color: mat(F.glowVS, F.glowFS, { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }) },
   sign: { color: mat(F.signVS, F.signFS, { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }) }
 };
+kinds.door.color.uniforms.uDigits = {value:FR.digits()};
 // The dithered fade needs "discard", which stops the graphics chip from skipping hidden surfaces. Once every tile has faded in, plain versions are used.
 let fadeOn = true; const FADES = ['if(ign(gl_FragCoord.xy)<vFade) discard;', 'if(ign(gl_FragCoord.xy)>=uFade) discard;', 'if(vFade>.5) discard;', 'if(ign(gl_FragCoord.xy)<m) discard;', S.OPENED];
 for (const k in kinds) for (const p of ['color', 'depth']) { const a = kinds[k][p]; if (!a) continue; const f = FADES.reduce((t, d) => t.replace(d, ''), a.fragmentShader); if (f !== a.fragmentShader) kinds[k][p + '0'] = (k.startsWith('nj') && p === 'color' && k !== 'njland' ? nj : m => m)(mat(a.vertexShader, f, { side: a.side, colorWrite: a.colorWrite, polygonOffset: a.polygonOffset, polygonOffsetFactor: a.polygonOffsetFactor, polygonOffsetUnits: a.polygonOffsetUnits })); }
@@ -125,8 +126,14 @@ function add(kind, geo, x, y, set, z0, z1, r, order = 0) {
 }
 THREE.Vector2.prototype.isVector = THREE.Vector3.prototype.isVector = true;
 const drop = m => { if (!m) return; scene.remove(m); objs.delete(m); const g = m.geometry; if (g.isInstancedBufferGeometry) { for (const k of ['position', 'normal', 'aK', 'aS', 'aQ']) g.deleteAttribute(k); g.setIndex(null); } if (g.index === G125 || g.index === G63) g.setIndex(null); g.dispose(); };
-function pass(p, grouped = false) {
+const visibleCity = new THREE.Frustum(), cityMatrix = new THREE.Matrix4();
+function pass(p, grouped = false, view = null) {
   for (const m of objs) {
+    // Test the main camera only. Picks, exports and shadow cameras have their own views.
+    if (view && m.userData.worldBounds && !view.intersectsBox(m.userData.worldBounds)) {
+      m.layers.mask = 0;
+      continue;
+    }
     // Beyond the end of the 1700–1750 m blend the fragment shader would
     // discard every building pixel. Keep decks, picking and shadows intact.
     if (grouped && (m.kind === 'box' || (m.kind === 'near' || m.kind === 'far') && !m.set.uDeck)) {
@@ -282,10 +289,70 @@ function yardSee(t, d = 0) { if (!t.yard?.m) return; const on = yard.on && U.uYr
 // front doors, stoops and cornices
 const fronts = FR.fronts(); fronts.ready.then(() => poke());
 async function frontTile(t) {
-  t.front = 1; try { const T = await fronts.load(t.k); if (near.get(t.k) !== t || !t.set) { T.door?.dispose(); T.cornice?.dispose(); return; } T.m = [];
-    for (const k of ['door', 'cornice']) if (T[k]) { const m = add(k, T[k], t.x, t.y, { uFade: 1 }, T.lo, T.hi, 262); t.m.push(m); T.m.push(m); } t.front = T; frontSee(t, 0); touched(t); poke(); } catch { t.front = (t.ftries = (t.ftries || 0) + 1) < 3 ? 0 : 2; }
+  t.front = 1;
+  try {
+    const T = await fronts.load(t.k);
+    if (near.get(t.k)!==t || !t.set) return;
+    T.m=[];
+    const attach=(kind,g)=>{
+      const m=add(kind,g,t.x,t.y,{uFade:1},T.lo,T.hi,262);
+      t.m.push(m);
+      T.m.push(m);
+    };
+    for (const g of T.doors) attach('door',g);
+    if (T.cornice) attach('cornice',T.cornice);
+    t.front=T;
+    frontSee(t);
+    touched(t); poke();
+  } catch { t.front=(t.ftries=(t.ftries||0)+1)<3?0:2; }
 }
-function frontSee(t, d = 0) { if (!t.front?.m) return; const on = fronts.on && st.mode === 0 && U.uYr.value > 2500 && t.fade >= 1; for (const m of t.front.m) m.visible = on && d < (m.kind === 'door' ? 650 : 1400) * (small ? .55 : 1); }
+function frontSee(t,d=0) {
+  const T=t.front;
+  if(!T?.m) return;
+  const on=fronts.on && st.mode===0 && U.uYr.value>2500 && t.fade>=1;
+  for(const m of T.m) m.visible=on && d<(m.kind==='door'?650:1400)*(small ? .55 : 1);
+  if(!on || !t.b || !T.doors.length || T.numbering || T.entrances) return;
+  const atDoor=st.walk && d<450 && Math.abs(cam.position.x+C0-t.x)<326 && Math.abs(cam.position.y+C0-t.y)<326;
+  if(atDoor || sel?.t===t) loadNumbers(t);
+}
+async function loadNumbers(t) {
+  const T=t.front;
+  if(T.numbering || T.entrances || performance.now()<T.retry) return;
+  T.numbering=true;
+  try {
+    const rows=await details(t);
+    if(near.get(t.k)!==t || t.front!==T) return;
+    T.entrances=FR.numberDoors(t,rows);
+    if(sel?.t===t) entranceLink();
+    poke();
+  } catch { T.retry=performance.now()+30000; }
+  finally { T.numbering=false; }
+}
+function entranceLink() {
+  if(!sel?.cardReady || !fronts.on || past() || st.mode || mv.xOn) return;
+  const {t,id}=sel, d=t.front?.entrances?.get(id), a=$('#card .one');
+  if(!a || !d || $('#frontDoor')) return;
+  const button=document.createElement('button');
+  button.id='frontDoor'; button.textContent='See the front door';
+  button.title='The entrance is estimated from the building and street. The number comes from the tax lot.';
+  button.onclick=()=>{
+    const nx=Math.cos(d.angle), ny=Math.sin(d.angle);
+    const dist=(W_<H_?4.25:4.65)+d.rise*.76;
+    let eye;
+    for(const offset of [0,-.85,.85,-1.5,1.5]) {
+      const x=d.x+dist*nx-offset*ny, y=d.y+dist*ny+offset*nx;
+      if(!occ(x,y)){eye={x,y,exact:true};break;}
+    }
+    if(!eye) return notify('No clear spot in front of this entrance.');
+    leaveTools();
+    setWalk(true,eye);
+    st.az=(Math.atan2(d.x-eye.x,d.y-eye.y)/RAD+360)%360;
+    st.look=Math.atan2(1.32+.76*d.rise-1.68,dist)/RAD+(W_<H_?4:0);
+    hashSoon(); poke();
+    notify('Estimated entrance · Number from the tax lot');
+  };
+  a.append(button);
+}
 function unload(t) { if (t.shop?.m) shop.remove(t.shop); t.m.forEach(drop); if (t.tab) t.tab.dispose(); t.g?.forEach(m => { gScene.remove(m); m.geometry.dispose(); }); t.cov?.forEach(x => x.dispose()); near.delete(t.k); maskA[t.j * 96 + t.i] = 0; maskT.needsUpdate = true; if (sel && sel.t === t) sel.m = null; }
 function nearR() { return st.walk ? Math.min(Q.near, 1500) : st.d > 7500 ? 0 : clamp(st.d * .62 + 520, 600, Q.near) * (st.d > 5200 ? .8 : 1); }
 function plan() {
@@ -317,7 +384,16 @@ async function loadCity() {
   for (;;) { const { done, value } = await rd.read(); if (done) break; if (have + value.length > size) throw new Error('city0'); buf.set(value, have); have += value.length; while (next < man.blocks.length && man.blocks[next][2] + man.blocks[next][3] <= have) jobs.push(one(man.blocks[next++])); }
   if (next < man.blocks.length) throw new Error('city0'); await Promise.all(jobs); reveal(); jersey().catch(e => console.error('New Jersey', e)); shDirty = shDirty.map(v => v || 1); poke();
 }
-function addBox(b, x, lv) { const m = add('box', inst(boxGeo, { aA: iattr(x.a, 4), aB: iattr(x.b, 4), aC: iattr(x.c, 4) }, x.n), b.x, b.y, { uS: .05, uBlock: new THREE.Vector2(b.i * 4, b.j * 4) }, b.z0 - 5, Math.max(b.z1, b.z0 + 40), 1050); m.userData.n = x.n; m.userData.lv = lv; b.boxes.push(m); shDirty = shDirty.map(v => v || 1); }
+function boxMesh(kind,x,cx,cy,set,lo,hi) {
+  const g=inst(boxGeo, {aA:iattr(x.a,4),aB:iattr(x.b,4),aC:iattr(x.c,4)}, x.n);
+  const m=add(kind,g,cx,cy,set,lo,hi,1050);
+  if (x.bounds) {
+    const [a,b,c,d,e,f]=x.bounds;
+    m.userData.worldBounds=new THREE.Box3(v3(a,b,c),v3(d,e,f)).translate(m.position);
+  }
+  return m;
+}
+function addBox(b, x, lv) { const m = boxMesh('box', x, b.x, b.y, { uS: .05, uBlock: new THREE.Vector2(b.i * 4, b.j * 4) }, b.z0 - 5, Math.max(b.z1, b.z0 + 40)); m.userData.n = x.n; m.userData.lv = lv; b.boxes.push(m); shDirty = shDirty.map(v => v || 1); }
 let boxLoads = 0, imgLoads = 0;
 // Refill vacant download slots independently of the 180 ms camera planner.
 // Keep the concurrency caps and nearest-first order, and combine completions
@@ -383,7 +459,7 @@ async function jersey() {
   const m = r.ez.length / 2, q = new Float32Array(m * 12), e = new Float32Array(m * 12), I = []; for (let i = 0; i < m; i++) { const o = i * 4; I.push(o, o + 1, o + 3, o, o + 3, o + 2); for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++) { const z = r.ez[i * 2 + j] / 10; q.set([r.e[i * 4 + j * 2], r.e[i * 4 + j * 2 + 1], k ? z : -260], (o + j * 2 + k) * 3); e.set([z, z < .2 ? 6 : 0, 0], (o + j * 2 + k) * 3); } }
   const w = new THREE.BufferGeometry(); w.setAttribute('position', attr(q, 3)); w.setAttribute('aE', attr(e, 3)); w.setIndex(attr(new Uint32Array(I), 1)); add('edge', w, C0, C0, lift, -300, 210, 26000);
   await Promise.all(J.blocks.map(async ([i, j, o, len, z0, z1]) => { const c = buf.slice(o, o + len), b = await work({ t: 'far', buf: c }, [c]), x = i * 2000 + 1000, y = j * 2000 + 1000, set = { uS: .05, uDeck: 0, uBlock: new THREE.Vector2(-9, -9) };
-    if (b.b) add('nj', geom(b.b), x, y, { ...set, uTab: tabTex(b.b.tab, b.b.tabh) }, z0 - 5, z1 + 5, 1100); if (b.s) add('far', geom(b.s), x, y, { ...set, uDeck: 1, uTab: null }, z0 - 5, Math.max(z1, b.s.hi) + 5, 1100); if (b.x) add('njbox', inst(boxGeo, { aA: iattr(b.x.a, 4), aB: iattr(b.x.b, 4), aC: iattr(b.x.c, 4) }, b.x.n), x, y, set, z0 - 5, Math.max(z1, z0 + 40), 1050); }));
+    if (b.b) add('nj', geom(b.b), x, y, { ...set, uTab: tabTex(b.b.tab, b.b.tabh) }, z0 - 5, z1 + 5, 1100); if (b.s) add('far', geom(b.s), x, y, { ...set, uDeck: 1, uTab: null }, z0 - 5, Math.max(z1, b.s.hi) + 5, 1100); if (b.x) boxMesh('njbox', b.x, x, y, set, z0 - 5, Math.max(z1, z0 + 40)); }));
   shDirty = shDirty.map(v => v || 1); poke();
 }
 const lift = { uLift: 0 }; async function apron() {
@@ -503,8 +579,10 @@ function frame(t) {
   // Terrain, harbor apron and ships must all see the same tide in this frame.
   U.uTide.value = mv.tide = st.now && cast.tide && !wet.now ? cast.tide.z : 0;
   if (!wet.now?.sea) lift.uLift = mv.tide;
-  if (!blocky() || !shAt[1].h) shadows(); lodBoxes(1); city_.set(blocky() && U.uYr.value > 2500 && !film?.on); city_.show(true);
-  pass('color', U.uBk.value > .5); R.setRenderTarget(rt); R.setClearColor(new THREE.Color(bg.x, bg.y, bg.z), 1); R.clear(); dome.draw(); R.render(scene, cam); stats.tri = R.info.render.triangles; stats.calls = R.info.render.calls; city_.show(false); fM.uniforms.uAo.value = blocky() ? 0 : AO1; fM.uniforms.uHue.value = blocky() ? 1 : 0;
+  if (!blocky() || !shAt[1].h) shadows(); lodBoxes(1); city_.set(blocky() && U.uYr.value > 2500 && !film?.on);
+  const view = visibleCity.setFromProjectionMatrix(cityMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+  city_.show(true, view);
+  pass('color', U.uBk.value > .5, view); R.setRenderTarget(rt); R.setClearColor(new THREE.Color(bg.x, bg.y, bg.z), 1); R.clear(); dome.draw(); R.render(scene, cam); stats.tri = R.info.render.triangles; stats.calls = R.info.render.calls; city_.show(false); fM.uniforms.uAo.value = blocky() ? 0 : AO1; fM.uniforms.uHue.value = blocky() ? 1 : 0;
   NF.value.set(cam.near, cam.far); sz2.value.set(ao.width, ao.height);
   if (fM.uniforms.uAo.value) { const th = Math.tan(cam.fov * RAD / 2); aoM.uniforms.uProj.value.set(th * cam.aspect, th, 0, 0); aoM.uniforms.uFull.value.set(rt.width, rt.height); aoM.uniforms.uR.value = st.walk ? .09 : .03; quad.material = aoM; R.setRenderTarget(ao); R.render(qS, gCam); }
   stats.frames++; lastMv = t; show(dt); label(); names(); updateCameraUI();
@@ -625,13 +703,17 @@ function tap(x, y) {
 }
 // ---------- a building's record
 let sel = null, pendBin = 0, pendAt = null, vsel = null; const det = new Map();
+function details(t) {
+  if(!t.details) t.details=work({t:'json',url:'d/'+t.k+'.bin'}).catch(e=>{t.details=null;throw e;});
+  return t.details;
+}
 const BAD = new Set([1023728, 1025451, 1090495, 4003487, 3329438, 1043902, 1028714, 1082634, 1000811, 1016046, 1085493, 1022577, 1043853, 1035406, 1023455, 1085588, 1081693, 1085695, 3000250, 3392981, 1087080, 1013572]);
 let SHED = null; const sheds = () => SHED ??= fetch('https://joshgreenman1973.github.io/nyc-sidewalk-sheds/data/sheds.json').then(r => r.ok ? r.json() : []).then(a => new Map(a.map(x => [+x.bin, x]))).catch(() => new Map()), apd = s => { const [y, m, d] = s.split('-').map(Number); return `${MO[m - 1]} ${d}, ${y}`; };
 function LL(x, y) { let o = -73.95, a = 40.7; for (let i = 0; i < 6; i++) { const p = PJ(o, a), k = 111120; o += (x - p.x) / (k * Math.cos(a * RAD)); a += (y - p.y) / k; } return [a.toFixed(6), o.toFixed(6)]; } // model metres to latitude and longitude
 async function select(t, id, at) {
   if (vsel?.playing && !st.now && st.rate === 60) pauseAt(st.min);
   vsel = null; st.fol = null; pendBin = 0; wet.pick = null; hashSoon(); if (sel && sel.t.b) sel.t.b.set.uSel = -9; if (sel?.t.shop?.uni) sel.t.shop.uni.uSel = -9; poke(); if (!t) { sel = null; $('#card').hidden = true; return; } sel = { t, id, at }; if (t.b) t.b.set.uSel = id; if (t.shop?.uni) t.shop.uni.uSel = id; const I = t.info, i = id; let D = det.get(t.k); if (!D) { try {
-    const near = work({ t: 'json', url: `about/${t.k}.bin` }).catch(() => null); D = await work({ t: 'json', url: `d/${t.k}.bin` }); D.about = await near;
+    const near = work({ t: 'json', url: `about/${t.k}.bin` }).catch(() => null); D = await details(t); D.about = await near;
     if(det.size >= 24) det.delete(det.keys().next().value);
     det.set(t.k,D);
   } catch { D=[]; notify('Only survey details are available for this building.'); } } if (!sel || sel.t !== t || sel.id !== id) return;
@@ -651,6 +733,8 @@ async function select(t, id, at) {
   const g = at && LL(at.x, at.y), more = g ? `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${g[0]},${g[1]}" target="_blank" rel="noopener">Street View</a><a href="https://joshgreenman1973.github.io/nyc-everything-map/#${g[0]},${g[1]}" target="_blank" rel="noopener">What’s around it</a><a href="https://nyc-building-age.vercel.app/#c=${(+g[1]).toFixed(5)},${(+g[0]).toFixed(5)}&z=17" target="_blank" rel="noopener">See it in Every Building</a>` : '';
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(T)}</h2><p class="sub">${esc(sub)}</p>${addr && I.fc[i] !== 1 ? `<p class="one"><a class="ap" href="address.html?t=${t.k}&b=${I.bin[i]}">Sun, flooding, people and districts at this address</a></p>` : ''}<dl>${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl><p class="how">${how}${how2} ${chk}</p>${folks ? `<p class="how">The number of people is an estimate. ${fk === 1 ? 'It multiplies the building’s homes by the people per home nearby in the 2020 census.' : 'The 2020 census counts people by block, and this model shares each block’s count among its buildings, mostly by number of homes.'} <a href="method.html#residents">How it works</a></p>` : ''}<p class="links">${bbl ? `<a href="https://zola.planning.nyc.gov/bbl/${bbl}" target="_blank" rel="noopener">City property record</a>` : ''}${lms[0]?.[2] ? `<a href="${esc(lms[0][2])}" target="_blank" rel="noopener">Landmark designation report</a>` : ''}${g && yr > 1700 && yr <= 1940 ? `<a href="https://1940s.nyc/map#18/${(+g[0]).toFixed(5)}/${(+g[1]).toFixed(5)}" target="_blank" rel="noopener">This block in 1940s tax photos</a>` : ''}${more}<a href="${url}" target="_blank" rel="noopener">Report an error</a></p>`; if (at?.n) { $('#card dl').insertAdjacentHTML('beforebegin', `<p class="acts"><button>${at.n.z > .6 ? 'View from this roof' : 'View from this window'}</button></p>`); $('#card .acts button').onclick = () => tool.perch(at, { tile: t, id }); } if (I.bin[i] === QM) { let p = $('#card .acts'); if (!p) { $('#card dl').insertAdjacentHTML('beforebegin', '<p class="acts"></p>'); p = $('#card .acts'); } const b = document.createElement('button'); b.textContent = 'Look inside'; b.onclick = () => backOut(5.6); p.append(b); } $('#card').hidden = false; $('#card').scrollTop=0; $('#card .x').onclick = () => select(null);
   sel.cardReady=true;
+  if(t.front?.doors?.length && t.b && fronts.on && !st.mode) loadNumbers(t);
+  entranceLink();
   refreshShops();
   const bk = I.shed?.[i], iso = d => new Date(Date.UTC(2000, 0, 1 + d)).toISOString().slice(0, 10), sh = (await sheds()).get(I.bin[i]) || bk && { first: iso(bk[0]), exp: iso(bk[1]) }; if (sh && sel && sel.t === t && sel.id === id && !$('#card .shed')) $('#card dl').insertAdjacentHTML('beforeend', `<dt class="shed">Sidewalk shed</dt><dd>${esc(`Under permit since ${apd(sh.first)}. The current permit runs to ${apd(sh.exp)}${bk ? '. The permit names the building, not the walls, so where the model puts it is an estimate' : ''}`)}</dd>`);
 }
@@ -1044,7 +1128,10 @@ function names() {
 function pens() {
   if (!fauna.on || !fauna.zooNear || st.d > 900 || painted()) return 0;
   const L = [], B = []; let k = 0;
-  for (const e of fauna.zoos.pens) { const p = mv.project(e.x, e.y, e.z + 3, W_, H_); if (p && p[0] > 4 && p[0] < W_ - 20 && p[1] > 60 && p[1] < H_ - 60) L.push([e, p]); }
+  for (const e of fauna.zoos.pens) {
+    // At street level a distant pen can be hidden by a whole neighborhood.
+    if(st.walk && Math.hypot(e.x-st.ex,e.y-st.ey)>130) continue;
+    const p = mv.project(e.x, e.y, e.z + 3, W_, H_); if (p && p[0] > 4 && p[0] < W_ - 20 && p[1] > 60 && p[1] < H_ - 60) L.push([e, p]); }
   L.sort((a, b) => a[1][2] - b[1][2]);
   for (const [e, p] of L) {
     if (k >= (small ? 7 : 16)) break;
@@ -1067,7 +1154,6 @@ function scard(s) { select(null); const T = { Subway: 'Underground', 'Open Cut':
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(s.n)}</h2><p class="sub">Station for the ${esc(s.r.split(' ').join(', ').replace(/_/g, ' '))}</p>${blocks}<p class="how">${s.all.some(x => x[8]) ? 'The white outline is the MTA’s own drawing of the station’s extent.' : 'White outlines mark platforms mapped by OpenStreetMap contributors.'}</p>`; $('#card').hidden = false; $('#card').scrollTop=0; $('#card .x').onclick = () => select(null); }
 const menus = { bWater: '#water', bTraffic: '#traffic', bSun: '#sun', bView: '#view' }; function closeMenus(x) { for (const b in menus) if (b !== x) { $(menus[b]).classList.remove('on'); $('#' + b).setAttribute('aria-expanded', false); } } for (const b in menus) $('#' + b).onclick = () => { closeMenus(b); const on = $(menus[b]).classList.toggle('on'); $('#' + b).setAttribute('aria-expanded', on); };
 // ---------- places and search
-const PJ = (() => { const a = 6378137, f = 1 / 298.257222101, e = Math.sqrt(2 * f - f * f), m = p => Math.cos(p) / Math.sqrt(1 - e * e * Math.sin(p) ** 2), t = p => Math.tan(Math.PI / 4 - p / 2) / Math.pow((1 - e * Math.sin(p)) / (1 + e * Math.sin(p)), e / 2), p1 = (41 + 2 / 60) * RAD, p2 = (40 + 40 / 60) * RAD, p0 = (40 + 10 / 60) * RAD, n = Math.log(m(p1) / m(p2)) / Math.log(t(p1) / t(p2)), F = m(p1) / (n * t(p1) ** n), r = p => a * F * t(p) ** n; return (lon, lat) => { const th = n * (lon + 74) * RAD, q = r(lat * RAD); return { x: 300000 + q * Math.sin(th) - 912000 * .3048006096, y: r(p0) - q * Math.cos(th) - 119000 * .3048006096 }; }; })();
 const areas = ['Manhattan','Manhattan','East River','Manhattan','Brooklyn','Brooklyn','Queens','Queens','Bronx','Bronx','Staten Island','Brooklyn','The Narrows','New York Harbor'];
 const places = man.places.map((p,i)=>({...p,name:p.n,meta:areas[i],match:normalize(p.n+' '+areas[i])}));
 places.unshift({name:'All five boroughs',match:'all five boroughs new york city nyc',meta:'Overview',x:24000,y:23500,d:83000,az:0,t:90});

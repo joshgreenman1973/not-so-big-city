@@ -24,7 +24,7 @@ export const fenceDepth = `precision highp float;
 export const escapeVS = COMMON + `
 in vec3 position,normal; in vec4 aK; in vec4 aA,aB; out vec3 vW,vN,vL; flat out vec2 vK;
 void main(){ float n=floor(mod(aB.x,16.)), i=floor(aB.x/16.), fh=aB.y, w=aB.z, seed=fract(aB.w*.6180339); bool top=i>n-1.5, low=i<1.5; float part=aK.y; if(part>.5&&part<1.5&&top||part>1.5&&part<2.5&&!top||part>2.5&&!low){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  float side=seed>.5?1.:-1.; vec3 l=vec3(position.x*w*side,position.y,position.z+aK.z*(part>1.5&&part<2.5?fh+.75:fh)); float z=aA.z+fh*i+.22; vec2 f=vec2(cos(aA.w),sin(aA.w)), r=vec2(-f.y,f.x); vec3 p=vec3(aA.xy+r*l.x+f*l.y,z+l.z); vW=(modelMatrix*vec4(p,1.)).xyz; vN=vec3(r*normal.x*side+f*normal.y,normal.z); vL=l; vK=vec2(aK.x,seed); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
+  float side=seed>.5?1.:-1.; vec3 l=vec3(position.x*w*side,position.y,position.z+aK.z*(part>1.5&&part<2.5?fh+.75:fh)); if(part>2.5&&position.z<0.) l.z=max(l.z,2.38-fh); float z=aA.z+fh*i+.22; vec2 f=vec2(cos(aA.w),sin(aA.w)), r=vec2(-f.y,f.x); vec3 p=vec3(aA.xy+r*l.x+f*l.y,z+l.z); vW=(modelMatrix*vec4(p,1.)).xyz; vN=vec3(r*normal.x*side+f*normal.y,normal.z); vL=l; vK=vec2(aK.x,seed); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
 const HOLES = `
 bool hole(vec3 l, float k, float px){ // iron bars: floor slats, uprights, stair treads, ladder rungs
   if(k<.5) return false; bool far=px>.022; float d=dit(gl_FragCoord.xy);
