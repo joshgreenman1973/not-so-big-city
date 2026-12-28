@@ -2,7 +2,7 @@
 
 **[Open the model](https://joshgreenman1973.github.io/not-so-big-city/)**
 
-A three-dimensional model of the five boroughs that runs in a web browser: 1,083,313 buildings, the ground beneath them and the harbor floor, with subway trains, railroad trains and ferries on their timetables, buses at their live positions, simulated traffic, emergency vehicles and people on foot, planes and helicopters, flood maps, a choice of weather, seasons, street lights, hydrants and other street objects, and windows that light up and go dark through the night. You can look out from a window, see when a spot gets sun and watch the city fill in by year built.
+A three-dimensional model of the five boroughs that runs in a web browser: 1,083,313 buildings, the ground beneath them and the harbor floor, with subway trains, railroad trains and ferries on their timetables, buses, planes and helicopters at their live positions, simulated traffic, emergency vehicles and people on foot, flood maps, a choice of weather, seasons, street lights, hydrants and other street objects, and windows that light up and go dark through the night. You can look out from a window, see when a spot gets sun and watch the city fill in by year built.
 
 Buildings, ground, bridges and trees are measured. Hydrants, traffic lights and most other street objects stand at published positions. Most street lights, subway tunnel depths, flood depths and the positions of sidewalk sheds are estimates. Cars, trucks, bikes, emergency vehicles, people on foot, lit windows and weather are simulated. Bricks, window frames, wear and the look of trains and boats are drawn. [METHODOLOGY.md](METHODOLOGY.md) gives the source of each part, how it was checked and what is missing.
 
@@ -12,9 +12,11 @@ New York City is too big to see, so people keep making small versions of it. Thi
 
 ## Run it
 
-`site/` is a static site with no build step. Serve that folder with any web server. The one here also passes on live aircraft positions from adsb.fi, for personal use:
+`site/` is a static site with no build step. Serve that folder with any web server. The one here copes with many files at once:
 
     python3 bake/serve.py 8931
+
+Live aircraft come from [adsb.fi](https://adsb.fi), for personal, noncommercial use. Web pages can't read it directly, so `planes/loop.mjs`, a long-running GitHub job, posts positions every 10 seconds to a Cloudflare relay in `planes/worker/`, which the page reads.
 
 ## Rebuild it
 

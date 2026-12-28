@@ -7,6 +7,7 @@ on:
     inputs:
       predecessor: { description: 'Run that started this one (set automatically)', required: false, default: '' }
       once: { description: 'Post once and stop, for testing', type: boolean, default: false }
+      minutes: { description: 'Minutes before handing over, for testing (default 330)', required: false, default: '' }
 permissions: { contents: read, actions: write, id-token: write }
 jobs:
   planes:
@@ -29,5 +30,5 @@ jobs:
         if: steps.guard.outputs.skip != 'true'
         with: { node-version: '22' }
       - if: steps.guard.outputs.skip != 'true'
-        env: { ONCE: '${{ inputs.once }}' }
+        env: { ONCE: '${{ inputs.once }}', RUN_BUDGET_MIN: '${{ inputs.minutes }}' }
         run: if [ "$ONCE" = "true" ]; then node planes/loop.mjs --once; else node planes/loop.mjs; fi

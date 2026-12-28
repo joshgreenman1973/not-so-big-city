@@ -2,7 +2,8 @@
 // The free flight feeds can't be read by a web page and refuse Cloudflare's network, so planes/loop.mjs, a long job on GitHub,
 // reads adsb.fi every 10 seconds and posts the positions here. No password is stored anywhere: each post carries a token that
 // GitHub signed for this repository's planes.yml on its main branch. Adapted from Rotor Motion.
-//   GET /        {t: time of the positions, at: time of this answer, source, ac: [...]}
+//   GET /        {at: time of this answer, t: time of the positions, source, ac: [...]}
+//   GET /past    {at, past: [the last few batches, oldest first]}, so a page can start with planes already moving
 //   POST /ingest a new batch
 // Deploy: cd planes/worker && npx wrangler deploy
 const REPO = "joshgreenman1973/not-so-big-city";
@@ -97,11 +98,11 @@ export default {
 
     // Edge-cache reads for a few seconds so a crowd of viewers costs the
     // Durable Object one read per Cloudflare location per CACHE_SECONDS.
-    const cache = caches.default;
-    const key = new Request(new URL("/latest", request.url).toString());
+    const past = url.pathname === "/past", cache = caches.default;
+    const key = new Request(new URL(past ? "/past" : "/latest", request.url).toString());
     const hit = await cache.match(key);
     if (hit) return hit;
-    const r = await store.fetch("https://store/");
+    const r = await store.fetch(past ? "https://store/past" : "https://store/");
     if (r.status !== 200) return json({ error: "no positions received yet" }, 503, 0);
     const out = json(`{"at":${(Date.now() / 1000).toFixed(1)},` + (await r.text()).slice(1), 200, CACHE_SECONDS);
     ctx.waitUntil(cache.put(key, out.clone()));
@@ -122,10 +123,12 @@ export class Latest {
       if (this.val == null) this.val = (await this.state.storage.get("latest")) ?? null;
       if (this.val != null && JSON.parse(this.val).t > JSON.parse(next).t) return new Response("older");
       this.val = next;
+      this.past = [...(this.past || []), next].slice(-6);
       await this.state.storage.put("latest", this.val);
       return new Response("ok");
     }
     if (this.val == null) this.val = (await this.state.storage.get("latest")) ?? null;
+    if (this.val != null && request.url.endsWith("/past")) return new Response(`{"past":[${(this.past || [this.val]).join(",")}]}`);
     return this.val == null ? new Response("", { status: 404 }) : new Response(this.val);
   }
 }
