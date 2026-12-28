@@ -630,7 +630,7 @@ const lim = () => { st.x = clamp(st.x, 200, 47600); st.y = clamp(st.y, -1200, 47
 let fly = null; const keys = new Set();
 function flyTo(o, ms) { const a = { ...st }; const dx = (o.x ?? st.x) - st.x, dy = (o.y ?? st.y) - st.y, far_ = Math.hypot(dx, dy), d1 = o.d ?? st.d; let da = (o.az ?? st.az) - st.az; da = ((da + 540) % 360) - 180; const up = Math.max(Math.max(st.d, d1), Math.min(26000, far_ * .9)); fly = { a, dx, dy, da, d1, t1: o.tilt ?? st.tilt, up, t0: performance.now(), ms: matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : ms ?? clamp(900 + far_ * .12, 900, 3400), then: o.then }; }
 function occ(x, y) { const t = near.get((x / 500 | 0) + '-' + (y / 500 | 0)); if (!t || !t.info || !t.info.occ) return false; const i = Math.floor(x - t.i * 500), j = Math.floor(y - t.j * 500), k = j * 500 + i; return (t.info.occ[k >> 3] >> (k & 7)) & 1; }
-function step(dx, dy) { if (st.pz != null) return; const n = Math.ceil(Math.hypot(dx, dy) / .5) || 1; for (let i = 0; i < n; i++) { const x = dx / n, y = dy / n, inn = occ(st.ex, st.ey); if (inn || !occ(st.ex + x * 1.6, st.ey + y * 1.6)) { st.ex += x; st.ey += y; } else if (!occ(st.ex + x * 1.6, st.ey)) st.ex += x; else if (!occ(st.ex, st.ey + y * 1.6)) st.ey += y; } hashSoon(); poke(); }
+function step(dx, dy) { if (st.pz != null) return; const n = Math.ceil(Math.hypot(dx, dy) / .5) || 1; for (let i = 0; i < n; i++) { const x = dx / n, y = dy / n, inn = occ(st.ex, st.ey) || wetFoot(st.ex, st.ey), occ_ = (a, b) => occ(a, b) || wetFoot(a, b); if (inn || !occ_(st.ex + x * 1.6, st.ey + y * 1.6)) { st.ex += x; st.ey += y; } else if (!occ_(st.ex + x * 1.6, st.ey)) st.ex += x; else if (!occ_(st.ex, st.ey + y * 1.6)) st.ey += y; } hashSoon(); poke(); }
 function move(dt, t) {
   twoFingers();
   // Panning or zooming can cancel the camera flight before its callback runs.
@@ -826,11 +826,26 @@ const hoverMeas = e => {
 function drawMeas() { $('#undo').disabled=!meas?.length; const s = $('#ov'); if (!meas || !meas.length) { s.innerHTML = ''; return; } const p = meas.map(proj); s.innerHTML = (p.length===1 && p[0] ? `<line class="preview" x1="${p[0][0]}" y1="${p[0][1]}" x2="${p[0][0]}" y2="${p[0][1]}"/>` : '') + p.filter(Boolean).map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="4"/>`).join('') + (p[0] && p[1] ? `<line x1="${p[0][0]}" y1="${p[0][1]}" x2="${p[1][0]}" y2="${p[1][1]}"/>` : ''); }
 const label = () => { if (meas) drawMeas(); };
 // ---------- walking
+// Where Walk may set someone down, in 8-meter squares: first water and everything past the city limits, then parks. bake/drymask.py. Fetched the first time it's needed.
+let damp = null, shore = null; const PLANE = 4500000, sq8 = (x, y, o) => { const k = (y / 8 | 0) * 6000 + (x / 8 | 0); return !!(damp[o + (k >> 3)] >> (k & 7) & 1); };
+const wetFoot = (x, y) => !!damp && (x < 0 || y < 0 || x >= 48000 || y >= 48000 || sq8(x, y, 0)), inPark = (x, y) => !!damp && !wetFoot(x, y) && sq8(x, y, PLANE);
+const getShore = () => shore ??= fetch('./drymask.bin').then(r => { if (!r.ok) throw new Error('drymask'); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }).then(b => { damp = new Uint8Array(b); }).catch(() => { shore = null; });
+const along = a => { const q = (90 - a / RAD + 360) % 360; return Math.abs(((q - st.az + 540) % 360) - 180) > 90 ? (q + 180) % 360 : q; }; // face the way the street runs, whichever end is closer to the current view
+// the nearest dry sidewalk, or null when the spot itself will do
+async function landing(x, y) {
+  await getShore(); const wet_ = wetFoot(x, y), ok = (a, b) => !wetFoot(a, b) && !occ(a, b); if (!wet_ && inPark(x, y) && !occ(x, y)) return null;
+  let p = wet_ ? null : await folk.spot(x, y, 120, ok); if (p) return { x: p.x, y: p.y, az: along(p.a) };
+  const s = await sign.nearest(x, y, (a, b) => !wetFoot(a, b)); if (!s || !wet_ && s.d > 250) return null;
+  p = await folk.spot(s.x, s.y, 45, ok); const q = p || s; return { x: q.x, y: q.y, az: along(q.a), n: wet_ ? s.n : '' };
+}
+async function ashore() { await getShore(); if (!st.walk || st.pz != null || !wetFoot(st.ex, st.ey)) return; const s = await landing(st.ex, st.ey); if (!s || !st.walk || st.pz != null || !wetFoot(st.ex, st.ey)) return; [st.ex, st.ey] = [s.x, s.y]; st.az = s.az; st.go = null; st.wz = undefined; clipAt.forEach(a => { a.dirty = 1; }); shDirty = [2, 2]; hashSoon(); poke(); }
 function outdoors(x, y) { if (!occ(x, y)) return [x, y]; for (let r = 2; r < 90; r += 1.5) for (let a = 0; a < 6.28; a += .3) { const p = x + Math.cos(a) * r, q = y + Math.sin(a) * r; if (!occ(p, q) && !occ(p + 1.5, q) && !occ(p - 1.5, q) && !occ(p, q + 1.5) && !occ(p, q - 1.5)) return faceOpen(p, q), [p, q]; } return [x, y]; }
 // moved out of a building: turn toward the longest clear view
 function faceOpen(x, y) { let best = 0, az = st.az; for (let i = 0; i < 36; i++) { const a = (st.az + i * 10) * RAD; let r = 2; while (r < 160 && !occ(x + Math.sin(a) * r, y + Math.cos(a) * r)) r += 2; if (r > best + 6) { best = r; az = (st.az + i * 10) % 360; } } st.az = az; }
 function setWalk(on, at) { if (on === st.walk) return; if (on) { st.fol=null; const h = at || { x: st.x, y: st.y }; st.pz = at?.z ?? null; [st.ex, st.ey] = st.pz != null || at?.exact ? [h.x, h.y] : outdoors(h.x, h.y); st.look = 6; st.wz = undefined; st.walk = true; } else { st.x = st.ex; st.y = st.ey; st.d = Math.max(st.d > 900 ? 420 : st.d, 200); st.tilt = Math.max(st.tilt, 28); if (st.pz != null) { st.d = clamp((st.pz - groundZ(st.ex, st.ey)) * 3.2, 220, 1500); st.tilt = 38; } st.pz = null; st.pinfo = null; st.walk = false; st.go = null; lim(); } $('#bWalk').setAttribute('aria-pressed', on); $('#bWalk span').textContent = on ? 'Fly' : 'Walk'; $('#wh').hidden = !on; document.body.classList.toggle('walking',on); tool.say(); shDirty = [2, 2]; clipAt.forEach(a => { a.dirty = 1; }); hashSoon(); poke(); }
-$('#bWalk').onclick = () => { closeMenus(); setMeas(false); select(null); if (st.walk) return setWalk(false); if (st.d > 420) flyTo({ d: 260, tilt: 32, then: () => setWalk(true) }, 1300); else setWalk(true); };
+let stepping = false; $('#bWalk').onclick = () => { closeMenus(); setMeas(false); select(null); if (st.walk) return setWalk(false); if (stepping) return; stepping = true; const { x, y } = st;
+  landing(x, y).catch(() => null).then(s => { stepping = false; if (st.walk || Math.hypot(st.x - x, st.y - y) > 30) return; const on = () => { setWalk(true, s ? { x: s.x, y: s.y, exact: true } : undefined); if (s?.n) notify(`Nothing to walk on there. This is the nearest street: ${s.n}`); };
+    if (s && (Math.hypot(s.x - x, s.y - y) > 150 || st.d > 420)) flyTo({ x: s.x, y: s.y, az: s.az, d: 200, tilt: 32, then: on }, Math.hypot(s.x - x, s.y - y) > 600 ? undefined : 1300); else if (st.d > 420) flyTo({ d: 260, tilt: 32, then: on }, 1300); else { if (s) st.az = s.az; on(); } }); };
 $('#bMeas').onclick = () => { closeMenus(); if(st.walk) setWalk(false); fly=null; setMeas(!meas); }; $('#rx').onclick = () => setMeas(false);
 // ---------- views
 const LEG = [
@@ -1369,7 +1384,7 @@ function fromHash() {
   U.uElev.value=+($('#elev').checked=a[8].includes('e')); $('#elevLeg').hidden=!U.uElev.value; if(a[8].includes('q')) $('#sensors').click(); wet.want=flood||'';
   roads.options.forEach((id,i)=>$('#'+id).checked=!a[8].includes(optKey(i))); $('#wild').checked=!a[8].includes('z');
   if(a[8].startsWith('w')) {
-    const az=st.az; st.tilt=30; setWalk(true,{x:st.x,y:st.y,exact:true,...(high?{z:+high[1]/10}:{})}); st.az=az; st.look=clamp(+a[4],-80,80);
+    const az=st.az; st.tilt=30; setWalk(true,{x:st.x,y:st.y,exact:true,...(high?{z:+high[1]/10}:{})}); st.az=az; st.look=clamp(+a[4],-80,80); if(!high) setTimeout(ashore);
   }
   if(Number.isInteger(+a[11]) && +a[11]>0 && Number.isFinite(+a[12]) && Number.isFinite(+a[13])) {
     pendBin=+a[11]; pendAt={x:+a[12],y:+a[13]};
