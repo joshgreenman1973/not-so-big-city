@@ -1,12 +1,14 @@
-# Files the page asks for late (the 20-year view, sunset, panorama) skip a forced refresh. Each address carries a mark made from the file's contents, so a changed file is always fetched anew.
-import re,hashlib
+# Every script and style sheet carries a mark made from its contents, so a browser never pairs an old file with a new one and a refresh always gets the latest.
+# The marks for scripts live in the import map in index.html, which the browser applies to every import.
+import re,json,glob,hashlib,os
 mark=lambda f: hashlib.sha1(open('site/'+f,'rb').read()).hexdigest()[:8]
 def stamp(host,files):
     s=t=open('site/'+host).read()
     for f in files:
-        s,n=re.subn(r"((?:\./)?"+re.escape(f)+r")(?:\?v=\w+)?'",lambda m:m[1]+'?v='+mark(f)+"'",s); assert n,(host,f)
+        s,n=re.subn(r"((?:\./)?"+re.escape(f)+r")(?:\?v=\w+)?(['\"])",lambda m:m[1]+'?v='+mark(f)+m[2],s); assert n,(host,f)
     if s!=t: open('site/'+host,'w').write(s)
-    print(host,re.findall(r"[\w.]+\?v=\w+",s))
-stamp('future.js',['future.bin','climate.bin'])      # first, because the mark on future.js depends on it
-stamp('tools.js',['tour.json'])
-stamp('app.js',['future.js','sunset.js','panorama.js'])
+stamp('future.js',['future.bin','climate.bin']); stamp('tools.js',['tour.json'])      # first, because the marks below depend on these
+J=sorted(os.path.relpath(f,'site') for f in glob.glob('site/*.js')+glob.glob('site/vendor/*.js'))
+s=open('site/index.html').read(); s,n=re.subn(r'<script type="importmap">.*?</script>',lambda m:'<script type="importmap">'+json.dumps({'imports':{'./'+f:f'./{f}?v={mark(f)}' for f in J}},separators=(',',':'))+'</script>',s); assert n==1; open('site/index.html','w').write(s)
+s=re.sub(r'(<link rel="modulepreload" href=")([\w./]+?)(?:\?v=\w+)?"',lambda m:f'{m[1]}{m[2]}?v={mark(m[2])}"',s); s=re.sub(r'((?:href|src)=")(viewer\.css|start\.js)(?:\?v=\w+)?"',lambda m:f'{m[1]}{m[2]}?v={mark(m[2])}"',s); open('site/index.html','w').write(s)
+print(len(J),'scripts marked')

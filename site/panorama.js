@@ -131,7 +131,7 @@ export function panorama(X) {
   for (let i = Math.floor((MX - 650) / 500); i <= (MX + 650) / 500; i++) for (let j = Math.floor((MY - 650) / 500); j <= (MY + 650) / 500; j++) me.keys.push(i + '-' + j);
   const cap = document.createElement('div'); cap.id = 'film'; cap.innerHTML = '<i></i><p role="status" aria-live="polite"></p><button>Stop</button>'; cap.hidden = true; document.body.append(cap); const line = cap.querySelector('p'); cap.querySelector('button').onclick = () => me.stop();
   let said = ''; const say = (t = '') => { if (t === said) return; said = t; line.classList.toggle('in', !!t); if (t) line.innerHTML = t; };
-  const SWITCH = 11, calm = matchMedia('(prefers-reduced-motion:reduce)').matches; const roof = new THREE.Vector2(-9, 0); let t = 0, wait = 0, path = null, inside = true, hid = null, zb = 0;
+  const SWITCH = 11, calm = matchMedia('(prefers-reduced-motion:reduce)').matches; const roof = new THREE.Vector2(-9, 0); let t = 0, wait = 0, path = null, near_ = null, ajar = null, inside = true, hid = null, zb = 0;
   const cut = on => { me.open = false; if (!on) { if (hid?.b) hid.b.set.uCut = X.shut; hid = null; return true; } for (const k of near.values()) { const i = k.info?.bin?.indexOf(MUSEUM) ?? -1; if (i >= 0 && k.b) { roof.set(i, 66); k.b.set.uCut = roof; hid = k; return me.open = true; } } return false; };
   const ready = () => me.keys.every(k => { const t = near.get(k); return !X.have.has(k) || t && t.state; });
   function make() {
@@ -147,16 +147,17 @@ export function panorama(X) {
     if (inside) { st.x = px; st.y = py; st.az = (az + 360) % 360; st.z = groundZ(px, py) * (1 - ease((t - 1) / 5)); return; }
     const x = (px - C0) / K, y = (py - C0) / K, c = Math.cos(TURN), s = Math.sin(TURN), q = 1 - f, wx = MX + (x * c - y * s), wy = MY + (x * s + y * c); st.x = mix(wx, 24000, 1 - q); st.y = mix(wy, 23400, 1 - q); st.z = mix(zb, Math.max(0, groundZ(st.x, st.y)), ease((d - 150) / 900)); st.az = ((az - TURN / RAD) % 360 + 360) % 360;
   }
-  me.run = async (from = 0) => {
-    if (me.on) return; const s = X.start(), az = s.az > 180 ? s.az - 360 : s.az, wide = innerWidth > innerHeight; t = from; wait = 0; inside = true; const T = [0, .8, 5.6, 9.2, SWITCH, 14, 18, 21.5, 26.5];
+  me.run = async (from = 0, open) => { // open: called when the first picture of the room is up. With it, the film starts close over the table
+    if (me.on) return; ajar = open || null; near_ = null; const s = X.start(), az = s.az > 180 ? s.az - 360 : s.az, wide = innerWidth > innerHeight; t = open ? SWITCH - .01 : from; wait = 0; inside = true; const T = [0, .8, 5.6, 9.2, SWITCH, 14, 18, 21.5, 26.5];
     // On a phone the table should fit before the first caption goes away.
     // Allow for the far clipping plane while still inside the full-size city.
     const reveal=wide?90000:clamp(K*(7+23.6*innerHeight/(innerWidth*Math.tan(23*RAD))),90000,136000);
     path = { d: track(T, [s.d, s.d * 1.03, 26000, 70000+.5*(reveal-90000), reveal, 142 * K, (wide ? 430 : 560) * K, 3400 * K, (wide ? 64000 : 88000) * K].map(Math.log)), tilt: track(T, [s.tilt, s.tilt, 50, 69, 75, 66, 42, 40, 62]), az: track(T, [az, az, 7, 0, 0, -3, -24, -46, -67.56]), x: track([0, .8, 8, SWITCH], [s.x, s.x, 24000, 24000]), y: track([0, .8, 8, SWITCH], [s.y, s.y, 23500, 23500]), f: track([0, 18.6, 25.5, 27], [0, 0, 1, 1]) };
+    if (open && !calm) { const T = [5.5, 6.4, SWITCH, 14, 18, 21.5, 26.5]; near_ = { ...path, d: track(T, [wide ? 34000 : 52000, wide ? 35200 : 53500, reveal, 142 * K, (wide ? 430 : 560) * K, 3400 * K, (wide ? 64000 : 88000) * K].map(Math.log)), tilt: track(T, [47, 48, 75, 66, 42, 40, 62]), az: track(T, [-14, -13.4, 0, -3, -24, -46, -67.56]), x: track([5.5, 6.4, SWITCH], [23700, 23700, 24000]), y: track([5.5, 6.4, SWITCH], [26200, 26200, 23500]) }; }
     make(); me.on = me.held = true; for (const k of me.keys) X.fade(near.get(k), 0); quiet(true); document.body.classList.add('filming'); cap.hidden = false; if (calm) { t = SWITCH - .01; window.addEventListener('resize', fitStill); } pose(); redraw(); poke();
   };
   function change() { // from inside the model to standing over it
-    const p = shot(small ? 1536 : R.domElement.height > 1300 ? 2560 : 2048, 21); me.held = false; for (const k of me.keys) X.fade(near.get(k), 1); X.wake(); o.pic = p; o.un.uCap.value.copy(p.matrix).multiply(o.g.matrix); o.un.uPic.value = p.color.texture; o.un.uPicD.value = p.depth; zb = -99; for (const [x, y] of RING) zb = Math.max(zb, groundZ(x, y)); zb = Math.max(zb, groundZ(MX, MY)) + .4; inside = false; o.board.visible = true; place(); redraw();
+    const p = shot(small ? 1536 : ajar ? 3072 : R.domElement.height > 1300 ? 2560 : 2048, 21); me.held = false; for (const k of me.keys) X.fade(near.get(k), 1); X.wake(); o.pic = p; o.un.uCap.value.copy(p.matrix).multiply(o.g.matrix); o.un.uPic.value = p.color.texture; o.un.uPicD.value = p.depth; zb = -99; for (const [x, y] of RING) zb = Math.max(zb, groundZ(x, y)); zb = Math.max(zb, groundZ(MX, MY)) + .4; inside = false; o.board.visible = true; place(); if (near_) { path = near_; t = 5.5; } redraw(); setTimeout(() => { ajar?.(); ajar = null; }, 500);
   }
   // A narrow screen would hold the still frame cropped through Queens
   // and Staten Island. Allow room for the railing and the near edge.
@@ -179,12 +180,12 @@ export function panorama(X) {
     // The still view is redrawn by normal tile, lighting and resize events.
     if (calm && !inside) return;
     const was = t; t += Math.min(el, .05);
-    if (was < SWITCH && t >= SWITCH) { if (ready() && cut(true)) { t = SWITCH; pose(); X.applyCam(); change(); } else { t = was; wait += el; if (wait > 15) { me.stop(); X.notify('The museum couldn’t load.'); return; } } }
-    pose(); if (!inside) { o.un.uReveal.value = calm ? 1 : ease((t-SWITCH)/1.45); if (calm) fitStill(); if (hid) roof.y = mix(66, -1, ease((t - 13.2) / 3.2)); if (hid && t > 16.4) { cut(false); o.g.visible = false; freePicture(); X.roof(); } }
+    if (inside && was < SWITCH && t >= SWITCH) { if (ready() && cut(true)) { t = SWITCH; pose(); X.applyCam(); change(); } else { t = was; wait += el; if (wait > (ajar ? 40 : 15)) { me.stop(); X.notify('The museum couldn’t load.'); return; } } }
+    pose(); if (!inside) { o.un.uReveal.value = calm || near_ ? 1 : ease((t-SWITCH)/1.45); if (calm) fitStill(); if (hid) roof.y = mix(66, -1, ease((t - 13.2) / 3.2)); if (hid && t > 16.4) { cut(false); o.g.visible = false; freePicture(); X.roof(); } }
     say(t < 7.2 && !calm ? '' : t < 13.4 ? '<b>The Panorama of the City of New York</b> Built for the 1964 World’s Fair and still at the Queens Museum' : t < 19 ? '<b>The Queens Museum</b> The building comes from the city’s survey. The room and its visitors are made up' : ''); poke(); if (t > 26.6) me.stop();
   };
   me.stop = () => {
-    if (!me.on) return; me.on = me.held = false; window.removeEventListener('resize', fitStill); cut(false); scene.remove(o.g); for (const m of [o.room, o.board]) { m.geometry.dispose(); m.material.dispose(); } freePicture(); o.g = o.room = o.board = o.un = null; cam.layers.disable(2); say(); cap.hidden = true; document.body.classList.remove('filming'); quiet(false); st.d = clamp(st.d, 45, 92000); redraw(); done(); poke(); if (!inside && st.d < 420) { const v = { x: MX, y: MY, d: 420, az: 67.6, tilt: 38 }; if (calm) Object.assign(st, v); else X.flyTo(v, 1100); } // stopped low over the roof: back off to where the building fits
+    if (!me.on) return; ajar?.(); ajar = null; me.on = me.held = false; window.removeEventListener('resize', fitStill); cut(false); scene.remove(o.g); for (const m of [o.room, o.board]) { m.geometry.dispose(); m.material.dispose(); } freePicture(); o.g = o.room = o.board = o.un = null; cam.layers.disable(2); say(); cap.hidden = true; document.body.classList.remove('filming'); quiet(false); st.d = clamp(st.d, 45, 92000); redraw(); done(); poke(); if (!inside && st.d < 420) { const v = { x: MX, y: MY, d: 420, az: 67.6, tilt: 38 }; if (calm) Object.assign(st, v); else X.flyTo(v, 1100); } // stopped low over the roof: back off to where the building fits
   };
   me.wake = X.wake; me.roof = X.roof; me.time = () => t; return me;
 }
