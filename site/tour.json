@@ -1,5 +1,11 @@
 [
  {
+  "name": "The Panorama",
+  "text": "Start over Lower Manhattan, then pull back through the roof of the Queens Museum until all five boroughs are in view.",
+  "img": "panorama",
+  "film": 1
+ },
+ {
   "name": "Manhattanhenge",
   "text": "The sun sets in line with 42nd Street, May 29 at 8:12 p.m.",
   "img": "henge",

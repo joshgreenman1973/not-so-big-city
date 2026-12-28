@@ -8,4 +8,5 @@ def stamp(host,files):
     if s!=t: open('site/'+host,'w').write(s)
     print(host,re.findall(r"[\w.]+\?v=\w+",s))
 stamp('future.js',['future.bin','climate.bin'])      # first, because the mark on future.js depends on it
+stamp('tools.js',['tour.json'])
 stamp('app.js',['future.js','sunset.js','panorama.js'])
