@@ -1,0 +1,33 @@
+name: Live aircraft
+# One long job, because GitHub starts scheduled jobs late or not at all. It posts positions to the relay every 10 seconds for about
+# five and a half hours, then starts its own successor. The hourly schedule only restarts the chain if it ever breaks.
+on:
+  schedule: [{ cron: '41 * * * *' }]
+  workflow_dispatch:
+    inputs:
+      predecessor: { description: 'Run that started this one (set automatically)', required: false, default: '' }
+      once: { description: 'Post once and stop, for testing', type: boolean, default: false }
+permissions: { contents: read, actions: write, id-token: write }
+jobs:
+  planes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env: { GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}' }
+    steps:
+      - name: Stop if one is already running
+        id: guard
+        if: inputs.once != true
+        env: { ME: '${{ github.run_id }}', PRED: '${{ inputs.predecessor }}' }
+        run: |
+          for id in $(gh api "repos/$REPO/actions/workflows/planes.yml/runs?status=in_progress&per_page=50" --jq '.workflow_runs[].id'); do
+            if [ "$id" != "$ME" ] && [ "$id" != "${PRED:-0}" ] && [ "$id" -lt "$ME" ]; then echo "Run $id is already live"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          done
+      - uses: actions/checkout@v4
+        if: steps.guard.outputs.skip != 'true'
+        with: { sparse-checkout: planes, fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        if: steps.guard.outputs.skip != 'true'
+        with: { node-version: '22' }
+      - if: steps.guard.outputs.skip != 'true'
+        env: { ONCE: '${{ inputs.once }}' }
+        run: if [ "$ONCE" = "true" ]; then node planes/loop.mjs --once; else node planes/loop.mjs; fi
