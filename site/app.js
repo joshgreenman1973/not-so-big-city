@@ -32,6 +32,7 @@ import { tools } from './tools.js';
 import { signs, frameTexture } from './signs.js';
 import { YEAR_OF, SPECIES } from './seasons.js';
 import { water, wetUniforms, TINT, SENSOR } from './water.js';
+import { only, setupOnly } from './only.js';
 import { movers } from './move.js';
 
 const $ = s => document.querySelector(s), C0 = 24000, RAD = Math.PI / 180, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
@@ -125,7 +126,7 @@ const scene = new THREE.Scene(); scene.matrixAutoUpdate = false; const objs = ne
 function add(kind, geo, x, y, set, z0, z1, r, order = 0) {
   geo.boundingSphere = new THREE.Sphere(v3(0, 0, (z0 + z1) / 2), Math.hypot(r * Math.SQRT2, (z1 - z0) / 2));
   const m = kind === 'pts' ? new THREE.Points(geo, kinds[kind].color) : new THREE.Mesh(geo, kinds[kind].color); m.position.set(x - C0, y - C0, 0); m.updateMatrix(); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.kind = kind; m.renderOrder = order;
-  m.onBeforeRender = (a, b, c, g, mt) => { const u = mt.uniforms; for (const k in set) { const v = set[k]; if (u[k].value && u[k].value.copy && v && v.isVector) u[k].value.copy(v); else u[k].value = v; } mt.uniformsNeedUpdate = true; };
+  m.onBeforeRender = (a, b, c, g, mt) => { const u = mt.uniforms; if (u.uStart) u.uStart.value = only.offset(m); for (const k in set) { const v = set[k]; if (u[k].value && u[k].value.copy && v && v.isVector) u[k].value.copy(v); else u[k].value = v; } mt.uniformsNeedUpdate = true; };
   m.set = set; scene.add(m); objs.add(m); return m;
 }
 THREE.Vector2.prototype.isVector = THREE.Vector3.prototype.isVector = true;
@@ -133,7 +134,7 @@ const drop = m => { if (!m) return; scene.remove(m); objs.delete(m); const g = m
 const visibleCity = new THREE.Frustum(), cityMatrix = new THREE.Matrix4();
 function pass(p, grouped = false, view = null) {
   for (const m of objs) {
-    if (m.fut && !newTrees) { m.layers.mask = 0; continue; }
+    if ((only.on && !only.visible(m)) || (m.fut && !newTrees)) { m.layers.mask = 0; continue; }
     // Test the main camera only. Picks, exports and shadow cameras have their own views.
     if (view && m.userData.worldBounds && !view.intersectsBox(m.userData.worldBounds)) {
       m.layers.mask = 0;
@@ -148,7 +149,7 @@ function pass(p, grouped = false, view = null) {
     }
     const q = kinds[m.kind], k = q[p+'0'] && (m.kind === 'farland' ? m.clear : !fadeOn) ? q[p+'0'] : q[p];
     m.layers.mask = k ? 1 : 0;
-    if (k) m.material = U.uFut.value > .5 && cuts(m) ? cutMat(m.kind, p) : k;
+    if (k) m.material = only.on ? only.style(m, k) : U.uFut.value > .5 && cuts(m) ? cutMat(m.kind, p) : k;
   }
 }
 const attr = (a, n, norm = false) => new THREE.BufferAttribute(a, n, norm), iattr = (a, n) => new THREE.InstancedBufferAttribute(a, n);
@@ -163,7 +164,7 @@ function goneMask() {
   const f = focus(), h = st.walk ? 500 : clamp(st.d * .7, 250, 1500); [h, h * 6].forEach((H, i) => { const a = [U.uGb0, U.uGb1][i].value.set(f.x - C0, f.y - C0, H); goneM.at.copy(a); goneM.touch(); R.setRenderTarget(goneRT[i]); R.setClearColor(0, 0); R.clear(); R.render(goneM, gCam); });
 }
 // is the city itself drawn as it might be, rather than as it is
-const aheadCity = () => !!ahead?.on && ahead.ready && U.uYr.value > 2500 && !mv.xOn && mv.x < .5 && !data() && !film?.on, setFut = on => { const f = on && aheadCity(); U.uFut.value = f && ahead.show.towers && ahead.lv[0] + ahead.lv[1] + ahead.lv[2] ? 1 : 0; U.uOld.value = f && ahead.live('aging') ? 1 : 0; newTrees = f && ahead.planted(); };
+const aheadCity = () => !only.on && !!ahead?.on && ahead.ready && U.uYr.value > 2500 && !mv.xOn && mv.x < .5 && !data() && !film?.on, setFut = on => { const f = on && aheadCity(); U.uFut.value = f && ahead.show.towers && ahead.lv[0] + ahead.lv[1] + ahead.lv[2] ? 1 : 0; U.uOld.value = f && ahead.live('aging') ? 1 : 0; newTrees = f && ahead.planted(); };
 let newTrees = false;
 // trees in the street spaces the city lists as empty, made one map square at a time as squares come near
 function plant(t) { t.tree2 = 1; const L = ahead.data2.trees[t.k]; if (!L) return; const n = L.length / 2, p = new Float32Array(n * 4), q = new Uint8Array(n * 4); let lo = 1e9, hi = -1e9; for (let i = 0; i < n; i++) { const x = t.i * 500 + L[i * 2] / 2, y = t.j * 500 + L[i * 2 + 1] / 2, z = groundZ(x, y), r = ((Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1 + 1) % 1, h = 5.6 + 2.6 * r; p.set([x - t.x, y - t.y, z, h], i * 4); q.set([24 + 9 * r, 1 | (1 + Math.floor(r * 977) % 6) << 3, 8, Math.floor(r * 255)], i * 4); lo = Math.min(lo, z); hi = Math.max(hi, z); }
@@ -197,7 +198,12 @@ function groundZ(x, y) {
 function applyCam() {
   const a = st.az * RAD;
   if (st.walk) { const z = st.pz ?? groundZ(st.ex, st.ey) + 1.68, p = st.look * RAD; st.wz = st.wz === undefined ? z : mix(st.wz, z, .35); if (Math.abs(st.wz - z) > .02) poke(); cam.fov = W_ < H_ ? 72 : 58; cam.position.set(st.ex - C0, st.ey - C0, st.wz); cam.up.set(0, 0, 1); cam.lookAt(cam.position.x + Math.sin(a) * Math.cos(p), cam.position.y + Math.cos(a) * Math.cos(p), st.wz + Math.sin(p)); cam.near = st.pz == null ? .25 : .5; cam.far = st.pz == null ? 14000 : 60000; }
-  else { const t = clamp(st.tilt, 3, 89.9) * RAD; cam.fov = W_ < H_ ? 46 : 34; cam.position.set(st.x - C0 - Math.sin(a) * Math.cos(t) * st.d, st.y - C0 - Math.cos(a) * Math.cos(t) * st.d, st.z + Math.sin(t) * st.d); if (st.tilt > 89) cam.up.set(Math.sin(a), Math.cos(a), 0); else cam.up.set(0, 0, 1); cam.lookAt(st.x - C0, st.y - C0, st.z); const h = cam.position.z; cam.near = clamp(Math.min(st.d * .08, h * .35), .6, 900); cam.far = clamp(st.d * 6 + 22000, 9000, 160000); }
+  else { const t = clamp(st.tilt, 3, 89.9) * RAD; cam.fov = W_ < H_ ? 46 : 34;
+    if (only.on && W_<H_ && st.d>60000) {
+      const fit = 2*Math.atan(26000*H_/(92000*W_))/RAD;
+      cam.fov = mix(46,clamp(fit,46,84),clamp((st.d-60000)/32000,0,1));
+    }
+    cam.position.set(st.x - C0 - Math.sin(a) * Math.cos(t) * st.d, st.y - C0 - Math.cos(a) * Math.cos(t) * st.d, st.z + Math.sin(t) * st.d); if (st.tilt > 89) cam.up.set(Math.sin(a), Math.cos(a), 0); else cam.up.set(0, 0, 1); cam.lookAt(st.x - C0, st.y - C0, st.z); const h = cam.position.z; cam.near = clamp(Math.min(st.d * .08, h * .35), .6, 900); cam.far = clamp(st.d * 6 + 22000, 9000, 160000); }
   cam.aspect = W_ / H_; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); U.uCam.value.copy(cam.position); U.uPx.value = H_ / (2 * Math.tan(cam.fov * RAD / 2));
 }
 const focus = () => st.walk ? { x: st.ex, y: st.ey, d: st.pz == null ? 60 : clamp((st.pz - groundZ(st.ex, st.ey)) * 3, 60, 1100) } : { x: st.x, y: st.y, d: st.d };
@@ -276,7 +282,7 @@ async function loadTile(k) {
   try {
     const r = await work({ t: 'near', url: `t/${k}.bin` }); if (near.get(k) !== t) return; const cx = t.x, cy = t.y, base = { uFade: 0, uS: .02, uDeck: 0, uPickTile: i * 96 + j }; t.set = []; const A = (kind, g, set, z0, z1, r_) => { const s = { ...base, ...set }; t.set.push(s); const m = add(kind, g, cx, cy, s, z0, z1, r_ || 262); t.m.push(m); return m; };
     t.dem = r.dem; t.info = r.info; t.hi = r.hi; const lo = (r.t ? r.t.lo : 0) - 4;
-    if (r.b) { t.tab = tabTex(r.b.tab, r.b.tabh); t.b = A('near', geom(r.b), { uTab: t.tab, uSel: -9, uCut: SHUT }, lo, r.hi, 330); }
+    if (r.b) { t.tab = tabTex(r.b.tab, r.b.tabh); t.b = A('near', geom(r.b), { uTab: t.tab, uSel: -9, uCut: SHUT }, lo, r.hi, 330); t.b.userData.only = k; }
     if (r.t) { const g = geom(r.t); if (!r.t.idx) g.setIndex(G125); const m = A('land', g, {}, lo, r.t.hi + 1); if (!r.t.idx) t.land = m; }
     if (r.s) A('near', geom(r.s), { uDeck: 1, uTab: null, uSel: -9, uCut: SHUT }, lo, r.hi);
     if (k === '70-56') { const g = await globe().catch(() => null); if (near.get(k) !== t) return; if (g) { r.hi = t.hi = Math.max(r.hi, 53); A('near', g, { uDeck: 1, uTab: null, uSel: -9, uCut: SHUT }, lo, r.hi); } }
@@ -408,7 +414,7 @@ async function loadCity() {
   const one = async ([i, j, o, n, sb, z0, z1]) => {
     const chunk = buf.slice(o, o + n).buffer;
     const r = await work({ t: 'far', buf: chunk }, [chunk]), x = i * 2000 + 1000, y = j * 2000 + 1000, b = { i, j, x, y, dem: r.dem, m: [], sb, z0, z1, boxes: [] }; blocks.set(i + '_' + j, b); const B = new THREE.Vector2(i * 4, j * 4 + 0), set = { uS: .05, uDeck: 0, uBlock: B };
-    if (r.b) add('far', geom(r.b), x, y, { ...set, uTab: tabTex(r.b.tab, r.b.tabh) }, z0 - 5, z1 + 5, 1100);
+    if (r.b) add('far', geom(r.b), x, y, { ...set, uTab: tabTex(r.b.tab, r.b.tabh) }, z0 - 5, z1 + 5, 1100).userData.only = i + '_' + j;
     if (r.t) { const g = geom(r.t); if (!r.t.idx) g.setIndex(G32); b.land = add('farland', g, x, y, { ...set, uImg: null, uHas: 0, uImgB: v3(i * 2000 - C0, j * 2000 - C0, 0) }, z0 - 5, z1 + 5, 1010, 5); }
     if (r.s) add('far', geom(r.s), x, y, { ...set, uDeck: 1, uTab: null }, z0 - 5, Math.max(z1, r.s.hi) + 5, 1100); if (r.x) addBox(b, r.x, 0); cityReady++; if (cityReady % 12 === 0) {
       $('#load').textContent = 'Loading New York · ' + Math.round(cityReady * 100 / man.blocks.length) + '%';
@@ -428,7 +434,7 @@ function boxMesh(kind,x,cx,cy,set,lo,hi) {
   }
   return m;
 }
-function addBox(b, x, lv) { const m = boxMesh('box', x, b.x, b.y, { uS: .05, uBlock: new THREE.Vector2(b.i * 4, b.j * 4) }, b.z0 - 5, Math.max(b.z1, b.z0 + 40)); m.userData.n = x.n; m.userData.lv = lv; b.boxes.push(m); shDirty = shDirty.map(v => v || 1); }
+function addBox(b, x, lv) { const m = boxMesh('box', x, b.x, b.y, { uS: .05, uBlock: new THREE.Vector2(b.i * 4, b.j * 4) }, b.z0 - 5, Math.max(b.z1, b.z0 + 40)); m.userData.n = x.n; m.userData.lv = lv; m.userData.only = b.i + '_' + b.j + ':' + lv; b.boxes.push(m); shDirty = shDirty.map(v => v || 1); }
 let boxLoads = 0, imgLoads = 0;
 // Refill vacant download slots independently of the 180 ms camera planner.
 // Keep the concurrency caps and nearest-first order, and combine completions
@@ -519,8 +525,8 @@ function size() {
 let planTimer, lastPlan = 0, tPrev = 0, lastMv = 0; const mv = movers({ R, U, work, cam, small }), dayType = k => { const d = dow(k); return d === 0 ? 2 : d === 6 ? 1 : 0; };
 // the feed is large, so it stops when nobody has touched the page for a while, and on phones it runs only close in
 let seenAt = performance.now(); for (const q of ['pointerdown', 'wheel', 'keydown']) addEventListener(q, () => { seenAt = performance.now(); }, { passive: true, capture: true });
-const live = mv.live = liveBuses({ mv, PJ: (a, b) => PJ(a, b), groundZ, small, wanted: () => st.now && mv.showBus && !mv.xOn && performance.now() - seenAt < (small ? 180000 : 900000) && !(small && (st.d > 6000 || navigator.connection?.saveData)), changed: () => { busNote(); if (vsel && !vsel.v.live && vsel.v.s?.kind === 0 && live.good()) select(null); poke(); } });
-const lr = mv.rt = liveRail({ mv, small, wanted: () => st.now && (mv.showSub || mv.xOn) && performance.now() - seenAt < (small ? 180000 : 900000) && !(small && (st.d > 9000 && !mv.xOn || navigator.connection?.saveData)), changed: () => { railNote(); if (vsel && (vsel.v.rt ? !lr.trains.has(vsel.v.rt.id) : vsel.v.s && vsel.v.q >= 0 && lr.covers(vsel.v.s, vsel.v.s.pr[vsel.v.p]))) select(null); poke(); } });
+const live = mv.live = liveBuses({ mv, PJ: (a, b) => PJ(a, b), groundZ, small, wanted: () => st.now && (only.on ? only.buses : mv.showBus) && !mv.xOn && performance.now() - seenAt < (small ? 180000 : 900000) && !(small && (st.d > 6000 || navigator.connection?.saveData)), changed: () => { busNote(); if (vsel && !vsel.v.live && vsel.v.s?.kind === 0 && live.good()) select(null); poke(); } });
+const lr = mv.rt = liveRail({ mv, small, wanted: () => st.now && (only.on ? only.trains : mv.showSub || mv.xOn) && performance.now() - seenAt < (small ? 180000 : 900000) && !(small && (st.d > 9000 && !mv.xOn || navigator.connection?.saveData)), changed: () => { railNote(); if (vsel && (vsel.v.rt ? !lr.trains.has(vsel.v.rt.id) : vsel.v.s && vsel.v.q >= 0 && lr.covers(vsel.v.s, vsel.v.s.pr[vsel.v.p]))) select(null); poke(); } });
 function railNote() { const all = lr.good('sub') && lr.good('lirr') && lr.good('mnr'); $('#railNote').textContent = lr.state === 'live' && lr.good() ? `${all ? 'Subway, Long Island Rail Road and Metro-North trains' : 'Most subway and commuter trains'} are where the MTA’s live arrival times put them. Updated at ${hm(nyNow(new Date(lr.at * 1000)).min)} Other trains and ferries follow published schedules.` : lr.state === 'loading' ? 'Getting live train times from the MTA.' : lr.state === 'failed' ? 'Live train times aren’t coming through, so trains and ferries follow published schedules.' : 'Trains and ferries follow published schedules.' + (st.now ? '' : ' Set the clock to now for live trains.'); }
 const fleet_ = harbor({ R, U, cam, poke, small: small || touch, sea: (x, y) => mv.sea ? mv.sea(x, y) : mv.tide || 0, closed: () => mv.xOn || U.uYr.value < 2500 });
 const city_ = blockView({ U, scene, poke, work });
@@ -554,6 +560,7 @@ function shot(n, r) {
 }
 const setFade = (t, v) => { if (!t?.state) return; t.fade = v; for (const s of t.set) s.uFade = v; maskA[t.j * 96 + t.i] = v * 255; maskT.needsUpdate = true; touched(t); };
 async function backOut(from = 0, open) {
+  only.clear();
   try { if (!film) { let had = null, wx = '', wash = ''; const { panorama } = await import('./panorama.js'); film = panorama({ R, U, st, scene, cam, near, have, groundZ, small: small || touch, shot, flyTo, shut: SHUT, applyCam, poke, notify, start, redraw: () => { shDirty = [2, 2]; }, done: () => hashSoon(), fade: setFade,
     // the little city holds still under museum lights: no weather, no floods, no trains. All of it comes back outside
     quiet: on => { if (on) { if (st.mode) setMode(0); had = [mv.showBus, mv.showSub, air.on]; wx = sky.id; wash = wet.want; mv.showBus = mv.showSub = air.on = false; if (wx !== 'clear') setWeather('clear'); if (wash) wet.set('').catch(() => {}); } else { film.wake(); film.roof(); if (wash) { wet.set(wash).then(waterUI).catch(() => {}); wash = ''; } } },
@@ -603,8 +610,8 @@ function frame(t) {
     else fadeOn = true;
   }
   if (fading) { maskT.needsUpdate = true; poke(); }
-  const pps = 11 * (st.now ? 1 : st.rate) * U.uPx.value / Math.max(60, focus().d), gap = clamp(420 / Math.max(pps, .01), small ? 30 : 0, 320), wetSky = sky.falling() && !mv.xOn, go = wetSky && t - lastMv >= (small ? 30 : 15) || (mv.ready || roads.ready || air.ready) && ((st.rate || st.now) && t - lastMv >= gap || mv.ready && mv.x !== (mv.xOn ? 1 : 0));
-  if (!dirty) { if (go) { lastMv = t; show(dt); } return; } dirty = false; applyCam(); if (painted() && !st.walk && !film?.on && stats.frames) { lastMv = t; show(dt); updateCameraUI(); return; } if (t - lastPlan > 180) {
+  const pps = 11 * (st.now ? 1 : st.rate) * U.uPx.value / Math.max(60, focus().d), gap = clamp(420 / Math.max(pps, .01), small ? 30 : 0, 320), wetSky = !only.on && sky.falling() && !mv.xOn, go = wetSky && t - lastMv >= (small ? 30 : 15) || (mv.ready || roads.ready || air.ready) && ((st.rate || st.now) && t - lastMv >= gap || mv.ready && mv.x !== (mv.xOn ? 1 : 0));
+  if (!dirty) { if (go && (!only.on || only.trains || only.buses)) { lastMv = t; show(dt); } return; } dirty = false; applyCam(); if (painted() && !st.walk && !film?.on && stats.frames) { lastMv = t; show(dt); updateCameraUI(); return; } if (t - lastPlan > 180) {
     clearTimeout(planTimer); planTimer = 0;
     lastPlan = t; plan(); farPlan(); bridges();
   } else if (!planTimer) {
@@ -617,10 +624,14 @@ function frame(t) {
   U.uTide.value = mv.tide = st.now && cast.tide && !wet.now ? cast.tide.z : 0;
   if (!wet.now?.sea) lift.uLift = mv.tide;
   { const on = aheadCity(), cmp = on && ahead.side !== null; if (on) goneMask(); setFut(on && !cmp); const k = `${U.uFut.value}${U.uOld.value}${newTrees}${on ? ahead.lv : ''}${on && ahead.show.climate}`; if (k !== aheadKey) { aheadKey = k; shDirty = [2, 2]; } }
-  if (!blocky() || !shAt[1].h) shadows(); lodBoxes(1); city_.set(blocky() && U.uYr.value > 2500 && !film?.on);
+  if (!shAt[1].h || (!only.on && !blocky())) shadows(); lodBoxes(1); city_.set(blocky() && U.uYr.value > 2500 && !film?.on);
   const view = visibleCity.setFromProjectionMatrix(cityMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
   city_.show(true, view);
-  pass('color', U.uBk.value > .5, view); R.setRenderTarget(rt); R.setClearColor(new THREE.Color(bg.x, bg.y, bg.z), 1); R.clear(); dome.draw(); if (aheadCity() && ahead.side !== null) { // today to the left of the line, the future to the right
+  pass('color', U.uBk.value > .5, view); R.setRenderTarget(rt);
+  R.setClearColor(only.on ? new THREE.Color(.042,.09,.15) : new THREE.Color(bg.x, bg.y, bg.z),1);
+  R.clear();
+  if (!only.on) dome.draw();
+  if (aheadCity() && ahead.side !== null) { // today to the left of the line, the future to the right
     const x = Math.round(ahead.side * rt.width); rt.scissorTest = true; rt.scissor.set(0, 0, x, rt.height); R.setRenderTarget(rt); if (x > 0) R.render(scene, cam); setFut(true); pass('color', U.uBk.value > .5, view); rt.scissor.set(x, 0, rt.width - x, rt.height); R.setRenderTarget(rt); if (x < rt.width) R.render(scene, cam); setFut(false); rt.scissorTest = false; R.setRenderTarget(rt);
   } else R.render(scene, cam); stats.tri = R.info.render.triangles; stats.calls = R.info.render.calls; city_.show(false); fM.uniforms.uAo.value = blocky() ? 0 : AO1; fM.uniforms.uHue.value = blocky() ? 1 : 0;
   NF.value.set(cam.near, cam.far); sz2.value.set(ao.width, ao.height);
@@ -637,9 +648,18 @@ function telly() {
 function show(dt) { if (painted() && !st.walk && !film?.on && stats.frames) { // the painting needs only the places of things, not the 3D picture
     mv.all = true; if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate); mv.all = false; if (st.d < 5500) { folk.move(focus(), st.min * 60, dayType(0) > 0); roads.dow = dow(0); roads.day = st.day; roads.clock = st.min * 60; roads.draw(focus(), st.min * 60, dayType(0), new Date(YEAR, 0, st.day).getMonth(), null, null, true); } paint_.draw(performance.now()); stats.shows = (stats.shows || 0) + 1; return; }
   const past = U.uYr.value < 2500; // the city by year shows buildings, not today's traffic
-  const soon = ahead?.on && !past && !mv.xOn && mv.x < .5 && !data(); roads.future = soon ? ahead : null; folk.bot = soon ? ahead.bot : null; if (soon) ahead.begin(); else ahead?.hush();
+  const soon = !only.on && ahead?.on && !past && !mv.xOn && mv.x < .5 && !data(); roads.future = soon ? ahead : null; folk.bot = soon ? ahead.bot : null; if (soon) ahead.begin(); else ahead?.hush();
   // the finished city, then everything that moves
-  telly(); fM.uniforms.uDim.value = mv.x; quad.material = fM; R.setRenderTarget(null); R.clear(); R.render(qS, gCam);
+  if (!only.on) telly(); fM.uniforms.uDim.value = only.on ? 0 : mv.x; quad.material = fM; R.setRenderTarget(null); R.clear(); R.render(qS, gCam);
+  if (only.on) {
+    if (mv.ready && (only.stations || only.buses)) {
+      mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate);
+      mv.draw(rt.depthTexture, NF.value, W_, H_, dt);
+      if (!evening && vsel) vtick();
+    }
+    stats.shows = (stats.shows || 0) + 1;
+    return;
+  }
   fleet_.place(st.min * 60, new Date(YEAR, 0, st.day).getMonth()); roads.clock = st.min * 60; if (past) mv.vis.length = 0; else if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate);
   if (!st.mode && mv.x < .5) tide.draw(rt, NF.value, past ? [] : (mv.boats || []).concat(fleet_.wakes));
   if (!past && !mv.xOn && mv.x<.5) { folk.move(focus(), st.min * 60, dayType(0) > 0); folk.shadows(); fauna.move(focus(), st.sun.alt, new Date(YEAR,0,st.day).getMonth(), st.day, st.min); }
@@ -735,14 +755,14 @@ addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || $('dialog[open]')) return;
   if (film?.on) { if (e.key === 'Escape') film.stop(); return; }
   if (e.key === 'Escape') {
-    if ($('.pan.on')) closeMenus();
+    if ($('.pan.on')) $('.pan.on .x').click();
     else if (meas) setMeas(false);
     else if (!$('#card').hidden) select(null);
     else if (st.walk) setWalk(false);
     else if (mv.xOn) $('#bSub').click();
     return;
   }
-  if (e.target.matches('input,select,textarea')) return;
+  if (e.target.matches('input,select,textarea,[role=slider]') || e.target.closest('.pan,#card') && e.key.startsWith('Arrow')) return;
   if (e.key === '/') { e.preventDefault(); $('#q').focus(); return; }
   if (e.key === '?') return $('#help').click();
   if (e.code === 'KeyH') return $('#home').click();
@@ -754,7 +774,16 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 function tap(x, y) {
-  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = painted() ? null : pick(x, y); if (!meas) { const l = !painted() && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return l[4].pen ? pcard(l[4]) : scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); if (painted()) return select(null); const fu = ahead?.on && !mv.xOn && !data() && !past() && ahead.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (fu) return futureCard(fu); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const mq = !mv.xOn && signs_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (mq) return ocard(mq); const s = stationAt(x, y); if (s) return scard(s); const bo = !mv.xOn && boards_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (bo) return ocard(bo); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
+  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = painted() ? null : pick(x, y); if (!meas) { const l = !painted() && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return l[4].pen ? pcard(l[4]) : scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); if (painted()) return select(null); if (only.on) {
+    const dot=only.hit(x,y);
+    if (dot) {
+      select(null);
+      return flyTo({x:dot.x,y:dot.y,tilt:45,d:780,then:()=>{
+        pendAt={x:dot.x,y:dot.y}; pendBin=dot.bin; trySelectBin();
+      }});
+    }
+    const station = stationAt(x,y); if (station) return scard(station);
+  } else { const fu = ahead?.on && !mv.xOn && !data() && !past() && ahead.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (fu) return futureCard(fu); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const mq = !mv.xOn && signs_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (mq) return ocard(mq); const s = stationAt(x, y); if (s) return scard(s); const bo = !mv.xOn && boards_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (bo) return ocard(bo); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
   if (dbl && !st.walk) { flyTo({ x: h.x, y: h.y, d: Math.max(120, st.d * .4) }, 800); return; }
   if (h.tree && !st.mode && !mv.xOn && !past() && !wet.id && !U.uElev.value) return treeCard(h.tree);
   if (h.tile?.info && h.id < h.tile.info.bin.length) select(h.tile, h.id, h); else if (st.walk) { if (st.pz == null) st.go = h; } else if ((U.uElev.value || wet.id || st.d < 1700) && st.d < 9000 && (groundZ(h.x, h.y) > .2 || wet.id && wet.at(h.x, h.y))) gcard(h); else { select(null); if (st.d > 5200 || !near.size || Math.hypot(h.x-st.x,h.y-st.y)>nearR()) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
@@ -1007,7 +1036,9 @@ function sunUI(ticking) {
     }
   }
   $('#sl').textContent = date + ' · ' + hm(st.min);
-  $('#time').textContent = hm(st.min);
+  const time = hm(st.min);
+  $('#time').textContent = time;
+  $('#time').dataset.short = time.replace(/ ([ap])\.m\./,'$1');
   updateTraffic();
   $('#date').textContent = WD[d.getDay()].slice(0,3)+', '+MO[d.getMonth()].slice(0,3)+' '+d.getDate();
   $('#bSun').setAttribute('aria-label','Time and weather, '+$('#sl').textContent+', '+sky.w.name.toLowerCase());
@@ -1059,6 +1090,11 @@ function nowUI() {
   for (const b of $('#wxs').children) b.setAttribute('aria-pressed', b.id === 'wxNow' ? !!w : !w && lit(b)); const say = [], at = x => hm(nyNow(new Date(x)).min);
   if (w) say.push(`${w.place} at ${at(w.at)}: ${[(w.text || sky.w.name).toLowerCase(), w.temp === null ? '' : Math.round(w.temp * 1.8 + 32) + ' degrees', w.wind === null ? '' : w.wind < .5 ? 'no wind' : `wind ${Math.round(w.wind * 2.23694)} mph${w.from === null ? '' : ' from the ' + ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(w.from / 45) % 8]}`].filter(Boolean).join(', ')}, ${w.copy ? 'the station’s report by way of Iowa State University, because the National Weather Service’s server isn’t answering' : 'from the National Weather Service'}.${k === 'rain' && sky.hour(w.p) ? ` ${inches(sky.hour(w.p))} of rain fell in the hour before.` : ''}${k === 'rain' ? ' Rain here is as light or heavy as the report says.' : ''} Waves follow the wind.`);
   if (t && !wet.now) { const f = t.z / .3048, up = cast.was && Math.abs(t.z - cast.was.z) > .004 ? t.z > cast.was.z ? ' and rising' : ' and falling' : ''; say.push(`Tidal water is drawn ${Math.abs(f) < .1 ? 'at' : `${Math.abs(f).toFixed(1)} feet ${f < 0 ? 'below' : 'above'}`} its usual level in this model${up}, from NOAA’s gauge at the Battery at ${at(t.at)} The same level is used all over the city.`); }
+  const temp = w && w.temp != null ? Math.round(w.temp*1.8+32)+'°F' : '';
+  $('#introWeather').textContent = temp;
+  const obs = $('#observation');
+  obs.hidden = !w;
+  if (w) obs.textContent = [temp,w.text || sky.w.name,w.place+' at '+at(w.at)].filter(Boolean).join(' · ');
   const n = $('#wxNote'); n.hidden = !say.length; n.textContent = say.join(' '); poke();
 }
 $('#wxNow').onclick = () => { wxPick = false; if (!st.now) $('#nw').click(); nowUI(); hashSoon(); };
@@ -1213,15 +1249,30 @@ function vtick() {
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2><p class="sub">To ${esc(s.heads[s.ph[w.p]].replace(/^Select Bus /, ''))}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">${s.kind === 3 ? 'The ferry’s published timetable and route line set its place.' : 'The MTA timetable sets its place'}${s.kind === 3 ? '' : s.kind ? ', on the MTA’s own track map.' : ', on the MTA’s route line, moved to the right side of the street.'} It isn’t a live report.</p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
 }
 const vbtn = () => { if (vsel) { vsel.key = ''; vtick(); } };
-function follow() { if (st.walk) setWalk(false); const { v, w } = vsel; if ((v.s?.kind === 1 || v.s?.kind === 2) && w.kd === 0 && !mv.xOn) $('#bSub').click(); if (st.rate > 10) { st.rate = 10; st.now = false; sunUI(); } const tr = v.air || v.s?.kind === 1 || v.s?.kind === 2, hd = vhead(v, w), off = tr ? 24 : 6; flyTo({ x: w.x, y: w.y, d: v.ship ? shipRange(v.ship, true) : v.rider ? 85 : v.air ? clamp(air.span(v.air) * 9, 120, 480) : tr ? 300 : 170, az: hd + off, tilt: v.ship && w.v < .5 ? 58 : tr ? 26 : 34, then: () => { if (vsel?.v !== v) return; st.fol = v; st.fz = st.az; st.fo = off; } }, 1200); }
+function follow() { if (st.walk) setWalk(false); const { v, w } = vsel; if ((v.s?.kind === 1 || v.s?.kind === 2) && w.kd === 0 && !mv.xOn && !only.trains) $('#bSub').click(); if (st.rate > 10) { st.rate = 10; st.now = false; sunUI(); } const tr = v.air || v.s?.kind === 1 || v.s?.kind === 2, hd = vhead(v, w), off = tr ? 24 : 6; flyTo({ x: w.x, y: w.y, d: v.ship ? shipRange(v.ship, true) : v.rider ? 85 : v.air ? clamp(air.span(v.air) * 9, 120, 480) : tr ? 300 : 170, az: hd + off, tilt: v.ship && w.v < .5 ? 58 : tr ? 26 : 34, then: () => { if (vsel?.v !== v) return; st.fol = v; st.fz = st.az; st.fo = off; } }, 1200); }
 function ride(el) { if (!vsel || !st.fol) { st.fol = null; return; } const w = vwhere(st.fol); if (!w) { st.fol = null; return; } st.x = w.x; st.y = w.y; st.z += (w.z - st.z) * .2; if (st.fz !== null) { if (Math.abs(((st.az - st.fz + 540) % 360) - 180) > .01) st.fz = null; else { const g = vhead(st.fol, w) + st.fo; st.az += (((g - st.az + 900) % 360) - 180) * Math.min(1, el * 1.4); st.fz = st.az; } } poke(); }
 // ---------- stations, named while the subway shows
+const stationDots = document.createElementNS('http://www.w3.org/2000/svg','path');
+$('#lab').prepend(stationDots);
 let STA = null, LB = []; const labS = $('#lab'), pool = [];
-function stations() { if (STA || !mv.sub) return STA; STA = []; for (const x of [...mv.sub.h.stations, ...(mv.rail ? mv.rail.h.stations : [])]) { const m = STA.find(q => q.n === x[0] && Math.hypot(q.x - x[1], q.y - x[2]) < 260); if (m) { m.r += ' ' + x[6]; m.all.push(x); } else STA.push({ n: x[0], x: x[1], y: x[2], z: x[3], r: x[6], all: [x] }); } for (const s of STA) s.r = [...new Set(s.r.split(' '))].join(' '); return STA; }
+function stations() { if (STA || !mv.sub) return STA; STA = []; const subway = new Set(mv.sub.h.stations); for (const x of [...mv.sub.h.stations, ...(mv.rail ? mv.rail.h.stations : [])]) { const m = STA.find(q => q.n === x[0] && Math.hypot(q.x - x[1], q.y - x[2]) < 260); if (m) { m.r += ' ' + x[6]; m.all.push(x); } else STA.push({ subway: subway.has(x), n: x[0], x: x[1], y: x[2], z: x[3], r: x[6], all: [x] }); } for (const s of STA) s.r = [...new Set(s.r.split(' '))].join(' '); return STA; }
 function names() {
   LB = [];
-  const on = mv.xOn && mv.x > .4 && st.d < 26000 && stations(); let k = 0; if (on) { const L_ = []; for (const s of STA) { const p = mv.project(s.x, s.y, s.z + 2, W_, H_); s.p = null; if (p && p[0] > 4 && p[0] < W_ - 20 && p[1] > 60 && p[1] < H_ - 60) { s.p = p; L_.push(s); } } L_.sort((a, b) => (a.p[2] - b.p[2]) - (a.r.length - b.r.length) * st.d * .02); const B = [], max = small ? 16 : 46; for (const s of L_) { if (k >= max) break; const w = (s.n.length + s.r.length * .9 + 2) * 6.6 + 8, x = s.p[0] + 7, y = s.p[1]; if (x + w > W_ || B.some(b => x < b[2] && x + w > b[0] && y - 9 < b[3] && y + 9 > b[1])) continue; B.push([x - 8, y - 9, x + w, y + 9]); LB.push([x - 2, y - 9, x + w, y + 9, s]); let e = pool[k]; if (!e) { e = document.createElementNS('http://www.w3.org/2000/svg', 'text'); e.innerHTML = '<tspan></tspan><tspan class="r" dx="6"></tspan>'; labS.append(e); pool.push(e); } e.setAttribute('x', x.toFixed(1)); e.setAttribute('y', (y + 4).toFixed(1)); e.children[0].textContent = s.n; e.children[1].textContent = s.r.replace(/_/g, ' '); e.style.display = ''; k++; } }
-  if (!on) k = pens();
+  only.markers(cam,st.d,W_,H_);
+  const on = (only.stations || mv.xOn && mv.x > .4 && st.d < 26000) && stations();
+  if (only.stations && on) {
+    let d = '';
+    for (const s of STA) {
+      if (!only.trains && !s.subway) continue;
+      const p = mv.project(s.x,s.y,s.z+2,W_,H_);
+      if (p && p[0]>=0 && p[1]>=0 && p[0]<=W_ && p[1]<=H_)
+        d += 'M'+Math.round(p[0])+' '+Math.round(p[1])+'h.1';
+    }
+    stationDots.setAttribute('d',d);
+    stationDots.style.strokeWidth = st.d>23000 ? '3px' : '6px';
+  } else if (stationDots.hasAttribute('d')) stationDots.removeAttribute('d');
+  let k = 0; if (on && st.d < 26000) { const L_ = []; for (const s of STA) { if (only.stations && !only.trains && !s.subway) continue; const p = mv.project(s.x, s.y, s.z + 2, W_, H_); s.p = null; if (p && p[0] > 4 && p[0] < W_ - 20 && p[1] > 60 && p[1] < H_ - 60) { s.p = p; L_.push(s); } } L_.sort((a, b) => (a.p[2] - b.p[2]) - (a.r.length - b.r.length) * st.d * .02); const B = [], max = small ? 16 : 46; for (const s of L_) { if (k >= max) break; const w = (s.n.length + s.r.length * .9 + 2) * 6.6 + 8, x = s.p[0] + 7, y = s.p[1]; if (x + w > W_ || B.some(b => x < b[2] && x + w > b[0] && y - 9 < b[3] && y + 9 > b[1])) continue; B.push([x - 8, y - 9, x + w, y + 9]); LB.push([x - 2, y - 9, x + w, y + 9, s]); let e = pool[k]; if (!e) { e = document.createElementNS('http://www.w3.org/2000/svg', 'text'); e.innerHTML = '<tspan></tspan><tspan class="r" dx="6"></tspan>'; labS.append(e); pool.push(e); } e.setAttribute('x', x.toFixed(1)); e.setAttribute('y', (y + 4).toFixed(1)); e.children[0].textContent = s.n; e.children[1].textContent = s.r.replace(/_/g, ' '); e.style.display = ''; k++; } }
+  if (!on && !only.on) k = pens();
   for (; k < pool.length; k++) pool[k].style.display = 'none';
 }
 // Zoo yards by name, with a word on why one is empty
@@ -1248,7 +1299,7 @@ function pcard({ pen: e, why }) {
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(e.name)}</h2>${why ? `<p class="sub">${why === 'in for the night' ? 'In for the night. Set the clock to daytime to see them' : 'Indoors for the winter. Pick a warmer month to see them'}</p>` : ''}<p class="how">${esc(e.note || '')}</p>`;
   $('#card').hidden = false; $('#card').scrollTop = 0; $('#card .x').onclick = () => select(null);
 }
-function stationAt(x, y) { if (!mv.xOn || !stations()) return null; let b = null, d = 16; for (const s of STA) { const p = mv.project(s.x, s.y, s.z + 2, W_, H_); if (!p) continue; const e = Math.hypot(p[0] - x, p[1] - y); if (e < d) { d = e; b = s; } } return b; }
+function stationAt(x, y) { if (!(mv.xOn || only.stations) || !stations()) return null; let b = null, d = 16; for (const s of STA) { if (only.stations && !only.trains && !s.subway) continue; const p = mv.project(s.x, s.y, s.z + 2, W_, H_); if (!p) continue; const e = Math.hypot(p[0] - x, p[1] - y); if (e < d) { d = e; b = s; } } return b; }
 function scard(s) { select(null); const T = { Subway: 'Underground', 'Open Cut': 'Open cut' }, G = new Map(); for (const x of s.all) { const dz = x[3] - x[4], k = [T[x[8]] || x[8] || (x[5] === 0 ? 'Underground' : x[5] === 2 ? 'Elevated' : 'Open air'), x[5] === 0 ? (x[9] ? `${x[8] ? 'Platform' : 'Platforms about'} ${x[9]} feet below the street, as published` : x[8] ? `Drawn ${ft(-dz)} feet below the street. No measured depth is published` : `Drawn ${ft(-dz)} feet below the street. That depth is an estimate`) : dz > 2 ? `${ft(dz)} feet above the street, from the laser scan` : dz < -2 ? `${ft(-dz)} feet below the street, in the open` : 'At street level'].join('|'); G.set(k, [...(G.get(k) || []), ...x[6].split(' ').map(q => q.replace(/_/g, ' '))]); }
   const blocks = [...G].map(([k, l]) => { const [a, b] = k.split('|'); return `<dl>${G.size > 1 ? `<dt>Lines</dt><dd>${esc(l.join(', '))}</dd>` : ''}<dt>Type</dt><dd>${esc(a)}</dd><dt>Tracks</dt><dd>${esc(b)}</dd></dl>`; }).join('');
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(s.n)}</h2><p class="sub">Station for the ${esc(s.r.split(' ').join(', ').replace(/_/g, ' '))}</p>${blocks}<p class="how">${s.all.some(x => x[8]) ? 'The white outline is the MTA’s own drawing of the station’s extent.' : 'White outlines mark platforms mapped by OpenStreetMap contributors.'}</p>`; $('#card').hidden = false; $('#card').scrollTop=0; $('#card .x').onclick = () => select(null); }
@@ -1259,17 +1310,32 @@ async function setAhead(on) {
   aheadWant = on; $('#bFuture').setAttribute('aria-pressed', on); whenUI();
   if (on && !ahead) try {
     await (aheadLoad ||= import('./future.js').then(async q => { aheadL = [q.LEVELS, q.LEVEL]; const a = q.future({ R, U, cam, groundZ, work, small: small || touch, poke, flags: $('#flags'), open: a => futureCard(a) }); await a.load(); a.items = q.ITEMS; ahead = a; }));
-  } catch (e) { console.warn(e); aheadLoad = null; aheadWant = false; $('#bFuture').setAttribute('aria-pressed', false); $('#future').classList.remove('on'); return notify('The future couldn’t load. Try again.'); }
+  } catch (e) { console.warn(e); aheadLoad = null; aheadWant = false; $('#bFuture').setAttribute('aria-pressed', false); closeMenus(); return notify('The future couldn’t load. Try again.'); }
   if (ahead) { ahead.on = aheadWant; if (aheadSet) { aheadRead(aheadSet); aheadSet = null; } if (!aheadWant) ahead.side = null; } aheadBody(); splitUI(); poke();
 }
 function aheadBody() {
   if (!ahead) return; const on = ahead.on;
-  $('#futureBody').innerHTML = `<p>A guess, much of it in orange. A lot of this may never happen.</p><button id="ahGo" class="wide" aria-pressed="${on}">${on ? 'Back to today' : 'Show the future'}</button>${on ? `<button id="ahCmp" class="wide" aria-pressed="${ahead.side !== null}">${ahead.side !== null ? 'Stop comparing' : 'Compare with today'}</button>` : ''}<h3 id="ahl">Show what’s</h3><div class="presets" id="ahLv" role="group" aria-labelledby="ahl">${aheadL[0].map((n, i) => `<button data-lv="${i}" aria-pressed="${ahead.lv[i]}">${n}</button>`).join('')}</div>` +
+  $('#futureBody').innerHTML = `<p>Orange marks possible changes. Some are under construction. Others may never happen.</p><button id="ahGo" class="wide" aria-pressed="${on}">${on ? 'Back to today' : 'Show the future'}</button>${on ? `<button id="ahCmp" class="wide" aria-pressed="${ahead.side !== null}">${ahead.side !== null ? 'Stop comparing' : 'Compare with today'}</button>` : ''}<h3 id="ahl">Project status</h3><div class="presets" id="ahLv" role="group" aria-labelledby="ahl">${aheadL[0].map((n, i) => `<button data-lv="${i}" aria-pressed="${ahead.lv[i]}">${n}</button>`).join('')}</div>` +
     ['towers', 'works', 'climate', 'aging', ...Object.keys(ahead.items)].filter((k, i, a) => a.indexOf(k) === i).map(k => [k, ahead.items[k]]).map(([k, [n, f]]) => `<div class="ah"><label class="ck"><input type="checkbox" data-ah="${k}" ${ahead.show[k] ? 'checked' : ''}>${n}</label><button data-about aria-expanded="false" aria-label="About: ${n}">About</button><button data-see="${k}" aria-label="Show me: ${n}">Show me</button><p class="note" hidden>${f(ahead.count)}</p></div>`).join('') + '<p class="note">For one video maker’s vision of the city in 2040, watch <a href="https://www.youtube.com/watch?v=3reczGxjZZc" target="_blank" rel="noopener">MegaBuilds</a>. Nothing here is taken from it.</p><a class="method" href="method.html#what-the-city-could-look-like-in-20-years" target="_blank" rel="noopener">Sources</a>';
   $('#ahGo').onclick = () => { setAhead(!on); hashSoon(); if (on) closeMenus(); };
   if ($('#ahCmp')) $('#ahCmp').onclick = () => $('#ahBoth').click();
   for (const q of document.querySelectorAll('[data-ah]')) q.onchange = () => { ahead.show[q.dataset.ah] = q.checked; hashSoon(); poke(); };
-  for (const q of document.querySelectorAll('[data-lv]')) q.onclick = () => { const i = +q.dataset.lv; ahead.lv[i] = !ahead.lv[i]; q.setAttribute('aria-pressed', ahead.lv[i]); hashSoon(); poke(); };
+  const status = document.createElement('p');
+  status.className='note'; status.setAttribute('role','status');
+  $('#ahLv').after(status);
+  function explainLevels() {
+    status.hidden = ahead.lv.some(Boolean);
+    status.textContent = status.hidden ? '' : 'Every status is off. Choose one above or use Show me to restore a layer.';
+    for (const q of document.querySelectorAll('[data-ah]')) {
+      const k=q.dataset.ah, level=aheadL[1][k];
+      const visible = k==='towers' ? ahead.lv.slice(0,3).some(Boolean) :
+        k==='works' ? ahead.lv[0] || ahead.lv[1] :
+        k==='climate' ? ahead.lv[2] || ahead.lv[3] : ahead.lv[level];
+      q.closest('.ah').classList.toggle('filtered',!visible);
+    }
+  }
+  explainLevels();
+  for (const q of document.querySelectorAll('[data-lv]')) q.onclick = () => { const i = +q.dataset.lv; ahead.lv[i] = !ahead.lv[i]; q.setAttribute('aria-pressed', ahead.lv[i]); explainLevels(); hashSoon(); poke(); };
   for (const q of document.querySelectorAll('[data-about]')) q.onclick = () => { const n = q.parentNode.querySelector('.note'), on = n.hidden; n.hidden = !on; q.setAttribute('aria-expanded', on); };
   for (const q of document.querySelectorAll('[data-see]')) q.onclick = () => aheadSee(q.dataset.see);
 }
@@ -1278,21 +1344,26 @@ const LVBIT = [0, 20, 1, 2]; // “has a permit” came later, so it keeps older
 function aheadCode() { if (aheadSet) return aheadSet === '0' ? '' : aheadSet; const k = Object.keys(ahead?.items || {}); if (!ahead) return ''; let n = 0; k.forEach((q, i) => { if (!ahead.show[q]) n |= 1 << i + 3; }); ahead.lv.forEach((q, i) => { if (!q) n |= 1 << LVBIT[i]; }); return n || ahead.side !== null ? n + (ahead.side === null ? '' : 's' + Math.round(ahead.side * 100)) : ''; }
 function aheadRead(c) { const [n, s] = c.split('s'); ahead.lv = LVBIT.map(i => !(+n >> i & 1)); Object.keys(ahead.items).forEach((q, i) => { ahead.show[q] = !(+n >> i + 3 & 1); }); ahead.side = s === undefined ? null : clamp(+s / 100, 0, 1); }
 // ---------- today on one side of a line, the future on the other
-function splitUI() { const can = aheadWant && !!ahead?.on && aheadCity() && !document.body.classList.contains('intro'), s = can && ahead.side !== null, b = $('#ahBoth'); if (b.hidden === can) b.hidden = !can; if (b.ariaPressed !== String(s)) { b.setAttribute('aria-pressed', s); b.textContent = s ? 'Stop comparing' : 'Compare with today'; } const q = $('#split'); if (q.hidden === s) q.hidden = !s; if (s) { q.style.left = ahead.side * 100 + '%'; $('#split button').setAttribute('aria-valuenow', Math.round(ahead.side * 100)); } }
+function splitUI() { const can = aheadWant && !!ahead?.on && aheadCity() && !document.body.classList.contains('intro'), s = can && ahead.side !== null, b = $('#ahBoth'); if (b.hidden === can) b.hidden = !can; if (b.ariaPressed !== String(s)) { b.setAttribute('aria-pressed', s); b.textContent = s ? 'Stop comparing' : 'Compare with today'; } const q = $('#split'); if (q.hidden === s) q.hidden = !s; if (s) { q.style.left = ahead.side * 100 + '%'; q.style.setProperty('--divider',ahead.side * 100 + 'vw'); const f = Math.round(ahead.side * 100), drag = $('#split button'); drag.setAttribute('aria-valuenow', f); drag.setAttribute('aria-valuetext', f+'% today, '+(100-f)+'% in 20 years'); } }
 function sideTo(f) { if (!ahead || ahead.side === null) return; ahead.side = clamp(f, .02, .98); splitUI(); poke(); hashSoon(); }
-$('#ahBoth').onclick = () => { ahead.side = ahead.side === null ? .5 : null; closeMenus(); aheadBody(); splitUI(); hashSoon(); poke(); };
-{ const b = $('#split button'); let on = false; b.onpointerdown = e => { on = true; b.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation(); }; b.onpointermove = e => { if (on) sideTo(e.clientX / innerWidth); }; b.onpointerup = b.onpointercancel = () => { on = false; }; b.onkeydown = e => { const d = { ArrowLeft: -.03, ArrowRight: .03 }[e.key]; if (d) { sideTo(ahead.side + d); e.preventDefault(); e.stopPropagation(); } }; }
-let seeing = 0, chase = null; for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { chase = null; }, true);
+$('#ahBoth').onclick = e => { ahead.side = ahead.side === null ? .5 : null; closeMenus(); aheadBody(); splitUI(); hashSoon(); poke();
+  if (!e.detail) $(ahead.side === null ? '#ahBoth' : '#split button').focus({preventScroll:true});
+};
+{ const b = $('#split button'); let on = false; b.onpointerdown = e => { on = true; b.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation(); }; b.onpointermove = e => { if (on) sideTo(e.clientX / innerWidth); }; b.onpointerup = b.onpointercancel = () => { on = false; }; b.onkeydown = e => { const pos = { ArrowLeft: ahead.side-.03, ArrowRight: ahead.side+.03, Home: .02, End: .98 }[e.key]; if (Number.isFinite(pos)) { sideTo(pos); e.preventDefault(); e.stopPropagation(); } }; }
+let seeing = 0, chase = null, trainRequest = 0;
+for (const e of ['pointerdown','keydown','wheel']) addEventListener(e, event => {
+  if (event.target === canvas || e !== 'wheel') { chase = null; seeing++; trainRequest++; }
+}, {capture:true,passive:true});
 function aheadRide() { if (!chase || fly) return; const p = ahead?.on && !st.walk && chase.at(st.min * 60, dow(0)); if (!p) { chase = null; return; } const up = Math.max(0, p[2] - groundZ(p[0], p[1])), was = chase.up ?? up, q = aimAt(p, st.az, st.tilt, Math.max(30, st.d - was / Math.sin(st.tilt * RAD))); chase.up = up; const g = up ? 1 : .15; st.x += (q.x - st.x) * g; st.y += (q.y - st.y) * g; if (!up) return lim(); st.x = q.x; st.y = q.y; st.d = q.d; lim(); }
 async function aheadSee(k) {
-  const me = ++seeing; if (!ahead?.on) await setAhead(true); if (!ahead?.ready || !aheadL) return; { const L = k === 'climate' ? 3 : aheadL[1][k], off = L === undefined ? !ahead.lv[0] && !ahead.lv[1] && !ahead.lv[2] : !ahead.lv[L]; if (!ahead.show[k] || off) { ahead.show[k] = true; if (off) ahead.lv[L ?? 0] = true; aheadBody(); } } leaveTools(); if (st.mode && st.mode !== 6) setMode(0); if (mv.xOn) $('#bSub').click();
+  const me = ++seeing; if (!ahead?.on) await setAhead(true); if (me !== seeing || !aheadWant || !ahead?.on || !ahead.ready || !aheadL) return; { const L = k === 'climate' ? 3 : aheadL[1][k], off = L === undefined ? !ahead.lv[0] && !ahead.lv[1] && (k==='works' || !ahead.lv[2]) : !ahead.lv[L]; if (!ahead.show[k] || off) { ahead.show[k] = true; if (off) ahead.lv[L ?? 0] = true; aheadBody(); } } leaveTools(); if (st.mode && st.mode !== 6) setMode(0); if (mv.xOn) $('#bSub').click();
   if (tool.past) tool.year(0); for (const id of { cars: ['cars'], robots: ['walkers'], chargers: ['parked'], bins: ['parked'] }[k] || []) if (!$('#' + id).checked) $('#' + id).click();
   if ((k === 'drones' && (st.min < 545 || st.min > 1015 || dow(0) % 6 === 0)) || (k === 'taxis' && (st.min < 425 || st.min > 1195))) { st.min = 660; st.rate = 1; while (dow(0) % 6 === 0) st.day = st.day > 5 ? st.day - 1 : st.day + 3; setT(); notify('Set to a weekday at 11 a.m., when these would be flying.'); }
   const p = ahead.place(k, st.min * 60, dow(0));
   if (p.ride) { const q = p.ride(st.min * 60 + 1.5, dow(0)) || [p.x, p.y, 0], tilt = p.tilt; chase = { at: p.ride, z: q[2], me }; flyTo(aimAt(q, st.az, tilt, p.near), 1500); hashSoon(); return; }
   flyTo(p, 1500); hashSoon(); if (k === 'towers' || k === 'works') return;
   for (let i = 0; i < 24; i++) { // wait for the streets to load, then move in on one that nothing hides
-    await new Promise(r => setTimeout(r, 500)); if (me !== seeing || st.walk) return; if (i < 4 || fly) continue;
+    await new Promise(r => setTimeout(r, 500)); if (me !== seeing || !ahead?.on || st.walk) return; if (i < 4 || fly) continue;
     const a = ahead.near(k, st.x, st.y, k === 'rail' ? 4000 : 260).find(a => k === 'rail' || plain(a)); if (!a) continue;
     if (k === 'rail') { let az = 90 - a.h / RAD; if (Math.cos((az - st.az) * RAD) < 0) az += 180; flyTo({ x: a.x, y: a.y, d: 300, tilt: 26, az: az + 28 }, 900); } else flyTo({ x: a.x, y: a.y, d: k === 'robots' ? 45 : 55, tilt: st.tilt }, 900); if (a.who) chase = { at: ahead.track(a.who) }; return; }
 }
@@ -1309,7 +1380,7 @@ function futureCard(a) {
 const weekday = d => { while ([0, 6].includes(new Date(YEAR, 0, d).getDay())) d = d % 365 + 1; return d; };
 const THENS = [['Summer day', 'See a summer day', () => [196, 840, 'clear']], ['After midnight', 'See the city after midnight', d => [d, 75, 'clear']], ['Fall day', 'See a fall day', () => [303, 900, 'clear']], ['Snowy day', 'See a snowy day', () => [20, 600, 'snow']], ['Rush hour', 'See rush hour', d => [weekday(d), 1050, 'clear']], ['Spring day', 'See a spring day', () => [120, 660, 'clear']], ['Rainy night', 'See a rainy night', d => [d, 1260, 'rain']]];
 let then = 0, moment = null;
-function whenUI() { splitUI(); if (moment && (st.now || !wxPick || st.day !== moment[0] || sky.id !== moment[1] || tool.past)) { moment = null; then = (then + 1) % THENS.length; } const now = st.now && !aheadWant && !tool.past, b = $('#wNow'); if (b.ariaPressed !== String(now)) b.setAttribute('aria-pressed', now); const t = THENS[then], next = THENS[(then + 1) % THENS.length], face = t[0] + (moment ? ' ›' : ''); if ($('#wThen').textContent !== face) { $('#wThen').textContent = face; $('#wThen').setAttribute('aria-pressed', !!moment); $('#wThen').title = moment ? `Next: ${next[0].toLowerCase()}` : t[1]; $('#wThen').setAttribute('aria-label', moment ? `${t[0]}, showing now. Press for the next one, ${next[0].toLowerCase()}` : t[1]); const q = $('[data-try=then]'); if (q) q.textContent = t[1]; } }
+function whenUI() { splitUI(); if (moment && (st.now || !wxPick || st.day !== moment[0] || sky.id !== moment[1] || tool.past)) { moment = null; then = (then + 1) % THENS.length; } const now = st.now && !aheadWant && !tool.past, b = $('#wNow'); if (b.ariaPressed !== String(now)) b.setAttribute('aria-pressed', now); const t = THENS[then], next = THENS[(then + 1) % THENS.length], face = t[0] + (moment ? ' ›' : ''); if ($('#wThen').textContent !== face) { $('#wThen').textContent = face; $('#wThen').setAttribute('aria-pressed', !!moment); $('#wThen').title = moment ? `Next: ${next[0].toLowerCase()}` : t[1]; $('#wThen').setAttribute('aria-label', moment ? `${t[0]}, showing now. Press for the next one, ${next[0].toLowerCase()}` : t[1]); const q = $('[data-try=then]'); if (q) q.querySelector('span').textContent = t[1]; } }
 function plainCity() { seeing++; chase = null; leaveTools(); if (tool.past) tool.year(0); if (st.mode && st.mode < 6) setMode(0); }
 function cityNow() { plainCity(); closeMenus(); if (aheadWant) setAhead(false); if (wet.want) { $('#flood').value = ''; $('#flood').onchange({ target: $('#flood') }); } $('#nw').click(); whenUI(); }
 function cityThen() { plainCity(); closeMenus(); if (moment) then = (then + 1) % THENS.length; const [name, , f] = THENS[then], [day, min, wx] = f(nyNow().day); st.day = day; st.min = min; st.rate = 1; wxPick = true; sky.auto = false; sky.wind(null); setT(); setWeather(wx, .6); nowUI(); sunUI(); hashSoon(); moment = [st.day, sky.id]; whenUI(); notify(`${name}: ${new Date(YEAR, 0, day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, ${hm(min)} Press again for ${THENS[(then + 1) % THENS.length][0].toLowerCase()}, or Now to come back.`); }
@@ -1324,6 +1395,7 @@ function leaveTools() {
   if(st.walk) setWalk(false);
 }
 function visit(hit) {
+  if (!hit.d || hit.zoo || hit.film || hit.store || hit.ship) only.clear();
   if (hit.film) return backOut();
   leaveTools();
   if (hit.ship) {
@@ -1384,10 +1456,20 @@ const finder = search({places,stations,work,focus,vessels:term=>fleet_.find(term
 $('#q').addEventListener('focus',()=>{closeMenus();keys.clear();});
 for(const [button, panel] of Object.entries(menus)) {
   $(panel+' .x').onclick=()=>{closeMenus();$('#'+button).focus();};
-  $('#'+button).addEventListener('click',()=>{ if(meas) setMeas(false); });
+  const pane = $(panel), more = $(panel+' .expand');
+  more.onclick=()=>{
+    const large = pane.classList.toggle('expanded');
+    more.setAttribute('aria-pressed',large);
+    more.setAttribute('aria-label',large ? 'Shrink panel' : 'Expand panel');
+  };
+  $('#'+button).addEventListener('click',e=>{
+    if(meas) setMeas(false);
+    if (pane.classList.contains('expanded')) more.click();
+    if (!e.detail && pane.classList.contains('on')) $(panel+' .x').focus({preventScroll:true});
+  });
 }
 document.addEventListener('pointerdown', e=>{
-  if(!e.target.closest('.pan,#bar')) closeMenus();
+  if(!e.target.closest('.pan,#bar,#bFuture,#onlyEdit,#showAll')) closeMenus();
 });
 
 function streetMode() {
@@ -1444,7 +1526,7 @@ document.addEventListener('fullscreenchange',()=>{
 });
 $('#locator').onclick=e=>{
   finder.clear();
-  if(e.detail===0) return visit(places[0]);
+  if(e.detail===0) return only.on ? $('#onlyCity').click() : visit(places[0]);
   const rect=$('#locator').getBoundingClientRect();
   leaveTools();
   flyTo({x:(e.clientX-rect.left)/rect.width*48000,y:(rect.bottom-e.clientY)/rect.height*48000,d:3200,tilt:38});
@@ -1483,7 +1565,7 @@ function viewHash(snapshot=false) {
     live?'now':st.day,live?0:Math.floor(st.min*1000)/1000,flags, YEAR, snapshot?0:st.rate];
   if (sel?.at) fields.push(sel.t.info.bin[sel.id],round(sel.at.x),round(sel.at.y));
   else if(pendBin && pendAt) fields.push(pendBin,round(pendAt.x),round(pendAt.y));
-  return '#'+fields.join(',');
+  return '#'+fields.join(',')+only.code;
 }
 function hashSoon() {
   if (evening) return;
@@ -1501,7 +1583,8 @@ $('#share').onclick=async()=>{
   }
 };
 function fromHash() {
-  const a=location.hash.slice(1).split(',');
+  const [view, filter] = location.hash.slice(1).split('!');
+  const a=view.split(',');
   if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrngvzdjuxim0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]*)?(~\d+(s\d+)?)?$/.test(a[8])) return false;
   const [flags,flood,fut]=a[8].split('~'), year=flags.match(/y(\d{4})/), high=flags.match(/p(-?\d+)/); a[8]=flags.replace(/[yp].*/,'');
   st.x=clamp(+a[0],200,47600); st.y=clamp(+a[1],-1200,47000); st.d=clamp(+a[2],45,92000);
@@ -1524,6 +1607,7 @@ function fromHash() {
   if(Number.isInteger(+a[11]) && +a[11]>0 && Number.isFinite(+a[12]) && Number.isFinite(+a[13])) {
     pendBin=+a[11]; pendAt={x:+a[12],y:+a[13]};
   }
+  only.read(/^\d{1,4}\.\d{1,3}$/.test(filter) ? filter : '');
   if(year) tool.loadYears().catch(()=>{}).then(()=>tool.year(+year[1]));
   return true;
 }
@@ -1546,18 +1630,33 @@ if ($('#intro') && !$('#intro').hidden) {
   for(const e of ['pointerdown','wheel']) $('#c').addEventListener(e,done,{once:true,passive:true});
   addEventListener('keydown',e=>{ if(e.target===$('#c')||e.key==='Escape') done(); });
   $('#find').addEventListener('focusin',done); $('#bar').addEventListener('click',done); $('#actions').addEventListener('click',done);
-  const train=()=>mv.vis.filter(v=>v.s?.kind===1 && v.z-groundZ(v.x,v.y)>4).map(v=>[Math.hypot(v.x-30600,v.y-28100),v]).filter(q=>q[0]<2600).sort((a,b)=>a[0]-b[0])[0]?.[1]; // along the 7 line in Queens
-  box.onclick=async e=>{
-    const what=e.target.closest('[data-try]')?.dataset.try; if(!what) return; done();
+}
+const train=()=>mv.vis.filter(v=>v.s?.kind===1 && v.z-groundZ(v.x,v.y)>4).map(v=>[Math.hypot(v.x-30600,v.y-28100),v]).filter(q=>q[0]<2600).sort((a,b)=>a[0]-b[0])[0]?.[1]; // along the 7 line in Queens
+for(const source of [$('#intro'),$('#shortcuts')]) {
+  source.onclick=async e=>{
+    const what=e.target.closest('[data-try]')?.dataset.try; if(!what) return;
+    $('#intro').hidden = true;
+    if ($('#tour').open) $('#tour').close();
+    if(what==='street') return $('#streetDemo').click();
     if(what==='find') $('#q').focus();
-    if(what==='paint') setMode(7);
+    if(what==='paint') { leaveTools(); setMode(7); }
     if(what==='now') cityNow();
     if(what==='then') cityThen();
-    if(what==='future') { $('#bFuture').click(); aheadSee('towers').then(() => notify('Orange is planned or possible. Press In 20 years for the list, or Now to come back.')); }
+    if(what==='future') {
+      closeMenus(); $('#bFuture').click();
+      const flight = aheadSee('towers'), request = seeing;
+      await flight;
+      if (request === seeing && ahead?.on) notify('Orange marks possible changes. Press In 20 years for the list, or Now to come back.');
+    }
     if(what==='flood') go('#20900,20300,1000,25,26,0,303,1000,fc~sandy,2026,1');
     if(what==='train') {
+      const request=++trainRequest;
+      leaveTools(); if (!only.trains) only.clear();
+      if (tool.past) tool.year(0);
+      if (st.mode) setMode(0);
+      if (!$('#ck').checked) $('#ck').click();
       let v=train();
-      if(!v) { flyTo({x:30400,y:28050,d:1300,az:284,tilt:24}); for(let i=0;i<14&&!v;i++) { await new Promise(r=>setTimeout(r,500)); v=train(); } }
+      if(!v) { flyTo({x:30400,y:28050,d:1300,az:284,tilt:24}); for(let i=0;i<14&&!v;i++) { await new Promise(r=>setTimeout(r,500)); if (request!==trainRequest) return; v=train(); } }
       if(!v) return notify('No train is above ground nearby right now. Try again in a minute.');
       vcard(v); follow(); vsel.key=''; vtick(); poke();
     }
@@ -1571,6 +1670,33 @@ function arrive() {
   q.delete('at'); history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+location.hash);
   if(a.length<2 || !a.every(Number.isFinite)) return {}; const {x,y}=PJ(a[0],a[1]), z=clamp(a[2]||16,11,19); if(x<0||x>48000||y<-1200||y>47500) return {};
   return {x,y,d:clamp(59300/2**z*innerHeight*1.9,260,40000),az:20,tilt:42};
+}
+$('#onlyCity').onclick = () => {
+  leaveTools();
+  flyTo({x:24000,y:W_<H_ ? 30900 : 21000,d:92000,az:0,tilt:90});
+};
+$('#onlyAbove').onclick = () => {
+  leaveTools();
+  if (st.tilt<89) priorTilt=st.tilt;
+  flyTo({az:0,tilt:90,d:Math.max(st.d,4800)});
+};
+setupOnly((error,restoring) => {
+  if (error) return notify(error);
+  if (only.on) {
+    mv.x = 0;
+    if (mv.xOn) { mv.xOn=false; $('#bSub').setAttribute('aria-pressed',false); }
+    if (st.mode) setMode(0);
+    if (tool.past) tool.year(0);
+    if (st.walk) setWalk(false);
+  }
+  mv.only=only.on; mv.onlyTrains=only.trains; mv.onlyBuses=only.buses;
+  mv.vis.length=0;
+  if (!restoring) select(null);
+  document.body.classList.toggle('isolating',only.on);
+  shDirty=[2,2]; splitUI(); hashSoon(); poke();
+});
+for (const button of document.querySelectorAll('#modes button,#bSub,#bWalk,#cb,#home,#yrGo,#bFuture,#bWater,#bTraffic,#streetDemo,#wNow,#stops,#shortcuts')) {
+  button.addEventListener('click',()=>only.clear(),true);
 }
 if(!fromHash()) Object.assign(st,start(),arrive());
 size();

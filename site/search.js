@@ -159,8 +159,16 @@ export function search({places, stations, work, format, visit, focus, vessels}) 
     if(train.some(x=>x.match.startsWith(term))) { const i=groups.findIndex(g=>g[0]==='Stations'); groups.splice(1,0,groups.splice(i,1)[0]); }
     // A group led by exactly what was typed comes first: the Empire State
     // Building before a hotel with those words in its name.
-    const exact=g=>g[1].length && normalize(g[1][0].name)===term ? 0 : 1;
-    if(!number || extra[0]?.title===term) groups.sort((a,b)=>exact(a)-exact(b));
+    // Keep exact vessel / shop names findable, but surface a landmark
+    // prefix ahead of the many storefronts that borrow the same name.
+    const priority=([group,rows])=>{
+      if(!rows.length) return 3;
+      const name=normalize(rows[0].name);
+      if(name===term) return 0;
+      if(!number && group==='Buildings' && name.startsWith(term+' ')) return 1;
+      return 2;
+    };
+    if(!number || extra[0]?.title===term) groups.sort((a,b)=>priority(a)-priority(b));
     if(id!==generation) return;
     draw(groups);
     if(id!==generation) return;

@@ -564,6 +564,14 @@ Pressing "In 20 years" adds what is planned, being tested or already running nea
 - **The Interborough Express** follows the route mapped in OpenStreetMap. Its trains run every five minutes, as the MTA plans. The tracks and trains are drawn simply.
 - **Robotaxis, sidewalk robots, drones, air taxis, chargers and trash bins.** The panel says where each one stands today, with links. How many there are, where they go and what they do is imagined. So are the routes of the air taxis and cargo drones, apart from the heliports they use.
 
+## Show only
+
+In Layers, choose one or more groups to see where they are in the city. Each building that matches counts once. A school on one floor lights up the whole building. Several schools can share a building, and a hospital campus may have buildings that aren't in the directory. The count is of mapped buildings, not institutions. The streets stay faintly visible to help you find your way.
+
+Housing uses tax lots with recorded residential units or a one-family house classification. Single-family homes use class A. Both use the main building on the lot and leave out garages. Skyscrapers are buildings with more than the number of stories you choose, starting at 30. A building with exactly 30 stories stays out until you lower the cutoff. Story counts come from lot records and newer filings. Missing values and a record of over 340 stories on a 60-foot building are left out.
+
+Parkland follows the city's aerial survey, on a grid about 38 feet across. Small parks can disappear. Bridges use surveyed decks near named bridges and the water crossings with laser points. This can include parts of an approach or miss unnamed overpasses. Subway stations appear on their own or with trains. Trains and buses use the model's usual timetable and live updates. Zoom in for small buildings and vehicles.
+
 ## Building use in color blocks
 
 Color blocks gives each building the color of its main use, going by the building class in the city's [tax lot file](https://data.cityofnewyork.us/d/64uk-42ks). Purple stripes on the roof and a purple band at street level mark {n(MXU['all'])} buildings with shops under something else, mostly apartments. For {n(MXU['cls'])} of them the class itself says so. For {n(MXU['lot'])} more, the lot has retail space on record along with homes, offices or hotel rooms. The other {n(MXU['shop'])} have a mapped storefront in the model. From farther away, buildings with the same mix of uses on a block join into one shape at their average height.

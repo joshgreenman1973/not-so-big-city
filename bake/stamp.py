@@ -7,6 +7,7 @@ def stamp(host,files):
     for f in files:
         s,n=re.subn(r"((?:\./)?"+re.escape(f)+r")(?:\?v=\w+)?(['\"])",lambda m:m[1]+'?v='+mark(f)+m[2],s); assert n,(host,f)
     if s!=t: open('site/'+host,'w').write(s)
+stamp('only.js',['only.bin'])
 stamp('future.js',['future.bin','climate.bin']); stamp('tools.js',['tour.json'])      # first, because the marks below depend on these
 J=sorted(os.path.relpath(f,'site') for f in glob.glob('site/*.js')+glob.glob('site/vendor/*.js'))
 s=open('site/index.html').read(); s,n=re.subn(r'<script type="importmap">.*?</script>',lambda m:'<script type="importmap">'+json.dumps({'imports':{'./'+f:f'./{f}?v={mark(f)}' for f in J}},separators=(',',':'))+'</script>',s); assert n==1; open('site/index.html','w').write(s)

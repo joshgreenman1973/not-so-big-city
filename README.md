@@ -58,6 +58,7 @@ The data comes from public files. `bake/fetch.sh` downloads the city, MTA and fe
 32a. `boards.py` places billboards, `site/boards.json`, from `raw/signs/` (three downloads of the city's sign permit file, d/nyis-y4yr, without the columns that name people) and `raw/facade/ads.json` (OpenStreetMap). `site/boards.js` draws the made-up ads.
 32b. `nearfirst.py` puts the blocks nearest the opening view first in `site/city0.bin`. Run it after anything that rewrites that file. The pictures in `site/still/` match the opening view set in `pack_misc.py`; retake them if it moves.
 32. `about.py` ties schools, houses of worship, arts venues, libraries, colleges, hospitals and landmark sites to buildings and gives every building its districts: `site/about/` (one small file per square, read on a click) and `site/search/places.bin` (read on the first typed name). It reads `docs/data/` of the nyc-everything-map repository, passed as an argument, and the city files in `raw/about/`. Run it after `address.py` and `explore.py`, and again whenever `tiles.py` runs, because it numbers buildings the way the squares do.
+32c. `only.py` (after `about.py`, `far.py` and anything that changes the order of buildings) packs the categories, story counts, parkland and bridges behind Show only into `site/only.bin`. Then `node bake/onlycheck.mjs` checks every record against the shapes, and `stamp.py` marks the new file.
 33. `method.py` writes the methodology, reading its figures from the build.
 
 ## Keep it current

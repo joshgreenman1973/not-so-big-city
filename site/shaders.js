@@ -5,6 +5,26 @@ uniform mat4 projectionMatrix, viewMatrix, modelMatrix, modelViewMatrix;
 uniform vec3 uCam, uSunDir, uSunCol, uSky, uGnd, uBg; uniform float uFog, uMode, uPx, uSel, uNight, uRain, uSnow;
 uniform vec3 uZen, uHor, uAft, uSunT; uniform float uSkyOn, uYr, uOld;
 uniform sampler2D uMask;
+#ifdef ONLY
+uniform int uOnly, uStories, uStart;
+uniform sampler2D uTags;
+uniform sampler2D uAreas;
+int zone(vec2 xy) { return int(texture(uAreas,(xy+24000.)/48000.).r*255.+.5); }
+bool category(int i, out vec3 colour) {
+  int at = uStart+i;
+  ivec2 bytes = ivec2(texelFetch(uTags,ivec2(at&2047,at>>11),0).rg*255.+.5);
+  int tag = bytes.x + (bytes.y<<8);
+  int hits = (tag&31)&uOnly;
+  if ((hits&1)!=0) colour=vec3(1.,.81,.27);
+  else if ((hits&2)!=0) colour=vec3(.41,.85,1.);
+  else if ((hits&4)!=0) colour=vec3(1.,.42,.44);
+  else if ((uOnly&32)!=0 && (tag>>5)>uStories) colour=vec3(.51,.64,1.);
+  else if ((hits&16)!=0) colour=vec3(.96,.78,.59);
+  else if ((hits&8)!=0) colour=vec3(.89,.65,.89);
+  else return false;
+  return true;
+}
+#endif
 #define DATA (uMode>.5&&uMode<5.5)
 #define FLAT (uMode>5.5)
 uniform vec3 uFl[14]; uniform float uBk; uniform sampler2D uUse; // the color-block view: seven building uses, then water in three depths, planted ground, streets, other ground, sand
@@ -140,6 +160,9 @@ void main(){
   ${far ? '' : `if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); if(!DATA) c=uPaint[k]; vUse=-1.; vMt=-1.; vLot=-1.; vP=vec2(0.); vAge=.1; }`}
   ${far ? '' : `if(uDeck<.5&&aNrm.w>4.5){ if(uShed<.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z-=20.; vF.x-=20.; int k=int(aWal.x+.5); vLot=-1.; c=DATA?vec3(.5):k==0?vec3(.13,.31,.20):k==1?vec3(.46,.40,.32):k==2?vec3(.30,.27,.23):k==3?vec3(.42,.45,.47):vec3(.9,.88,.8); vUse=-1.; vP=vec2(0.); }`}
   ${far ? `int l=int(B.w+.5); vFade=texelFetch(uMask,ivec2(uBlock)+ivec2(l&3,l>>2),0).r; if(vFade>.996){gl_Position=vec4(2.,2.,2.,0.);return;}` : `vFade=0.;`}
+  #ifdef ONLY
+  if(uDeck<.5 && (aNrm.w>3.5 || !category(int(id+.5),c))) { gl_Position=vec4(2.,2.,2.,1.); return; }
+  #endif
   vN=aNrm.xyz/127.; vC=c; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.));
 }`;
 // the Queens Museum with its roof drawn back, for the hidden opening: x runs along the building, uCut.y is how far each half has slid
@@ -202,6 +225,13 @@ ${far ? '' : 'flat in vec2 vTB;'} in vec3 vW,vN,vC; in vec4 vF; in vec2 vP; flat
  uniform float uFade, uFloors, uDeck; ${far ? '' : 'uniform vec2 uCut;'} layout(location=0) out vec4 o;
 void main(){
   ${far ? `if(ign(gl_FragCoord.xy)<vFade) discard;` : `if(ign(gl_FragCoord.xy)>=uFade) discard;`}
+  #ifdef ONLY
+  if(uDeck>.5 && (zone(vW.xy)&2)==0) discard;
+  vec3 paint=uDeck>.5 ? vec3(1.,.59,.30) : vC;
+  if (vId>=0. && abs(vId-uSel)<.5) paint=vec3(1.);
+  o=vec4(paint*(.77+.23*dot(normalize(vN),vec3(-.38,.42,.82))),1.);
+  return;
+  #endif
   if(FLAT&&uDeck<.5&&uBk>.5&&ign(gl_FragCoord.xy+3.)<smoothstep(1700.,1750.,distance(vW,uCam))) discard;
   vec3 n=normalize(vN), wall=vC; if(uMode<.5&&uDeck<.5&&vLot>-.5&&n.z>(vUse>.5&&vUse<1.5?.3:.8)){ float r=fract(vLot*31.7); wall=n.z<.96&&vUse>.5&&vUse<1.5?(r<.3?vec3(.47,.46,.45):r<.55?vec3(.57,.50,.44):r<.78?vec3(.55,.57,.59):r<.94?vec3(.66,.62,.56):vec3(.56,.37,.31)):(r<.42?vec3(.80,.795,.78):r<.68?vec3(.89,.88,.86):r<.84?vec3(.67,.66,.64):r<.95?vec3(.75,.72,.66):vec3(.50,.49,.48)); if(uOld>.5&&n.z>.96){ float q=fract(vLot*71.3); if(q<.24){ vec2 g=vW.xy/vec2(1.08,2.3), f=fract(g), e=fwidth(g); float on=smoothstep(.02,.02+e.x,f.x)*smoothstep(.02,.02+e.x,1.-f.x)*smoothstep(.22,.22+e.y,f.y)*step(fract(vW.x/19.),.9)*step(fract(vW.y/16.),.88), k=smoothstep(.25,.7,e.y); wall=mix(wall*.72,vec3(.09,.13,.22)+.04*step(.5,fract(f.y*4.)),mix(on,.6,k)); } else if(q<.34) wall=mix(vec3(.37,.46,.26),vec3(.50,.52,.31),spot(floor(vW.xy/1.7))*.6+.4*spot(floor(vW.xy/6.))); } } // roofs: shingles on houses, silver coat, gravel or tar on flat ones. Drawn, not recorded. In 20 years some have solar panels or plants
   vec3 fc_=vC; if(uMode>4.5&&vKey>=16777216){ float up=step(.55,n.z); fc_=mix(vC,FLAT?uFl[4]:uUses[4],up>.5?hatch(vW.xy,4.6):1.-smoothstep(4.1,4.1+fwidth(vF.x)+.001,vF.x)); }
@@ -249,6 +279,9 @@ void main(){ vMt=-1.; vAge=.45; vLot=lot(aC.x==0.?0.:aC.x+1799.,aA.z*.05);
   vP=vec2(0.); vUse=floor(aC.w+.5); vKey=0; int l=int(aB.w+.5); vFade=texelFetch(uMask,ivec2(uBlock)+ivec2(l&3,(l>>2)&3),0).r; if(vFade>.996){gl_Position=vec4(2.,2.,2.,0.);return;}
   float a=aB.z/256.*3.14159265, c=cos(a), s=sin(a); vec2 q=position.xy*aB.xy*.25; float h=aA.w*.125; if(uYr<2500.){ float g=aC.x==0.?0.:clamp((uYr-aC.x-1798.)/1.6,0.,1.); if(g<=0.){gl_Position=vec4(2.,2.,2.,0.);return;} h*=g*(2.-g); } vec3 p=vec3(aA.xy*.05+vec2(q.x*c-q.y*s,q.x*s+q.y*c),aA.z*.05+position.z*h);
   vN=vec3(normal.x*c-normal.y*s,normal.x*s+normal.y*c,normal.z); vC=albedo(aC.x==0.?0.:aC.x+1799.,aC.y,float((l>>4)&7),(aC.z-128.)==127.?99.:(aC.z-128.)/20.,h,vUse); if(uMode<.5) vC*=.92+.16*fract(vLot*7.3); vAge=aged(aC.x==0.?0.:aC.x+1799.,fract(aA.x*.013)+aA.y*.01); vF=vec4(position.z*h,h,1.,abs(normal.z)<.5?1.:0.); vId=-1.;
+  #ifdef ONLY
+  if(!category(gl_InstanceID,vC)) { gl_Position=vec4(2.,2.,2.,1.); return; }
+  #endif
   vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.));
 }`;
 
@@ -308,6 +341,13 @@ void main(){
   float e2=max(abs(a2.x),abs(a2.y)),e1=max(abs(a1.x),abs(a1.y)),e0=max(abs(a0.x),abs(a0.y));
   c=mix(c,s2.rgb/max(s2.a,.01),(1.-smoothstep(.94,.99,e2))*step(.5,s2.a)); c=mix(c,s1.rgb/max(s1.a,.01),(1.-smoothstep(.9,.98,e1))*step(.5,s1.a)); c=mix(c,s0.rgb/max(s0.a,.01),(1.-smoothstep(.9,.98,e0))*step(.5,s0.a));`}
   float pl=smoothstep(.40,.48,c.b-c.r), pf=0., wt=smoothstep(.12,.19,c.b-c.r)*(1.-pl); vec3 n=normalize(vN); // pl: a swimming pool
+  #ifdef ONLY
+  float grey=dot(c,vec3(.3,.6,.1));
+  vec3 ground=mix(vec3(.075,.098,.13),vec3(.25,.28,.32),smoothstep(.28,.92,grey));
+  if ((uOnly&64)!=0 && (zone(x)&1)!=0) ground=vec3(.38,.81,.53)*(.7+.3*grey);
+  o=vec4(mix(ground,vec3(.042,.09,.15),wt),1.);
+  return;
+  #endif
   if(pl>0.){ float sw=distance(x,vec2(1852.,9647.))<62.?uSwim.y:uSwim.x, q=texture(uLeaves,vec3(x*.045,.4)).r-.5, e=abs(texture(uLeaves,vec3(x*.31,.6)).r+.5*texture(uLeaves,vec3(x*.83,.2)).r-.75), dc=distance(vW,uCam); for(int i=0;i<3;i++) if(distance(x,uShut[i].xy)<uShut[i].z) sw=0.; pf=pl*step(.5,sw)*step(sw,1.5); // 0 empty, 1 filled, 2 rink, 3 lawn
     vec3 k=sw<.5?vec3(.66,.75,.78)*(1.-.5*max(q,0.)-.16*smoothstep(.1,.5,texture(uLeaves,vec3(x*.013,.9)).r-.3)):sw<1.5?mix(vec3(.325,.715,.80),vec3(.35,.74,.815),smoothstep(-.25,.25,q))+.06*(1.-smoothstep(.0,.06,e))*(1.-smoothstep(15.,70.,dc)):sw<2.5?vec3(.85,.90,.925)-.05*q:vec3(.69,.745,.65)+.05*q; c=mix(c,k,pl); }
   ${far ? '' : `if(wt>0.){ float k=1.-exp(-max(vD,.1)/uDepthK); c=mix(c,mix(uShal,uDeep,k),wt); }`}
@@ -542,6 +582,9 @@ void main(){ vId=-1.; vec3 p=aPos.xyz*.05; int k=int(aPos.w+.5), l=k>>14; int g=
   vC=!DATA?uBld*.9:uMode<1.5?uEv[2]:vec3(.55); gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.)); float px=uPx/max(gl_Position.w,.1); vR=px*(l>0?r:R); gl_PointSize=uPtW>0.?max(uPtW,1.):clamp(vR*(l>0?1.1:2.),1.,400.); }`;
 export const ptFS = COMMON + LIGHT + NIGHT + `in vec3 vW,vC; flat in vec3 vN,vE; flat in float vR; layout(location=0) out vec4 o; void main(){ vec2 q=(gl_PointCoord*2.-1.)*vec2(1.,-1.); vec3 v=normalize(uCam-vW), n=vN; float k=smoothstep(2.,5.,vR);
   if(dot(n,n)<.5){ n=normalize(v*.5+vec3(0.,0.,.5)); if(k>.5&&dot(q,q)>1.) discard; } else if(k>0.){ float z=max(abs(vE.z),.24), d=-(vE.x*q.x+vE.y*q.y)/z; if(dot(q,q)+d*d>mix(9.,1.,k)) discard; } n=normalize(mix(normalize(v*.5+vec3(0.,0.,.5)),n,.5));
+  #ifdef ONLY
+  o=vec4(vec3(1.,.59,.30)*(.74+.26*dot(n,vec3(-.38,.42,.82))),1.); return;
+  #endif
   float s=shadow(vW,mix(uSunDir,n,.5)); float ru=fract(sin(dot(floor(vW.xy*.35),vec2(12.99,78.23)))*4375.85); vec3 c=mix(vC,vec3(.50,.36,.27),!DATA?.10+.22*step(.72,ru):0.)*(1.+.10*k*(fract(sin(dot(floor(vW*1.6),vec3(12.99,78.23,37.7)))*4375.85)-.5)); o=finish(lit(c,n,vW,s)+lin(c)*(!DATA?street(vW.xy,4.)*.5:vec3(0.)),vW); }`;
 
 export const edgeVS = COMMON + `in vec3 position; in vec3 aE; uniform float uLift; out vec3 vW,vE; void main(){ vE=aE+vec3(uLift,0.,0.); vec4 w=modelMatrix*vec4(position+vec3(0.,0.,position.z<-200.?0.:uLift),1.); vW=w.xyz; gl_Position=projectionMatrix*(viewMatrix*w); }`;
