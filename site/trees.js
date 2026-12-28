@@ -130,6 +130,15 @@ export function stick() {
 export function pit() {
   const p=[],n=[],q=(x,y)=>{p.push(x/3-.5,y/3-.5,0,0);n.push(0,0,1);};
   for(let i=0;i<3;i++) for(let j=0;j<3;j++) for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) q(i+a,j+b);
+  // Three iron panels, open toward the curb. Each has a narrow horizontal
+  // cap so the top rail has thickness when seen from above. The shader cuts
+  // the gaps between pickets, keeping a whole guard to twelve triangles.
+  for(const side of [-1,1,2]) for(const cap of [0,1]){
+    for(const [x,y] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+      p.push(x,y,cap,side);
+      n.push(0,0,1);
+    }
+  }
   return indexTree(new THREE.Float32BufferAttribute(p,4),new THREE.Float32BufferAttribute(n,3));
 }
 
@@ -154,7 +163,7 @@ export function foliageTexture() {
 
 // Share geometry, partition only the instance attributes. Splitting by actual
 // distance avoids drawing thousands of full crowns at the far edge of a tile.
-export function treeBatch({p,q}, make, meshes, small) {
+export function treeBatch({p,q,species}, make, meshes, small) {
   const count=p.length/4;
   function batch() {
     return {aA:new THREE.InstancedBufferAttribute(new Float32Array(p.length),4),
@@ -171,11 +180,20 @@ export function treeBatch({p,q}, make, meshes, small) {
     ...(meshes.pit?[[make('pit',meshes.pit,{aA:wood.aA,aB:wood.aB},count),wood]]:[])
   ];
   const groups=[far,soft,mid,close,wood];
+  // The three close draws share a source table. Keep the original row on
+  // the CPU so a picked instance can be identified after any change of LOD.
+  const pickable=[mid,close,wood];
+  if(species) for(const g of pickable) g.rows=new Uint16Array(count);
+  for(const [mesh,g] of draws) if(mesh.kind==='tree'||mesh.kind==='trunk') {
+    const slot=species?pickable.indexOf(g)+1:0;
+    mesh.set.uPickTile=slot ? slot*16384+mesh.set.uPickTile : 0;
+  }
   // The source order never changes. If all group memberships are unchanged,
   // every instance buffer is already correct, even after a camera move.
   const membership = new Uint8Array(count);
   let lastX=Infinity,lastY=Infinity,lastZ=Infinity, allFar=false;
   function append(group,i) {
+    if(group.rows) group.rows[group.count]=i/4;
     const k=4*group.count++;
     for(let j=0;j<4;j++) {
       group.aA.array[k+j]=p[i+j];
@@ -183,7 +201,7 @@ export function treeBatch({p,q}, make, meshes, small) {
     }
   }
   const nearRadius=small?185:300, closeRadius=small?46:78, softRadius=small?420:950;
-  return (x,y,z,d,fraction)=>{
+  const see=(x,y,z,d,fraction)=>{
     const distant=d>softRadius+410;
     if(!(distant && allFar) && (Math.abs(x-lastX)+Math.abs(y-lastY)+Math.abs(z-lastZ)>7)) {
       allFar=distant; lastX=x; lastY=y; lastZ=z;
@@ -211,4 +229,11 @@ export function treeBatch({p,q}, make, meshes, small) {
     }
     draws[0][0].geometry.instanceCount=Math.round(far.count*fraction);
   };
+  see.lookup=(slot,id)=>{
+    const g=pickable[slot-1];
+    if(!g?.rows || id>=g.count) return null;
+    const row=g.rows[id], i=4*row;
+    return {species:species[row],source:q[i+1]&3,height:p[i+3],radius:q[i]*.1,diameter:q[i+2]};
+  };
+  return see;
 }

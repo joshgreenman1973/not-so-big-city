@@ -207,7 +207,7 @@ body:has(.pan.on,#card:not([hidden]),#ruler:not([hidden])) #yrb{display:none}
 /* the hidden opening */
 body.filming>:not(#c,#film,script){opacity:0!important;pointer-events:none!important;transition:opacity .5s}
 #film{position:fixed;inset:auto 0 max(26px,env(safe-area-inset-bottom)) 0;z-index:20;display:flex;flex-direction:column;align-items:center;gap:14px;pointer-events:none;text-align:center;padding:0 20px}#film[hidden]{display:none}#film p{margin:0;max-width:520px;font-size:15px;line-height:1.45;color:#eef2f5;text-shadow:0 1px 3px #02101c,0 0 14px #02101c;opacity:0;transform:translateY(6px);transition:opacity .7s,transform .7s;text-wrap:balance}#film p.in{opacity:1;transform:none}#film i{position:fixed;inset:0;background:#02070c;opacity:0;animation:dip 1.1s ease-out}@keyframes dip{0%,20%{opacity:1}}#film b{display:block;font-size:21px;font-weight:700;letter-spacing:-.01em;line-height:1.25;margin-bottom:3px}#film button{pointer-events:auto;font-size:13px;padding:8px 14px;background:var(--bg);color:#fff}
-@media(prefers-reduced-motion:reduce){#film p{transition:none}}
+@media(prefers-reduced-motion:reduce){#film p{transition:none}#film i{animation:none}}
 
 /* The two bright edges of the clock track move with the season. */
 #sm{--daylight:linear-gradient(90deg,#333b66,#655889 calc(var(--dawn) - 5%),#ffa16e var(--dawn),#92c6df calc(var(--dawn) + 6%),#92c6df calc(var(--dusk) - 6%),#ffa16e var(--dusk),#655889 calc(var(--dusk) + 5%),#333b66);appearance:none;background:transparent}

@@ -20,7 +20,11 @@ export function walkers({ seed = 11 } = {}) {
   function at(g, s, lat, out) { const D = g.D, p = g.p; let k = 1; while (k < D.length - 1 && D[k] < s) k++; const j = k * 3, l = D[k] - D[k - 1] || 1, f = Math.max(0, Math.min(1, (s - D[k - 1]) / l)), dx = (p[j] - p[j - 3]) / l, dy = (p[j + 1] - p[j - 2]) / l; out.x = p[j - 3] + (p[j] - p[j - 3]) * f + dy * lat; out.y = p[j - 2] + (p[j + 1] - p[j - 2]) * f - dx * lat; out.z = p[j - 1] + (p[j + 2] - p[j - 1]) * f; out.dx = dx; out.dy = dy; return out; }
   me.at = at; const Q = {};
   const make = g => { const k = rnd(), dir = rnd() < .5 ? 1 : -1, c = { g, s: rnd() * g.L, dir, v: PACE * (.78 + .44 * rnd()), k, side: .15 + .8 * rnd(), wait: 0, ph: rnd() * 6.28, go: 1, x: 0, y: 0, z: 0, h: 0 }; at(g, c.s, dir * c.side * g.hw, Q); c.x = Q.x; c.y = Q.y; c.z = Q.z; c.h = Math.atan2(Q.dy * dir, Q.dx * dir); g.n++;
-    if (g.sig && me.time !== null && walk(g.sig[1] / 10 | 0, g.sig[1] % 10, g.sig[2], g.sig[3], g.L, me.time)[0] === 0) { c.wait = .01; c.s = dir > 0 ? 0 : g.L; at(g, c.s, 0, Q); c.x = Q.x; c.y = Q.y; c.z = Q.z; } // nobody starts out in the middle of a crossing that has a red hand
+    if (g.sig && me.time !== null && walk(g.sig[1] / 10 | 0, g.sig[1] % 10, g.sig[2], g.sig[3], g.L, me.time)[0] === 0) { c.wait = .01; c.s = dir > 0 ? 0 : g.L; c.go = 0;
+      // Start in the same waiting area used by step(), even when paused.
+      at(g, c.s, dir * (c.side * 2 - 1) * g.hw, Q);
+      const back = dir * (.4 + 1.5 * k);
+      c.x = Q.x - Q.dx * back; c.y = Q.y - Q.dy * back; c.z = Q.z; } // nobody starts out in the middle of a crossing that has a red hand
     return c; };
   // Which stretches are in play. People on stretches that stay keep going.
   me.load = (list, W) => {

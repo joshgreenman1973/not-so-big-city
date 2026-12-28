@@ -29,7 +29,7 @@ import { wild } from './wild.js';
 import { sea, seaUniforms } from './sea.js';
 import { tools } from './tools.js';
 import { signs, frameTexture } from './signs.js';
-import { YEAR_OF } from './seasons.js';
+import { YEAR_OF, SPECIES } from './seasons.js';
 import { water, wetUniforms, TINT, SENSOR } from './water.js';
 import { movers } from './move.js';
 
@@ -77,7 +77,7 @@ const data = () => st.mode > 0 && st.mode < 6, blocky = () => st.mode === 6 || s
 const U = {
   uFl: { value: BLOCKS.map(hex) }, uBk: { value: 0 }, uUse: { value: Object.assign(new THREE.DataTexture(new Uint8Array(4), 1, 1), { needsUpdate: true }) },
   uZen: { value: v3() }, uHor: { value: v3() }, uAft: { value: v3() }, uSunT: { value: v3(0, 0, 1) }, uSkyOn: { value: 1 }, uYr: { value: 9999 }, uPool: { value: 0 }, uSwim: { value: new THREE.Vector2() }, uShut: { value: [v3(11574, 18321, 29), v3(-2460, 2252, 27), v3(-2307, -4068, 67)] }, // Haffen and Tony Dapolito, closed in 2026, and Red Hook, which opened late
-  uWin: { value: 1 }, uDay: { value: 172 },
+  uReach: { value: 0 }, uWin: { value: 1 }, uDay: { value: 172 },
   uPh: { value: YEAR_OF.map(k => new THREE.Vector4(k[0], k[1], k[2] || -99, k[3] || -90)) }, uFc: { value: YEAR_OF.map(k => hex(k[4])) }, uBc: { value: YEAR_OF.map(k => hex(k[5])) },
   uSeaAmp: { value: 1 }, uBlow: { value: new THREE.Vector2(.07, .03) }, uTide: { value: 0 }, uShed: { value: 1 }, uRain: { value: 0 }, uSnow: { value: 0 }, ...wetUniforms(),
   uCam: { value: v3() }, uSunDir: { value: v3(0, 0, 1) }, uSunCol: { value: v3() }, uSky: { value: v3() }, uGnd: { value: v3() }, uBg: { value: v3() }, uFog: { value: 0 }, uMode: { value: 0 }, uPx: { value: 1 }, uSel: { value: -9 }, uNight: { value: 0 }, uDusk: { value: 0 }, uClk: { value: 12 }, uSeed: { value: 0 }, uHome: { value: new THREE.Vector4() }, uWork: { value: new THREE.Vector4() }, uGlow: { value: null },
@@ -100,11 +100,12 @@ const kinds = {
   tree: { color: mat(S.treeVS(false), S.treeFS(false)), depth: mat(S.treeVS(false), S.leafDepth, sh), pick: mat(S.treeVS(false), S.leafPick) },
   grove: { color: mat(S.treeVS(false,true), S.treeFS(false,true)), depth: mat(S.treeVS(false,true), S.depthFS, sh), pick: mat(S.treeVS(false,true), S.pickFS) },
   bush: { color: mat(S.treeVS(false,true), S.treeFS(false)), depth: mat(S.treeVS(false,true), S.depthFS, sh), pick: mat(S.treeVS(false,true), S.pickFS) },
-  pit: { color: mat(S.pitVS, S.pitFS, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }) },
-  trunk: { color: mat(S.treeVS(true), S.treeFS(true)), depth: mat(S.treeVS(true), S.depthFS, sh) },
+  pit: { color: mat(S.pitVS, S.pitFS, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }) },
+  trunk: { color: mat(S.treeVS(true), S.treeFS(true)), depth: mat(S.treeVS(true), S.depthFS, sh), pick: mat(S.treeVS(true), S.trunkPick) },
   place: { color: mat(S.placeVS, S.placeFS, { side: THREE.DoubleSide }), depth: mat(S.placeVS, S.depthFS, sh) },
   fix: { color: mat(S.fixVS, S.solidFS(false)), depth: mat(S.fixVS, S.depthFS, sh) },
   fence: { color: mat(Y.fenceVS, Y.fenceFS, { side: THREE.DoubleSide }), depth: mat(Y.fenceVS, Y.fenceDepth, sh) }, escape: { color: mat(Y.escapeVS, Y.escapeFS, { side: THREE.DoubleSide }), depth: mat(Y.escapeVS, Y.escapeDepth, sh) },
+  unit: { color: mat(FR.unitVS, FR.unitFS, { side: THREE.DoubleSide }), depth: mat(FR.unitVS, S.depthFS, sh) },
   stoop: { color: mat(FR.stoopVS, FR.stoopFS, { side: THREE.DoubleSide }), depth: mat(FR.stoopVS, FR.stoopDepth, sh) },
   door: { color: mat(FR.doorVS, FR.doorFS, { side: THREE.DoubleSide }), depth: mat(FR.doorVS, S.depthFS, sh) }, cornice: { color: mat(FR.corniceVS, FR.corniceFS, { side: THREE.DoubleSide }), depth: mat(FR.corniceVS, S.depthFS, sh) },
   pts: { color: mat(S.ptVS, S.ptFS), depth: mat(S.ptVS, S.depthFS, sh), pick: mat(S.ptVS, S.pickFS) },
@@ -309,11 +310,24 @@ async function frontTile(t) {
     touched(t); poke();
   } catch { t.front=(t.ftries=(t.ftries||0)+1)<3?0:2; }
 }
-function frontSee(t,d=0) {
+function frontSee(t,d=Math.hypot(cam.position.x+C0-t.x,cam.position.y+C0-t.y,st.walk?0:cam.position.z)) {
   const T=t.front;
   if(!T?.m) return;
   const on=fronts.on && st.mode===0 && U.uYr.value>2500 && t.fade>=1;
-  for(const m of T.m) m.visible=on && d<(m.kind==='door'||m.kind==='stoop'?650:1400)*(small ? .55 : 1);
+  const ex=cam.position.x+C0-t.x, ey=cam.position.y+C0-t.y;
+  const units=on && t.b && d<510 && cam.position.z<210 &&
+    Math.max(0,Math.abs(ex)-250)**2+Math.max(0,Math.abs(ey)-250)**2<150**2;
+  if(units && !T.unitsBuilt) {
+    T.unitsBuilt=true;
+    for(const g of FR.windowUnits(t,small || touch)) {
+      const m=add('unit',g,t.x,t.y,{uReach:g.range},T.lo,t.hi,262);
+      t.m.push(m); T.m.push(m); shDirty.fill(1);
+    }
+  }
+  for(const m of T.m) {
+    if(m.kind==='unit') m.visible=!!units && m.geometry.nearby(ex,ey,cam.position.z,st.day);
+    else m.visible=on && d<(m.kind==='door'||m.kind==='stoop'?650:1400)*(small ? .55 : 1);
+  }
   if(!on || !t.b || !T.doors.length || T.numbering || T.entrances) return;
   const atDoor=st.walk && d<450 && Math.abs(cam.position.x+C0-t.x)<326 && Math.abs(cam.position.y+C0-t.y)<326;
   if(atDoor || sel?.t===t) loadNumbers(t);
@@ -622,7 +636,16 @@ function pick(px, py) {
   applyCam(); lodBoxes(1); cam.setViewOffset(W_, H_, px - 4, py - 4, 9, 9); pass('pick'); const out = [], D = i => (pb[i * 4] + pb[i * 4 + 1] * 256 + pb[i * 4 + 2] * 65536 + pb[i * 4 + 3] * 16777216); for (let w = 0; w < 2; w++) { Lw.value = w; R.setRenderTarget(pk); R.setClearColor(0, 0); R.clear(); R.render(scene, cam); R.readRenderTargetPixels(pk, 0, 0, 9, 9, pb); out.push(D(40)); } cam.clearViewOffset(); poke(); if (!out[1]) return null;
   const at = (i, j) => { const d = D((4 + j) * 9 + 4 + i); return d ? v3((px + i + .5) / W_ * 2 - 1, 1 - (py - j + .5) / H_ * 2, .5).unproject(cam).sub(cam.position).normalize().multiplyScalar(d / 50).add(cam.position) : null; }, v = at(0, 0), c = out[0], r = { x: v.x + C0, y: v.y + C0, z: v.z };
   { // which way the surface faces, from the pixels around it
-    const side = (a, b) => { const p = at(...a), q = at(...b), A = p && v.clone().sub(p), B = q && q.clone().sub(v); return !A ? B : !B ? A : A.length() < B.length() ? A : B; }, a = side([-4, 0], [4, 0]), b = side([0, -4], [0, 4]); if (a && b) { const n = a.cross(b).normalize(); r.n = n.dot(v.clone().sub(cam.position)) > 0 ? n.negate() : n; } } if (c) { const t = Math.floor((c - 1) / 32768); r.tile = near.get(Math.floor(t / 96) + '-' + t % 96); r.id = (c - 1) % 32768; } return r;
+    const side = (a, b) => { const p = at(...a), q = at(...b), A = p && v.clone().sub(p), B = q && q.clone().sub(v); return !A ? B : !B ? A : A.length() < B.length() ? A : B; }, a = side([-4, 0], [4, 0]), b = side([0, -4], [0, 4]); if (a && b) { const n = a.cross(b).normalize(); r.n = n.dot(v.clone().sub(cam.position)) > 0 ? n.negate() : n; } }
+  if (c) {
+    // A city tile fits in 14 bits. The next two bits distinguish the
+    // three tree batches from buildings, which use slot zero.
+    const code=Math.floor((c-1)/32768), slot=code>>14, t=code&16383;
+    const tile=near.get(Math.floor(t/96)+'-'+t%96), id=(c-1)%32768;
+    if(slot) r.tree=tile?.tree?.lookup(slot,id);
+    else { r.tile=tile; r.id=id; }
+  }
+  return r;
 }
 function planeHit(px, py, z) { const v = v3((px + .5) / W_ * 2 - 1, 1 - (py + .5) / H_ * 2, .5).unproject(cam).sub(cam.position).normalize(); if (v.z > -.004) return null; const t = (z - cam.position.z) / v.z; if (t < 0 || t > st.d * 9 + 3000) return null; return { x: cam.position.x + v.x * t + C0, y: cam.position.y + v.y * t + C0 }; }
 // ---------- moving about
@@ -710,6 +733,7 @@ addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', ()
 function tap(x, y) {
   const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = painted() ? null : pick(x, y); if (!meas) { const l = !painted() && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return l[4].pen ? pcard(l[4]) : scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); if (painted()) return select(null); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const s = stationAt(x, y); if (s) return scard(s); const bo = !mv.xOn && boards_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (bo) return ocard(bo); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
   if (dbl && !st.walk) { flyTo({ x: h.x, y: h.y, d: Math.max(120, st.d * .4) }, 800); return; }
+  if (h.tree && !st.mode && !mv.xOn && !past() && !wet.id && !U.uElev.value) return treeCard(h.tree);
   if (h.tile?.info && h.id < h.tile.info.bin.length) select(h.tile, h.id, h); else if (st.walk) { if (st.pz == null) st.go = h; } else if ((U.uElev.value || wet.id || st.d < 1700) && st.d < 9000 && (groundZ(h.x, h.y) > .2 || wet.id && wet.at(h.x, h.y))) gcard(h); else { select(null); if (st.d > 5200 || !near.size || Math.hypot(h.x-st.x,h.y-st.y)>nearR()) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
 }
 // ---------- a building's record
@@ -784,6 +808,29 @@ function poolRows([name, type, area]) {
   const S = season(st.day), cp = name === 'Gottesman Pool', size = { Mini: 'Mini', Intermediate: 'Intermediate', Large: 'Large', Olympic: 'Olympic', Wading: 'Wading pool', Diving: 'Diving pool' }[type.split(' &')[0]] + (type.includes('&') ? ', with a diving pool' : '');
   const shut = /Haffen/.test(name) ? 'Closed for reconstruction that began in April' : /Dapolito/.test(name) ? 'Closed because of the building’s condition' : '', late = /^Red Hook/.test(name);
   return [['Type', size.replace(/^(Mini|Intermediate|Large|Olympic)/, '$1 outdoor pool').replace(/^(Wading|Diving) pool/, 'Outdoor $1 pool').replace(/Outdoor (W|D)/, (m, c) => 'Outdoor ' + c.toLowerCase())], ['Size', `About ${(Math.round(area * 10.764 / 50) * 50).toLocaleString('en-US')} square feet`], cp ? ['Through the year', 'A pool in summer, an ice rink in winter and a lawn in between'] : ['Season', shut ? shut + ', so it didn’t open in 2026' : late ? 'July 18 to Sept. 13 in 2026. Repairs delayed it.' : `June 27 to ${type === 'Mini' ? 'Sept. 7' : 'Sept. 13'} in 2026`], ...(cp ? [] : [['Now', shut || late && S === 1 && st.day < 199 ? 'Shown empty' : S === 1 ? 'Shown filled' : 'Shown empty, which is a guess: the city doesn’t say how it leaves each pool in the off-season']])];
+}
+// Picking yields a row of the tree inventory, even through the separate
+// canopy and trunk draws. A laser return alone cannot tell us the species.
+function treeCard(tree) {
+  select(null);
+  const recorded = tree.source < 2, name = recorded && SPECIES[tree.species];
+  const title = name ? name.charAt(0).toUpperCase()+name.slice(1) : 'Tree canopy';
+  const rows = [
+    ['Height', 'About '+Math.round(tree.height*3.28084)+' ft ('+tree.height.toFixed(1)+' m)'],
+    ['Crown width', 'About '+Math.round(tree.radius*6.56168)+' ft across']
+  ];
+  if (recorded && tree.diameter) rows.push(['Trunk diameter', tree.diameter+' in']);
+  if (!name) rows.push(['Species','Unknown']);
+  const source = recorded ?
+    'Tree record from the <a href="https://data.cityofnewyork.us/d/hn5i-inap" target="_blank" rel="noopener">NYC Parks tree inventory</a>. '+
+    (tree.source===1?'Height estimated from trunk size.':'Height from the 2017 laser survey.') :
+    'This canopy appears in the 2017 laser survey. It could be a tree, part of a larger crown or a tall shrub.';
+  const card=$('#card');
+  card.innerHTML='<button class="x" aria-label="Close">Close</button><h2>'+esc(title)+'</h2>'+
+    '<p class="sub">'+(recorded?'NYC Parks inventory':'Laser survey only')+'</p>'+
+    '<dl>'+rows.map(([a,b])=>'<dt>'+a+'</dt><dd>'+esc(b)+'</dd>').join('')+'</dl>'+
+    '<p class="how">'+source+' Crown shape and width are approximate.</p>';
+  card.hidden=false; card.scrollTop=0; $('#card .x').onclick=()=>select(null);
 }
 async function gcard(h) {
   select(null); const pl = await poolAt(h.x, h.y); await wet.whole(h.x, h.y, h.x, h.y); const z = groundZ(h.x, h.y), q = wet.id && wet.at(h.x, h.y), rows = [...(pl ? poolRows(pl) : []), ['Height', `${ft(z)} feet above sea level (${z.toFixed(1)}\u00a0m)`]]; if (wet.id) rows.push(wetRow(q, z)); const w = !past() && folk.about(h.x, h.y, dayType(0) > 0, st.min * 60), tidy = n => n < 20 ? 'fewer than 20' : 'about ' + (n < 200 ? Math.round(n / 10) * 10 : n < 1000 ? Math.round(n / 50) * 50 : Math.round(n / 100) * 100).toLocaleString(); if (w) rows.push([w.kind === 1 ? 'People crossing' : 'People walking by', `${tidy(w.now)} an hour now`], [dayType(0) > 0 ? 'Weekend peaks' : 'Weekday peaks', `${['8 a.m.', '12:30 p.m.', '5 p.m.'].map((n, i) => `${n}: ${tidy(w.peaks[i]).replace('about ', '')}`).join(', ')}`]);

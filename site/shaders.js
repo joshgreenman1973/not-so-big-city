@@ -140,9 +140,58 @@ void main(){
 export const OPENED = 'if(uCut.x>-1.&&abs(vId-uCut.x)<.5){ vec2 d=vW.xy-vec2(10965.9,4057.8), q=vec2(d.x*.38175-d.y*.92426,d.x*.92426+d.y*.38175); if(abs(q.x)<uCut.y&&(n.z>.2||abs(q.y)<25.8&&abs(q.x)<63.5)) discard; }';
 // the grid of windows on a wall up close
 const WALLGRID = `if(vF.z>.9){ float g=vF.y/vF.z; if(g>2.3&&g<6.5) fh=g; } float cols=max(1.,floor(vP.y/2.9)); if(vUse<2.5&&vP.y>3.6&&vP.y<9.&&vF.y<18.5){ cols=floor(vP.y/1.9+.5); gP=vP.y/cols; gW=clamp(.51/gP,.2,.31); } float w=vP.y>2.?clamp(vP.x/vP.y,.0005,.9995)*cols:-1.; q=vec2(w<0.?dot(vW.xy,vec2(-n.y,n.x))/3.+5000.:w,vF.x/fh); int key=KEY+int(floor(vP.y*3.+.03));`, GRID = 'vec2 q; float fh=vUse>2.5&&vUse<4.5?3.9:3.1; ' + WALLGRID.replace('KEY', '(vKey&16777215)');
+const TRIM = `// A shallow reveal, painted sashes and fabric behind the glass. Frame paint
+// belongs to the building. Curtain position and blind height belong to a room.
+vec3 joinery(vec3 L,vec2 q,float fh,int key,vec3 n,vec3 v,float sun,float distanceToWall,float use){
+  bool business=use>2.5&&use<4.5;
+  vec2 size=vec2(gP,fh), h=business?vec2(.43,.28):vec2(gW,.25);
+  vec2 f=fract(q)-vec2(.5,.52), pixel=max(fwidth(q)*size,.001);
+  vec2 inset=(h-abs(f))*size;
+  float px=max(pixel.x,pixel.y), detail=(1.-smoothstep(.026,.13,px))*(1.-smoothstep(68.,148.,distanceToWall));
+  if(detail<.001||min(inset.x,inset.y)<-.09) return L;
+  vec3 room=rnd(ivec3(ivec2(floor(q)),key+148));
+  float face=max(.2,abs(dot(v,n))), tilt=dot(v.xy,vec2(-n.y,n.x))/face;
+  float across=abs(f.x*size.x+.09*tilt), span=h.x*size.x;
+  float edge=min(inset.x,inset.y), y=f.y*fh;
+  vec3 ambient=uSky*.51+uGnd*.30+uSunCol*sun*max(0.,dot(n,uSunDir));
+  if(edge>.025){
+    // Slats on the existing blind, and paired curtains on some homes.
+    float down=rnd(ivec3(ivec2(floor(q.yx)),key+9)).x;
+    float blind=fh*h.y*(1.-3.*max(0.,down-.45));
+    float shade=smoothstep(blind-pixel.y,blind+pixel.y,y);
+    float slat=1.-smoothstep(.008,.04,pixel.y);
+    L*=1.+detail*(.23*(room.x-.5)+shade*slat*.14*cos((y-blind)*161.));
+    if(!business&&room.y<.48){
+      float curtain=smoothstep(span*(.56+.24*room.z)-pixel.x,span*(.62+.24*room.z)+pixel.x,across+.08*y*y);
+      float fold=.74+.26*cos(across*65.)*(1.-smoothstep(.012,.062,pixel.x));
+      vec3 cloth=mix(vec3(.54,.47,.38),vec3(.77,.77,.74),room.x);
+      L=mix(L,lin(cloth)*ambient*fold*mix(.39,.14,uNight)+L*.30,
+            detail*curtain*(1.-shade)*smoothstep(.2,.62,face)*.82);
+    }
+    float recess=min(inset.y,span-across);
+    L*=1.-.43*detail*(1.-smoothstep(-.01,.085,recess));
+  }
+  // Keep the rails solid even in rooms with their lights on.
+  float paint=fract(float((vKey&16777215)%997)*.61803);
+  float bar=business?abs(f.x*gP)-.026:abs(y)-.036;
+  if(!business && paint<.25) bar=min(bar,abs(f.x*gP)-.013);
+  float border=max(-edge,min(edge-.056,bar));
+  float mask=1.-smoothstep(-px*.55,px*.55,border);
+  vec3 enamel=business?vec3(.26,.28,.29):paint<.39?vec3(.68,.66,.60):paint<.66?vec3(.25,.215,.18):vec3(.14,.15,.15);
+  float bevel=.76+.24*smoothstep(-.01,.012,bar)+.28*smoothstep(.028,.059,edge);
+  vec3 trim=lin(enamel)*ambient*bevel;
+  L=mix(L,trim,mask*detail);
+  if(!business){
+    float sill=max(abs(f.x*gP)-span-.092,abs(y+h.y*fh+.055)-.052);
+    L=mix(L,mix(L,lin(vec3(.56,.52,.45))*ambient,.46),detail*(1.-smoothstep(-px,px,sill)));
+  }
+  return L;
+}
+`;
 export const solidFS = far => COMMON + LIGHT + NIGHT + GRAIN + `
 in vec3 vW,vN,vC; in vec4 vF; in vec2 vP; flat in float vId, vFade, vUse, vMt, vAge, vLot; flat in int vKey; uniform vec3 uUses[7];
 #define KEY (vKey&16777215)
+ ${far?'':TRIM}
  uniform float uFade, uFloors, uDeck; ${far ? '' : 'uniform vec2 uCut;'} layout(location=0) out vec4 o;
 void main(){
   ${far ? `if(ign(gl_FragCoord.xy)<vFade) discard;` : `if(ign(gl_FragCoord.xy)>=uFade) discard;`}
@@ -165,7 +214,8 @@ void main(){
         if(pu<2.5||pu>4.5){ float bx=1.-smoothstep(.05,.05+qw.x*1.5,abs(f.x)-W.x), d=(-W.y-f.y)*p2.y, u=(f.y-W.y)*p2.y, e=.01+qw.y*fh; L*=1.+tr*bx*(.12*smoothstep(-e,e,d)*smoothstep(.13+e,.13-e,d)-.28*smoothstep(.13-e,.13+e,d)*smoothstep(.24,.13,d)+.08*smoothstep(-e,e,u)*smoothstep(.2+e,.2-e,u)); if(d>.1){ float sx2=f.x*p2.x; L*=1.-tr*bx*vAge*.34*exp(-(d-.13)/.42)*smoothstep(.1,.16,d)*smoothstep(.34,.7,texture(uLeaves,vec3((f.x+floor(q.x))*p2.x*.12,floor(q.y)*.13,.4)).r); } } }
       L=mix(L,gl,g.x*uWin*(vUse<.5?.3:.96)*(1.-smoothstep(1000.,1900.,w))); }`}
       if(uDusk>0.) L+=windows(q,key,vUse)*smoothstep(.02,.22,fc);
-      ${far ? '' : `if(uWin>0.&&w<170.&&vUse>.5&&vUse<2.5){ ivec2 cc=ivec2(floor(q)); int id=cc.x+cc.y*611; vec3 h=rnd(ivec3(id,key+5,4000)); if(h.x<.045&&!(vUse>1.5&&(cc.x+key)%9==4)){ vec3 g=rnd(ivec3(id,key+6,int(uSeed)*50+int(floor(uClk/.7+h.y)))); if(g.x<.35&&rnd(ivec3(cc.y,cc.x,key+9)).x<.75){ // one window in 22 has a cat, which sits there about a third of the time
+      ${far ? '' : `if(uWin>0.&&w<148.&&vUse>.5) L=joinery(L,q,fh,key,n,v,s,w,vMt>14.5?3.:vUse);
+      if(uWin>0.&&w<170.&&vUse>.5&&vUse<2.5){ ivec2 cc=ivec2(floor(q)); int id=cc.x+cc.y*611; vec3 h=rnd(ivec3(id,key+5,4000)); if(h.x<.045&&!(vUse>1.5&&(cc.x+key)%9==4)){ vec3 g=rnd(ivec3(id,key+6,int(uSeed)*50+int(floor(uClk/.7+h.y)))); if(g.x<.35&&rnd(ivec3(cc.y,cc.x,key+9)).x<.75){ // one window in 22 has a cat, which sits there about a third of the time
         vec2 f=fract(q)-vec2(.5,.52), wd=max(fwidth(q),1e-4), a=vec2(gW,.25), p=vec2((f.x-(g.y-.5)*.17)*gP,(f.y+.25)*fh-.03); float e=max(wd.x*gP,wd.y*fh), in_=step(abs(f.x),a.x-.012)*step(abs(f.y),a.y); vec2 k=cat(p,step(.6,g.z),h.z>.5?1.:-1.,e)*in_*(1.-smoothstep(110.,170.,w));
         float r=fract(h.x*900.); vec3 fur=r<.3?vec3(.012,.012,.014):r<.5?vec3(.13,.13,.135):r<.7?vec3(.42,.17,.05):r<.88?vec3(.17,.115,.07):vec3(.62,.60,.56); if(r>.3&&r<.88) fur*=.82+.36*smoothstep(.2,.6,abs(fract(p.y*13.+.25*sin(p.x*30.))-.5)*2.); if(r<.18) fur=mix(fur,vec3(.6),(1.-smoothstep(.03,.05,length((p-vec2(0.,.22))*vec2(1.,.55))))*step(g.z,.6));
         bool on=uDusk>0.&&lamp(cc,key,vUse,q.y); L=mix(L,fur*(uSky*.75+uSunCol*.3*s+(on?vec3(.22,.17,.11):vec3(.03)*uDusk)),k.x*.94); L+=k.x*k.y*vec3(.55,.75,.22)*mix(.18,.55,uNight); } } }`} } } }
@@ -284,10 +334,11 @@ void main(){
 
 export const treeVS = (trunk, distant=false) => COMMON + `
 in vec4 position; in vec3 normal; in vec4 aA, aB; uniform float uDay; uniform vec4 uPh[17]; uniform vec3 uFc[17], uBc[17];
-out vec3 vW,vN,vC; out float vHeight, vLeaf; flat out float vId;
+out vec3 vW,vN,vC; out float vHeight, vLeaf; flat out float vId; flat out int vKind;
 void main(){
-  vId=-1.; vLeaf=1.;
+  vId=${distant?'-1.':'float(gl_InstanceID)'}; vLeaf=1.;
   float h=aA.w, r=max(aB.x*.1,.4), seed=aB.w/255.;
+  int kd=int(aB.y+.5)>>3; vKind=kd;
   bool con=(int(aB.y+.5)&4)!=0, over=(int(aB.y+.5)&3)==2&&aB.z>254.; // branches over a road, no trunk
   ${trunk ? 'if(over){ vW=vN=vC=vec3(0.); vHeight=0.; gl_Position=vec4(2.,2.,2.,1.); return; }' : ''}
   float a=6.2831853*seed;
@@ -301,7 +352,16 @@ void main(){
   if(t<.30) z=t*base/.30;
   if(over){ base=max(base,min(.72,4.6/h)); z=mix(base,1.,clamp((t-.2)/.8,0.,1.)); } // clear of the traffic below
   p.xy*=vec2(.93+.16*hue,.80+.21*shape);
+  // Shape the wood and foliage together. Keep the original height and
+  // approximate crown spread. Do not assign species to laser-only trees.
   if(con) p.xy*=1.65*(1.08-t);
+  else if(!FLAT && kd>0){
+    float upper=smoothstep(.42,.94,t);
+    if(kd==1||kd==3||kd==11) p.xy*=1.06-.10*upper; // broad plane and oak crowns
+    if(kd==2||kd==5){ p.xy*=.70+.46*upper; z+=.052*t*(1.-t); } // high, open fans
+    if(kd==4||kd==6||kd==9) p.xy*=1.07-.42*upper; // narrower at the top
+    if(kd==8||kd==13||kd==14) p.xy*=1.12-.23*upper;
+  }
   p.xy+=vec2(.24*(shape-.5),.21*(hue-.5))*t;
   ${trunk ? `
     // The inventory gives trunk diameter in inches. Laser-only trees have no diameter.
@@ -314,8 +374,11 @@ void main(){
     z=clamp(z+.07*wob*(1.-t),over?base:.095,1.);
     n=normalize(vec3(n.xy+position.xy*.48,n.z+.24));
     vec3 color=mix(vec3(.25,.379,.266),vec3(.495,.582,.307),hue);
+    if(kd==2||kd==9) color=mix(color,vec3(.49,.61,.24),.48);
+    if(kd==3||kd==11) color=mix(color,vec3(.21,.35,.17),.45);
+    if(kd==1) color=mix(color,vec3(.34,.45,.21),.33);
     if(con) color=mix(vec3(.145,.28,.225),vec3(.26,.41,.31),hue);
-    int kd=int(aB.y+.5)>>3; vec4 ph=uPh[kd]; float d=uDay+(fract(seed*53.3)-.5)*17.;
+    vec4 ph=uPh[kd]; float d=uDay+(fract(seed*53.3)-.5)*17.;
     float open=smoothstep(ph.x-11.,ph.x+9.,d), turn=smoothstep(ph.y-29.,ph.y-8.,d), drop=smoothstep(ph.y-9.,ph.y+9.,d), bloom=smoothstep(ph.z-3.,ph.z+2.,d)*(1.-smoothstep(ph.w-3.,ph.w+4.,d));
     vec3 fall=kd==0?mix(mix(vec3(.80,.62,.22),vec3(.72,.42,.20),smoothstep(.3,.5,shape)),vec3(.60,.30,.20),smoothstep(.72,.9,shape)):uFc[kd]*uFc[kd]*.35+uFc[kd]*.62; fall=mix(fall*.86,fall*1.12,hue);
     color=mix(vec3(.50,.61,.27),color,smoothstep(ph.x,ph.x+26.,d)); color=mix(color,fall,turn); color=mix(color,uBc[kd],bloom*.92);
@@ -333,17 +396,70 @@ void main(){
 
 // The pit a street tree stands in. It turns to match the street, sits back from the curb and shows only where there is sidewalk under it.
 export const pitVS = COMMON + `
-in vec4 position; in vec3 normal; in vec4 aA, aB; uniform highp sampler2D uWay; uniform vec4 uWayC; out vec3 vW; out vec2 vQ; flat out float vSd;
+in vec4 position; in vec3 normal; in vec4 aA, aB; uniform highp sampler2D uWay; uniform vec4 uWayC; out vec3 vW; out vec2 vQ; flat out float vSd; flat out vec3 vGuard;
+uniform sampler2D uC0; uniform vec4 uCB0;
+bool onWalk(vec2 p){
+  vec2 a=(p-uCB0.xy)/uCB0.z;
+  if(max(abs(a.x),abs(a.y))>.93) return false;
+  vec4 g=textureLod(uC0,a*.5+.5,0.);
+  vec3 q=g.rgb/max(g.a,.01);
+  return g.a>=.5&&dot(q,vec3(.3,.59,.11))>=.785&&max(max(q.r,q.g),q.b)-min(min(q.r,q.g),q.b)<=.07;
+}
 void main(){
   vec2 x=(modelMatrix*vec4(aA.xy,0.,1.)).xy, t=(x-uWayC.xy)/uWayC.z; vSd=aB.w/255.; vQ=vec2(0.); vW=vec3(0.);
   vec4 W=uWayC.w>0.&&max(abs(t.x),abs(t.y))<.5?textureLod(uWay,t+.5,0.):vec4(-99.);
   bool over=(int(aB.y+.5)&3)==2&&aB.z>254.; if(W.x<-9.||over||uMode>.5){ gl_Position=vec4(2.,2.,2.,1.); return; }
   vec2 u=vec2(cos(W.x),sin(W.x)), v=vec2(-u.y,u.x); if(dot(x-W.yz,v)<0.) v=-v; float r=fract(vSd*57.3); vec2 z=vec2(r<.25?1.5:r<.6?1.9:r<.85?2.4:3.1,r<.4?1.2:1.5);
-  vQ=position.xy*z; vW=vec3(x+u*vQ.x+v*(vQ.y+z.y*.5-.32),aA.z+.03); vQ=(vec2(.5)-abs(position.xy))*z; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
+  vGuard=vec3(0.);
+  vec2 local=position.xy*z;
+  float h=.03;
+  if(position.w!=0.){
+    // Decide once for the whole guard. Testing each pixel against the
+    // curved sidewalk edge could leave a post standing by itself.
+    vec2 ctr=x+v*(z.y*.5-.32);
+    float style=fract(vSd*31.83+.13);
+    if(distance(uCam,vec3(x,aA.z))>74.||style>.78||aA.w<2.||
+       !onWalk(ctr)||!onWalk(ctr+u*(z.x*.44)+v*(z.y*.40))||!onWalk(ctr-u*(z.x*.44)+v*(z.y*.40))||
+       !onWalk(ctr+u*(z.x*.44)-v*(z.y*.34))||!onWalk(ctr-u*(z.x*.44)-v*(z.y*.34))){
+      gl_Position=vec4(2.,2.,2.,1.); return;
+    }
+    bool longSide=position.w>1.5, cap=position.z>.5;
+    vec2 halfSize=z*.5-.045;
+    float rail=.284+.075*fract(vSd*13.12), len=2.*(longSide?halfSize.x:halfSize.y);
+    float along=(position.x-.5)*len, lip=cap?(position.y-.5)*.033:0.;
+    local=longSide?vec2(along,halfSize.y+lip):vec2(position.w*(halfSize.x+lip),along);
+    h=cap?rail:mix(-.065,rail,position.y);
+    vGuard=vec3(len,rail,cap?2.:1.);
+    vQ=vec2(position.x*len,h);
+  } else vQ=(vec2(.5)-abs(position.xy))*z;
+  vW=vec3(x+u*local.x+v*(local.y+z.y*.5-.32),aA.z+h);
+  gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
 }`;
 export const pitFS = COMMON + LIGHT + NIGHT + GRAIN + `
-in vec3 vW; in vec2 vQ; flat in float vSd; uniform float uDay; uniform sampler2D uC0; uniform vec4 uCB0; layout(location=0) out vec4 o;
+in vec3 vW; in vec2 vQ; flat in float vSd; flat in vec3 vGuard; uniform float uDay; uniform sampler2D uC0; uniform vec4 uCB0; layout(location=0) out vec4 o;
 void main(){
+  if(vGuard.z>.5){
+    float x=vQ.x,h=vQ.y,H=vGuard.y,len=vGuard.x;
+    float style=fract(vSd*31.83+.13);
+    float spacing=len/round(len/(style<.4?.153:.204));
+    float post=min(x,len-x), bar=abs(fract(x/spacing+.5)-.5)*spacing;
+    float crown=H-h;
+    bool cap=vGuard.z>1.5;
+    if(!cap&&post>.023&&crown>.031&&abs(h-.072)>.011){
+      if(h<.072) discard;
+      if(style<.40){ if(bar>.009) discard; }
+      else { // rounded wickets inside a square frame
+        float bend=max(0.,h-H+.117);
+        if(abs(length(vec2(bar,bend))-spacing*.39)>.009) discard;
+      }
+    }
+    vec3 c=style<.14?vec3(.14,.22,.19):mix(vec3(.088,.093,.099),vec3(.22,.205,.19),fract(vSd*27.1));
+    float edge=cap?1.:max(1.-smoothstep(.002,.009,crown),1.-smoothstep(.0,.004,abs(h-.08)));
+    c+=edge*.092;
+    vec3 N=cap?vec3(0.,0.,1.):normalize(cross(dFdx(vW),dFdy(vW)));
+    vec3 L=lit(wx(c,N,1.),N,vW,uNight>.99?1.:shadow(vW,N));
+    o=finish(L+lin(c)*.09,vW); return;
+  }
   vec2 a=(vW.xy-uCB0.xy)/uCB0.z; if(max(abs(a.x),abs(a.y))>.93) discard; vec4 g=texture(uC0,a*.5+.5); vec3 q=g.rgb/max(g.a,.01); if(g.a<.5||dot(q,vec3(.3,.59,.11))<.785||max(max(q.r,q.g),q.b)-min(min(q.r,q.g),q.b)>.07) discard;
   float e=min(vQ.x,vQ.y), px=max(fwidth(e),.002), r=fract(vSd*91.7), n=texture(uLeaves,vec3(vW.xy*.9,.3)).r-.5, m=texture(uLeaves,vec3(vW.xy*3.1,.6)).r-.5; vec3 c=mix(vec3(.33,.27,.21),vec3(.43,.36,.28),r)*(1.+.5*n+.5*m);
   float warm=smoothstep(95.,135.,uDay)*(1.-smoothstep(300.,335.,uDay)); c=mix(c,vec3(.30,.40,.20)*(1.+.7*m),step(.62,r)*smoothstep(-.10,.04,n)*(.25+.75*warm)); // some are planted
@@ -368,14 +484,27 @@ float foliage() {
 }`;
 
 export const treeFS = (trunk, distant=false) => COMMON + LIGHT + leafNoise + `
-uniform float uFade;
+flat in int vKind; uniform float uFade;
 layout(location=0) out vec4 o;
 void main(){
   if(ign(gl_FragCoord.xy)>=uFade) discard;
   vec3 n=normalize(vN), L;
   ${trunk ? `
     float grain=texture(uLeaves,vW*vec3(.5,.5,.034)).r;
-    L=lit(vC*(.81+.34*grain),n,vW,shadow(vW,n));
+    vec3 bark=vC;
+    if(!DATA && !FLAT && distance(vW,uCam)<85.){
+      if(vKind==1){
+        // Flakes of olive, warm grey and cream on London planetrees.
+        float flake=texture(uLeaves,vW*vec3(.119,.119,.077)).r+.21*(grain-.5)+.24*noiseAt(.24);
+        bark=mix(vec3(.39,.377,.326),vec3(.55,.524,.451),smoothstep(.32,.41,flake));
+        bark=mix(bark,vec3(.73,.702,.61),smoothstep(.57,.68,flake));
+        bark=mix(vC,bark,.46+.32*smoothstep(.04,.28,vHeight));
+      }else if(vKind==2||vKind==3||vKind==5||vKind==11){
+        float furrow=texture(uLeaves,vW*vec3(.32,.32,.048)).r;
+        bark*=.67+.44*smoothstep(.29,.59,furrow+.18*grain);
+      }
+    }
+    L=lit(bark*(.81+.34*grain),n,vW,shadow(vW,n));
   ` : `
     if(FLAT){ L=lit(mix(vC,vec3(.93,.96,.98),uSnow*step(.6,n.z)),vec3(n.xy,n.z>.35?1.:0.),vW,1.); o=finish(L,vW); return; }
     float detail=${distant?'noiseAt(.018)':'foliage()'};
@@ -390,7 +519,8 @@ void main(){
   o=finish(L,vW);
 }`;
 export const leafDepth = COMMON + leafNoise + 'void main(){foliage();}';
-export const leafPick = COMMON + leafNoise + PICKOUT + 'void main(){foliage();pick(vW,-1.);}';
+export const leafPick = COMMON + leafNoise + PICKOUT + 'flat in float vId; void main(){foliage();pick(vW,uPickTile>=16384.?vId:-1.);}';
+export const trunkPick = COMMON + PICKOUT + 'in vec3 vW; flat in float vId; void main(){if(uPickTile<16384.) discard; pick(vW,vId);}';
 // street fixtures at their recorded points, standard sizes
 export const fixVS = COMMON + `
 in vec3 position, normal; in vec4 aA; in float aR; out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge, vLot; flat out int vKey;
@@ -766,23 +896,71 @@ export const starFS = COMMON + `in vec4 vS; layout(location=0) out vec4 o; void 
 
 // ---------- people on foot
 export const folkVS = COMMON + `
-in vec3 position,normal; in float part; in vec4 pose,look; out vec3 vW,vN,vC;
+in vec3 position,normal; in float part; in vec4 pose,look; out vec3 vW,vN,vC; out vec4 vFace;
 const vec3 LEGS[8]=vec3[8](vec3(.07,.07,.08),vec3(.13,.17,.25),vec3(.20,.27,.37),vec3(.29,.30,.31),vec3(.10,.10,.11),vec3(.45,.40,.32),vec3(.16,.20,.28),vec3(0.));
 const vec3 SKIN[6]=vec3[6](vec3(.90,.74,.62),vec3(.83,.64,.50),vec3(.70,.51,.37),vec3(.55,.38,.27),vec3(.40,.27,.19),vec3(.28,.19,.14));
 const vec3 HAIR[6]=vec3[6](vec3(.07,.06,.06),vec3(.13,.09,.07),vec3(.24,.16,.10),vec3(.10,.08,.07),vec3(.62,.61,.59),vec3(.63,.47,.27));
+void bend(inout vec3 q,inout vec3 n,float pivot,float angle){
+  float c=cos(angle),s=sin(angle); mat2 m=mat2(c,s,-s,c);
+  q.z-=pivot; q.xz=m*q.xz; q.z+=pivot; n.xz=m*n.xz;
+}
 void main(){
-  int key=int(part+.5), m=key%10, tone=key/10; float a=look.z<0.?0.:sin(look.z); vec3 q=position,n=normal; q.y*=1.04;
-  if(m>0){ float t=(m==1||m==4?a:-a)*(m<3?.5:.42), piv=m<3?.88:1.36, c=cos(t),s=sin(t),z=q.z-piv; q=vec3(q.x*c-z*s,q.y,piv+z*c+q.x*s); n=vec3(n.x*c-n.z*s,n.y,n.z*c+n.x*s); }
-  q.z-=abs(a)*.028*step(0.,look.z); q*=look.w;
+  int key=int(part+.5), m=key%10, tone=key/10, w=int(look.y+.5);
+  int legs=w%8, skin=(w/8)%8, hair=(w/64)%8, style=(w/1024)%4;
+  bool bare=(w&512)!=0, bag=(w&4096)!=0, cap=(w&8192)!=0;
+  if((tone==7&&!bag)||(tone==9&&!cap)||(tone==6&&legs!=7)){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  vFace=vec4(position,tone==2&&m==0?float((w/32)%6):-1.);
+  vec3 q=position,n=normal;
+  float phase=max(look.z,0.), a=sin(phase), side=m==1||m==4?1.:-1.;
+  if(tone==3){
+    float back=1.-smoothstep(.01,.11,q.x), low=1.-smoothstep(1.53,1.665,q.z);
+    if(style==1){ q.z-=.238*low*back; q.x-=.077*low; q.y*=1.14; }
+    else if(style==2) q=vec3(.02,0.,1.59)+(q-vec3(.02,0.,1.59))*vec3(1.26,1.32,1.21);
+    else if(style==3){ q.z-=.012; q.xy*=.96; }
+  }
+  q.y*=.90+.025*float((w/16384)%9);
+  if(m==1||m==2){
+    // The foot coming forward clears the sidewalk. Keep the planted sole level.
+    float lift=look.z<0.?0.:max(0.,cos(phase)*side), stride=.402*a*side;
+    if(tone==4||tone==8) bend(q,n,.08,-stride+.16*lift);
+    if(q.z<.47) bend(q,n,.47,-.80*lift);
+    bend(q,n,.88,stride+.40*lift);
+  } else if(m>2){
+    if(q.z<1.105) bend(q,n,1.105,.23+.14*a*side);
+    bend(q,n,1.36,.31*a*side-.075);
+  }
+  q.z-=.063*a*a;
+  q*=look.w;
   float c=cos(pose.w),s=sin(pose.w); mat2 turn=mat2(c,s,-s,c); vW=pose.xyz+vec3(turn*q.xy,q.z); vN=vec3(turn*n.xy,n.z);
-  int w=int(look.y+.5), legs=w%8, skin=(w/8)%8, hair=(w/64)%8; bool bare=w>=512;
   vec3 coat=vec3(floor(look.x/65536.),floor(mod(look.x,65536.)/256.),mod(look.x,256.))/255.;
-  vC=tone==0?coat:tone==1?(legs==7?SKIN[skin]:LEGS[legs]):tone==2?SKIN[skin]:tone==3?HAIR[hair]:tone==4?vec3(.09,.085,.08):bare?SKIN[skin]:coat*.93;
+  vec3 pack=style==2?vec3(.35,.23,.15):style==0?vec3(.115,.16,.21):vec3(.106,.10,.102);
+  vC=tone==0?coat:tone==1?(legs==7?SKIN[skin]:LEGS[legs]):tone==2?SKIN[skin]:tone==3?HAIR[hair]:
+     tone==4?(style==1?vec3(.74,.72,.67):vec3(.115,.108,.11)):tone==5?(bare?SKIN[skin]:coat*.93):
+     tone==6?LEGS[2]:tone==7?pack:tone==8?vec3(.55,.54,.51):mix(pack,coat,.21);
   gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
 }`;
 export const folkFS = COMMON + LIGHT + HID + `
-in vec3 vW,vN,vC; layout(location=0) out vec4 o;
-void main(){ if(hid()) discard; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 light=lit(vC,n,vW,uNight>.99?1.:shadow(vW,n)); light+=lin(vC)*(.07+uNight*.17); o=finish(light,vW); }`;
+in vec3 vW,vN,vC; in vec4 vFace; layout(location=0) out vec4 o;
+void main(){
+  if(hid()) discard;
+  vec3 n=normalize(vN), c=vC; if(!gl_FrontFacing) n=-n;
+  // Keep features quiet on the little figures. Blur them away as soon as
+  // individual eyes are subpixel, especially on a moving phone.
+  vec2 p=vec2(abs(vFace.y),vFace.z-1.604), fw=fwidth(p);
+  float d=max(fw.x,fw.y);
+  if(vFace.w>=0.&&vFace.x>.095&&d<.02) {
+    vec2 e=p-vec2(.035,0.);
+    float brow=length(vec2(e.x,(e.y-.017+.18*e.x)*2.5)), eye=length(e*vec2(.8,1.95));
+    float lip=length(vec2(p.x,(p.y+.074)*4.));
+    float shade=.38*(1.-smoothstep(.009,.024+d,brow))+.65*(1.-smoothstep(.006,.015+d,eye))+.31*(1.-smoothstep(.01,.027+d,lip));
+    if(vFace.w<.5&&uNight<.3){
+      float lens=length(e*vec2(.8,1.1));
+      shade=max(shade,.8*(1.-smoothstep(.021,.025+d,lens))+.5*(1.-smoothstep(.002,.006+d,abs(p.y-.005))));
+    }
+    c*=1.-min(.86,shade)*(1.-smoothstep(.007,.02,d))*smoothstep(.095,.117,vFace.x);
+  }
+  vec3 light=lit(c,n,vW,uNight>.99?1.:shadow(vW,n)); light+=lin(c)*(.07+uNight*.17); o=finish(light,vW);
+}`;
 // Birds, rats and zoo animals. act: walking phase, how far the head is down, wingbeat (below 0 means wings folded), size. more: pitch, roll, how far the legs are folded or tucked away, seed.
 export const wildVS = COMMON + `
 in vec3 position,normal,color,piv; in float bone; in vec4 pose,act,more; uniform float uPat; out vec3 vW,vN,vC,vQ; flat out float vSeed;

@@ -25,4 +25,5 @@ for s in n:
 sp=np.load('work/trees.npz')['sp']; con=np.load('work/trees.npz')['con']; c=np.array(C)[sp]; c[con&(c!=16)]=15
 print({K[i][0]:int((c==i).sum()) for i in range(len(K))}); print('unsorted:',[str(n[i]) for i in range(1,255) if C[i]==0][:60])
 open('site/seasons.js','w').write('// Written by bake/seasons.py. Which kind each species number belongs to, and each kind’s year: [leaves out, half dropped, bloom from, bloom to, fall color, bloom color].\n'
- +'export const KIND = '+json.dumps(C,separators=(',',':'))+';\nexport const YEAR_OF = '+json.dumps([[*k[1:7]] for k in K],separators=(',',':'))+';\nexport const KINDS = '+json.dumps([k[0] for k in K])+';\n')
+ +'export const KIND = '+json.dumps(C,separators=(',',':'))+';\nexport const YEAR_OF = '+json.dumps([[*k[1:7]] for k in K],separators=(',',':'))+';\nexport const KINDS = '+json.dumps([k[0] for k in K])+';\n'
+ +'export const SPECIES = '+json.dumps(n.tolist(),separators=(',',':'))+';\n')

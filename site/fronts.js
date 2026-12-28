@@ -97,6 +97,172 @@ const CORNICE = mesh(q => { // the outline from the roof edge down and back to t
   for (const s of [-1, 1]) for (let i = 0; i < P.length - 1; i++) { const [a, b] = P[i], [c, d] = P[i + 1]; q([[s, a, a, b], [s, c, c, d], [s, 0, 0, d], [s, 0, 0, b]], [0, 0, 0, 0], [s, 0, 0]); }
 });
 const batch = (b, at, n) => { const g = new THREE.InstancedBufferGeometry(); for (const k in b) if (k !== 'index') g.setAttribute(k, b[k]); g.setIndex(b.index); for (const k in at) g.setAttribute(k, new THREE.InstancedBufferAttribute(at[k], 4)); g.instanceCount = n; return g; };
+// Window boxes and air conditioners are invented. Use only complete wall quads from
+// worker.js wall(), never pitched fragments, free-form meshes or storefronts.
+// Two batches per nearby tile. X is along the window, Y points out of the wall.
+const UNIT = mesh(q => {
+  const face=(y,x,z,k)=>q([[-x,y,0,0],[x,y,0,0],[x,y,z,0],[-x,y,z,0]], [k,0,0,0], [0,1,0]);
+  face(1,1,1,1); // condenser
+  face(.055,1,1.06,2); // expandable side panels
+  for (const x of [-1,1]) q([[x,0,0,0],[x,1,0,0],[x,1,1,0],[x,0,1,0]], [3,0,0,0], [x,0,0]);
+  for (const z of [0,1]) q([[-1,0,z,0],[1,0,z,0],[1,1,z,0],[-1,1,z,0]], [4,0,0,0], [0,0,2*z-1]);
+});
+// A flared trough with a rolled lip. Small sprays rise from it, each with
+// its own asymmetry so that the edge doesn't read as a straight hedge.
+const BOX = mesh(q => {
+  const trough=(a,b,z,t,k)=>{
+    q([[-a,.26*a,z,0],[a,.26*a,z,0],[b,.26*b,t,0],[-b,.26*b,t,0]],[k,0,0,0],[0,1,0]);
+    for (const s of [-1,1]) q([[s*a,0,z,0],[s*a,.26*a,z,0],[s*b,.26*b,t,0],[s*b,0,t,0]],[k,0,0,0],[s,0,0]);
+  };
+  trough(.89,.98,-.126,.038,5); trough(1,1,.038,.073,5);
+  for (const z of [-.126,.073]) q([[-.9,0,z,0],[.9,0,z,0],[.9,.235,z,0],[-.9,.235,z,0]], [5,0,0,0], [0,0,z>0?1:-1]);
+  let seed=73;
+  const rnd=()=> (seed=seed*16807%2147483647)/2147483647;
+  for(let j=0;j<8;j++){
+    const x=(j-3.5)*.24, y=.115+.075*rnd(), z=.14+.085*rnd();
+    // Four groups of leaves, some hanging forward over the rim.
+    for(let a=0;a<4;a++){
+      const X=x+(rnd()-.5)*.23, Y=y+.11*rnd(), Z=z-.07*rnd();
+      const tip=a===0?-.038-rnd()*.067:Z+.085*rnd();
+      q([[X-.16,Y-.09,.047,0],[X-.05,Y-.026,Z,0],[X+.145,Y+.026,tip,0],[X+.076,Y+.086,.064,0]],
+        [6,j,rnd(),0],[rnd()-.5,.75,.41]);
+    }
+    for(let b=0;b<4;b++){
+      const X=x+(rnd()-.5)*.19, Y=y+.08*rnd(), Z=z+.006+rnd()*.067, r=.023+.018*rnd();
+      q([[X-.013,Y-.05,.05,0],[X+.012,Y-.05,.05,0],[X+.009,Y,Z,0],[X-.008,Y,Z,0]],
+        [6,j,.46,0],[0,1,.15]);
+      const p=(u,v)=>[X+u*r*2,Y-v*r*.48,Z+v*r*.88,0];
+      q([p(-1,-1),p(1,-1),p(1,1),p(-1,1)],
+        [[7,j,-1,-1],[7,j,1,-1],[7,j,1,1],[7,j,-1,1]],[0,.8,.6]);
+    }
+  }
+});
+export const unitVS = COMMON + `
+in vec4 aS,aQ,aA,aB; in vec3 normal; uniform float uDay,uReach;
+out vec3 vL,vW,vN; flat out vec2 vK;
+void main(){
+  vec2 f=normalize(aB.xy), r=vec2(-f.y,f.x);
+  vec3 p=aS.xyz*vec3(aQ.x==2.?aA.w:.247+.068*aB.z,.255+.138*aB.z,.31+.082*aB.z);
+  vN=vec3(r*normal.x+f*normal.y,normal.z);
+  vL=aS.xyz; vK=vec2(aQ.x,aB.w);
+  vec4 w=modelMatrix*vec4(aA.xyz,1.);
+  vec3 toEye=uCam-w.xyz;
+  if(dot(toEye,toEye)>uReach*uReach||dot(toEye.xy,f)<-.2){gl_Position=vec4(2.,2.,2.,1.);return;}
+  if(aQ.x>=5.){
+    float day=uDay+12.*(aB.z-.5);
+    float growth=smoothstep(86.,139.,day)*(1.-smoothstep(251.,279.,day));
+    if(growth<=0.) { gl_Position=vec4(2.,2.,2.,1.); return; }
+    p=aS.xyz; p.x*=min(.54,aA.w)*(.84+.16*aB.z);
+    if(aQ.x>5.){
+      float height=fract(aB.z*9.4+aQ.y*.62);
+      p.z=.055+(p.z-.055)*growth*(.78+.49*height);
+      vL=vec3(aQ.zw,height);
+      if(aQ.x==7. && growth<.25+.58*height){ gl_Position=vec4(2.,2.,2.,1.); return; }
+    }
+  }
+  w.xyz+=vec3(r*p.x+f*p.y,p.z); vW=w.xyz;
+  gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+export const unitFS = COMMON + LIGHT + `
+in vec3 vL,vW,vN; flat in vec2 vK; layout(location=0) out vec4 o;
+float slots(float x){
+  float w=fwidth(x);
+  return mix(1.-smoothstep(.20,.27+w,abs(fract(x)-.5)),.52,smoothstep(.22,1.,w));
+}
+void main(){
+  vec3 n=normalize(vN), c=mix(vec3(.59,.60,.60),vec3(.90,.875,.80),vK.y);
+  float x=abs(vL.x), y=vL.y, z=vL.z;
+  if(vK.x==1.){
+    float edge=min(.92-x,min(z-.085,.92-z)*1.4);
+    float grille=.31+.15*slots(z*18.)+.12*slots(x*16.);
+    c*=mix(1.,mix(grille,.80,1.-smoothstep(.01,.05,abs(x-.33))),smoothstep(0.,.035,edge));
+  }else if(vK.x==2.) c*=z>1.?.98:.68+.15*slots(x*16.);
+  else if(vK.x==3.&&y>.19&&y<.81&&z>.14&&z<.85) c*=.48+.42*slots(y*11.);
+  if(vK.x<5.) c*=.86+.14*smoothstep(.02,.18,y);
+  if(vK.x==5.){
+    c=vK.y<.4?vec3(.60,.29,.17):vK.y<.68?vec3(.28,.32,.28):vec3(.18,.18,.17);
+    if(n.z>.5) c=vec3(.14,.10,.06);
+    else c*=z>.038?1.12:.78+.22*smoothstep(-.14,-.01,z);
+  }else if(vK.x==6.){
+    c=mix(vec3(.14,.28,.086),vec3(.46,.61,.20),vL.z);
+  }else if(vK.x==7.){
+    vec2 p=vL.xy;
+    float r=length(p);
+    if(r>.99-.22*abs(2.*p.x*p.y)) discard;
+    // A few contrasting flowers among geranium reds, cream, rose and violet.
+    float tint=fract(vK.y+.11*vL.z);
+    c=tint<.30?vec3(1.,.23,.19):tint<.53?vec3(.99,.94,.78):tint<.80?vec3(1.,.48,.64):vec3(.71,.49,.96);
+    c=mix(vec3(1.,.74,.22),c,smoothstep(.12,.33,r));
+  }
+  vec3 light=lit(wx(c,n,1.),n,vW,uNight<.999?shadow(vW,n):1.);
+  if(vK.x==7.) light+=lin(c)*uSky*.41;
+  o=finish(light,vW);
+}`;
+export function windowUnits(t,small) {
+  const attr=t.b.geometry.attributes, P=attr.aPos.array, N=attr.aNrm.array, W=attr.aWal.array;
+  const tab=t.tab.image.data, A=[], B=[], C=[], D=[];
+  for(let i=0;i+15<P.length;i+=4){
+    if(N[i+3]!==1 || W[i/2]!==0) continue;
+    const len=W[i/2+1];
+    if(len<72 || len>1200 || W[i/2+2]!==len || W[i/2+4]!==len || W[i/2+6]!==0) continue;
+    const id=P[i+3], o=id*8, year=tab[o+1], use=(tab[o+7]>>4)&7;
+    if((use!==1 && use!==2) || year<1700 || year>1985 || P[i+15]!==id) continue;
+    const m=tab[o+2], kind=m<16?m:(m-16)%60;
+    if(m<16 ? m===7 || m===9 || m===15 : kind>=31 && kind<=38 || kind>=54) continue;
+    const floors=tab[o+5], H=tab[o+6], width=len*.05;
+    if(H<5 || H>67 || floors>20) continue;
+    // Same grid as WALLGRID in shaders.js, including three-across row houses.
+    const pitch=floors>.9?H/floors:0, fh=pitch>2.3 && pitch<6.5?pitch:3.1;
+    const row=width>3.6 && width<9 && H<18.5;
+    const cols=row ? Math.round(width/1.9) : Math.max(1,Math.floor(width/2.9));
+    const half=row ? Math.min(.31,Math.max(.20,.51*cols/width))*width/cols : width/cols*.22;
+    const bottom=(P[i+2]+32768)*.01, top=(Math.min(P[i+10],P[i+14])+32768)*.01;
+    const seed=Math.imul(t.info.bin[id],1597334677)^Math.imul(P[i],3812015801)^Math.imul(P[i+1],2654435761);
+    for(let j=1;(j+.79)*fh<=top;j++){
+      if((j+.27)*fh<bottom+.06) continue;
+      const planted=((Math.imul(seed^j,0x9e3779b1)>>>24)<(row?48:23));
+      for(let k=0;k<cols;k++){
+        let h=seed^Math.imul(j,374761393)^Math.imul(k,668265263);
+        h=Math.imul(h^h>>>16,0x7feb352d); h=Math.imul(h^h>>>15,0x846ca68b); h^=h>>>16;
+        const ac=(h&255)<(use===1?40:year<1960?69:46);
+        if(!ac && (j>6 || (h>>>24)>=(planted?139:row?17:9))) continue;
+        const f=(k+.5)/cols;
+        (ac?A:C).push((P[i]+f*(P[i+4]-P[i]))*.02,(P[i+1]+f*(P[i+5]-P[i+1]))*.02,
+          tab[o]+(j+.27)*fh+.015,half-.036);
+        (ac?B:D).push(N[i],N[i+1],(h>>>8&255)/255,(h>>>16&255)/255);
+      }
+    }
+  }
+  const batches=[];
+  // Keep the full list on the CPU. Refill the small draw list only after
+  // moving 18 m, with a buffer wider than that outside the visible radius.
+  for(const [model,a,b,range] of [[UNIT,A,B,small?95:145],[BOX,C,D,small?68:102]]) {
+    if(!a.length) continue;
+    const src=Float32Array.from(a), style=Float32Array.from(b);
+    const g=batch(model,{aA:new Float32Array(a.length),aB:new Float32Array(b.length)},a.length/4);
+    const {aA,aB}=g.attributes;
+    let lastX=Infinity,lastY=Infinity,lastZ=Infinity;
+    g.range=range;
+    g.nearby=(x,y,z,day)=>{
+      if(model===BOX && (day<80 || day>285)) return false;
+      if((x-lastX)**2+(y-lastY)**2+(z-lastZ)**2>18**2){
+        let j=0;
+        for(let i=0;i<src.length;i+=4){
+          const dx=x-src[i], dy=y-src[i+1];
+          if(dx*dx+dy*dy+(z-src[i+2])**2>(range+19)**2) continue;
+          for(let k=0;k<4;k++,j++) { aA.array[j]=src[i+k]; aB.array[j]=style[i+k]; }
+        }
+        lastX=x; lastY=y; lastZ=z;
+        g.instanceCount=j/4;
+        for(const q of [aA,aB]) if(j) { q.clearUpdateRanges(); q.addUpdateRange(0,j); q.needsUpdate=true; }
+      }
+      return g.instanceCount>0;
+    };
+    batches.push(g);
+  }
+  return batches;
+}
+
 // Low steps never show the ironwork or the upper flights. Keep their index
 // buffer short instead of transforming those triangles in every shadow pass.
 const LOW = {...DOOR};
