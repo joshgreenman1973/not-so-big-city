@@ -567,13 +567,13 @@ Trains, buses, weather and the tide are live when the clock is set to now. The f
 
 | What | Last updated | Size |
 |---|---|---|
-| [Subway timetable](https://www.mta.info/developers) | Dec. 27, 2026 | 8,498 weekday trips |
-| [Bus timetables](https://www.mta.info/developers) | Dec. 27, 2026 | 55,159 weekday trips |
-| [NYC Ferry and Staten Island Ferry timetables](https://www.ferry.nyc/developer-tools/) | Dec. 27, 2026 | 428 weekday trips |
-| [Railroad timetables](https://www.mta.info/developers) | Dec. 27, 2026 | 3,534 weekday trips in the city |
-| [Sidewalk shed permits](https://data.cityofnewyork.us/d/rbx6-tga4) | Dec. 27, 2026 | 5,570 buildings with sheds drawn |
+| [Subway timetable](https://www.mta.info/developers) | Dec. 28, 2026 | 8,498 weekday trips |
+| [Bus timetables](https://www.mta.info/developers) | Dec. 28, 2026 | 55,159 weekday trips |
+| [NYC Ferry and Staten Island Ferry timetables](https://www.ferry.nyc/developer-tools/) | Dec. 28, 2026 | 428 weekday trips |
+| [Railroad timetables](https://www.mta.info/developers) | Dec. 28, 2026 | 3,534 weekday trips in the city |
+| [Sidewalk shed permits](https://data.cityofnewyork.us/d/rbx6-tga4) | Dec. 28, 2026 | 5,527 buildings with sheds drawn |
 | [Street lights likely out, from 311 reports](https://data.cityofnewyork.us/d/erm2-nwe9) | Dec. 28, 2026 | 4,693 lights left dark |
-| [Plazas, open streets and outdoor dining](https://data.cityofnewyork.us/d/fpeh-f7ci) | Dec. 27, 2026 | 2,369 cafes drawn |
+| [Plazas, open streets and outdoor dining](https://data.cityofnewyork.us/d/fpeh-f7ci) | Dec. 28, 2026 | 2,369 cafes drawn |
 
 Everything else is as of the date given in its own section, mostly December 2026. That includes buildings, shops, street signs, parking signs, traffic counts and billboards, which don't update by themselves.
 
