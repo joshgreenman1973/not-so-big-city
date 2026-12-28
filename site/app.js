@@ -92,7 +92,7 @@ const sh = { side: THREE.DoubleSide, colorWrite: false };
 // New Jersey's buildings are scenery with no records behind them, so every view that colors buildings by a record leaves them gray
 function nj(m) { const g = n => ({ value: Array.from({ length: n }, () => hex('#7d7c78')) }); m.uniforms = Object.assign({}, m.uniforms, { uBk: { value: 0 }, uEv: g(9), uUses: g(7), uFl: { value: BLOCKS.map((c, i) => hex(i < 7 ? '#b9b2a3' : c)) } }); return m; }
 const kinds = {
-  near: { color: mat(S.solidVS(false), S.solidFS(false)), depth: mat(S.solidVS(false), S.depthFS, sh), pick: mat(S.solidVS(false), S.pickFS) },
+  near: { color: mat(S.solidVS(false), S.solidFS(false)), depth: mat(S.solidVS(false), S.depthFS, sh), pick: mat(S.solidVS(false), S.pickFS), tv: mat(S.solidVS(false), S.tvFS) },
   far: { color: mat(S.solidVS(true), S.solidFS(true)), depth: mat(S.solidVS(true), S.depthFadeFS, sh), pick: mat(S.solidVS(true), S.pickFS) },
   box: { color: mat(S.boxVS, S.solidFS(true)), depth: mat(S.boxVS, S.depthFadeFS, sh), pick: mat(S.boxVS, S.pickFS) },
   land: { color: mat(S.terrainVS, S.terrainFS(false)), pick: mat(S.terrainVS, S.pickFS) },
@@ -104,6 +104,7 @@ const kinds = {
   place: { color: mat(S.placeVS, S.placeFS, { side: THREE.DoubleSide }), depth: mat(S.placeVS, S.depthFS, sh) },
   fix: { color: mat(S.fixVS, S.solidFS(false)), depth: mat(S.fixVS, S.depthFS, sh) },
   fence: { color: mat(Y.fenceVS, Y.fenceFS, { side: THREE.DoubleSide }), depth: mat(Y.fenceVS, Y.fenceDepth, sh) }, escape: { color: mat(Y.escapeVS, Y.escapeFS, { side: THREE.DoubleSide }), depth: mat(Y.escapeVS, Y.escapeDepth, sh) },
+  stoop: { color: mat(FR.stoopVS, FR.stoopFS, { side: THREE.DoubleSide }), depth: mat(FR.stoopVS, FR.stoopDepth, sh) },
   door: { color: mat(FR.doorVS, FR.doorFS, { side: THREE.DoubleSide }), depth: mat(FR.doorVS, S.depthFS, sh) }, cornice: { color: mat(FR.corniceVS, FR.corniceFS, { side: THREE.DoubleSide }), depth: mat(FR.corniceVS, S.depthFS, sh) },
   pts: { color: mat(S.ptVS, S.ptFS), depth: mat(S.ptVS, S.depthFS, sh), pick: mat(S.ptVS, S.pickFS) },
   tank: { color: mat(S.tankVS, S.solidFS(false)), depth: mat(S.tankVS, S.depthFS, sh), pick: mat(S.tankVS, S.pickFS) },
@@ -193,10 +194,11 @@ const curve = (T, h) => { for (let i = 1; i < T.length; i++) if (h <= T[i][0]) {
 // share of people asleep, by hour: American Time Use Survey, 2015-19, table A-3. The rest are working assumptions; the method page says so.
 const ASLEEP = [[12, .05], [18.5, .027], [19.5, .031], [20.5, .061], [21.5, .172], [22.5, .421], [23.5, .692], [24.5, .851], [25.5, .916], [26.5, .942], [27.5, .95], [28.5, .91], [29.5, .843], [30.5, .65], [31.5, .418], [32.5, .243], [33.5, .136], [34.5, .073], [36, .05]],
   HOME = [[12, .3], [15, .36], [16, .43], [17, .53], [18, .65], [19, .76], [20, .84], [21, .9], [22, .95], [24, 1], [29, 1], [30, .97], [31, .87], [32, .67], [33, .5], [36, .3]], OFFICE = [[12, .9], [16, .92], [17, .86], [18, .63], [19, .43], [20, .31], [21, .23], [22, .17], [24, .09], [27, .06], [29, .08], [30, .16], [31, .42], [32, .72], [33, .9], [36, .9]],
+  TV = [[12, .1], [17, .12], [19, .2], [20.5, .3], [22.5, .34], [24, .3], [26, .22], [30, .1], [36, .1]], // of lit rooms at home, the share with a television on: assumed
   STORE = [[12, .92], [19, .9], [20, .76], [21, .54], [22, .36], [24, .17], [27, .1], [30, .16], [32, .45], [34, .88], [36, .92]], PUBLIC = [[12, .7], [16, .5], [18, .3], [20, .2], [22, .1], [24, .06], [29, .06], [30, .15], [32, .55], [36, .7]];
 function light() {
   const s = sun(); st.sun = s; dome.light(s, julian(YEAR, st.day, st.min, utcOffset(YEAR, st.day, st.min))); U.uSkyOn.value = st.mode ? 0 : 1; U.uDay.value = st.day; { const S = season(st.day); U.uSwim.value.set(S === 1 ? 1 : 0, S); U.uShut.value[2].z = st.day < 199 ? 67 : 0; } if (shop.clock(st.min, dow(0))) { refreshShops(); poke(); } const al = s.alt / RAD, a = Math.max(s.alt, 2.5 * RAD), up = Math.pow(clamp((al + .8) / 8, 0, 1), .6), w = clamp(al / 28, 0, 1), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, nt = 1 - sm(-8, 3, al), h = st.min / 60, hh = h < 12 ? h + 24 : h, wk = [0, 6].includes(dow(h < 12 && h > 4 ? 0 : h < 12 ? -1 : 0));
-  U.uNight.value = nt; U.uDusk.value = clamp((4 - al) / 10, 0, 1); U.uClk.value = hh; U.uSeed.value = h < 12 ? st.day - 1 : st.day; U.uHome.value.set(1 - curve(ASLEEP, hh), curve(HOME, hh), 0, .035); U.uWork.value.set(curve(OFFICE, hh) * (wk ? .22 : 1), curve(STORE, hh), .5, curve(PUBLIC, hh) * (wk ? .3 : 1));
+  U.uNight.value = nt; U.uDusk.value = clamp((4 - al) / 10, 0, 1); U.uClk.value = hh; U.uSeed.value = h < 12 ? st.day - 1 : st.day; U.uHome.value.set(1 - curve(ASLEEP, hh), curve(HOME, hh), curve(TV, hh), .035); U.uWork.value.set(curve(OFFICE, hh) * (wk ? .22 : 1), curve(STORE, hh), .5, curve(PUBLIC, hh) * (wk ? .3 : 1));
   U.uSunDir.value.set(Math.sin(s.az) * Math.cos(a), Math.cos(s.az) * Math.cos(a), Math.sin(a)); U.uSunCol.value.set(1.02, mix(.68, .97, w), mix(.42, .88, w)).multiplyScalar(up * mix(.75, 1.0, w)); const n = mix(.42, 1, up), k = data() ? 0 : nt;
   U.uSky.value.set(mix(.39 * n, .036, k), mix(.455 * n, .051, k), mix(.56 * n, .093, k)); U.uGnd.value.set(mix(.15 * n, .012, k), mix(.15 * n, .013, k), mix(.155 * n, .019, k)); sky.light(data()); if (al > -2.2 || st.lit !== 0) shDirty = [2, 2]; st.lit = al > -2.2 ? 1 : 0; st.lm = st.min; st.ld = st.day;
 }
@@ -299,7 +301,7 @@ async function frontTile(t) {
       t.m.push(m);
       T.m.push(m);
     };
-    for (const g of T.doors) attach('door',g);
+    for (const g of T.doors) attach('door',g); if (T.stoops) attach('stoop',T.stoops);
     if (T.cornice) attach('cornice',T.cornice);
     t.front=T;
     frontSee(t);
@@ -310,7 +312,7 @@ function frontSee(t,d=0) {
   const T=t.front;
   if(!T?.m) return;
   const on=fronts.on && st.mode===0 && U.uYr.value>2500 && t.fade>=1;
-  for(const m of T.m) m.visible=on && d<(m.kind==='door'?650:1400)*(small ? .55 : 1);
+  for(const m of T.m) m.visible=on && d<(m.kind==='door'||m.kind==='stoop'?650:1400)*(small ? .55 : 1);
   if(!on || !t.b || !T.doors.length || T.numbering || T.entrances) return;
   const atDoor=st.walk && d<450 && Math.abs(cam.position.x+C0-t.x)<326 && Math.abs(cam.position.y+C0-t.y)<326;
   if(atDoor || sel?.t===t) loadNumbers(t);
@@ -470,7 +472,8 @@ const lift = { uLift: 0 }; async function apron() {
 // ---------- final image
 const quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', attr(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); quad.frustumCulled = false; const qS = new THREE.Scene(); qS.add(quad);
 const qm = (fs, u) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.quadVS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false }), NF = { value: new THREE.Vector2() }, sz2 = { value: new THREE.Vector2() };
-const AO1 = 1; let rt, ao; const aoM = qm(S.aoFS, { uD: { value: null }, uProj: { value: new THREE.Vector4() }, uNF: NF, uSz: sz2, uFull: { value: new THREE.Vector2() }, uR: { value: .03 } }), fM = qm(S.finalFS, { uC: { value: null }, uA: { value: null }, uD: { value: null }, uSz: sz2, uNF: NF, uAo: { value: 1 }, uHue: { value: 0 }, uDim: { value: 0 } });
+Object.assign(kinds.near.tv.uniforms, { uD: { value: null }, uNF: NF });
+const AO1 = 1; let rt, ao; const aoM = qm(S.aoFS, { uD: { value: null }, uProj: { value: new THREE.Vector4() }, uNF: NF, uSz: sz2, uFull: { value: new THREE.Vector2() }, uR: { value: .03 } }), fM = qm(S.finalFS, { uC: { value: null }, uA: { value: null }, uD: { value: null }, uSz: sz2, uNF: NF, uAo: { value: 1 }, uHue: { value: 0 }, uDim: { value: 0 }, uG: { value: null }, uGt: { value: new THREE.Vector2() } });
 let rs = 1, slow = 0, still = 0, camKey = '';
 function pace(el) { // called every frame
   const k = [st.x, st.y, st.d, st.az, st.tilt, st.ex, st.ey, st.look, st.walk].join(); if (k !== camKey) { camKey = k; still = 0; slow = el > .042 ? slow + 1 : Math.max(0, slow - 2); if (slow > 5 && rs > .5) { rs = rs > .7 ? .62 : .42; slow = 0; size(); } } else { still += el; slow = 0; if (rs < 1 && still > .35 && !pts.size) { rs = 1; size(); } }
@@ -506,7 +509,7 @@ let film = null; const QM = 4458851;
 function shot(n, r) {
   const c = cam.clone(false); c.layers.set(0); let th = 0; for (const x of [-r, r]) for (const y of [-r, r]) { const p = v3(x * 1200, y * 1200, 0).applyMatrix4(cam.matrixWorldInverse); th = Math.max(th, Math.abs(p.x / p.z), Math.abs(p.y / p.z)); } c.fov = Math.atan(th) * 2 / RAD; c.aspect = 1; c.updateProjectionMatrix();
   const o = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, a = new THREE.WebGLRenderTarget(n, n, { ...o, samples: 4, depthTexture: new THREE.DepthTexture(n, n, THREE.UnsignedIntType) }), b = new THREE.WebGLRenderTarget(n * Q.ao, n * Q.ao, { ...o, depthBuffer: false }), color = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 8 }), A = aoM.uniforms, F = fM.uniforms, keep = [A.uD.value, F.uD.value, F.uC.value, F.uA.value, A.uR.value, F.uDim.value];
-  shadows(); lodBoxes(1); pass('color'); R.setRenderTarget(a); R.setClearColor(0, 1); R.clear(); R.render(scene, c); NF.value.set(c.near, c.far); sz2.value.set(b.width, b.height); A.uProj.value.set(th, th, 0, 0); A.uFull.value.set(n, n); A.uD.value = F.uD.value = a.depthTexture; quad.material = aoM; R.setRenderTarget(b); R.render(qS, gCam); F.uC.value = a.texture; F.uA.value = b.texture; F.uDim.value = 0; quad.material = fM; R.setRenderTarget(color); R.render(qS, gCam); R.setRenderTarget(null);
+  shadows(); lodBoxes(1); pass('color'); R.setRenderTarget(a); R.setClearColor(0, 1); R.clear(); R.render(scene, c); NF.value.set(c.near, c.far); sz2.value.set(b.width, b.height); A.uProj.value.set(th, th, 0, 0); A.uFull.value.set(n, n); A.uD.value = F.uD.value = a.depthTexture; quad.material = aoM; R.setRenderTarget(b); R.render(qS, gCam); F.uC.value = a.texture; F.uA.value = b.texture; F.uDim.value = F.uGt.value.y = 0; quad.material = fM; R.setRenderTarget(color); R.render(qS, gCam); R.setRenderTarget(null);
   [A.uD.value, F.uD.value, F.uC.value, F.uA.value, A.uR.value, F.uDim.value] = keep; b.dispose();
   // The table needs only the finished picture and its resolved depth mask.
   // Detach the depth texture before freeing the large multisample target.
@@ -550,7 +553,7 @@ function tick(el) { // the clock
     }
   }
   if (st.now) { const n = nyNow(); YEAR = n.year; st.day = n.day; st.min = n.min; } else if (st.rate) { st.min += el * st.rate / 60; while (st.min >= 1440) { st.min -= 1440; if (++st.day > daysIn(YEAR)) { st.day = 1; YEAR++; } } }
-  const gap = Math.max(1, st.rate / 60 * .45); if (st.ld !== st.day || Math.abs(st.min - st.lm) >= gap) { light(); poke(); } if (Math.floor(st.min) !== st.shown) sunUI(1);
+  const gap = Math.max(st.mode || U.uDusk.value <= 0 || !st.walk && st.d > 2500 ? 1 : st.sun.alt < -2.2 * RAD ? .1 : .25, st.rate / 60 * .45); /* after dark and close in, look often, so lights don't all change on the minute */ if (st.ld !== st.day || Math.abs(st.min - st.lm) >= gap) { light(); poke(); } if (Math.floor(st.min) !== st.shown) sunUI(1);
 }
 function frame(t) {
   requestAnimationFrame(frame); const el = Math.min(1.5, (t - tPrev) / 1000), dt = Math.min(.05, el); tPrev = t; pace(el); tick(el); wet.tick(el); if (!evening) tool.tick(el); sign.tick(t, el, st.walk ? { x: st.ex, y: st.ey, d: 0 } : focus(), st.walk && st.pz == null && !mv.xOn, st.az); if (!evening && st.fol && (st.rate || st.now)) ride(el); if (film?.on) film.step(el); else if (!evening) move(dt, t);
@@ -585,13 +588,20 @@ function frame(t) {
   pass('color', U.uBk.value > .5, view); R.setRenderTarget(rt); R.setClearColor(new THREE.Color(bg.x, bg.y, bg.z), 1); R.clear(); dome.draw(); R.render(scene, cam); stats.tri = R.info.render.triangles; stats.calls = R.info.render.calls; city_.show(false); fM.uniforms.uAo.value = blocky() ? 0 : AO1; fM.uniforms.uHue.value = blocky() ? 1 : 0;
   NF.value.set(cam.near, cam.far); sz2.value.set(ao.width, ao.height);
   if (fM.uniforms.uAo.value) { const th = Math.tan(cam.fov * RAD / 2); aoM.uniforms.uProj.value.set(th * cam.aspect, th, 0, 0); aoM.uniforms.uFull.value.set(rt.width, rt.height); aoM.uniforms.uR.value = st.walk ? .09 : .03; quad.material = aoM; R.setRenderTarget(ao); R.render(qS, gCam); }
-  stats.frames++; lastMv = t; show(dt); label(); names(); updateCameraUI();
+  tvOld = true; stats.frames++; lastMv = t; show(dt); label(); names(); updateCameraUI();
+}
+// Televisions flicker in the finished picture. Which spots do is worked out once the camera stops; while it moves they glow steadily.
+let tvs = null, tvOld = true;
+function telly() {
+  const G = fM.uniforms.uGt.value; G.y = 0; if (st.mode || turning || U.uDusk.value <= 0 || U.uYr.value < 2500 || film?.on || evening || mv.xOn || mv.x > 0 || still < .2 || rs < 1 || st.rate > 600 || !st.walk && st.d > 1500) return;
+  if (tvOld || !tvs) { tvOld = false; if (!tvs || tvs.width !== rt.width || tvs.height !== rt.height) { tvs?.dispose(); tvs = new THREE.WebGLRenderTarget(rt.width, rt.height, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); fM.uniforms.uG.value = tvs.texture; } kinds.near.tv.uniforms.uD.value = rt.depthTexture; pass('tv'); R.setRenderTarget(tvs); R.setClearColor(0, 0); R.clear(); R.render(scene, cam); stats.tvs = (stats.tvs || 0) + 1; }
+  G.set(performance.now() / 1000 % 36000, Math.min(1, (still - .2) * 1.5));
 }
 function show(dt) { if (painted() && !st.walk && !film?.on && stats.frames) { // the painting needs only the places of things, not the 3D picture
     mv.all = true; if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate); mv.all = false; if (st.d < 5500) { folk.move(focus(), st.min * 60, dayType(0) > 0); roads.dow = dow(0); roads.day = st.day; roads.clock = st.min * 60; roads.draw(focus(), st.min * 60, dayType(0), new Date(YEAR, 0, st.day).getMonth(), null, null, true); } paint_.draw(performance.now()); stats.shows = (stats.shows || 0) + 1; return; }
   const past = U.uYr.value < 2500; // the city by year shows buildings, not today's traffic
   // the finished city, then everything that moves
-  fM.uniforms.uDim.value = mv.x; quad.material = fM; R.setRenderTarget(null); R.clear(); R.render(qS, gCam);
+  telly(); fM.uniforms.uDim.value = mv.x; quad.material = fM; R.setRenderTarget(null); R.clear(); R.render(qS, gCam);
   fleet_.place(st.min * 60, new Date(YEAR, 0, st.day).getMonth()); roads.clock = st.min * 60; if (past) mv.vis.length = 0; else if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate);
   if (!st.mode && mv.x < .5) tide.draw(rt, NF.value, past ? [] : (mv.boats || []).concat(fleet_.wakes));
   if (!past && !mv.xOn && mv.x<.5) { folk.move(focus(), st.min * 60, dayType(0) > 0); folk.shadows(); fauna.move(focus(), st.sun.alt, new Date(YEAR,0,st.day).getMonth(), st.day, st.min); }

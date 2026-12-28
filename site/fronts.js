@@ -16,12 +16,12 @@ void main(){
   vec3 n=normalize(vN), e=uCam-vW;
   if(dot(n,e)<0.) n=-n;
   float k=vK.x, s=vK.z, r=fract(s*.6180339), px=max(max(fwidth(vL.x),fwidth(vL.z)),.0001);
-  bool big=vK.w>1.4;
+  bool big=vK.w>1.4, two=vK.w>1.25; // two: a pair of narrow doors, as on brownstones
   float gl=0., ink=0., brass=0., detail=1.-smoothstep(.025,.085,px);
   vec3 stone=vK.y<.5?mix(vec3(.47,.33,.27),vec3(.55,.40,.32),r):vK.y<1.5?vec3(.80,.76,.66):vK.y<2.5?mix(vec3(.62,.61,.58),vec3(.70,.67,.62),r):vec3(.58,.50,.43), c=stone;
   if(k>.5&&k<1.5){
-    vec3 wood=big?vec3(.16,.17,.17):r<.30?vec3(.18,.19,.20):r<.48?vec3(.34,.20,.12):r<.62?vec3(.10,.24,.20):r<.74?vec3(.46,.14,.11):r<.86?vec3(.80,.78,.73):vec3(.13,.17,.27);
-    float h=vL.z, hw=vK.w*(big?.25:.5), x=big?abs(vL.x)-hw:vL.x;
+    vec3 wood=big?vec3(.16,.17,.17):two?(r<.42?vec3(.36,.18,.09):r<.60?vec3(.24,.13,.08):r<.86?vec3(.075,.08,.085):r<.93?vec3(.12,.20,.17):vec3(.17,.23,.32)):r<.30?vec3(.18,.19,.20):r<.48?vec3(.34,.20,.12):r<.62?vec3(.10,.24,.20):r<.74?vec3(.46,.14,.11):r<.86?vec3(.80,.78,.73):vec3(.13,.17,.27);
+    float h=vL.z, hw=vK.w*(two?.25:.5), x=two?abs(vL.x)-hw:vL.x;
     c=wood;
     if(detail>0.){
       // Recessed panels cut into each leaf. The two bevels catch light differently.
@@ -30,16 +30,16 @@ void main(){
       vec2 edge=q-vec2(hw*.31,h>1.08?.39:.34);
       float d=max(edge.x,edge.y), shade=edge.x>edge.y?.76:sign(h-mid)*-.6;
       c*=1.+detail*(-.18*(1.-smoothstep(-.009,.009,d))+.36*shade*(1.-smoothstep(.007,.023,abs(d))));
-      float pane=big?panel(vec2(x,h-1.24),vec2(hw*.74,.70)):panel(vec2(x,h-1.56),vec2(hw*.69,.37));
-      if((big || (r>.35&&r<.7)) && pane<0.){
-        bool bar=!big && (abs(x)<.015 || abs(h-1.56)<.015);
+      float pane=two&&!big?panel(vec2(x,h-1.52),vec2(hw*.58,.43)):big?panel(vec2(x,h-1.24),vec2(hw*.74,.70)):panel(vec2(x,h-1.56),vec2(hw*.69,.37));
+      if((two || (r>.35&&r<.7)) && pane<0.){
+        bool bar=!two && (abs(x)<.015 || abs(h-1.56)<.015);
         if(!bar){ c=mix(c,vec3(.12,.16,.19)+.13*smoothstep(.7,2.,h),detail); gl=detail*.64; }
       }
-      vec2 handle=vec2(x-(big?-1.:1.)*(hw-.087), h-1.02);
+      vec2 handle=vec2(x-(two?-1.:1.)*(hw-.087), h-1.02);
       float latch=big?panel(handle,vec2(.019,.23)):length(handle)-.039;
       float slot=panel(vec2(x,h-.99),vec2(.138,.027));
-      brass=1.-smoothstep(-px,px,big?latch:min(latch,slot));
-      if(!big && abs(h-.99)<.008 && abs(x)<.116) brass*=.18;
+      brass=1.-smoothstep(-px,px,two?latch:min(latch,slot));
+      if(!two && abs(h-.99)<.008 && abs(x)<.116) brass*=.18;
       brass*=detail;
       c=mix(c,big?vec3(.73,.74,.72):vec3(.89,.68,.37),brass);
       c*=.70+.30*smoothstep(0.,.055,min(min(h,2.10-h),hw-w));
@@ -109,18 +109,102 @@ const LOW = {...DOOR};
   }
   LOW.index=new THREE.Uint16BufferAttribute(indices,1);
 }
-function entrances(A,B) {
-  const meshes=[];
-  for (const low of [true,false]) {
+// Brownstones have their own stoop, below, so only the doorway comes from here.
+const TOP = {...DOOR};
+{
+  const indices=[];
+  for(let i=0;i<DOOR.index.count;i+=6) if([1,3,5].includes(DOOR.aQ.getZ(DOOR.index.getX(i)))) for(let k=0;k<6;k++) indices.push(DOOR.index.getX(i+k));
+  TOP.index=new THREE.Uint16BufferAttribute(indices,1);
+}
+// ---------- brownstone stoops and front yards, drawn from photographs of Park Slope, Bedford-Stuyvesant and Fort Greene
+// aX: share of a width, meters added, which width (0 the steps, 1 the door, 2 out to the ends of the front, 3 across a planting bed). aY: meters out, share of the landing, steps out, share of the way to the sidewalk.
+// aZ: meters up, share of the door's height, steps down, whether it follows the slope of the ground. aK: part, the step it belongs to, who has it (1 iron rails, 2 solid sides, 3 a yard, 4 a bed)
+export const stoopVS = COMMON + `
+in vec3 aX,aK,normal; in vec4 aY,aZ; in vec2 aL; in vec4 aA,aB,aG,aT; out vec3 vW,vN,vP; out vec2 vL; out float vFe; flat out vec4 vK;
+void main(){ float h=aB.x, n=max(1.,floor(h/.185+.5)), rise=h/n, land=clamp((aG.x-n*.28)*.8,.8,1.35), tr=(aG.x-land)/n, sw=aB.y*.5+.42, who=aK.z;
+  float sd=sign(aX.x), ext=(sd<0.?aG.z:aG.w)-.04, inner=sw+(aG.x>aG.y-.5?.42:.30); bool yard=aG.y>1.3;
+  if(aK.y>=n&&aK.y<50.||who>.5&&who<1.5&&aT.x>1.5||who>1.5&&who<2.5&&aT.x<1.5||who>2.5&&(!yard||who>3.5&&ext-inner<.75)){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  float x=aX.z<.5?aX.x*sw:aX.z<1.5?aX.x*aB.y*.5:aX.z<2.5?aX.x*ext:sd*mix(inner,ext,abs(aX.x)-1.); x+=aX.y;
+  float y=aY.x+aY.y*land+min(aY.z,n)*tr+aY.w*aG.y, z=aZ.x+aZ.y*h-min(aZ.z,n)*rise+aZ.w*(aT.y*x+aT.z*(y-.8));
+  vec2 f=vec2(cos(aA.w),sin(aA.w)), r=vec2(-f.y,f.x); vec3 p=vec3(aA.xy+r*x+f*y,aA.z+z);
+  vW=(modelMatrix*vec4(p,1.)).xyz; vN=vec3(r*normal.x+f*normal.y,normal.z); vP=vec3(x,y,z); vL=aL; vFe=abs(normal.x)>.5?y:x; vK=vec4(aK.x,aB.z,aB.w,rise); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
+const SHAPES = `
+float turned(float v){ // half the width of a cast-iron post, foot to top
+  return v<.10?.95:v<.16?.55:v<.52?mix(.95,.42,smoothstep(.22,.52,v))*smoothstep(.10,.24,v):v<.58?.75:v<.86?.42+.22*sin((v-.58)*11.2):.80; }
+bool gone(float k,vec2 l,vec3 p,float px){
+  if(k>1.5&&k<2.5) return px<.05&&abs(l.x)>turned(l.y);
+  if(k>3.5&&k<4.5){ vec2 q=vec2(abs(l.x),l.y-.62); return q.y>0.&&length(q*vec2(1.,2.6))>1.; }
+  if(k>8.5){ float z=l.y, u=l.x/.125, post=abs(fract(l.x/1.9)-.5)*1.9; if(z<.0||post<.026+px*.5&&z<1.05||abs(z-.12)<.02+px*.4||abs(z-.86)<.02+px*.4) return false; if(px>.045) return z>.98||fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))>.3; float w=abs(fract(u)-.5)*.125; return w>(z>.90?mix(.022,.0,(z-.90)/.11):.0095)+px*.35; }
+  return false; }`;
+export const stoopDepth = `precision highp float; in vec3 vP; in vec2 vL; in float vFe; flat in vec4 vK;` + SHAPES + `void main(){ if(gone(vK.x,vK.x>8.5?vec2(vFe,vL.y):vL,vP,.01)) discard; }`;
+export const stoopFS = COMMON + LIGHT + SHAPES + `
+in vec3 vW,vN,vP; in vec2 vL; in float vFe; flat in vec4 vK; uniform float uDay; layout(location=0) out vec4 o; float h2(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+float soft(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y); }
+void main(){ float k=vK.x, s=vK.z, r=fract(s*.6180339), px=max(max(fwidth(vP.x),fwidth(vP.y)),fwidth(vP.z)); vec2 l=k>8.5?vec2(vFe,vL.y):vL; if(gone(k,l,vP,px)) discard;
+  vec3 n=normalize(vN), e=uCam-vW; if(dot(n,e)<0.) n=-n; float near_=1.-smoothstep(.02,.09,px);
+  vec3 stone=vK.y<.5?mix(vec3(.43,.30,.245),vec3(.53,.385,.31),r):vK.y<1.5?vec3(.76,.72,.62):vK.y<2.5?vec3(.60,.58,.54):vec3(.53,.42,.35), c=stone; float cover=1.;
+  if(k<.5||k>2.5&&k<3.5||k>4.5&&k<5.5){ c*=1.+near_*(.16*(soft(vP.xy*2.3+vP.z*3.1+s)-.5)+.10*(h2(floor((vP.xy+vP.zx)*38.))-.5)); if(k<.5){ if(n.z>.5) c*=mix(1.05,.93,near_*soft(vec2(vP.x*2.2,vP.y*9.))); else if(abs(vL.y)>0.) c*=mix(.62,1.,smoothstep(1.,.45,vL.y)); } } // each riser is shaded under the lip of the step above
+  else if(k<2.5) c=r<.78?vec3(.095,.10,.105):r<.9?vec3(.25,.16,.13):vec3(.19,.22,.21);
+  else if(k<4.5){ c=vec3(.07,.06,.055); cover=0.; }
+  else if(k<6.5){ c=r<.55?vec3(.47,.48,.48):r<.8?vec3(.55,.53,.49):vec3(.46,.37,.33); vec2 q=vP.xy/vec2(.92,.76)+vec2(s*.37,0.); q.x+=.5*mod(floor(q.y),2.); vec2 w=fwidth(q), l=.5-abs(fract(q)-.5); c*=1.+.10*near_*(h2(floor(q)+s)-.5); c*=1.-.28*(1.-smoothstep(.01,.01+w.x*1.2,l.x)*smoothstep(.01,.01+w.y*1.2,l.y))*(1.-smoothstep(.15,.5,w.x)); }
+  else if(k<8.5){ float cold=1.-smoothstep(70.,125.,uDay)*(1.-smoothstep(295.,340.,uDay)), g=soft(vP.xy*7.+vP.z*9.+s), g2=h2(floor((vP.xy+vP.z*.7)*34.)); bool top=k>7.5; vec3 leaf=mix(vec3(.20,.34,.13),vec3(.36,.50,.20),g*.6+r*.4), bare=top?vec3(.17,.23,.13):vec3(.30,.24,.18); c=mix(leaf,bare,cold); if(!top) c=mix(c,vec3(.27,.20,.15),smoothstep(.45,.7,g)*.8); c*=1.+near_*(.55*(g2-.5)); if(top) c*=.72+.4*clamp(n.z,0.,1.); }
+  else { c=vec3(.085,.09,.095); cover=.5; }
+  c=wx(c,n,cover); if(uSnow>0.&&k>8.5&&vL.y>.84) c=mix(c,vec3(.88,.91,.94),.6*uSnow);
+  float sh=uNight<.999?shadow(vW,n):1.; o=finish(lit(c,n,vW,sh),vW); }`;
+const STOOP = (() => {
+  const X = [], Y = [], Z = [], K = [], L = [], N = [], I = [];
+  const quad = (v, k, n, l) => { const o = X.length / 3; v.forEach(([x, y, z], i) => { X.push(...x); Y.push(...y); Z.push(...z); K.push(...(Array.isArray(k[0]) ? k[i] : k)); N.push(...n); L.push(...(l ? l[i] : [0, 0])); }); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+  const UV = [[0, 0], [1, 0], [1, 1], [0, 1]], y = (m = 0, l = 0, s = 0, w = 0) => [m, l, s, w], z = (m = 0, h = 0, s = 0, g = 0) => [m, h, s, g];
+  // a box from corner to corner; each corner is given in the three systems above
+  const box = (x0, x1, y0, y1, z0, z1, k, skip = '') => { const q = (a, n, f) => skip.includes(f) || quad(a, k, n);
+    q([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], [0, 1, 0], 'f'); q([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], 'b'); q([[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1]], [-1, 0, 0], 'l'); q([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], [1, 0, 0], 'r'); q([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], 't'); };
+  const A = [-1, 0, 0], B = [1, 0, 0], NOSE = .04, LIP = .055;
+  for (let i = 0; i < 14; i++) { const k = [0, i, 0]; // a riser, then the slab above it with its projecting lip
+    quad([[A, y(0, 1, i), z(0, 1, i + 1)], [B, y(0, 1, i), z(0, 1, i + 1)], [B, y(0, 1, i), z(-LIP, 1, i)], [A, y(0, 1, i), z(-LIP, 1, i)]], k, [0, 1, 0], [[0, .02], [1, .02], [1, 1], [0, 1]]);
+    quad([[A, y(NOSE, 1, i), z(-LIP, 1, i)], [B, y(NOSE, 1, i), z(-LIP, 1, i)], [B, y(NOSE, 1, i), z(0, 1, i)], [A, y(NOSE, 1, i), z(0, 1, i)]], k, [0, 1, 0]);
+    quad([[A, i ? y(0, 1, i - 1) : y(), z(0, 1, i)], [B, i ? y(0, 1, i - 1) : y(), z(0, 1, i)], [B, y(NOSE, 1, i), z(0, 1, i)], [A, y(NOSE, 1, i), z(0, 1, i)]], k, [0, 0, 1]); }
+  for (const s of [-1, 1]) { const S = [s, 0, 0], W = [s, s * .008, 0], k = [3, 99, 0], out = [s, 0, 0];
+    quad([[S, y(), z(-.4)], [S, y(0, 1), z(-.4)], [S, y(0, 1), z(-.03, 1)], [S, y(), z(-.03, 1)]], k, out); quad([[S, y(0, 1), z(-.4)], [S, y(0, 1, 99), z(-.4)], [S, y(0, 1, 99), z(-.03)], [S, y(0, 1), z(-.03, 1)]], k, out);
+    quad([[W, y(.12), z(-.02)], [W, y(-.02, 1), z(-.02)], [W, y(-.02, 1), z(-.22, 1)], [W, y(.12), z(-.22, 1)]], [4, 99, 0], out, [[-1, 0], [1, 0], [1, 1], [-1, 1]]); // the way in under the stoop
+    // cast iron: a post on each step, a heavy rail and a newel at the foot
+    const post = (Yc, Zc, k) => { const c = -s * .13, w = .062; quad([[[s, c, 0], [Yc[0] - w, ...Yc.slice(1)], Zc(0)], [[s, c, 0], [Yc[0] + w, ...Yc.slice(1)], Zc(0)], [[s, c, 0], [Yc[0] + w, ...Yc.slice(1)], Zc(.80)], [[s, c, 0], [Yc[0] - w, ...Yc.slice(1)], Zc(.80)]], k, [1, 0, 0], UV.map(([a, b]) => [a * 2 - 1, b])); quad([[[s, c - w, 0], Yc, Zc(0)], [[s, c + w, 0], Yc, Zc(0)], [[s, c + w, 0], Yc, Zc(.80)], [[s, c - w, 0], Yc, Zc(.80)]], k, [0, 1, 0], UV.map(([a, b]) => [a * 2 - 1, b])); };
+    for (let i = 1; i < 14; i++) post(y(0, 1, i - .5), h => z(h, 1, i), [2, i, 1]); for (const q of [.18, .5, .82]) post(y(0, q), h => z(h, 1), [2, 99, 1]);
+    const rail = (dx, w, z0, z1, part, who) => { const a = [s, dx - w, 0], b = [s, dx + w, 0], k = [part, 99, who], P = [[y(.02), 1, 0], [y(0, 1), 1, 0], [y(0, 1, 99), 0, 0]]; for (let i = 0; i < 2; i++) { const [p, ph] = P[i], [q, qh] = P[i + 1], n = i ? [0, .5, .86] : [0, 0, 1]; quad([[a, p, z(z1, ph)], [b, p, z(z1, ph)], [b, q, z(z1, qh)], [a, q, z(z1, qh)]], k, n); for (const [e, d] of [[a, -1], [b, 1]]) quad([[e, p, z(z0, ph)], [e, q, z(z0, qh)], [e, q, z(z1, qh)], [e, p, z(z1, ph)]], k, [d, 0, 0]); } };
+    rail(-s * .13, .065, .79, .89, 1, 1);
+    const block = (dx, w, m, z0, z1, k) => box([s, dx - w, 0], [s, dx + w, 0], y(m - w, 1, 99), y(m + w, 1, 99), z(z0), z(z1), k);
+    block(-s * .13, .15, .10, -.4, .16, [1, 99, 1]); block(-s * .13, .10, .10, .16, .92, [1, 99, 1]); block(-s * .13, .15, .10, .92, 1.0, [1, 99, 1]); block(-s * .13, .085, .10, 1.0, 1.13, [1, 99, 1]);
+    // solid stone sides, with a thin rail above and a pier at the foot
+    rail(s * .02, .13, -.3, .42, 3, 2); rail(s * .02, .02, .78, .815, 1, 2); block(s * .02, .20, .02, -.4, .78, [3, 99, 2]); block(s * .02, .25, .02, .78, .88, [3, 99, 2]); for (const i of [0, 3, 6, 9]) box([s, s * .02 - .012, 0], [s, s * .02 + .012, 0], y(-.012, 1, i), y(.012, 1, i), z(.4, 1, i), z(.79, 1, i), [1, i, 2], 't');
+    // the hood over the door, on brackets
+    box([s, s * .24 - .10, 1], [s, s * .24 + .10, 1], y(0), y(.24), z(-.0, 1), z(2.42, 1), [5, 99, 0], 'b'); box([s, s * .24 - .11, 1], [s, s * .24 + .11, 1], y(0), y(.46), z(2.42, 1), z(2.86, 1), [5, 99, 0], 'b');
+    // the yard: a planting bed with shrubs, and an iron fence along the sidewalk and the lot line
+    box([s, 0, 3], [s * 2, -s * .12, 3], y(.55), y(-.22, 0, 0, 1), z(-.4, 0, 0, 1), z(.15, 0, 0, 1), [7, 99, 4], '');
+    for (const [t, v, rad, hi] of [[1.22, .30, .34, .75], [1.55, .72, .42, .62], [1.82, .38, .36, .95]]) { const seg = 7, ring = [[0, .7], [.45, 1], [.8, .72], [1, .05]]; for (let a = 0; a < seg; a++) for (let j = 0; j < 3; j++) { const p = (i, m) => { const g = i / seg * 6.2832, [u, w] = ring[m], q = rad * w * (.88 + .2 * Math.sin(i % seg * 2.4 + t * 9)); return [[s * t, Math.cos(g) * q, 3], y(Math.sin(g) * q + .15, 0, 0, v), z(.12 + hi * u, 0, 0, 1)]; }, g = (a + .5) / seg * 6.2832; quad([p(a, j), p(a + 1, j), p(a + 1, j + 1), p(a, j + 1)], [8, 99, 4], [Math.cos(g) * [.9, .8, .4][j], Math.sin(g) * [.9, .8, .4][j], [.2, .6, .9][j]]); } }
+    const F = [9, 99, 3], hgt = 1.08; quad([[[s, 0, 3], y(-.09, 0, 0, 1), z(-.25, 0, 0, 1)], [[s * 2, 0, 3], y(-.09, 0, 0, 1), z(-.25, 0, 0, 1)], [[s * 2, 0, 3], y(-.09, 0, 0, 1), z(hgt, 0, 0, 1)], [[s, 0, 3], y(-.09, 0, 0, 1), z(hgt, 0, 0, 1)]], F, [0, 1, 0], [[0, -.25], [1, -.25], [1, hgt], [0, hgt]]);
+    quad([[[s * 2, 0, 3], y(.1), z(-.25, 0, 0, 1)], [[s * 2, 0, 3], y(-.09, 0, 0, 1), z(-.25, 0, 0, 1)], [[s * 2, 0, 3], y(-.09, 0, 0, 1), z(hgt, 0, 0, 1)], [[s * 2, 0, 3], y(.1), z(hgt, 0, 0, 1)]], F, [1, 0, 0], [[0, -.25], [1, -.25], [1, hgt], [0, hgt]]); }
+  const a = [-1, -.42, 1], b = [1, .42, 1], k5 = [5, 99, 0]; box(a, b, y(0), y(.58), z(2.86, 1), z(3.02, 1), k5, 'b'); // hood, then a low gable on it
+  quad([[[-1, -.36, 1], y(.5), z(3.02, 1)], [[1, .36, 1], y(.5), z(3.02, 1)], [[0, 0, 1], y(.5), z(3.30, 1)], [[0, 0, 1], y(.5), z(3.30, 1)]], [5, 99, 1], [0, 1, 0]); for (const s of [-1, 1]) quad([[[s, s * .4, 1], y(0), z(3.02, 1)], [[s, s * .4, 1], y(.56), z(3.02, 1)], [[0, 0, 1], y(.56), z(3.34, 1)], [[0, 0, 1], y(0), z(3.34, 1)]], [5, 99, 1], [s * .35, 0, .93]);
+  box([-1, 0, 2], [1, 0, 2], y(.01), y(0, 0, 0, 1), z(-.5, 0, 0, 1), z(.045, 0, 0, 1), [6, 99, 3], 'b');
+  const f = (q, n) => new THREE.Float32BufferAttribute(q, n); return { aX: f(X, 3), aY: f(Y, 4), aZ: f(Z, 4), aK: f(K, 3), aL: f(L, 2), normal: f(N, 3), index: new THREE.BufferAttribute(new Uint16Array(I), 1) };
+})();
+function stoops(A, B, X) {
+  const ids = []; for (let i = 0; i < A.length / 4; i++) if (X[i * 8 + 4]) ids.push(i); if (!ids.length) return null;
+  const a = new Float32Array(ids.length * 4), b = a.slice(), g = a.slice(), t = a.slice();
+  ids.forEach((i, j) => { a.set(A.subarray(i * 4, i * 4 + 4), j * 4); b.set(B.subarray(i * 4, i * 4 + 4), j * 4); const x = X.subarray(i * 8, i * 8 + 8); g.set([x[0] / 20, x[1] / 20, x[2] / 20, x[3] / 20], j * 4); t.set([x[4], (x[5] - 128) / 400, (x[6] - 128) / 400, 0], j * 4); });
+  return batch(STOOP, { aA: a, aB: b, aG: g, aT: t }, ids.length);
+}
+function entrances(A,B,X) {
+  const meshes=[], own=i=>X&&X[i*2+4]>0;
+  for (const kind of ['low','high','top']) {
     const ids=[];
-    for(let i=0;i<A.length;i+=4) if((B[i]<.66)===low) ids.push(i);
+    for(let i=0;i<A.length;i+=4) if((own(i)?'top':B[i]<.66?'low':'high')===kind) ids.push(i);
     if(!ids.length) continue;
     const copy=a=>{
       const v=new Float32Array(ids.length*4);
       ids.forEach((j,i)=>v.set(a.subarray(j,j+4),i*4));
       return v;
     };
-    const g=batch(low?LOW:DOOR,{aA:copy(A),aB:copy(B)},ids.length);
+    const g=batch(kind==='low'?LOW:kind==='top'?TOP:DOOR,{aA:copy(A),aB:copy(B)},ids.length);
     g.setAttribute('aNum',new THREE.InstancedBufferAttribute(new Float32Array(ids.length*3),3));
     meshes.push(g);
   }
@@ -191,11 +275,11 @@ export function numberDoors(t, rows) {
 export function fronts() {
   let have = null; const me = { on: true, ready: fetch('fronts/index.json').then(r => r.json()).then(d => { have = new Set(d); }).catch(() => { }), has: k => !!have && have.has(k) };
   me.load = async k => {
-    const r = await fetch(`fronts/${k}.bin`); if (!r.ok) throw Error('fronts'); const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), [n, m] = new Uint32Array(b, 0, 2), D = new Int16Array(b, 8, n * 4), C = new Int16Array(b, 8 + n * 8, m * 4), E = new Uint8Array(b, 8 + (n + m) * 8, n * 4), F = new Uint8Array(b, 8 + (n + m) * 8 + n * 4, m * 4);
+    const r = await fetch(`fronts/${k}.bin`); if (!r.ok) throw Error('fronts'); const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), [n, m] = new Uint32Array(b, 0, 2), D = new Int16Array(b, 8, n * 4), C = new Int16Array(b, 8 + n * 8, m * 4), E = new Uint8Array(b, 8 + (n + m) * 8, n * 4), F = new Uint8Array(b, 8 + (n + m) * 8 + n * 4, m * 4), at = 8 + (n + m) * 12, X = b.byteLength >= at + n * 8 ? new Uint8Array(b, at, n * 8) : null; // the last block is there only in squares with brownstone stoops
     let lo = 1e9, hi = -1e9; const A = new Float32Array(n * 4), B = new Float32Array(n * 4), G = new Float32Array(m * 4), H = new Float32Array(m * 4), see = z => { lo = Math.min(lo, z); hi = Math.max(hi, z); };
     for (let i = 0; i < n * 4; i += 4) { A.set([D[i] / 100, D[i + 1] / 100, D[i + 2] / 100, D[i + 3] / 1e4], i); B.set([E[i] / 100, E[i + 1] / 100, E[i + 2], E[i + 3]], i); see(A[i + 2]); }
     for (let i = 0; i < m * 4; i += 4) { G.set([C[i] / 100, C[i + 1] / 100, C[i + 2] / 50, C[i + 3] / 1e4], i); H.set([F[i] / 4, F[i + 1] / 100, F[i + 2], F[i + 3]], i); see(G[i + 2]); }
-    return { lo: lo - 2, hi: hi + 5, doors: entrances(A,B), cornice: m ? batch(CORNICE, { aA: G, aB: H }, m) : null };
+    return { lo: lo - 2, hi: hi + 5, doors: entrances(A, B, X), stoops: X && stoops(A, B, X), cornice: m ? batch(CORNICE, { aA: G, aB: H }, m) : null };
   };
   return me;
 }

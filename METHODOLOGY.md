@@ -132,7 +132,9 @@ The sun's position is calculated for New York City at the chosen day and minute,
 No record says which windows are lit. The model draws a regular grid of windows on the walls and decides which are on.
 
 - **When people sleep.** At home, the share of windows that can be lit follows the [American Time Use Survey](https://www.bls.gov/tus/tables/a3-1519.htm). By its count, 17% of people 15 and older are asleep from 9 to 10 p.m., 69% from 11 p.m. to midnight and 95% from 3 to 4 a.m. Those are national averages for 2015 to 2019. New York City may keep later hours.
-- **Not in step.** Each household has its own bedtime and waking time, redrawn every night, and rooms within it go on and off separately. A [2015 study of 4,147 lights in Manhattan](https://rdw.rowan.edu/engineering_facpub/51) found that individual lights shift by about an hour from one night to the next.
+- **Not in step.** Each household has its own bedtime and waking time, redrawn every night, and bedtimes are spread out within it. Rooms go on and off separately. Some change about every 20 minutes, like a kitchen or a bathroom, and others every hour or two. Those intervals are assumed. A [2015 study of 4,147 lights in Manhattan](https://rdw.rowan.edu/engineering_facpub/51) found that individual lights shift by about an hour from one night to the next.
+- **Televisions, computers and cats.** All invented. Up to about a third of the lit rooms at home have a television on, most of them around 10:30 p.m., and about one in 14 has a computer. Televisions flicker close up, unless the clock is stopped or running fast. One window in 22 belongs to a cat, which is in it about a third of the time.
+- **Row houses.** Fronts narrower than about 30 feet get a window about every 6 feet, so a typical brownstone has three across. That's the usual pattern, and it isn't a record of any one house.
 - **Everything else is assumed.** That covers how many homes are occupied at each hour; office, store, school and hotel hours; the size and spacing of windows; and the color of the light. Offices are mostly dark on weekends.
 - **Street light.** Its brightness in each part of the city follows NASA's [Black Marble](https://blackmarble.gsfc.nasa.gov/) satellite readings, 2022 to 2024. Close to the camera, light from individual street lights is added to that.
 
@@ -184,9 +186,11 @@ Leaves come out, turn and fall by species, on typical dates for New York City se
 
 - **Where they are.** The model draws 8,065 courts and fields. 5,698 are on the Parks Department's [list of athletic facilities](https://data.cityofnewyork.us/d/qnem-b8re), 340 more are only in the city's planimetric database and 2,027 more, many of them in schoolyards and housing developments, are only on OpenStreetMap. They include 2,702 basketball courts, 2,099 handball courts, 1,057 baseball and softball diamonds, 1,117 tennis courts or rows of them and 450 soccer fields. Courts on roofs and indoors are left out.
 - **Lines.** Lines follow each sport's standard dimensions, fitted to the mapped outline. Nobody surveyed the paint, so a court may have extra lines, worn ones or none. Lines on grass fields are assumed.
-- **Hoops, walls, backstops and goals.** The 2017 laser scan is dense enough to catch many of these. It saw 2,485 of the 4,341 basketball hoops, the walls of 2,012 of the 2,099 handball courts, 924 of the 1,057 backstops, 201 of the 447 soccer goals and 38 of the 255 football goalposts. Those stand where the scan saw them. The rest are placed where the sport's layout puts them. Nets for tennis and volleyball all follow the layout and are shown all year.
-- **Play equipment.** No public list says what each playground has. The model starts with the 1,658 outdoor playgrounds outlined on OpenStreetMap and looks at what stood 3 to 16 feet high inside each one in the laser scan. Clumps the size of a play structure become platforms, roofs, slides, steps and climbers fitted to the measured heights, and long thin bars at swing height become swings. Where the scan shows none, equipment mapped on OpenStreetMap fills in. The shapes, parts and colors are drawn to fit and aren't portraits of the real equipment.
-- **What's left out.** The scan can't see beneath trees. 409 playgrounds are mostly under them, and 495 playgrounds show no equipment at all. Equipment replaced since 2017 will be wrong.
+- **Hoops, walls, backstops and goals.** The 2017 laser scan is dense enough to catch many of these. It saw 2,483 of the 4,341 basketball hoops, the walls of 2,012 of the 2,099 handball courts, 924 of the 1,057 backstops, 201 of the 447 soccer goals and 37 of the 254 football goalposts. Those stand where the scan saw them. The rest are placed where the sport's layout puts them. Nets for tennis and volleyball all follow the layout and are shown all year.
+- **Which playgrounds.** The model starts with the 1,658 outdoor playgrounds outlined on OpenStreetMap. It adds 591 that appear only on the city's maps, nearly all from the Parks Department's [Dedicated Children's Areas](https://data.cityofnewyork.us/d/j55h-3upk).
+- **Play equipment.** The model looks at what stood 3 to 16 feet high inside each one in the laser scan. Clumps the size of a play structure become platforms, roofs, slides, steps and climbers fitted to the measured heights, and long thin bars at swing height become swings. Where the scan shows none, equipment mapped on OpenStreetMap fills in. The dark safety surface is drawn around each group of equipment by rule. The shapes, parts and colors are drawn to fit and aren't portraits of the real equipment.
+- **Stand-ins.** The scan can't see beneath trees, and 700 playgrounds are mostly under them. The Parks Department's [inventory](https://data.cityofnewyork.us/d/86a8-pqby) says which parks have swings and play structures but not where. Where it lists something the model couldn't find, a generic version goes in an open spot in the play area. That accounts for 325 sets of swings and 286 play structures. Another 116 play structures stand in at tree-covered playgrounds that aren't in the inventory. Selecting one says it's a stand-in.
+- **What's left out.** 268 playgrounds still show no equipment. Swings are probably undercounted, since their thin bars are easy for the scan to miss. Equipment replaced since 2017 will be wrong.
 - **How well it works.** Where trees leave a clear view and OpenStreetMap maps the equipment, the scan found 59 of 78 mapped play structures and 21 of 56 swing sets. A canopy, shed or thick hedge can still pass for a play structure.
 - **Spray showers.** 1,137, from the Parks Department's [list](https://data.cityofnewyork.us/d/ckaz-6gaa). Their shape is generic, and they're drawn dry.
 
@@ -306,7 +310,8 @@ Most objects stand at their published coordinates, in a standard size and shape,
 | Bus stops | 13,329 | [MTA](https://www.mta.info/developers) |
 | Fire alarm boxes, 2019 | 12,864 | [City](https://data.cityofnewyork.us/d/v57i-gtxb) |
 | Parking meters in use | 12,542 | [City](https://data.cityofnewyork.us/d/693u-uax6) |
-| Benches | 5,904 | [City](https://data.cityofnewyork.us/d/esmy-s8q5) |
+| Street benches | 5,904 | [City](https://data.cityofnewyork.us/d/esmy-s8q5) |
+| Benches in parks and elsewhere | 19,461 | [OpenStreetMap](https://www.openstreetmap.org/copyright) |
 | Drinking fountains | 3,849 | [City](https://data.cityofnewyork.us/d/qnv7-p7a2) |
 | Bus shelters | 3,312 | [City](https://data.cityofnewyork.us/d/t4f2-8md7) |
 | LinkNYC kiosks | 2,032 | [City](https://data.cityofnewyork.us/d/s4kf-3yrf) |
@@ -314,6 +319,8 @@ Most objects stand at their published coordinates, in a standard size and shape,
 | Subway stairs and elevators | 1,546 | [MTA](https://data.ny.gov/d/i9wp-a4ja) |
 | Traffic and street signs | 161,654 | [City](https://data.cityofnewyork.us/d/qt6m-xctn) |
 | Newsstands | 361 | [City](https://data.cityofnewyork.us/d/w9zq-xm8b) |
+
+The Parks Department publishes no list of its benches. The ones in parks were mapped by OpenStreetMap volunteers, including those in [BetaNYC](https://www.beta.nyc/)'s [Mapping for Equity](https://www.beta.nyc/mapping-for-equity/) program, and are the same records as in [Where you can sit down](https://joshgreenman1973.github.io/experiments/nyc-where-to-sit/). 12,401 of them are on Parks Department land. 678 have a recorded direction. The others are turned toward the nearest paving or street, in line with their neighbors, so some face the wrong way. The [file of benches](benches.bin) is under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 
 - **Citi Bike.** The company publishes one point and a dock count for each station. The row of docks is laid out along the street from that point, and which docks hold a bike is random.
 - **Street names** on the sign that appears in Walk are from the city's street centerline file.
@@ -491,6 +498,8 @@ No citywide file says which buildings have a stoop or a cornice, what their fron
 
 - **Which side.** The door goes on the wall facing the nearest street, unless a storefront takes up that wall.
 - **How high.** For 19,167 buildings in historic districts, the city's [landmarks building database](https://data.cityofnewyork.us/d/gpmc-yuvp) names an architectural style, and the height of the steps follows from it. An Italianate or Neo-Grec row house gets a stoop of 5 to 6 feet, for example, and a Colonial Revival house a few low steps. Everywhere else the height comes from the building's class, age and number of floors, and from whether it stands in a row. 77,347 buildings get a stoop higher than 28 inches.
+- **Brownstone stoops.** 39,145 stoops at least 33 inches high, on row houses and small apartment houses, follow photographs of Park Slope, Bedford-Stuyvesant and Fort Greene. They have a thick stone lip on every step, a way in underneath and either cast-iron railings and posts or solid stone sides. Which of those a house gets is random, weighted by its age or style. Each stoop comes out to the edge of the sidewalk on the city's survey where ordinary steps can cover the distance. Where the yard is much deeper, the stoop stops short.
+- **Front yards.** The yards beside those stoops, with their paving, planting beds and iron fences, are drawn by rule. Their depth is the surveyed distance from the wall to the sidewalk.
 - **Cornices.** 170,343 walls facing a street get one. They go on row houses and walk-ups with a recorded year of 1932 or earlier and on historic district buildings in styles that usually had them. Many real ones have been removed, so about one in eight buildings outside the districts goes without.
 - **Colors and details.** Door colors, railings and brackets are drawn, with no record behind them.
 
@@ -521,7 +530,7 @@ Everything else is as of the date given in its own section, mostly December 2026
 - Sewers and water mains. NYC Open Data has no map of them.
 - Anything in New Jersey beyond the simple version of its nearest three miles, and anything in Nassau and Westchester Counties.
 - Freight trains, and the JFK AirTrain's and railroads' third rails, overhead wires, switches and signals.
-- Benches in playgrounds, sandboxes, seesaws and other small play equipment, speed humps, curb ramps, trash at the curb and vendors who sell things other than food.
+- Park benches nobody has mapped, sandboxes, seesaws and other small play equipment, speed humps, curb ramps, trash at the curb and vendors who sell things other than food.
 - Mezzanines and passages inside subway stations.
 - Columns under elevated lines, and the lower roadways of two-level bridges and highways.
 - Water in basements, subway stations and tunnels during a flood.

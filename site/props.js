@@ -173,6 +173,10 @@ export function model(type) {
       const tot = type === 'swingtot', H = tot ? 2.15 : 2.5; rod([-1.55, 0, H], [1.55, 0, H], .05, 0, 8); for (const x of [-1.55, 1.55]) for (const s of [-1, 1]) rod([x, 0, H], [x, s * .95, 0], .045, 0, 7);
       for (const x of [-.68, .68]) { const w = tot ? .16 : .24; for (const s of [-1, 1]) rod([x + s * w, 0, H - .04], [x + s * w * .9, 0, tot ? .72 : .5], .012, 5, 4); if (tot) { box(x, 0, .6, .32, .3, .28, 24); } else box(x, 0, .48, .46, .16, .035, 24); } break;
     }
+    case 'pbench': case 'pbench0': { // a park bench: wood slats on iron ends
+      for (const x of [-.16, -.04, .08, .2]) box(x, 0, .45, .09, 1.82, .035, 0); for (const y of [-.86, 0, .86]) { box(.02, y, .22, .4, .05, .42, 13); if (type === 'pbench') { box(-.27, y, .6, .05, .05, .56, 13); if (y) { box(.02, y, .66, .46, .05, .035, 13); box(.22, y, .55, .035, .05, .24, 13); } } }
+      if (type === 'pbench') for (const z of [.58, .7, .82]) box(-.235 - (z - .58) * .12, 0, z, .03, 1.82, .09, 0); break;
+    }
     case 'spray': post(0, 0, 0, 2.7, .07, .06, 28, 8); add(new THREE.TorusGeometry(.42, .035, 6, 18).rotateX(Math.PI / 2), 0, 0, 3.06, 28); post(0, 0, 0, .06, .5, .5, 6, 16); break;
     default: {
       const truck = type === 'truck';

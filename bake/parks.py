@@ -5,7 +5,7 @@ import sys; sys.path.insert(0,'bake'); import json,glob,pickle,collections,time,
 from scipy.spatial import cKDTree
 from scipy import ndimage as nd
 F2=.3048; perp=lambda n:np.array([-n[1],n[0]])
-SPORT=['basketball','handball','tennis','volleyball','baseball','softball','soccer','football','multi','hockey','bocce','pickleball','cricket','netball','rugby','tabletennis','track']
+SPORT=['basketball','handball','tennis','volleyball','baseball','softball','soccer','football','multi','hockey','bocce','pickleball','cricket','netball','rugby','tabletennis','track','mat']
 HOOP,WALL,TNET,VNET,STOP,SGOAL,FGOAL,DECK,ROOF,SLIDE,STEPS,CLIMB,LOW,SWING,TOT,SPRAY,TABLE,WING=range(18)
 def points():
     X=[]
@@ -169,6 +169,27 @@ def playground(P,p,eq):
             elif want[0]=='slide': out+=[(DECK,*(c-u*1.4),u,2),(SLIDE,*(c-u*.7),u,2),(STEPS,*(c-u*2.1),-u,2)]
             else: out.append((LOW,*c,u,2))
     return out,n,free
+def free_spot(g,L,W,stay,done):
+    "an open place in a play area for something L by W metres: inside the edge, off courts and paths into buildings, and clear of trunks and other equipment"
+    best=None; u0=LONG(g); inner=g.buffer(-.9); b=g.bounds; st=max(1.2,((b[2]-b[0])*(b[3]-b[1]))**.5/22)
+    if inner.is_empty: return None
+    bl=sh.unary_union([BG[t] for t in BT.query(g.buffer(6),predicate='intersects')]+stay); tr=np.array([TX[t,:2] for t in TR.query_ball_point(np.array(g.centroid.coords[0]),np.hypot(b[2]-b[0],b[3]-b[1])/2+6)]).reshape(-1,2); D=np.array(done).reshape(-1,2)
+    for u in (u0,perp(u0)):
+        v=perp(u)
+        for x in np.arange(b[0]+st/2,b[2],st):
+            for y in np.arange(b[1]+st/2,b[3],st):
+                c=np.array([x,y]); r=sh.Polygon([c+u*L/2*i+v*W/2*j for i,j in((-1,-1),(1,-1),(1,1),(-1,1))])
+                if not inner.contains(r) or bl.distance(r)<1.5: continue
+                q=lambda P:min([9.]+[float(np.hypot(max(abs((p-c)@u)-L/2,0),max(abs((p-c)@v)-W/2,0))) for p in P if np.hypot(*(p-c))<L+9]); t,d=q(tr),q(D)
+                if t<.7 or d<2.4: continue
+                s=min(t,3)*.6+min(d,5)-.12*max(0,d-5)+min(inner.exterior.distance(r) if inner.geom_type=='Polygon' else 0,2)*.3
+                if best is None or s>best[0]: best=(s,c,u)
+    return best and best[1:]
+def standin(kind,c,u,src,big=True):
+    v=perp(u)
+    if kind=='swing': return [(SWING,*(c-u*1.55),u,src),(TOT,*(c+u*1.55),u,src)]
+    s=1.4; at=lambda a,b:c+u*a*s+v*b*s; o=[(ROOF,*at(-1,0),u,src),(DECK,*at(0,0),u,src),(SLIDE,*at(-1.5,0),-u,src),(STEPS,*at(0,-.5),-v,src),(CLIMB,*at(-1,.5),v,src)]
+    return o+([(ROOF,*at(1,0),u,src),(SLIDE,*at(1.5,0),u,src),(LOW,*at(0,1.6),u,src)] if big else [(SLIDE,*at(.5,0),u,src)])
 def LONG(g): return ps.rect(g)[1]
 def veg(x,y):
     "share of each spot the city's 2017 land cover survey saw as tree canopy"
@@ -208,14 +229,50 @@ if __name__=='__main__':
             gear.append((e,name(names.get(f['prop'],'') or f.get('name','')))); st[f"gear {e[0]} {'seen' if e[4]==0 else 'rule'}"]+=1
         c,u,L,W=o['c'],o['u'],o['L'],o['W']; v=perp(u); P9=np.array([c+u*L/2*i+v*W/2*j for i in(-1,0,1) for j in(-1,0,1)]); q=PT.query(g,predicate='intersects'); cov=sum(PC[i].intersection(g).area for i in q)/g.area; s=next((i for i,t in enumerate(surf) if t and f['surf'].startswith(t)),0); C+=[SPORT.index(f['k']),round(c[0]*10),round(c[1]*10),round(np.arctan2(u[1],u[0])*1000),round(L*10),round(W*10),int(o['x']),(s if cov<=.4 else 8 if cov<.93 else s)|(0 if cov>=.93 else 16)|(32 if f['lit'] else 0)|f['src']<<6,name(names.get(f['prop'],'') or f.get('name','')),*[round(z*10) for z in G(P9[:,0],P9[:,1])]]; st['bare' if cov<=.4 else 'colored']+=1; st['bare '+f['k']]+=cov<=.4
     print(round(time.time()-t0),'s',dict(st),flush=True)
-    ET=sh.STRtree(sh.points([e[2:] for e in EQ])); pn=collections.Counter(); pads=[]; pc=0
+    ET=sh.STRtree(sh.points([e[2:] for e in EQ])); pn=collections.Counter(); pads=[]; pc=0; have={}
     for i,p in enumerate(P):
         g=p['g']
         if p['roof']: pn['roof']+=1; continue
         q=fp.query(g,predicate='intersects')
         if sum(BG[k].intersection(g).area for k in q)>.5*g.area: pn['roof']+=1; continue
         b=g.bounds; r=near(g.centroid.coords[0],np.hypot(b[2]-b[0],b[3]-b[1])/2+3); o,n,free=playground(r,p,[EQ[k] for k in ET.query(g,predicate='intersects')]); pn['all']+=1; pn.update(n); pn['with']+=bool(o); pn['scan']+=any(e[4]==0 for e in o); pn['mostly under trees']+=free<.35; pn['nothing, under trees']+=(not o and free<.35)
-        k=name(p['name']); gear+=[(e,k|(i%7)<<14) for e in o]; pn.update(('g%d'%e[0]) for e in o)
+        have[i]=(o,free); pn['city']+=bool(p.get('src')); pn['city with']+=bool(p.get('src') and o); k=name(p['name']); gear+=[(e,k|(i%7)<<14) for e in o]; pn.update(('g%d'%e[0]) for e in o)
+    # what the city's inventory lists but nothing above has shown
+    kit=ps.stock(); m_=lambda a:sh.make_valid(sh.transform(sh.geometry.shape(a),planim.model)); A_=[a for a in json.load(open('raw/play/props.json')) if 'multipolygon' in a]; AG=[m_(a['multipolygon']) for a in A_]; AT=sh.STRtree(AG); CF=[f['g'] for f in F if f['k'] not in('multi',)]; CT=sh.STRtree(CF); area=collections.defaultdict(list)
+    sprays=[tuple(q) for q in planim.model(np.array([a['point']['coordinates'] for a in json.load(open('raw/parks/spray.json')) if a.get('point')]))[:,:2]]; SPT=cKDTree(np.array(sprays))
+    for i,h in have.items():
+        g=P[i]['g']; k=P[i].get('prop')
+        if not k:
+            q=AT.query(sh.Point(g.representative_point()),predicate='intersects'); k=(A_[q[0]].get('omppropid') or A_[q[0]]['gispropnum']) if len(q) else None
+        area[k].append(i)
+    def put(i,kind,src):
+        o,free=have[i]; g=P[i]['g']; stay=[CF[j] for j in CT.query(g,predicate='intersects') if CF[j].intersection(g).area<.6*g.area]; done=[np.array(e[1:3]) for e in o]+[np.array(sprays[j]) for j in SPT.query_ball_point(np.array(g.centroid.coords[0]),60)]
+        for L,W,big in ([(6.6,3.6,1)] if kind=='swing' else [(7.4,6.4,1),(6.,4.4,0)]):
+            s=free_spot(g,L,W,stay,done)
+            if s: e=standin(kind,*s,src,big); have[i]=(o+e,free); gear.extend((q,name(P[i]['name'])|(i%7)<<14) for q in e); pn[f'stand-in {kind} {src}']+=1; return True
+        pn['no room for '+kind]+=1; return False
+    for k,I_ in area.items():
+        if k and k in kit:
+            if 'structure' in kit[k]:
+                for i in I_:
+                    if not have[i][0] and P[i]['g'].area>90: put(i,'structure',4)
+            if 'swing' in kit[k]:
+                pn['parks that list swings']+=1
+                if not any(e[0] in(SWING,TOT) for i in I_ for e in have[i][0]): any(put(i,'swing',4) for i in sorted(I_,key=lambda i:-P[i]['g'].area*have[i][1])[:4])
+                else: pn['of those, swings seen or mapped']+=1
+        for i in I_:
+            if not have[i][0] and have[i][1]<.35 and 60<P[i]['g'].area<3000: put(i,'structure',5)
+    # the dark safety surface under the equipment, fitted around each group of it
+    for i,(o,_) in have.items():
+        Q=np.array([e[1:3] for e in o if e[0] in(DECK,ROOF,SLIDE,STEPS,CLIMB,LOW,SWING,TOT)]); g=P[i]['g']
+        if not len(Q): continue
+        for q in sh.get_parts(sh.unary_union(sh.points(Q).tolist() and [sh.Point(p).buffer(3.) for p in Q])):
+            for grow in (0,-1.1):
+                z=q.buffer(grow); lu=LONG(g); lv=perp(lu); e=np.asarray(z.exterior.coords) if z.geom_type=='Polygon' and not z.is_empty else np.zeros((4,2)); m0,m1=e@lu,e@lv; r=sh.Polygon([lu*x+lv*y for x,y in((m0.min(),m1.min()),(m0.max(),m1.min()),(m0.max(),m1.max()),(m0.min(),m1.max()))]); 
+                if r.geom_type=='Polygon' and r.difference(g.buffer(.5)).area<.12*r.area and not BT.query(r,predicate='intersects').size: break
+            else: continue
+            c,u,L,W=ps.rect(r); v=perp(u); P9=np.array([c+u*L/2*a+v*W/2*b for a in(-1,0,1) for b in(-1,0,1)]); pn['mats']+=1; C+=[SPORT.index('mat'),round(c[0]*10),round(c[1]*10),round(np.arctan2(u[1],u[0])*1000),round(L*10),round(W*10),0,0,0,*[round(z*10) for z in G(P9[:,0],P9[:,1])]]
+    pn['with, in the end']=sum(bool(o) for o,_ in have.values()); pn['with swings, in the end']=sum(any(e[0] in(SWING,TOT) for e in o) for o,_ in have.values())
     sp=json.load(open('raw/parks/spray.json')); xy=planim.model(np.array([a['point']['coordinates'] for a in sp if a.get('point')])); 
     for a,c in zip([a for a in sp if a.get('point')],xy): gear.append(((SPRAY,*c,np.array([1.,0.]),3),name(a.get('sitename') or a.get('propname') or ''))); pn['spray']+=1
     print(dict(pn)); R=[v for e,k in gear for v in rows([e],G,k)]

@@ -43,7 +43,33 @@ def playgrounds():
         if t.get('leisure')!='playground' or t.get('indoor')=='yes' or t.get('access')=='private' and False: continue
         g=poly(e)
         if g is not None and g.area>15: P.append(dict(g=largest(g),name=t.get('name',''),roof=t.get('location') in ('roof','rooftop') or t.get('level') not in (None,'0')))
-    return P
+    return P+cityplay(P)
+def cityplay(P):
+    """Children's play areas on the city's own maps that OpenStreetMap doesn't outline: the Parks Department's Dedicated Children's Areas, then whole
+    playgrounds and schoolyard playgrounds where its inventory lists swings or play structures and neither map draws a play area."""
+    from shapely.geometry import shape
+    m=lambda g:sh.make_valid(sh.transform(shape(g),planim.model)); T=sh.STRtree([p['g'] for p in P]); new=[]; D=json.load(open('raw/play/dca.json')); have=set()
+    for d in D:
+        if not d.get('shape'): continue
+        have.add(d['gispropnum']); g=m(d['shape']); q=[P[i]['g'] for i in T.query(g,predicate='intersects')]; c=sum(a.intersection(g).area for a in q)/g.area
+        if c>.5: continue
+        g=largest(g.difference(sh.unary_union(q).buffer(1.5)) if q else g)
+        if g.geom_type=='Polygon' and g.area>40: new.append(dict(g=g,name=d.get('publicname') or '',roof=False,prop=d['omppropid'] or d['gispropnum'],src='city'))
+    kit=stock(); T2=sh.STRtree([p['g'] for p in P+new])
+    for a in json.load(open('raw/play/props.json')):
+        k=a['gispropnum']
+        if a.get('typecategory') not in('Playground','Jointly Operated Playground') or 'multipolygon' not in a or not(kit.get(a.get('omppropid') or k,set())&{'swing','structure'}): continue
+        g=m(a['multipolygon'])
+        if len(T2.query(g.buffer(2),predicate='intersects')): continue
+        new.append(dict(g=largest(g),name=a['signname'],roof=False,prop=a.get('omppropid') or k,src='whole'))
+    print('from the city: ',collections.Counter(p['src'] for p in new)); return new
+MAKERS={'Playground Environments','GameTime','Landscape Structures','New Adventure','Other Adventure','Miracle Adventure','Galaxy Adventure','Playworld Systems','Kompan','PFU','Old Adventure','Timberform','Columbia Cascade','Cable Climber','Obstacle Course','Rock Climbing Wall','Traditional Slides'}
+def stock():
+    "what the Parks Department's inventory lists at each property: swings, play structures (listed by maker) and so on"
+    S=collections.defaultdict(set)
+    for i in json.load(open('raw/play/inv.json')):
+        if i.get('feature')=='Play Equipment' and i.get('prop_id'): S[i['prop_id']].add('swing' if i.get('type')=='Swings' else 'structure' if i.get('type') in MAKERS else i.get('type'))
+    return S
 def rect(g):
     c=np.asarray(sh.minimum_rotated_rectangle(g).exterior.coords)[:4]; a,b=c[1]-c[0],c[2]-c[1]
     if np.hypot(*a)<np.hypot(*b): a,b=b,a
@@ -61,7 +87,7 @@ def home(g):
             w=(a[1]-p)/np.hypot(*(a[1]-p))+(b[1]-p)/np.hypot(*(b[1]-p)); n=w/np.hypot(*w)
             if g.buffer(1).contains(sh.Point(p+n*max(15,ga+2))): return p,n,float(min(np.hypot(*(a[1]-p)),np.hypot(*(b[1]-p)))),float(np.hypot(*(a[0]-b[0])))
     return None
-OUT='scan2' if '--diamonds' in sys.argv else 'scan'   # a second pass for just the ballfields
+OUT='scan2' if '--diamonds' in sys.argv else 'scan3' if '--city' in sys.argv else 'scan'   # a second pass for just the ballfields
 def areas(F,P):
     Z=[p['g'].buffer(1.5) for p in P if not p['roof']]
     for f in F:
@@ -99,7 +125,8 @@ def cell(a):
     if g.sum()<4: np.savez_compressed(out,x=[],y=[],h=[],z=[]); return 0,nb
     d,k=cKDTree(np.c_[x[g],y[g]]).query(np.c_[x,y],k=4); gz=np.median(z[g][k],axis=1); h=z-gz; w=(h>.25)&(h<40); np.savez_compressed(out,x=x[w].astype(np.float32),y=y[w].astype(np.float32),h=h[w].astype(np.float32),z=gz[w].astype(np.float32)); return int(w.sum()),nb
 if __name__=='__main__':
-    os.makedirs('work/parks/'+OUT,exist_ok=True); t=time.time(); F=facilities(); P=playgrounds(); print('playgrounds',len(P),'by sport',collections.Counter(f['k'] for f in F).most_common()); pickle.dump((F,P),open('work/parks/list.pkl','wb')); A=areas([f for f in F if f['k'] in('baseball','softball')],[]) if OUT=='scan2' else areas(F,P); pickle.dump(A,open(f'work/parks/areas_{OUT}.pkl','wb')); init(); J=collections.defaultdict(list); s=lidar.SIZE/256
+    os.makedirs('work/parks/'+OUT,exist_ok=True); t=time.time(); F=facilities(); P=playgrounds(); print('playgrounds',len(P),'by sport',collections.Counter(f['k'] for f in F).most_common()); pickle.dump((F,P),open('work/parks/list.pkl','wb')); A=areas([f for f in F if f['k'] in('baseball','softball')],[]) if OUT=='scan2' else areas([],[p for p in P if p.get('src')]) if OUT=='scan3' else areas(F,P); pickle.dump(A,open(f'work/parks/areas_{OUT}.pkl','wb')); init(); J=collections.defaultdict(list); s=lidar.SIZE/256
+    if OUT=='scan3': A=[z.difference(sh.unary_union([p['g'].buffer(1.5) for p in P if not p.get('src') and p['g'].distance(z)<9] or [sh.Point()])) for z in A]; pickle.dump(A,open(f'work/parks/areas_{OUT}.pkl','wb'))
     for i,z in enumerate(A):
         b=z.bounds; x,y=utm([b[0],b[2],b[2],b[0]],[b[1],b[1],b[3],b[3]])
         for u in range(int((min(x)-lidar.CX)//s),int((max(x)-lidar.CX)//s)+1):

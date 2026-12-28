@@ -13,7 +13,7 @@ import { vendors } from './vendors.js';
 import { streetlife } from './streetlife.js';
 import { parks } from './parks.js';
 // courts and playgrounds: most of each piece drawn at once
-const PARK = { hoop: 160, hwall: 420, tnet: 90, vnet: 16, backstop: 30, sgoal: 30, fgoal: 16, pdeck: 420, proof: 260, pslide: 160, psteps: 170, pclimb: 80, plow: 160, swing: 130, swingtot: 24, spray: 30, pingpong: 16 };
+const PARK = { hoop: 160, hwall: 420, tnet: 90, vnet: 16, backstop: 30, sgoal: 30, fgoal: 16, pdeck: 420, proof: 260, pslide: 160, psteps: 170, pclimb: 80, plow: 160, swing: 130, swingtot: 24, spray: 30, pingpong: 16, pbench: 420, pbench0: 120 };
 const NAMES = ['car', 'truck', 'cycle', 'suv', 'van', 'pickup', 'tractor', 'moto', 'school', 'ambulance', 'engine', 'ladder', 'police'], BODY = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0xf1f1ec, 0xb3141b, 0xb3141b, 0xf3f4f5];
 const colors = [0x313946, 0xe9eae7, 0xbcc4ca, 0x545c61, 0xe6e5dc, 0x707680, 0x252831, 0x923b33, 0x385277, 0x56716c, 0x353c44, 0xabb6bc];
 const random = i => { i = Math.imul(i ^ (i >>> 16), 0x21f0aaad); i = Math.imul(i ^ (i >>> 15), 0x735a2d97); return ((i ^ (i >>> 15)) >>> 0) / 4294967296; };

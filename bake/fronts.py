@@ -61,7 +61,7 @@ if __name__=='__main__':
     shop=collections.defaultdict(list); [shop[int(s[0])].append((s[1],s[2],s[3])) for s in pickle.load(open('work/shops.pkl','rb'))]
     byo=collections.defaultdict(list); [byo[O[k]].append((k,road[n])) for n,k in enumerate(I)]
     fac=np.load('work/facade.npy'); lime=(fac>15)&np.isin((fac.astype(int)-16)%60,np.arange(19,24)) # walls colored as pale stone
-    D=[]; K=[]; cnt=collections.Counter()
+    D=[]; K=[]; Z=[]; cnt=collections.Counter()
     for o,L in byo.items():
         r0=min(x[1] for x in L); L=[x for x in L if x[1]<r0+7]; c,s,y,f=c1[o],style[o],yr[o],fl[o]; known=s!='nan'
         # cornices, on walls facing a street
@@ -85,14 +85,21 @@ if __name__=='__main__':
         h*=rng.uniform(.88,1.12); land=.95 if h>.7 else .75; run=1.4 if h>.7 else 1.75; room=min(rd-2.3,wall[np.searchsorted(I,k)]-1.2 if False else 99)
         if land+h*run>room: h=min(h,max(.16,(room-land)/run))
         if h>.4 and H-h<2.5: h=.18
-        dw=1.65 if big else 1.0 if h<1 else 1.15; sw=dw+(.9 if h>.7 else .6)
-        side=((int(m[k][0]//90)*7+int(m[k][1]//90)*13)%2); tt=.5 if w>9 or not row[o] and w>7 else (.24 if side else .76); x=min(max(tt*w,sw/2+.12),w-sw/2-.12) if w>sw+.3 else w/2
+        dw=1.65 if big else 1.0 if h<1 else 1.32; sw=dw+(.9 if h>.7 else .6)
+        side=((int(m[k][0]//90)*7+int(m[k][1]//90)*13)%2); tt=.5 if w>9 or not row[o] and w>7 else (.24 if side else .76); tt=(.5/max(2,int(w/1.9+.5)) if side else 1-.5/max(2,int(w/1.9+.5))) if tt!=.5 and w<9 else tt; x=min(max(tt*w,sw/2+.12),w-sw/2-.12) if w>sw+.3 else w/2
         p=a[k]+u[k]*x+no[k]*.02; col=1 if lime[o] or 'lime' in str(A.matname.iat[o]).lower() else 0 if known and ('brown' in str(A.matname.iat[o]).lower() or A['mat'].iat[o]==2) or 0<y<=1903 and small else 2 if small and y>1922 or not small else 3
-        D.append((*p,np.arctan2(no[k][1],no[k][0]),h,dw,col,rng.integers(0,64),o)); cnt['stoop over 28 inches' if h>.7 else 'steps' if h>.25 else 'at the sidewalk']+=1; cnt['style on record']+=known
+        D.append((*p,np.arctan2(no[k][1],no[k][0]),h,dw,col,rng.integers(0,64),o)); late=any(w_ in s for w_ in ('roman','anne','renais','beaux','colonial','classic')) if known else y>=1890; Z.append((h>=.85 and small and bool(row[o]),late,k,rd)); cnt['stoop over 28 inches' if h>.7 else 'steps' if h>.25 else 'at the sidewalk']+=1; cnt['style on record']+=known
     D=np.array(D); K=np.array(K); lap(dict(cnt)); zd=ground(D[:,:2]+np.c_[np.cos(D[:,2]),np.sin(D[:,2])]*.8)
-    os.makedirs('site/fronts',exist_ok=True); [os.remove(x) for x in glob.glob('site/fronts/*')]; TD=(D[:,:2]//500).astype(int)@[1000,1]; TK=(K[:,:2]//500).astype(int)@[1000,1]; OD=np.argsort(TD,kind='stable'); OK=np.argsort(TK,kind='stable'); TD=TD[OD]; TK=TK[OK]; tot=0; names=[]; i2=lambda v:np.round(v).clip(-32767,32767).astype('<i2')
+    # Brownstone stoops. They come out to the city's surveyed sidewalk where nine or ten ordinary steps can cover the distance. x runs along the wall.
+    st=np.array([z[0] for z in Z]); X=np.zeros((len(D),8),int); j=np.flatnonzero(st); no_=np.c_[np.cos(D[j,2]),np.sin(D[j,2])]; u_=np.c_[-no_[:,1],no_[:,0]]; p=D[j,:2]
+    k_,w_,f_,q_=pickle.load(open('work/pl_sidewalk.pkl','rb')); SW=sh.make_valid(sh.from_wkb(w_)); ln=sh.linestrings(np.stack([p+no_*.1,p+no_*20],1)); a_,b_=sh.STRtree(SW).query(ln,predicate='intersects'); s_=np.full(len(j),99.); np.minimum.at(s_,a_,sh.distance(sh.points(p[a_]),sh.intersection(ln[a_],SW[b_])))
+    n_=np.maximum(1,np.floor(D[j,3]/.185+.5)); R_=np.clip(s_,.8+n_*.25,1.5+n_*.40); R_=np.minimum(R_,np.array([Z[i][3] for i in j])-1.6); s_=np.where(s_<12,s_,0)
+    P_=[sh.get_coordinates(g[int(o)]) for o in D[j,7]]; lf=np.array([(p[i]-q)@u_[i] for i,q in enumerate(P_)],object); L_=np.array([v.max() for v in lf]); r_=np.array([-v.min() for v in lf])
+    G0=ground(p+no_*.8); sx=(ground(p+no_*.8+u_*2)-ground(p+no_*.8-u_*2))/4; sy=(ground(p+no_*3.8)-G0)/3; kind=np.where((D[j,6]/64)<np.where([Z[i][1] for i in j],.55,.10),2,1)
+    X[j]=np.c_[np.round(R_*20),np.round(s_*20),np.round(L_*20),np.round(r_*20),kind,np.round(sx*400)+128,np.round(sy*400)+128,np.zeros(len(j))].clip(0,255); lap('brownstone stoops',len(j),'reach the sidewalk',int((abs(R_-s_)<.06).sum()),'solid sides',int((kind==2).sum()))
+    json.dump(dict(all=len(j),reach=int((abs(R_-s_)<.06).sum()),solid=int((kind==2).sum())),open('work/stoops.json','w')); os.makedirs('site/fronts',exist_ok=True); [os.remove(x) for x in glob.glob('site/fronts/*')]; TD=(D[:,:2]//500).astype(int)@[1000,1]; TK=(K[:,:2]//500).astype(int)@[1000,1]; OD=np.argsort(TD,kind='stable'); OK=np.argsort(TK,kind='stable'); TD=TD[OD]; TK=TK[OK]; tot=0; names=[]; i2=lambda v:np.round(v).clip(-32767,32767).astype('<i2')
     for k in np.unique(np.r_[TD,TK]):
         i=OD[np.searchsorted(TD,k):np.searchsorted(TD,k,'right')]; j=OK[np.searchsorted(TK,k):np.searchsorted(TK,k,'right')]; o=np.array([k//1000*500+250,k%1000*500+250]); d,q=D[i],K[j]
-        raw=np.array([len(i),len(j)],'<u4').tobytes()+np.c_[i2((d[:,:2]-o)*100),i2(zd[i]*100),i2(d[:,2]*1e4)].tobytes()+np.c_[i2((q[:,:2]-o)*100),i2(q[:,2]*50),i2(q[:,3]*1e4)].tobytes()+np.c_[np.round(d[:,3]*100),np.round(d[:,4]*100),d[:,5],d[:,6]].astype('u1').tobytes()+np.c_[np.round(q[:,4]*4),np.round(q[:,5]*100),q[:,6],q[:,7]].astype('u1').tobytes()
+        raw=np.array([len(i),len(j)],'<u4').tobytes()+np.c_[i2((d[:,:2]-o)*100),i2(zd[i]*100),i2(d[:,2]*1e4)].tobytes()+np.c_[i2((q[:,:2]-o)*100),i2(q[:,2]*50),i2(q[:,3]*1e4)].tobytes()+np.c_[np.round(d[:,3]*100),np.round(d[:,4]*100),d[:,5],d[:,6]].astype('u1').tobytes()+np.c_[np.round(q[:,4]*4),np.round(q[:,5]*100),q[:,6],q[:,7]].astype('u1').tobytes()+(X[i].astype('u1').tobytes() if X[i,4].any() else b'')
         n=f'{k//1000}-{k%1000}'; names.append(n); z=gzip.compress(raw,9,mtime=0); tot+=len(z); open(f'site/fronts/{n}.bin','wb').write(z)
     json.dump(names,open('site/fronts/index.json','w'),separators=(',',':')); json.dump(dict(doors=len(D),cornices=len(K),buildings=len(set(D[:,7])),**{k.replace(' ','_'):int(v) for k,v in cnt.items()}),open('work/fronts.json','w')); lap(len(names),'squares',round(tot/1e6,1),'MB')
