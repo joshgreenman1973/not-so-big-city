@@ -876,8 +876,8 @@ const FALL = `in vec3 position; in float aE; uniform float uT,uBox,uAmt; out flo
 vec3 fall(vec3 v){ vec3 o=uCam-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])*uBox*.44, c=o/uBox, p=fract(position+v*uT-c)-.5; vA=smoothstep(.5,.34,max(max(abs(p.x),abs(p.y)),abs(p.z))); return p*uBox+o; }`;
 export const rainVS = COMMON + FALL + `
 uniform vec2 uBlow;
-void main(){ vec3 v=vec3(uBlow,-mix(.4,.66,uAmt))*(.85+.3*fract(position.x*37.)); vec3 p=fall(v)-v*aE*mix(.022,.066,uAmt)*uBox; vA*=1.-.7*aE; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
-export const rainFS = COMMON + HID + `in float vA; layout(location=0) out vec4 o; uniform float uAmt; void main(){ if(hid()) discard; o=vec4(mix(vec3(.86,.90,.94),vec3(.62,.68,.78),uNight),vA*mix(.5,.3,uNight)*mix(.5,1.05,uAmt)); }`;
+void main(){ vec3 v=vec3(uBlow,-mix(.4,.66,uAmt))*(.85+.3*fract(position.x*37.)); vec3 p=fall(v)-v*aE*mix(.022,.066,uAmt)*uBox*mix(1.,.34,smoothstep(70.,520.,uCam.z)); vA*=1.-.7*aE; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+export const rainFS = COMMON + HID + `in float vA; layout(location=0) out vec4 o; uniform float uAmt; void main(){ if(hid()) discard; o=vec4(mix(vec3(.86,.90,.94),vec3(.62,.68,.78),uNight),vA*mix(.5,.3,uNight)*mix(.5,1.05,uAmt)*mix(1.,.72,smoothstep(70.,520.,uCam.z))); }`;
 export const snowVS = COMMON + FALL + `
 uniform vec2 uBlow;
 void main(){ float r=fract(position.y*53.); vec3 p=fall(vec3(uBlow*.45,-.085)*(.7+.6*r)); p.xy+=vec2(sin(uT*(.6+r)+position.x*40.),cos(uT*(.5+r)+position.z*40.))*.006*uBox; vec4 q=projectionMatrix*viewMatrix*vec4(p,1.); gl_Position=q; gl_PointSize=clamp(uPx*uBox*(.0016+.0016*r)/max(q.w,.01),uPx*.0011,uPx*.0095); }`;

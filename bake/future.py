@@ -9,6 +9,7 @@ f=newer.f; FT=.3048; xy=lambda L:planim.model(np.asarray(L,float))[:,:2]
 def title(s):
     s=re.sub(r'\s+',' ',str(s)).strip().lower(); s=re.sub(r'\b(\d+)\b(?= (street|avenue|st|ave|road|drive|place|terrace)\b)',lambda m:m[1]+('th' if 10<int(m[1])%100<14 else {1:'st',2:'nd',3:'rd'}.get(int(m[1])%10,'th')),s); return re.sub(r'(^|[ -])([a-z])',lambda m:m[1]+m[2].upper(),s)
 # public projects: place, what it is and where the facts come from. Dollar amounts are the city's planned spending for fiscal years 2026 to 2035
+CI=('https://www.nyc.gov/content/climate/pages/coastal-infrastructure','the city’s coastal projects page, read December 2026'); SW=('https://planning.erdc.dren.mil/toolbox/library/ChiefReports/SouthShoreStatenIsland_2024.pdf','the Army Corps’ 2024 report')
 CS=('https://www.nyc.gov/assets/omb/downloads/pdf/exec25/typ5-25.pdf','the city’s Ten-Year Capital Strategy, May 2025')
 SAS=('https://www.governor.ny.gov/news/governor-hochul-announces-mta-advances-final-construction-contract-second-avenue-subway-phase','the governor’s office, Sept. 14, 2026')
 PSA=('https://www.nyc.gov/assets/bronxcb10/downloads/pdf/presentations/metro-north.pdf','an MTA presentation to Bronx Community Board 10, 2026')
@@ -38,10 +39,10 @@ WORKS=[('Kennedy: New Terminal One',-73.7897,40.6434,'A $9.5 billion internation
 ('Nereid Avenue bridge',-73.8600,40.90057,'$325.5 million to reconstruct the bridge over the Bronx River Parkway.',CS),('Queensway park',-73.8555,40.7108,'$147.2 million to turn part of an abandoned Long Island Rail Road branch into a park. The spot is approximate.',CS),
 ('Brownsville Recreation Center',-73.90278,40.65611,'$160 million to rehabilitate and build.',CS),('Roy Wilkins Recreation Center',-73.77335,40.68785,'$114.8 million for construction.',CS),('Red Hook Recreation Center',-74.00404,40.67216,'$111.8 million to reconstruct.',CS),
 ('Passerelle Bridge',-73.84413,40.75275,'$146.2 million to reconstruct the bridge and roof at the entrance to Flushing Meadows Corona Park.',CS),('Coney Island Boardwalk',-73.9800,40.5727,'$114.6 million for improvements.',CS),
-('Broadway Junction plaza',-73.90386,40.67914,'Money for a new gateway plaza. The document gives no separate amount.',CS),('Jamaica Station plaza',-73.80883,40.69876,'Money for a new plaza. The document gives no separate amount.',CS),
+('Financial District and Seaport shoreline',-74.0042,40.7046,'A plan to extend the shore up to 200 feet into the East River, with a raised waterfront that blocks floods. It would cost an estimated $5 billion to $7 billion, and the city is preparing to apply for federal money. The shape here is a guess.',CI),('The Battery’s raised wharf',-74.0160,40.7018,'A $200 million project to rebuild and raise the waterfront promenade. The last phase is due to finish in 2027.',CI),('Staten Island seawall',-74.0850,40.5690,'A buried seawall from Fort Wadsworth to Oakwood Beach, planned by the Army Corps of Engineers to stand 21.4 feet above sea level. Its line here is approximate.',SW),('Broadway Junction plaza',-73.90386,40.67914,'Money for a new gateway plaza. The document gives no separate amount.',CS),('Jamaica Station plaza',-73.80883,40.69876,'Money for a new plaza. The document gives no separate amount.',CS),
 ('Brooklyn Bridge–Montgomery flood protection',-73.9925,40.7097,'$46.1 million toward protecting the Lower East Side from coastal floods.',CS),('Fresh Kills South Park',-74.1950,40.5640,'$36.6 million to build a park at the former landfill. The spot is approximate.',CS),('Tottenville shoreline protection',-74.2480,40.4990,'$20.6 million.',CS)]
 # the projects where building has begun. The rest are funded, planned or proposed
-BUILDING=('Kennedy','Midtown Bus','Hudson Tunnel','125th','116th','106th','Hunts Point','Parkchester','Morris Park','Co-op City','Brooklyn jail','Gowanus Canal','East Side Coastal','Etihad','Willets Point homes','Arthur Ashe','Brooklyn Bridge–Montgomery')
+BUILDING=('The Battery’s raised wharf','Kennedy','Midtown Bus','Hudson Tunnel','125th','116th','106th','Hunts Point','Parkchester','Morris Park','Co-op City','Brooklyn jail','Gowanus Canal','East Side Coastal','Etihad','Willets Point homes','Arthur Ashe','Brooklyn Bridge–Montgomery')
 def works():
     X=xy([(w[1],w[2]) for w in WORKS]); g=[e['geometry'] for e in json.load(open('raw/capital/osm.json'))['elements'] if e.get('tags',{}).get('name')=='Second Avenue Subway Phase 2']
     return [[w[0],round(float(x)),round(float(y)),w[3],*w[4],int(any(w[0].startswith(q) for q in BUILDING))] for w,(x,y) in zip(WORKS,X)],[np.round(xy([(p['lon'],p['lat']) for p in q])).astype(int).ravel().tolist() for q in g]
@@ -78,17 +79,17 @@ def main():
     shapes.init(); fp,A=shapes.fp,shapes.A; T=sh.STRtree(fp); D=pd.read_pickle('work/newer/drawn.pkl').drop_duplicates('bin').set_index('bin').top; top=np.nan_to_num(D.reindex(A.bin.astype(int)).values); fx=pickle.load(open('work/newer/fix.pkl','rb'))
     for i,o in fx['fix'].items(): top[i]=o['h']
     EXT=sh.STRtree([e['g'] for e in fx['extra']]); eh=np.array([e['h'] for e in fx['extra']]); n=filed(); P=xy(f(n.longitude).to_frame().assign(y=f(n.latitude)).values); n['x'],n['y']=P.T; print(len(n),'active filings',n.s.value_counts().to_dict())
-    O=newer.outlines('raw/newer/construction.json'); O=O[O.b.notna()] if 'b' in O else O; OTR=sh.STRtree(O.g.values); W=[(r.job,f(pd.Series([r.longitude]))[0],f(pd.Series([r.latitude]))[0],int(float(r.bbl)) if r.bbl==r.bbl else np.nan,r.addr) for r in n.itertuples()]; L=newer.lots(W); out=[]; C=collections.Counter()
+    O=newer.outlines('raw/newer/construction.json'); O=O[O.b.notna()] if 'b' in O else O; OTR=sh.STRtree(O.g.values); W=[(r.job,f(pd.Series([r.longitude]))[0],f(pd.Series([r.latitude]))[0],int(float(r.bbl)) if r.bbl==r.bbl else np.nan,r.addr) for r in n.itertuples()]; L=newer.lots(W); out=[]; C=collections.Counter(); BEG=json.load(open('raw/evidence/begun.json'))      # from begun.py
     def built(g,h):      # is it already standing in the model?
         k=[i for i in T.query(g,'intersects') if fp[i].intersection(g).area>.35*min(g.area,fp[i].area)]; e=EXT.query(g,'intersects'); return max([top[i] for i in k]+[eh[i] for i in e]+[0])>=.72*h
-    def put(name,parts,h,fl,du,s,src,url,est,date=''):
+    def put(name,parts,h,fl,du,s,src,url,est,date='',sign=None):
         g=parts[0][0]; X=sh.get_coordinates(g); z=float(np.nanmedian(at(X[:,0],X[:,1]))); b=float(np.nanmin(at(X[:,0],X[:,1])))
         P=[]
         for q,t in parts:
             for r in sh.get_parts(q):
                 if r.geom_type!='Polygon' or r.area<20: continue
                 r=sh.geometry.polygon.orient(r.simplify(.4)); P.append([round(t,1),[int(round(v*10)) for v in np.asarray(r.exterior.coords)[:-1].ravel()]])
-        if P: out.append(dict(n=name,p=P,z=round(z,1),b=round(b-1,1),h=round(h/FT),f=int(fl) if fl==fl and fl else 0,u=int(du) if du==du and du else 0,s=int(s),e=est,**({'src':src,'l':url} if src else {'d':date})))
+        if P: out.append(dict(n=name,p=P,z=round(z,1),b=round(b-1,1),h=round(h/FT),f=int(fl) if fl==fl and fl else 0,u=int(du) if du==du and du else 0,s=int(s),e=est,**({'src':src,'l':url} if src else {'d':date}),**({'k':sign} if sign else {})))
     done=[]
     for name,ll,h,fl,s,src,url in REPORT:
         p=xy([ll])[0]; k=newer.lots([('S'+name,ll[0],ll[1],LOTS.get(name,np.nan),name)])['S'+name]; g=None
@@ -96,7 +97,7 @@ def main():
         if g is None or g.area>9000: q=np.array([[-32,-30],[32,-30],[32,30],[-32,30]])*(.8 if g is not None else .55); a=np.radians(-29); g=sh.Polygon(q@np.array([[np.cos(a),np.sin(a)],[-np.sin(a),np.cos(a)]])+p); C['report, no lot']+=1; print('  placed by hand',name,p.round())
         H=h*FT; print('  report',name,round(g.area),'built' if built(g,H) else ''); 
         if built(g,H): continue
-        put(name,step(g.buffer(-.5,join_style=2),H),H,fl or 0,0,s,src,url,1); done.append((g.buffer(12),H))
+        put(name,step(g.buffer(-.5,join_style=2),H),H,fl or 0,0,3 if s==2 else s,src,url,1); done.append((g.buffer(12),H))
     for r in n.itertuples():
         p=sh.Point(r.x,r.y); h=r.h*FT; sf=r.sf/10.764 if r.sf==r.sf else 0; g=None; est=1
         if any(q.contains(p) for q,_ in done): C['in a report already']+=1; continue
@@ -110,7 +111,7 @@ def main():
             if not sf or r.fl<1: C['no outline']+=1; continue
             w=np.sqrt(max(150,min(3600,1.15*sf/r.fl)))/2; g=sh.affinity.rotate(sh.box(r.x-w,r.y-w,r.x+w,r.y+w),29 if r.borough=='Manhattan' else 0); C['square']+=1; est=2
         if built(g,h): C['already standing']+=1; continue
-        C['drawn']+=1; tall=h>90 and sf and sf/r.fl<.62*g.area; put(r.addr,step(g,h,min(.7,sf/r.fl/g.area)) if tall else [(g,h)],h,r.fl,r.du,r.s,'','',est,r.date.strftime('%Y-%m'))
+        C['drawn']+=1; sign=(BEG.get(r.job) or (['map',''] if est==0 else None)) if r.s==2 else None; tall=h>90 and sf and sf/r.fl<.62*g.area; put(r.addr,step(g,h,min(.7,sf/r.fl/g.area)) if tall else [(g,h)],h,r.fl,r.du,3 if sign else r.s,'','',est,r.date.strftime('%Y-%m'),sign)
     print(dict(C),len(out)); assert len(out)>250
     # ---- the Interborough Express: the longest chain of mapped track
     E=json.load(open('raw/newer/ibx.json')); R=[e for e in E if e['type']=='relation' and 'Interborough' in e['tags'].get('name','')]; print([ (e['tags'],len(e.get('members',[])),collections.Counter(m['role'] for m in e['members'])) for e in R])

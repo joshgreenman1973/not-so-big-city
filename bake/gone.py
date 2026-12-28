@@ -9,11 +9,11 @@ def main():
         for i in T.query(g,'intersects'):
             if fp[i].intersection(g).area>=.4*fp[i].area and top[i]<.95*b['h']*.3048: G[int(i)]=j; per[j]+=1
     for j,n in per.items(): d['b'][j]['r']=n
-    P=[]
+    P=[]; Q=[]
     for i in G:
         for q in sh.get_parts(fp[i]): 
-            if q.geom_type=='Polygon': P.append([int(round(v*10)) for v in np.asarray(q.simplify(.3).exterior.coords)[:-1].ravel()])
-    d['gone']=P; d['ngone']=len(G); I=list(G); big=sorted(I,key=lambda i:-fp[i].area*max(top[i],1))[:25]
+            if q.geom_type=='Polygon': P.append([int(round(v*10)) for v in np.asarray(q.simplify(.3).exterior.coords)[:-1].ravel()]); Q.append(G[i])
+    d['gone']=P; d['gone_b']=Q; d['ngone']=len(G); I=list(G); big=sorted(I,key=lambda i:-fp[i].area*max(top[i],1))[:25]
     print(len(G),'buildings,',len(P),'outlines, for',len(per),'of',len(d['b'])); 
     for i in big: print(int(A.bin.iloc[i]),round(fp[i].area),round(float(top[i])),'->',d['b'][G[i]]['n'],d['b'][G[i]]['h'],'ft s',d['b'][G[i]]['s'],'e',d['b'][G[i]]['e'])
     open('site/future.bin','wb').write(gzip.compress(json.dumps(d,separators=(',',':'),ensure_ascii=False).encode(),9,mtime=0))
