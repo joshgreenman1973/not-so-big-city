@@ -15,7 +15,7 @@ const tags = new Uint16Array(raw.buffer,raw.byteOffset,keys.size);
 assert.equal(raw.length,keys.size*2+4096**2);
 const places = new Map();
 for (const [,kind,,,,bin] of JSON.parse(gunzipSync(read('search/places.bin')))) {
-  const bit = {s:1,l:2,h:4}[kind];
+  const bit = {s:1,l:2,h:4,w:8192}[kind];
   if (bit && bin%1000000) places.set(bin,(places.get(bin)||0)|bit);
 }
 let start=0, empire=false;
@@ -31,10 +31,10 @@ for (const key of man.tiles) {
   verify(key,n);
   for (let i=0;i<n;i++) {
     const bin=body.readUInt32LE(base+4*i), value=tags[keys[key]+i];
-    assert.equal(value&7,body[s.fc[0]+i]===1 ? 0 : places.get(bin)||0);
+    assert.equal(value&8199,body[s.fc[0]+i]===1 ? 0 : places.get(bin)||0);
     if (value&16) assert.ok(value&8);
-    if (bin===1015862) { assert.equal(value>>5,102); empire=true; }
-    if (bin===3428738) assert.equal(value>>5,0);
+    if (bin===1015862) { assert.equal(value>>5&255,102); empire=true; }
+    if (bin===3428738) assert.equal(value>>5&255,0);
   }
 }
 assert(empire);
@@ -48,10 +48,13 @@ for(const [x,y,at,n,small] of man.blocks) {
   if(small) verify(k+':1',header(gunzipSync(read('far/'+k+'.bin')))[0].s.bx[1]/2);
 }
 assert.equal(start,keys.size);
-for(const group of [1,2,4,32]) {
-  const hits=tag=>group===32 ? (tag>>5)>30 : !!(tag&group);
+for(const group of [1,2,4,32,8192]) {
+  const hits=tag=>group===32 ? (tag>>5&255)>30 : !!(tag&group);
   const count=tags.subarray(0,keys.nearEnd).filter(hits).length;
   assert.equal(tags.subarray(keys.nearEnd).filter(hits).length,count);
   assert.equal(keys.dots.filter(row=>hits(row[2])).length,count);
 }
+// The largest cemetery, Green-Wood, should be marked on the ground; Central Park should not
+const cell=(x,y)=>raw[keys.size*2+Math.floor(y*4096/48000)*4096+Math.floor(x*4096/48000)];
+assert(keys.cems.length>150 && keys.cems.slice(0,20).every(c=>cell(c[0],c[1])&4));
 console.log('Show only verified',start,'building records and',keys.dots.length,'map markers.');

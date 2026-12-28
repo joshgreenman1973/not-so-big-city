@@ -18,7 +18,8 @@ bool category(int i, out vec3 colour) {
   if ((hits&1)!=0) colour=vec3(1.,.81,.27);
   else if ((hits&2)!=0) colour=vec3(.41,.85,1.);
   else if ((hits&4)!=0) colour=vec3(1.,.42,.44);
-  else if ((uOnly&32)!=0 && (tag>>5)>uStories) colour=vec3(.51,.64,1.);
+  else if ((uOnly&2048)!=0 && (tag&8192)!=0) colour=vec3(.34,.86,.78);
+  else if ((uOnly&32)!=0 && (tag>>5&255)>uStories) colour=vec3(.51,.64,1.);
   else if ((hits&16)!=0) colour=vec3(.96,.78,.59);
   else if ((hits&8)!=0) colour=vec3(.89,.65,.89);
   else return false;
@@ -345,6 +346,7 @@ void main(){
   float grey=dot(c,vec3(.3,.6,.1));
   vec3 ground=mix(vec3(.075,.098,.13),vec3(.25,.28,.32),smoothstep(.28,.92,grey));
   if ((uOnly&64)!=0 && (zone(x)&1)!=0) ground=vec3(.38,.81,.53)*(.7+.3*grey);
+  if ((uOnly&4096)!=0 && (zone(x)&4)!=0) ground=vec3(.79,.64,.48)*(.7+.3*grey);
   o=vec4(mix(ground,vec3(.042,.09,.15),wt),1.);
   return;
   #endif

@@ -4,17 +4,22 @@ import * as THREE from './vendor/three.module.min.js';
 
 const $ = s => document.querySelector(s);
 const kinds = [
-  [1,'Schools','#ffcf46'], [2,'Libraries','#69d9ff'], [4,'Hospitals','#ff6b71'],
-  [64,'Parks','#62cf86'], [128,'Bridges','#ff974c'], [512,'Subway stations','#fff'],
-  [256,'Trains & stations','#c6b0ff'], [1024,'Buses','#9dceff'],
-  [8,'Housing','#e2a6e4'], [16,'Single-family homes','#f5c797'], [32,'Skyscrapers','#82a4ff']
+  [1,'Schools','#ffcf46'], [2,'Libraries','#69d9ff'],
+  [4,'Hospitals','#ff6b71'], [2048,'Houses of worship','#56dcc8'],
+  [64,'Parks','#62cf86'], [4096,'Cemeteries','#c9a27a'],
+  [512,'Subway stations','#fff'], [256,'Trains & stations','#c6b0ff'],
+  [1024,'Buses','#9dceff'], [128,'Bridges','#ff974c'],
+  [8,'Housing','#e2a6e4'], [16,'Single-family homes','#f5c797'],
+  [32,'Skyscrapers','#82a4ff']
 ];
 const tags = {value:null}, areas = {value:null}, mask = {value:0}, cutoff = {value:30};
 let index, records, loading, wanted = 0, change, restoring;
+const stories = tag => tag>>5 & 255, placeBits = tag => tag & 7 | (tag & 8192) >> 2; // a house of worship is bit 13 in the file and 2048 here
 const styles = new WeakMap(), hits = [], point = new THREE.Vector3();
 let marks;
+const labels = [];
 async function load() {
-  const r = await fetch('only.bin?v=8bb75193');
+  const r = await fetch('only.bin?v=227e01e2');
   if (!r.ok) throw new Error('only.bin ' + r.status);
   const buf = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const len = new DataView(buf).getUint32(0,true);
@@ -35,14 +40,14 @@ export const only = {
   markers(camera, distance, width, height) {
     if (!index) return;
     hits.length=0;
-    const bits = mask.value & (7 | (cutoff.value>=20 ? 32 : 0));
+    const bits = mask.value & (6151 | (cutoff.value>=20 ? 32 : 0));
     if (!bits || distance<11000) {
       if (marks) marks.style.display='none';
       return;
     }
     if (!marks) {
       marks=document.createElementNS('http://www.w3.org/2000/svg','g');
-      for (const bit of [1,2,4,32]) {
+      for (const bit of [2048,4096,1,2,4,32]) {
         const path=document.createElementNS(marks.namespaceURI,'path');
         path.setAttribute('stroke',kinds.find(k=>k[0]===bit)[2]);
         path.setAttribute('data-layer',bit);
@@ -51,9 +56,15 @@ export const only = {
       $('#lab').prepend(marks);
     }
     marks.style.display='';
-    const paths={1:'',2:'',4:'',32:''};
+    const paths={1:'',2:'',4:'',32:'',2048:'',4096:''};
+    if (bits & 4096) for (const [x,y] of index.cems) {
+      point.set(x-24000,y-24000,0).project(camera);
+      if (Math.abs(point.x)>1 || Math.abs(point.y)>1 || Math.abs(point.z)>1) continue;
+      const px=Math.round((point.x+1)*width/2), py=Math.round((1-point.y)*height/2);
+      paths[4096]+='M'+px+' '+py+'h.1'; hits.push([px,py,x,y,0]);
+    }
     for (const [x,y,tag,bin] of index.dots) {
-      const match=bits & (tag & 7 | ((tag>>5)>cutoff.value ? 32 : 0));
+      const match=bits & (placeBits(tag) | (stories(tag)>cutoff.value ? 32 : 0));
       if (!match) continue;
       point.set(x-24000,y-24000,0).project(camera);
       if (Math.abs(point.x)>1 || Math.abs(point.y)>1 || Math.abs(point.z)>1) continue;
@@ -62,6 +73,24 @@ export const only = {
       hits.push([px,py,x,y,bin]);
     }
     for (const el of marks.children) el.setAttribute('d',paths[el.dataset.layer]);
+  },
+  // Cemetery names, the largest first, once the view is close enough to read them
+  names(camera, distance, width, height, few) {
+    let k=0; const boxes=[];
+    if (index && mask.value & 4096 && distance<26000) {
+      for (const [x,y,name,year] of index.cems) {
+        if (k>=(few ? 9 : 24)) break;
+        point.set(x-24000,y-24000,8).project(camera);
+        if (Math.abs(point.x)>.96 || Math.abs(point.y)>.9 || Math.abs(point.z)>1) continue;
+        const text=name+(year ? ', '+year : ''), w=text.length*6.7+8, px=(point.x+1)*width/2-w/2, py=(1-point.y)*height/2;
+        if (px<4 || px+w>width-4 || boxes.some(b=>px<b[0]+b[2] && px+w>b[0] && Math.abs(py-b[1])<19)) continue;
+        boxes.push([px,py,w]);
+        let el=labels[k];
+        if (!el) { el=labels[k]=document.createElementNS('http://www.w3.org/2000/svg','text'); $('#lab').append(el); }
+        el.setAttribute('x',px.toFixed(1)); el.setAttribute('y',(py+4).toFixed(1)); el.textContent=text; el.style.display=''; k++;
+      }
+    }
+    for (; k<labels.length; k++) labels[k].style.display='none';
   },
   hit(x,y) {
     let best=null, d=12*12;
@@ -81,14 +110,14 @@ export const only = {
     const [bits, n] = (code || '').split('.').map(Number);
     cutoff.value = n >= 1 && n <= 150 ? n : 30;
     $('#stories').value = cutoff.value;
-    choose(bits & 2047, true);
+    choose(bits & 8191, true);
   },
   visible(m) {
     switch (m.kind) {
       case 'land': case 'farland': return true;
       case 'pts': return mask.value & 128;
       case 'near': case 'far': case 'box':
-        return m.set.uDeck ? mask.value & 128 : (mask.value & 63) && index[m.userData.only] !== undefined;
+        return m.set.uDeck ? mask.value & 128 : (mask.value & 2111) && index[m.userData.only] !== undefined;
       default: return false;
     }
   },
@@ -116,7 +145,7 @@ function refresh() {
     const on = !!(wanted & bit);
     $('#onlyChoices [data-bit="'+bit+'"]').setAttribute('aria-pressed',on);
     if (on) colors.push(color);
-    if (on) names.push(({16:'Houses',32:'>'+cutoff.value+' floors',256:'Trains',512:'Stations'})[bit] || name);
+    if (on) names.push(({16:'Houses',32:'>'+cutoff.value+' floors',256:'Trains',512:'Stations',2048:'Worship'})[bit] || name);
     if (on) active.push(bit===32 ? 'Over '+cutoff.value+' stories' : name);
   }
   $('#onlyBar').hidden = $('#allLayers').hidden = !wanted;
@@ -137,12 +166,12 @@ function refresh() {
   $('#onlyPanel').classList.toggle('active',!!wanted);
   $('#onlyViews').hidden = !wanted;
   const number = $('#onlyNumber');
-  number.hidden = !(wanted & 63) || !index;
+  number.hidden = !(wanted & 2111) || !index;
   if (!number.hidden) {
-    const rows = records, byHeight = wanted & 32, match = wanted & 31;
+    const rows = records, byHeight = wanted & 32, match = wanted & 31 | (wanted & 2048) << 2;
     let total = 0;
     for (let i=0; i<index.nearEnd; i++) {
-      if (rows[i] & match || byHeight && (rows[i]>>5)>cutoff.value) total++;
+      if (rows[i] & match || byHeight && stories(rows[i])>cutoff.value) total++;
     }
     number.textContent = total.toLocaleString('en-US') + (total===1 ? ' building' : ' buildings') + ' citywide';
   }

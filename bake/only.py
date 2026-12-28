@@ -1,8 +1,10 @@
 """Build the optional Show only index after tiles, about and far. No changes to the 3D tiles.
-One ushort per building in draw order. Low five bits are place and residential
-categories, upper bits are recorded stories rounded up for strict integer cutoffs.
+One ushort per building in draw order. The low five bits are place and residential
+categories, the next eight are recorded stories rounded up for strict integer
+cutoffs, and bit 13 marks a house of worship. Cemeteries come from raw/cemeteries/,
+the files behind the author's cemetery map (nyc-cemeteries/data).
 """
-import gzip, json, pickle
+import gzip, json, pickle, re
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -38,7 +40,7 @@ def buildings(man, dots):
     flags = collections.defaultdict(int)
     for _, kind, _, _, _, bin_, *_ in json.load(gzip.open('site/search/places.bin')):
         if bin_ and bin_ % 1000000:
-            flags[bin_] |= {'s':1, 'l':2, 'h':4}.get(kind,0)
+            flags[bin_] |= {'s':1, 'l':2, 'h':4, 'w':8192}.get(kind,0)
     tags = np.fromiter((flags.get(b,0) for b in ids),np.uint16)
     # A lot's dwelling count and class do not make a detached garage a home.
     houses = a.main & (a.feature_code != 5110) & a.cls.fillna('').str.startswith('A')
@@ -51,7 +53,7 @@ def buildings(man, dots):
     tags |= np.ceil(np.round(floors,1)).astype('H') << 5
     # Match the close view by BIN. Check floor counts against the packed tile,
     # which also has buildings from newer permits.
-    lookup = {int(i):int(t)&31 for i,t in zip(ids,tags) if i%1000000 and t&31}
+    lookup = {int(i):int(t)&8223 for i,t in zip(ids,tags) if i%1000000 and t&8223}
     for k in man['tiles']:
         g = unpack(Path('site/t/'+k+'.bin').read_bytes())
         bins = g('bin')
@@ -60,7 +62,7 @@ def buildings(man, dots):
         fl[fl>1500] = 0
         t = np.fromiter((lookup.get(b,0) for b in bins),np.uint16)
         t[g('fc')==1] = 0
-        t |= np.minimum((fl+9)//10,2047).astype('H') << 5
+        t |= np.minimum((fl+9)//10,255).astype('H') << 5
         yield k, t
 
     # The overview has no BINs. Tiered meshes follow far.pkl in block order.
@@ -76,7 +78,7 @@ def buildings(man, dots):
     fp = np.load('work/fp_model.npy',allow_pickle=True)
     # At borough scale many civic buildings are smaller than one screen
     # pixel. A selectable centre point keeps them visible from that far out.
-    want = np.flatnonzero(((tags & 7)>0) | ((tags >> 5)>20))
+    want = np.flatnonzero(((tags & 8199)>0) | ((tags >> 5 & 255)>20))
     for i in want:
         if i in gone or not ids[i]: continue
         shape = sh.from_wkb(fp[i]) if i<len(fp) else extra[i-len(fp)]['g']
@@ -100,7 +102,34 @@ def buildings(man, dots):
             indices = [grid[u,v,z] for (u,v),z in zip(q('bx').reshape(-1,2),q('bb'))]
             if indices: yield f'{x}_{y}:{level}', tags[indices]
 
-def ground():
+def cemeteries():
+    # Burial grounds that still exist. OpenStreetMap outlines first, then
+    # Elizabeth D. Meade's footprints for the ones it leaves out.
+    import sys; sys.path.insert(0,'bake')
+    from planim import model
+    to = lambda g: sh.transform(g, lambda c: np.asarray(model(np.asarray(c))))
+    feet = {}
+    for f in json.load(open('raw/cemeteries/meade_webmap.json'))['operationalLayers'][0]['featureCollection']['layers'][0]['featureSet']['features']:
+        r = 20037508.342789244
+        rings = [sh.Polygon([(x/r*180, np.degrees(2*np.arctan(np.exp(y/r*np.pi))-np.pi/2)) for x,y,*_ in q]) for q in f['geometry']['rings'] if len(q)>3]
+        if rings: feet[f['attributes']['id']] = sh.unary_union([sh.make_valid(q) for q in rings])
+    shapes, rows, how = [], [], {'osm':0,'meade':0,'point':0}
+    for f in json.load(open('raw/cemeteries/cemeteries.geojson'))['features']:
+        p = f['properties']
+        if p['status'] not in ('Active','Preserved'): continue
+        g = sh.make_valid(sh.from_geojson(json.dumps(f['geometry']))); kind = 'osm'
+        if g.geom_type=='Point':
+            kind = 'meade' if p.get('meade_id') in feet else 'point'
+            g = feet.get(p.get('meade_id'),g)
+        g = to(g); how[kind] += 1
+        if kind!='point': shapes.append(g)
+        c = g.representative_point()
+        rows.append([round(c.x),round(c.y),re.sub(r'\s*\(.*|,? Location \d+.*','',p['name']).strip(),p.get('founded') or 0,round(g.area/4046.86,2)])
+    print('Cemeteries',len(rows),how,'acres',round(sum(r[4] for r in rows)))
+    json.dump(dict(n=len(rows),**how),open('work/cemeteries.json','w'))
+    return shapes, sorted(rows,key=lambda r:-r[4])
+
+def ground(cems):
     # A single bit per cell for parkland and another to distinguish bridge
     # decks from rail viaducts. Use the actual deck geometry for rendering.
     parks = sh.from_wkb(read('work/pl_park.pkl')[1])
@@ -111,7 +140,7 @@ def ground():
     bridges = sh.from_wkb(d.wkb[spans].values)
     def mask(shapes):
         return rasterize(shapes, out_shape=(4096,4096),transform=Affine.scale(48000/4096),dtype='uint8',default_value=1)
-    return mask(parks) | (mask(sh.buffer(bridges,10))<<1)
+    return mask(parks) | (mask(sh.buffer(bridges,10))<<1) | (mask(cems)<<2)
 
 if __name__=='__main__':
     meta, arrays, offset = {}, [], 0
@@ -125,11 +154,12 @@ if __name__=='__main__':
     near_end = next(v for k,v in meta.items() if '_' in k)
     meta['nearEnd'] = near_end
     meta['dots'] = dots
+    shapes, meta['cems'] = cemeteries()
     all_tags = np.concatenate(arrays)
     for t in (all_tags[:near_end],all_tags[near_end:]):
-        print('Schools, libraries, hospitals, housing, one family, over 30 stories:',
-              *[int(((t&b)>0).sum()) for b in (1,2,4,8,16)],int(((t>>5)>30).sum()))
+        print('Schools, libraries, hospitals, housing, one family, worship, over 30 stories:',
+              *[int(((t&b)>0).sum()) for b in (1,2,4,8,16,8192)],int(((t>>5&255)>30).sum()))
     header = json.dumps(meta,separators=(',',':')).encode()
     header += b' '*(-len(header)%4)
-    data = len(header).to_bytes(4,'little')+header+all_tags.astype('<u2').tobytes()+ground().tobytes()
+    data = len(header).to_bytes(4,'little')+header+all_tags.astype('<u2').tobytes()+ground(shapes).tobytes()
     print('bytes',Path('site/only.bin').write_bytes(gzip.compress(data,6,mtime=0)))

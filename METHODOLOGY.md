@@ -547,9 +547,13 @@ Pressing "In 20 years" adds what is planned, being tested or already running nea
 
 ## Show only
 
-In Layers, choose one or more groups to see where they are in the city. Each building that matches counts once. A school on one floor lights up the whole building. Several schools can share a building, and a hospital campus may have buildings that aren't in the directory. The count is of mapped buildings, not institutions. The streets stay faintly visible to help you find your way.
+Press Show only and choose one or more groups to see where they are in the city. Each building that matches counts once. A school on one floor lights up the whole building. Several schools can share a building, and a hospital campus may have buildings that aren't in the directory. The count is of mapped buildings, not institutions. The streets stay faintly visible to help you find your way.
 
 Housing uses tax lots with recorded residential units or a one-family house classification. Single-family homes use class A. Both use the main building on the lot and leave out garages. Skyscrapers are buildings with more than the number of stories you choose, starting at 30. A building with exactly 30 stories stays out until you lower the cutoff. Story counts come from lot records and newer filings. Missing values and a record of over 340 stories on a 60-foot building are left out.
+
+Houses of worship are the buildings matched to congregations in the author's religion map, described under [names and landmarks](#names-landmarks-and-districts). Coverage is broad but incomplete, and congregations move.
+
+Cemeteries are the 195 burial grounds that still exist in the author's [map of the city's cemeteries](https://joshgreenman1973.github.io/nyc-cemeteries/), including churchyards, vaults and family plots. Its list, dates and status come from Elizabeth D. Meade's [Cemeteries of New York City](https://cemeteriesofnyc.com/). Outlines for 106 are from OpenStreetMap and 85 from Meade's catalogue. The other 4 have no outline and show only as dots. Cemeteries that were built over aren't included.
 
 Parkland follows the city's aerial survey, on a grid about 38 feet across. Small parks can disappear. Bridges use surveyed decks near named bridges and the water crossings with laser points. This can include parts of an approach or miss unnamed overpasses. Subway stations appear on their own or with trains. Trains and buses use the model's usual timetable and live updates. Zoom in for small buildings and vehicles.
 

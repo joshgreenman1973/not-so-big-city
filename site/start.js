@@ -1,10 +1,11 @@
 // A picture of the opening view stands in while the city downloads, by day or night.
 if (!location.hash && !new URLSearchParams(location.search).has('at') && !document.documentElement.classList.contains('hold')) {
+  const menu = new URLSearchParams(location.search).has('show-only'); // the link to the Show only menu skips the introduction
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(new Date()).map(q => [q.type, +q.value]));
   const RAD = Math.PI / 180, day = (p.month - 1) * 30.44 + p.day, tilt = -23.44 * Math.cos((day + 10) * 2 * Math.PI / 365.25) * RAD, half = Math.acos(-Math.tan(40.7 * RAD) * Math.tan(tilt)) / RAD / 15;
   const noon = 11.93 + (day > 68 && day < 306 ? 1 : 0), h = p.hour + p.minute / 60, dark = h < noon - half || h > noon + half + .1;
   const el = document.querySelector('#still'); el.style.backgroundImage = `url(still/${innerWidth < innerHeight ? 'tall' : 'wide'}-${dark ? 'night' : 'day'}.webp)`; el.hidden = false;
-  document.querySelector('#intro').hidden = false;
+  document.querySelector('#intro').hidden = menu;
 }
 const icons = {
   search: '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
@@ -17,6 +18,7 @@ const icons = {
   drop: '<path d="M12 2.8c3.6 4.3 6.2 7.6 6.2 11a6.2 6.2 0 0 1-12.4 0c0-3.4 2.6-6.7 6.2-11zM9 14.4a3 3 0 0 0 2.6 2.9"/>',
   skyline: '<path d="M2 21h20M4 21V10h5m0 11V5h6v16m0-8h5v8M12 5V2"/>',
   compass: '<circle cx="12" cy="12" r="9.5"/><path d="m15.8 8.2-2 5.6-5.6 2 2-5.6z"/>',
+  filter: '<path d="M3 4h18l-7 8.5V20l-4-2v-5.5z"/>',
   camera: '<path d="M3 7.5h4.2L9 5h6l1.8 2.5H21V19H3z"/><circle cx="12" cy="13" r="3.6"/>',
   layers: '<path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>',
   car: '<path d="M3 11l2.5-6h13l2.5 6v7H3zM3 11h18M6 14.5h2m8 0h2M5 18v2m14-2v2"/>',

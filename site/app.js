@@ -1258,7 +1258,7 @@ let STA = null, LB = []; const labS = $('#lab'), pool = [];
 function stations() { if (STA || !mv.sub) return STA; STA = []; const subway = new Set(mv.sub.h.stations); for (const x of [...mv.sub.h.stations, ...(mv.rail ? mv.rail.h.stations : [])]) { const m = STA.find(q => q.n === x[0] && Math.hypot(q.x - x[1], q.y - x[2]) < 260); if (m) { m.r += ' ' + x[6]; m.all.push(x); } else STA.push({ subway: subway.has(x), n: x[0], x: x[1], y: x[2], z: x[3], r: x[6], all: [x] }); } for (const s of STA) s.r = [...new Set(s.r.split(' '))].join(' '); return STA; }
 function names() {
   LB = [];
-  only.markers(cam,st.d,W_,H_);
+  only.markers(cam,st.d,W_,H_); only.names(cam,st.d,W_,H_,small);
   const on = (only.stations || mv.xOn && mv.x > .4 && st.d < 26000) && stations();
   if (only.stations && on) {
     let d = '';
@@ -1469,7 +1469,7 @@ for(const [button, panel] of Object.entries(menus)) {
   });
 }
 document.addEventListener('pointerdown', e=>{
-  if(!e.target.closest('.pan,#bar,#bFuture,#onlyEdit,#showAll')) closeMenus();
+  if(!e.target.closest('.pan,#bar,#bFuture,#onlyEdit,#showAll,#isolate')) closeMenus();
 });
 
 function streetMode() {
@@ -1730,6 +1730,15 @@ roads.load().then(updateTraffic).catch(()=>{notify('Street details couldn’t lo
 await schedules;
 if(!mv.sub) { $('#bSub').disabled=true; mv.xOn=false; $('#bSub').setAttribute('aria-pressed',false); }
 if(!mv.sub || !mv.bus || !mv.fer) notify('Some transit schedules couldn’t load.');
+// Show only has its own button in the top box, and ?show-only opens straight to it
+function showOnly(open = !$('#view').classList.contains('on') || !$('#onlyPanel').open) {
+  if (!open) return closeMenus();
+  if (!$('#view').classList.contains('on')) $('#bView').click();
+  $('#onlyPanel').open = true; $('#view').scrollTop = 0; $('#intro').hidden = true;
+}
+$('#isolate').onclick = e => { showOnly(); if (!e.detail && $('#view').classList.contains('on')) $('#onlyPanel summary').focus({preventScroll:true}); };
+{ const see = () => $('#isolate').setAttribute('aria-expanded', $('#view').classList.contains('on') && $('#onlyPanel').open); new MutationObserver(see).observe($('#view'), {attributes:true, attributeFilter:['class']}); $('#onlyPanel').addEventListener('toggle', see); }
+{ const q = new URLSearchParams(location.search); if (q.has('show-only')) { q.delete('show-only'); history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+location.hash); showOnly(true); } }
 { const q=new URLSearchParams(location.search); if(q.has('panorama')) { q.delete('panorama'); history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+location.hash); const free=()=>document.documentElement.classList.remove('hold'); setTimeout(free,60000); backOut(0,free).then(()=>{ if(!film?.on) free(); }); } }
 poke();
 
