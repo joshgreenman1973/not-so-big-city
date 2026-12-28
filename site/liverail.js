@@ -1,5 +1,6 @@
 // Where the MTA says every subway, Long Island Rail Road and Metro-North train is. The feeds give the time each train reaches its next stations, not a spot on a map,
 // so a train is placed between two stations by those times, along the same tracks the timetable's trains use. When a feed fails, the timetable takes over for its lines.
+import { glide } from './move.js';
 const BASE = 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/', FEEDS = [...['', '-ace', '-bdfm', '-g', '-jz', '-nqrw', '-l', '-si'].map(k => ({ id: 'sub', url: BASE + 'nyct%2Fgtfs' + k })), { id: 'lirr', url: BASE + 'lirr%2Fgtfs-lirr' }, { id: 'mnr', url: BASE + 'mnr%2Fgtfs-mnr' }];
 const LINES = [/^([1-7]X?|6X|GS)$/, /^(A|C|E|H|FS)$/, /^(B|D|F|FX|M)$/, /^G$/, /^(J|Z)$/, /^(N|Q|R|W)$/, /^L$/, /^SI$/], ALIAS = { '5X': '5', SS: 'SI', FX: 'FX' }, DWELL = 20;
 // just enough of the feeds' packed format (protocol buffers) to read what's needed
@@ -49,16 +50,18 @@ export function liveRail({ mv, small, wanted, changed }) {
   me.lost = [];
   const runs = (b, i, j) => { const X = b.group === 'sub' ? ix.sub : ix.rail, s = X.s, a = s.po[b.p]; return Math.max(15, (s.pa[a + j] - s.pb[a + i]) * X.run[b.p]); };
   function aim(b, t) { // metres along its path, and the last stop it left
-    const s = b.s, a = s.po[b.p], K = b.ks, D = i => s.pd[a + i], ease = f => f * f * (3 - 2 * f) * .5 + f * .5; let n = 0; while (n < K.length && b.k.get(K[n])[0] <= t) n++;
-    if (n === K.length) { const j = K[n - 1], [ar, dp] = b.k.get(j), go = Math.max(dp, ar + DWELL); if (j === s.pn[b.p] - 1 || s.h.stops[s.ps[a + j + 1]] !== '') { return t > go + 75 ? null : [D(j), j]; } if (t < go) return [D(j), j]; const f = (t - go) / runs(b, j, j + 1); return f >= 1 ? null : [D(j) + (D(j + 1) - D(j)) * f, j]; }
+    const s = b.s, a = s.po[b.p], K = b.ks, D = i => s.pd[a + i], run = (i, k, t, T) => D(i) + glide(t, T, D(k) - D(i)); let n = 0; while (n < K.length && b.k.get(K[n])[0] <= t) n++;
+    if (n === K.length) { const j = K[n - 1], [ar, dp] = b.k.get(j), go = Math.max(dp, ar + DWELL); if (j === s.pn[b.p] - 1 || s.h.stops[s.ps[a + j + 1]] !== '') { return t > go + 75 ? null : [D(j), j]; } if (t < go) return [D(j), j]; const T = runs(b, j, j + 1); return t - go >= T ? null : [run(j, j + 1, t - go, T), j]; }
     const k = K[n], ar = b.k.get(k)[0]; let j, go; if (n) { j = K[n - 1]; const v = b.k.get(j); go = Math.min(Math.max(v[1], v[0] + DWELL), Math.max(v[0], ar - 15)); } else if (!k) return [D(0), 0]; else { j = k - 1; go = ar - runs(b, j, k); if (s.h.stops[s.ps[a + j]] === '' && t < go) return null; }
-    return t <= go ? [D(j), j] : [D(j) + (D(k) - D(j)) * ease(Math.min(1, (t - go) / Math.max(1, ar - go))), j];
+    return t <= go ? [D(j), j] : [run(j, k, t - go, Math.max(1, ar - go)), j];
   }
-  // a train never jumps back: when a new report puts it behind where it's drawn, it waits; ahead, it hurries a little
+  // a train never jumps back: when a new report puts it behind where it's drawn, it brakes and waits; ahead, it hurries a little, and never faster than it could
   me.where = b => {
     const c = now(); if (b.last === c && b.W !== undefined) return b.W; const g = aim(b, sec()); b.last = c; if (!g) return b.W = null; const el = (c - b.was) / 1000; b.was = c;
-    if (b.d === null || el > 4 || Math.abs(g[0] - b.d) > 1500) b.d = g[0]; else if (g[0] > b.d) b.d = Math.min(g[0], b.d + (b.group === 'sub' ? 25 : 38) * el);
-    const m = mv.at(b.s, b.s.pp[b.p], b.d); return b.W = { x: m[0], y: m[1], z: m[2], kd: m[3], d: b.d, k: g[1], p: b.p, n: b.s.pn[b.p] };
+    const top = b.group === 'sub' ? 22 : 38, pace = el > 0 ? Math.max(0, Math.min(top, (g[0] - (b.g ?? g[0])) / el)) : 0; b.g = g[0]; const gap = g[0] - b.d;
+    if (b.d === null || el > 4 || Math.abs(gap) > 1500) { b.d = g[0]; b.v = pace; }
+    else if (el > 0) { const v = gap > 0 ? Math.min(top, (b.v || 0) + 1.4 * el, Math.max(pace * 1.3 + 1, Math.sqrt(2 * gap))) : Math.max(0, (b.v || 0) - 1.6 * el), i = b.s.po[b.p] + Math.min(b.s.pn[b.p] - 1, g[1] + 1), to = gap > 0 ? Math.min(g[0], b.d + v * el) : Math.max(b.d, Math.min(b.s.pd[i], b.d + v * el)); b.v = (to - b.d) / el; b.d = to; b.vs = (b.vs ?? b.v) + (b.v - (b.vs ?? b.v)) * Math.min(1, el * 2); }
+    const m = mv.at(b.s, b.s.pp[b.p], b.d); return b.W = { v: b.vs ?? b.v ?? 0, x: m[0], y: m[1], z: m[2], kd: m[3], d: b.d, k: g[1], p: b.p, n: b.s.pn[b.p] };
   };
   const good = f => f.ok && now() - f.got < OLD;
   me.good = id => me.state !== 'off' && me.feeds.some(f => (!id || f.id === id) && good(f));

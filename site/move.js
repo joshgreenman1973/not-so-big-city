@@ -4,6 +4,11 @@ import * as S from './shaders.js';
 import { shape } from './fleet.js';
 import { railFixtures } from './railfix.js';
 const C0 = 24000, MAX = 18000, hexv = h => { const n = parseInt(h, 16); return [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }, lift = c => c.map(v => v + (1 - v) * .1);
+// metres run t seconds after leaving a station, for a trip of D metres in T seconds: it speeds up, holds its speed and brakes, at about 1.1 metres a second each second
+export function glide(t, T, D, a = 1.1) {
+  if (t >= T) return D; if (t <= 0) return 0; const q = T * T - 4 * D / a, v = q > 0 ? a * (T - Math.sqrt(q)) / 2 : 2 * D / T, r = q > 0 ? v / a : T / 2;
+  return t < r ? .5 * v / r * t * t : t > T - r ? D - .5 * v / r * (T - t) ** 2 : v * (t - r / 2);
+}
 export function movers({ R, U, work, cam, small }) {
   const mv = { bus: null, sub: null, fer: null, rail: null, showBus: true, showSub: true, x: 0, xt: 0, n: 0, vis: [], note: '' }, scene = new THREE.Scene(), lines = new THREE.Scene(), C = [];
   scene.matrixAutoUpdate = lines.matrixAutoUpdate = false;
@@ -48,10 +53,11 @@ export function movers({ R, U, work, cam, small }) {
     const key = day * 3 + yest; if (key === s.key && T >= s.at && T <= s.at + s.win * .9) return; s.key = key; s.at = T; s.win = win; let n = 0; const { ts, td, tk } = s, N = ts.length, E = T + win, Y = T + 86400;
     for (let i = 0; i < N; i++) { const a = ts[i], b = a + td[i]; if (tk[i] === day && a <= E && b >= T) { s.act[n++] = i; s.act[n++] = 0; } else if (tk[i] === yest && b >= Y && a <= Y + win) { s.act[n++] = i; s.act[n++] = 86400; } if (n > 17990) break; } s.na = n;
   }
-  function along(s, p, u) { // metres along the path when a share u of the running time has passed; half eased between stops
-    const a = s.po[p], n = s.pn[p]; let l = 0, h = n - 1; while (l < h) { const c = (l + h + 1) >> 1; if (s.pa[a + c] <= u) l = c; else h = c - 1; } s.k = l; if (l === n - 1 || u <= s.pb[a + l]) return s.pd[a + l]; const f = (u - s.pb[a + l]) / Math.max(1e-6, s.pa[a + l + 1] - s.pb[a + l]); return s.pd[a + l] + (s.pd[a + l + 1] - s.pd[a + l]) * (f * f * (3 - 2 * f) * .5 + f * .5);
+  function along(s, p, u, du = 0) { // metres along the path when a share u of the running time du has passed. Trains pull out and brake; the subway's timetable has no time for stops, so they wait up to 25 seconds of it at each
+    const a = s.po[p], n = s.pn[p]; let l = 0, h = n - 1; while (l < h) { const c = (l + h + 1) >> 1; if (s.pa[a + c] <= u) l = c; else h = c - 1; } s.k = l; if (l === n - 1 || u <= s.pb[a + l]) return s.pd[a + l]; if (du && (s.kind === 1 || s.kind === 2)) { const T = (s.pa[a + l + 1] - s.pb[a + l]) * du, w = l && (s.pb[a + l] - s.pa[a + l]) * du < 5 ? Math.min(25, T * .3) : 0; return s.pd[a + l] + glide((u - s.pb[a + l]) * du - w, T - w, s.pd[a + l + 1] - s.pd[a + l]); }
+    const f = (u - s.pb[a + l]) / Math.max(1e-6, s.pa[a + l + 1] - s.pb[a + l]); return s.pd[a + l] + (s.pd[a + l + 1] - s.pd[a + l]) * (f * f * (3 - 2 * f) * .5 + f * .5);
   }
-  const speedOf = (s, p, u, du) => Math.max(0, (along(s, p, Math.min(1, u + 3 / du)) - along(s, p, Math.max(0, u - 3 / du))) / 6); // metres a second
+  const speedOf = (s, p, u, du) => Math.max(0, (along(s, p, Math.min(1, u + 1 / du), du) - along(s, p, Math.max(0, u - 1 / du), du)) / 2); // metres a second
   const P = [0, 0, 0, 0];
   function at(s, q, d) { const o = s.fo[q], e = s.fo[q + 1] - 1; let l = o, h = e; while (h - l > 1) { const c = (l + h) >> 1; if (s.cl[c] <= d) l = c; else h = c; } const L = s.cl[h] - s.cl[l], f = L > 0 ? (d - s.cl[l]) / L : 0, F = s.F, i = l * 3, j = h * 3; P[0] = F[i] + (F[j] - F[i]) * f; P[1] = F[i + 1] + (F[j + 1] - F[i + 1]) * f; P[2] = F[i + 2] + (F[j + 2] - F[i + 2]) * f; P[3] = s.fk[l]; return P; }
   let n = 0; const push = (x, y, z, hd, l, w, h, pt, c, k) => { if (n >= MAX) return; const o = n * 4; A[0].array[o] = x - C0; A[0].array[o + 1] = y - C0; A[0].array[o + 2] = z; A[0].array[o + 3] = hd; A[1].array[o] = l; A[1].array[o + 1] = w; A[1].array[o + 2] = h; A[1].array[o + 3] = pt; A[2].array[o] = c[0]; A[2].array[o + 1] = c[1]; A[2].array[o + 2] = c[2]; A[2].array[o + 3] = k; n++; };
@@ -66,7 +72,7 @@ export function movers({ R, U, work, cam, small }) {
       }
       active(s, T, day, yest, win); const LV = (s.kind === 1 || s.kind === 2) && mv.rt ? mv.rt.list(s) : [];
       for (let i = 0; i < s.na + LV.length * 2; i += 2) {
-        let q = -1, t = 0, du = 1, p, d, rt = null, off = 0; if (i >= s.na) { rt = LV[(i - s.na) / 2]; const w = mv.rt.where(rt); if (!w) continue; p = rt.p; d = w.d; } else { q = s.act[i]; off = s.act[i + 1]; t = T + off - s.ts[q]; du = s.td[q]; if (t < 0 || t > du) continue; p = s.tp[q]; if (LV.length && mv.rt.covers(s, s.pr[p])) continue; d = along(s, p, t / du); }
+        let q = -1, t = 0, du = 1, p, d, rt = null, off = 0; if (i >= s.na) { rt = LV[(i - s.na) / 2]; const w = mv.rt.where(rt); if (!w) continue; p = rt.p; d = w.d; } else { q = s.act[i]; off = s.act[i + 1]; t = T + off - s.ts[q]; du = s.td[q]; if (t < 0 || t > du) continue; p = s.tp[q]; if (LV.length && mv.rt.covers(s, s.pr[p])) continue; d = along(s, p, t / du, du); }
         const path = s.pp[p], ri = rt ? rt.r : s.pr[p]; at(s, path, d); const kd = P[3], x = P[0], y = P[1], z = P[2]; if (s.kind === 1 || s.kind === 2) { if (kd !== 3) mv.count[0]++; } else if (kd !== 3) mv.count[s.kind ? 2 : 1]++;
         if (s.kind === 2) { // railroads, AirTrain and the tram
           const r = s.h.routes[ri], L = r[4], half = r[3] * L / 2; if (kd === 0 && !X && at(s, path, d + half)[3] === 0 && at(s, path, Math.max(0, d - half))[3] === 0 || !seen(x, y, z, half + 30)) continue;
@@ -87,7 +93,7 @@ export function movers({ R, U, work, cam, small }) {
     tg.instanceCount = tn; ta.clearUpdateRanges(); if (tn) ta.addUpdateRange(0, tn * 4); ta.needsUpdate = true; mv.n = n; g.instanceCount = n; for (const a of A) { a.clearUpdateRanges(); if (n) a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
     for (const t in full) { const F = full[t]; F.q.visible = F.n > 0; if (!F.n) continue; F.G.instanceCount = F.n; for (const a of F.v) { a.clearUpdateRanges(); a.addUpdateRange(0, F.n * 4); a.needsUpdate = true; } }
   };
-  mv.at = at; mv.full = full; mv.car = CAR; mv.where = (s, q, off, T) => { const p = s.tp[q], t = T + off - s.ts[q]; if (t < 0 || t > s.td[q]) return null; const d = along(s, p, t / s.td[q]), k = s.k; at(s, s.pp[p], d); return { x: P[0], y: P[1], z: P[2], kd: P[3], d, k, p, t, du: s.td[q], n: s.pn[p] }; };
+  mv.at = at; mv.full = full; mv.car = CAR; mv.where = (s, q, off, T) => { const p = s.tp[q], t = T + off - s.ts[q]; if (t < 0 || t > s.td[q]) return null; const v = s.kind === 1 || s.kind === 2 ? speedOf(s, p, t / s.td[q], s.td[q]) : 0, d = along(s, p, t / s.td[q], s.td[q]), k = s.k; at(s, s.pp[p], d); return { v, x: P[0], y: P[1], z: P[2], kd: P[3], d, k, p, t, du: s.td[q], n: s.pn[p] }; };
   mv.heading = (s, p, d) => { at(s, s.pp[p], d + 8); const a = P[0], b = P[1]; at(s, s.pp[p], d - 8); return Math.atan2(a - P[0], b - P[1]); };
   mv.draw = (depth, nf, W, H, dt) => { const goal = mv.xOn ? 1 : 0; mv.x += Math.sign(goal - mv.x) * Math.min(Math.abs(goal - mv.x), dt * 2.6); D.uD.value = depth; D.uNF.value.copy(nf); u.uX.value = mv.x > .5 ? 1 : 0; const hi = Math.min(1, cam.position.z / 26000); u.uMinPx.value = mv.x > .5 ? 2.6 : (small ? 1.6 : 1.8) - .75 * hi; lu.uView.value.set(W / 2, H / 2); lu.uA.value = mv.x; if (mv.x > .01 && mv.sub) R.render(lines, cam); if (n) R.render(scene, cam); if (mv.x < .5) R.render(near, cam); if (tn) { tu.uView.value.set(W / 2, H / 2); tu.uR.value = R.getPixelRatio(); R.render(over, cam); } };
   // nearest vehicle to a tap
