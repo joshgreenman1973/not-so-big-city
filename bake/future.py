@@ -40,9 +40,11 @@ WORKS=[('Kennedy: New Terminal One',-73.7897,40.6434,'A $9.5 billion internation
 ('Passerelle Bridge',-73.84413,40.75275,'$146.2 million to reconstruct the bridge and roof at the entrance to Flushing Meadows Corona Park.',CS),('Coney Island Boardwalk',-73.9800,40.5727,'$114.6 million for improvements.',CS),
 ('Broadway Junction plaza',-73.90386,40.67914,'Money for a new gateway plaza. The document gives no separate amount.',CS),('Jamaica Station plaza',-73.80883,40.69876,'Money for a new plaza. The document gives no separate amount.',CS),
 ('Brooklyn Bridge–Montgomery flood protection',-73.9925,40.7097,'$46.1 million toward protecting the Lower East Side from coastal floods.',CS),('Fresh Kills South Park',-74.1950,40.5640,'$36.6 million to build a park at the former landfill. The spot is approximate.',CS),('Tottenville shoreline protection',-74.2480,40.4990,'$20.6 million.',CS)]
+# the projects where building has begun. The rest are funded, planned or proposed
+BUILDING=('Kennedy','Midtown Bus','Hudson Tunnel','125th','116th','106th','Hunts Point','Parkchester','Morris Park','Co-op City','Brooklyn jail','Gowanus Canal','East Side Coastal','Etihad','Willets Point homes','Arthur Ashe','Brooklyn Bridge–Montgomery')
 def works():
     X=xy([(w[1],w[2]) for w in WORKS]); g=[e['geometry'] for e in json.load(open('raw/capital/osm.json'))['elements'] if e.get('tags',{}).get('name')=='Second Avenue Subway Phase 2']
-    return [[w[0],round(float(x)),round(float(y)),w[3],*w[4]] for w,(x,y) in zip(WORKS,X)],[np.round(xy([(p['lon'],p['lat']) for p in q])).astype(int).ravel().tolist() for q in g]
+    return [[w[0],round(float(x)),round(float(y)),w[3],*w[4],int(any(w[0].startswith(q) for q in BUILDING))] for w,(x,y) in zip(WORKS,X)],[np.round(xy([(p['lon'],p['lat']) for p in q])).astype(int).ravel().tolist() for q in g]
 def save(d):
     d['work'],d['q']=works(); open('site/future.bin','wb').write(gzip.compress(json.dumps(d,separators=(',',':'),ensure_ascii=False).encode(),9,mtime=0))
 AMC='https://raw.githubusercontent.com/NYCDOB/ActiveNB_A1enlargements/gh-pages/data/Active%20NB_Alt%201%20Enlargement%20Permits%20BIS%20and%20DOB%20NOW.csv'      # behind nyc.gov's Active Major Construction map

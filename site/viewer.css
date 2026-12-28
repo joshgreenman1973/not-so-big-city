@@ -303,8 +303,19 @@ body:has(#intro:not([hidden])) #when{display:none}@media(max-height:540px){body:
 #flags button:after{content:"";position:absolute;left:50%;top:100%;width:2px;margin-left:-1px;height:var(--pole,0);background:#ff6b1a;pointer-events:none}
 #flags button[hidden]{display:none}
 #future .wide{width:100%;margin:4px 0 6px}
-.ah{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;border-top:1px solid var(--line);padding:9px 0 3px}
+.ah{display:grid;grid-template-columns:1fr auto auto;gap:0 10px;align-items:center;border-top:1px solid var(--line);padding:9px 0 3px}
 .ah .ck{font-weight:700;margin:0}
 .ah>button{font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:6px 0}
 .ah .note{grid-column:1/-1;margin:3px 0 8px}
 #future i.k1,#future i.k2{display:inline-block;width:11px;height:11px;background:#ff6b1a;vertical-align:-1px}#future i.k2{background:#ffcc8c}
+
+#ahBoth{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--above);z-index:4;background:#ff6b1a;color:#111311;font-size:14px;font-weight:700;padding:11px 15px;white-space:nowrap}
+#ahBoth[hidden],#split[hidden]{display:none}
+#ahBoth[aria-pressed=true]{background:var(--bg);color:#fff}
+body:has(.pan.on,#card:not([hidden]),#key:not([hidden]),#wh:not([hidden]),#ruler:not([hidden])) #ahBoth,body:has(#intro:not([hidden])) :is(#ahBoth,#split){display:none}
+#split{position:fixed;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff;z-index:3;pointer-events:none}
+#split b{position:absolute;bottom:calc(var(--above) + 62px);background:var(--bg);color:#fff;font-size:13px;line-height:1;padding:7px 9px;white-space:nowrap;right:9px}
+#split b+b{right:auto;left:9px;background:#ff6b1a;color:#111311}
+#split button{position:absolute;top:56%;left:50%;width:48px;height:48px;margin:-24px 0 0 -24px;background:#fff;color:#111311;display:grid;place-items:center;pointer-events:auto;cursor:ew-resize;touch-action:none}
+@media(max-width:760px){#future{max-height:min(46dvh,400px)!important}}
+#ahLv button[aria-pressed=true]{background:#ff6b1a;border-color:#ff6b1a;color:#111311}#ahLv button{font-size:13px}#futureBody h3{margin:10px 0 7px}#ahLv{margin-bottom:12px}

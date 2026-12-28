@@ -99,7 +99,7 @@
   <div class="row"><button id="pp">Pause</button><select id="sp" aria-label="Speed"><option value="1">Real time</option><option value="10">10× speed</option><option value="60">1 min per second</option><option value="600">10 min per second</option></select><button id="nw">Now</button></div>
   <button id="watchSunset" type="button">Watch sunset here<small>30 sec</small></button>
   <h3 id="wxh">Weather</h3>
-  <div class="presets" id="wxs" role="group" aria-labelledby="wxh"><button id="wxNow" aria-pressed="false">Right now</button><button data-w="clear" aria-pressed="true">Clear</button><button data-w="cloudy" aria-pressed="false">Cloudy</button><button data-w="rain" aria-pressed="false">Rain</button><button data-w="snow" aria-pressed="false">Snow</button><button data-w="fog" aria-pressed="false">Fog</button></div>
+  <div class="presets" id="wxs" role="group" aria-labelledby="wxh"><button id="wxNow" aria-pressed="false">Right now</button><button data-w="clear" aria-pressed="true">Clear</button><button data-w="cloudy" aria-pressed="false">Cloudy</button><button data-w="rain" data-a="light" aria-pressed="false">Light rain</button><button data-w="rain" data-a="rain" aria-pressed="false">Rain</button><button data-w="rain" data-a="heavy" aria-pressed="false">Heavy rain</button><button data-w="snow" aria-pressed="false">Snow</button><button data-w="fog" aria-pressed="false">Fog</button></div>
   <p class="note" id="wxNote" hidden></p>
   <p class="note">Weather changes only how the city looks. To see where water would stand, use Flood.</p>
   <p class="note"><span id="railNote">Trains and ferries follow published schedules.</span> <span id="busNote">Buses follow the timetable.</span> Window lights are simulated.</p>
@@ -175,6 +175,8 @@
   <div class="divider"></div>
   <button id="bSun" aria-expanded="false" aria-controls="sun"><svg id="sky" class="icon" data-icon="sun"></svg><span><strong id="time">Time</strong><small id="date"></small></span></button>
 </nav>
+<div id="split" hidden><b>Today</b><b>In 20 years</b><button role="slider" aria-label="Line between today and in 20 years" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 6 3 12l6 6M15 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button></div>
+<button id="ahBoth" aria-pressed="false" hidden>Compare with today</button>
 <div id="flags"></div>
 <aside id="card" class="box" hidden aria-live="polite"></aside>
 <div id="ruler" class="box" hidden><span id="rt" role="status"></span><button id="undo">Undo</button><button id="rx">Done</button></div>

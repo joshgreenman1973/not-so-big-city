@@ -22,7 +22,7 @@ import { places as gardens } from './places.js';
 import { voyage, recordTime, replayMinute } from './voyage.js';
 import { harbor } from './ships.js';
 import { blockView } from './blocks.js';
-import { weather, WX } from './weather.js';
+import { weather, WX, RAINS } from './weather.js';
 import { heavens, julian } from './sky.js';
 import { people } from './people.js';
 import { wild } from './wild.js';
@@ -76,7 +76,7 @@ const FLOODS = ['#a8f3ff','#19cfff','#5fe3ff']; // floodwater, brighter than any
 const data = () => st.mode > 0 && st.mode < 6, blocky = () => st.mode === 6 || st.mode === 7 && turning, painted = () => st.mode === 7 && !turning; let turning = false; // turning: the model is swinging overhead before the painting fades in
 const U = {
   uFl: { value: BLOCKS.map(hex) }, uBk: { value: 0 }, uUse: { value: Object.assign(new THREE.DataTexture(new Uint8Array(4), 1, 1), { needsUpdate: true }) },
-  uZen: { value: v3() }, uHor: { value: v3() }, uAft: { value: v3() }, uSunT: { value: v3(0, 0, 1) }, uSkyOn: { value: 1 }, uYr: { value: 9999 }, uPool: { value: 0 }, uSwim: { value: new THREE.Vector2() }, uShut: { value: [v3(11574, 18321, 29), v3(-2460, 2252, 27), v3(-2307, -4068, 67)] }, // Haffen and Tony Dapolito, closed in 2026, and Red Hook, which opened late
+  uZen: { value: v3() }, uHor: { value: v3() }, uAft: { value: v3() }, uSunT: { value: v3(0, 0, 1) }, uSkyOn: { value: 1 }, uYr: { value: 9999 }, uOld: { value: 0 }, uFut: { value: 0 }, uGn0: { value: null }, uGn1: { value: null }, uGb0: { value: v3(0, 0, 1) }, uGb1: { value: v3(0, 0, 1) }, uPool: { value: 0 }, uSwim: { value: new THREE.Vector2() }, uShut: { value: [v3(11574, 18321, 29), v3(-2460, 2252, 27), v3(-2307, -4068, 67)] }, // Haffen and Tony Dapolito, closed in 2026, and Red Hook, which opened late
   uReach: { value: 0 }, uWin: { value: 1 }, uDay: { value: 172 },
   uPh: { value: YEAR_OF.map(k => new THREE.Vector4(k[0], k[1], k[2] || -99, k[3] || -90)) }, uFc: { value: YEAR_OF.map(k => hex(k[4])) }, uBc: { value: YEAR_OF.map(k => hex(k[5])) },
   uSeaAmp: { value: 1 }, uBlow: { value: new THREE.Vector2(.07, .03) }, uTide: { value: 0 }, uShed: { value: 1 }, uRain: { value: 0 }, uSnow: { value: 0 }, ...wetUniforms(),
@@ -146,10 +146,21 @@ function pass(p, grouped = false, view = null) {
     }
     const q = kinds[m.kind], k = q[p+'0'] && (m.kind === 'farland' ? m.clear : !fadeOn) ? q[p+'0'] : q[p];
     m.layers.mask = k ? 1 : 0;
-    if (k) m.material = k;
+    if (k) m.material = U.uFut.value > .5 && cuts(m) ? cutMat(m.kind, p) : k;
   }
 }
 const attr = (a, n, norm = false) => new THREE.BufferAttribute(a, n, norm), iattr = (a, n) => new THREE.InstancedBufferAttribute(a, n);
+// ---------- what the 20-year view changes in the city itself: buildings that would be replaced, older trees, roofs
+const CUTS = new Set(['near', 'far', 'box', 'tank', 'shop', 'sign', 'unit', 'stoop', 'door', 'cornice', 'escape']), cutMats = {};
+function cuts(m) { if (!CUTS.has(m.kind) || m.set.uDeck) return false; if (m.cutAt === ahead.spots) return m.cut; m.cutAt = ahead.spots; const b = m.geometry.boundingSphere, r = Math.min(b.radius, m.kind === 'far' || m.kind === 'box' ? 1100 : 420); return m.cut = ahead.spots.some(p => Math.abs(p[0] - m.position.x) < r && Math.abs(p[1] - m.position.y) < r); }
+function cutMat(kind, p) { return cutMats[kind + p] ||= (a => { const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: a.vertexShader, fragmentShader: S.goneFS(a.fragmentShader, kind), uniforms: a.uniforms, side: a.side, colorWrite: a.colorWrite, transparent: a.transparent, depthWrite: a.depthWrite }); for (const k of ['blending', 'blendSrc', 'blendDst', 'blendSrcAlpha', 'blendDstAlpha']) m[k] = a[k]; return m; })(kinds[kind][p]); }
+let goneRT = null, goneM = null, aheadKey = '';
+function goneMask() {
+  if (!goneRT) { goneRT = [0, 1].map(() => new THREE.WebGLRenderTarget(small ? 1024 : 2048, small ? 1024 : 2048, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })); goneM = new THREE.Mesh(ahead.gone, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.goneMaskVS, fragmentShader: S.goneMaskFS, side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: { uAt: { value: v3() } } })); goneM.frustumCulled = false; U.uGn0.value = goneRT[0].texture; U.uGn1.value = goneRT[1].texture; }
+  const f = focus(), h = st.walk ? 500 : clamp(st.d * .7, 250, 1500); [h, h * 6].forEach((H, i) => { const a = [U.uGb0, U.uGb1][i].value.set(f.x - C0, f.y - C0, H); goneM.material.uniforms.uAt.value.copy(a); goneM.material.uniformsNeedUpdate = true; R.setRenderTarget(goneRT[i]); R.setClearColor(0, 0); R.clear(); R.render(goneM, gCam); });
+}
+// is the city itself drawn as it might be, rather than as it is
+const aheadCity = () => !!ahead?.on && ahead.ready && U.uYr.value > 2500 && !mv.xOn && mv.x < .5 && !data() && !film?.on, setFut = on => { const f = on && aheadCity(); U.uFut.value = f && ahead.show.towers && ahead.lv[0] + ahead.lv[1] ? 1 : 0; U.uOld.value = f && ahead.live('aging') ? 1 : 0; };
 function geom(o) { const g = new THREE.BufferGeometry(); g.setAttribute('aPos', attr(o.pos, 4)); g.setAttribute('aNrm', attr(o.nrm, 4)); if (o.wal) g.setAttribute('aWal', attr(o.wal, 2)); if (o.idx) g.setIndex(attr(o.idx, 1)); return g; }
 const tabTex = (d, h) => { const t = new THREE.DataTexture(d, 512, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
 const gridIdx = n => { const a = new Uint32Array(n * n * 6), w = n + 1; let k = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * w + i; a[k++] = q; a[k++] = q + 1; a[k++] = q + w + 1; a[k++] = q; a[k++] = q + w + 1; a[k++] = q + w; } return attr(a, 1); };
@@ -514,7 +525,7 @@ const tide = sea({ R, U, cam, small: small || touch });
 const boards_ = billboards({ R, U, cam, poke, small: small || touch });
 const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge;
 const shop = shops({ U, R, inst }); kinds.sign.color.uniforms.uGlyph = U.uGlyph; shop.ready.then(() => poke()).catch(() => { $('#shopOn').disabled = true; });
-const folk = people({ R, U, work, cam, poke, small: small || touch, roads, blocked: (x, y) => occ(x, y), on: () => $('#walkers').checked && !mv.xOn && !mv.x && U.uYr.value > 2500, weather: () => sky.id }); roads.sim.walkers = folk.sim.busy; roads.weather = () => sky.id;
+const folk = people({ R, U, work, cam, poke, small: small || touch, roads, blocked: (x, y) => occ(x, y), on: () => $('#walkers').checked && !mv.xOn && !mv.x && U.uYr.value > 2500, weather: () => sky.id, wet: () => sky.amt }); roads.sim.walkers = folk.sim.busy; roads.weather = () => sky.id;
 const parks_ = gardens({ add, inst, trees, treeBatch, small: small || touch, poke, dirty: () => { shDirty = [2, 2]; } }); roads.more = parks_.draw;
 const fauna = wild({ R, U, cam, poke, small: small || touch, roads, folk, groundZ, blocked: (x, y) => occ(x, y), walking: () => st.walk, on: () => $('#wild').checked && !mv.xOn && !mv.x && !data() && U.uYr.value > 2500, weather: () => sky.id }); roads.wild = fauna.about;
 const past = () => U.uYr.value < 2500;
@@ -597,10 +608,13 @@ function frame(t) {
   // Terrain, harbor apron and ships must all see the same tide in this frame.
   U.uTide.value = mv.tide = st.now && cast.tide && !wet.now ? cast.tide.z : 0;
   if (!wet.now?.sea) lift.uLift = mv.tide;
+  { const on = aheadCity(), cmp = on && ahead.side !== null; if (on) goneMask(); setFut(on && !cmp); const k = `${U.uFut.value}${U.uOld.value}`; if (k !== aheadKey) { aheadKey = k; shDirty = [2, 2]; } }
   if (!blocky() || !shAt[1].h) shadows(); lodBoxes(1); city_.set(blocky() && U.uYr.value > 2500 && !film?.on);
   const view = visibleCity.setFromProjectionMatrix(cityMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
   city_.show(true, view);
-  pass('color', U.uBk.value > .5, view); R.setRenderTarget(rt); R.setClearColor(new THREE.Color(bg.x, bg.y, bg.z), 1); R.clear(); dome.draw(); R.render(scene, cam); stats.tri = R.info.render.triangles; stats.calls = R.info.render.calls; city_.show(false); fM.uniforms.uAo.value = blocky() ? 0 : AO1; fM.uniforms.uHue.value = blocky() ? 1 : 0;
+  pass('color', U.uBk.value > .5, view); R.setRenderTarget(rt); R.setClearColor(new THREE.Color(bg.x, bg.y, bg.z), 1); R.clear(); dome.draw(); if (aheadCity() && ahead.side !== null) { // today to the left of the line, the future to the right
+    const x = Math.round(ahead.side * rt.width); rt.scissorTest = true; rt.scissor.set(0, 0, x, rt.height); R.setRenderTarget(rt); if (x > 0) R.render(scene, cam); setFut(true); pass('color', U.uBk.value > .5, view); rt.scissor.set(x, 0, rt.width - x, rt.height); R.setRenderTarget(rt); if (x < rt.width) R.render(scene, cam); setFut(false); rt.scissorTest = false; R.setRenderTarget(rt);
+  } else R.render(scene, cam); stats.tri = R.info.render.triangles; stats.calls = R.info.render.calls; city_.show(false); fM.uniforms.uAo.value = blocky() ? 0 : AO1; fM.uniforms.uHue.value = blocky() ? 1 : 0;
   NF.value.set(cam.near, cam.far); sz2.value.set(ao.width, ao.height);
   if (fM.uniforms.uAo.value) { const th = Math.tan(cam.fov * RAD / 2); aoM.uniforms.uProj.value.set(th * cam.aspect, th, 0, 0); aoM.uniforms.uFull.value.set(rt.width, rt.height); aoM.uniforms.uR.value = st.walk ? .09 : .03; quad.material = aoM; R.setRenderTarget(ao); R.render(qS, gCam); }
   tvOld = true; stats.frames++; lastMv = t; show(dt); label(); names(); updateCameraUI();
@@ -634,7 +648,7 @@ const bench = n => { const q = window.requestAnimationFrame, b = new Uint8Array(
 // ---------- picking
 const pk = new THREE.WebGLRenderTarget(9, 9, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), pb = new Uint8Array(324);
 function pick(px, py) {
-  applyCam(); lodBoxes(1); cam.setViewOffset(W_, H_, px - 4, py - 4, 9, 9); pass('pick'); const out = [], D = i => (pb[i * 4] + pb[i * 4 + 1] * 256 + pb[i * 4 + 2] * 65536 + pb[i * 4 + 3] * 16777216); for (let w = 0; w < 2; w++) { Lw.value = w; R.setRenderTarget(pk); R.setClearColor(0, 0); R.clear(); R.render(scene, cam); R.readRenderTargetPixels(pk, 0, 0, 9, 9, pb); out.push(D(40)); } cam.clearViewOffset(); poke(); if (!out[1]) return null;
+  setFut(!!ahead && (ahead.side === null || px > ahead.side * W_)); applyCam(); lodBoxes(1); cam.setViewOffset(W_, H_, px - 4, py - 4, 9, 9); pass('pick'); const out = [], D = i => (pb[i * 4] + pb[i * 4 + 1] * 256 + pb[i * 4 + 2] * 65536 + pb[i * 4 + 3] * 16777216); for (let w = 0; w < 2; w++) { Lw.value = w; R.setRenderTarget(pk); R.setClearColor(0, 0); R.clear(); R.render(scene, cam); R.readRenderTargetPixels(pk, 0, 0, 9, 9, pb); out.push(D(40)); } cam.clearViewOffset(); poke(); if (!out[1]) return null;
   const at = (i, j) => { const d = D((4 + j) * 9 + 4 + i); return d ? v3((px + i + .5) / W_ * 2 - 1, 1 - (py - j + .5) / H_ * 2, .5).unproject(cam).sub(cam.position).normalize().multiplyScalar(d / 50).add(cam.position) : null; }, v = at(0, 0), c = out[0], r = { x: v.x + C0, y: v.y + C0, z: v.z };
   { // which way the surface faces, from the pixels around it
     const side = (a, b) => { const p = at(...a), q = at(...b), A = p && v.clone().sub(p), B = q && q.clone().sub(v); return !A ? B : !B ? A : A.length() < B.length() ? A : B; }, a = side([-4, 0], [4, 0]), b = side([0, -4], [0, 4]); if (a && b) { const n = a.cross(b).normalize(); r.n = n.dot(v.clone().sub(cam.position)) > 0 ? n.negate() : n; } }
@@ -1033,15 +1047,16 @@ $('#ck').onchange = e => { mv.showBus = mv.showSub = e.target.checked; if (!e.ta
 // the weather and tide as they are, while the clock is on now. Picking another kind of weather by hand turns the weather part off
 const cast = nowcast({ wanted: () => st.now && performance.now() - seenAt < 18e5, changed: () => nowUI() }); let wxPick = false;
 function nowUI() {
-  const w = st.now && !wxPick && cast.wx, t = st.now && cast.tide, k = w ? sky.kind(w.p) : ''; if (w) { if (sky.id !== k && !film?.on) { setWeather(k); sunUI(); } } else if (sky.auto) { sky.auto = false; if (!wxPick) { setWeather('clear'); sunUI(); } } sky.auto = !!w; sky.wind(w ? w.wind : null, w ? w.from : null); 
-  for (const b of $('#wxs').children) b.setAttribute('aria-pressed', b.id === 'wxNow' ? !!w : !w && b.dataset.w === sky.id); const say = [], at = x => hm(nyNow(new Date(x)).min);
-  if (w) say.push(`${w.place} at ${at(w.at)}: ${[(w.text || sky.w.name).toLowerCase(), w.temp === null ? '' : Math.round(w.temp * 1.8 + 32) + ' degrees', w.wind === null ? '' : w.wind < .5 ? 'no wind' : `wind ${Math.round(w.wind * 2.23694)} mph${w.from === null ? '' : ' from the ' + ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(w.from / 45) % 8]}`].filter(Boolean).join(', ')}, from the National Weather Service. Waves follow the wind.`);
+  const w = st.now && !wxPick && cast.wx, t = st.now && cast.tide, k = w ? sky.kind(w.p) : '', amt = w ? sky.level(w.p) : .6; if (w) { if ((sky.id !== k || (k === 'rain' || k === 'snow') && Math.abs(sky.amt - amt) > .01) && !film?.on) { setWeather(k, amt); sunUI(); } } else if (sky.auto) { sky.auto = false; if (!wxPick) { setWeather('clear'); sunUI(); } } sky.auto = !!w; sky.wind(w ? w.wind : null, w ? w.from : null); 
+  for (const b of $('#wxs').children) b.setAttribute('aria-pressed', b.id === 'wxNow' ? !!w : !w && lit(b)); const say = [], at = x => hm(nyNow(new Date(x)).min);
+  if (w) say.push(`${w.place} at ${at(w.at)}: ${[(w.text || sky.w.name).toLowerCase(), w.temp === null ? '' : Math.round(w.temp * 1.8 + 32) + ' degrees', w.wind === null ? '' : w.wind < .5 ? 'no wind' : `wind ${Math.round(w.wind * 2.23694)} mph${w.from === null ? '' : ' from the ' + ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(w.from / 45) % 8]}`].filter(Boolean).join(', ')}, from the National Weather Service.${k === 'rain' && sky.hour(w.p) ? ` ${inches(sky.hour(w.p))} of rain fell in the hour before.` : ''}${k === 'rain' ? ' Rain here is as light or heavy as the report says.' : ''} Waves follow the wind.`);
   if (t && !wet.now) { const f = t.z / .3048, up = cast.was && Math.abs(t.z - cast.was.z) > .004 ? t.z > cast.was.z ? ' and rising' : ' and falling' : ''; say.push(`Tidal water is drawn ${Math.abs(f) < .1 ? 'at' : `${Math.abs(f).toFixed(1)} feet ${f < 0 ? 'below' : 'above'}`} its usual level in this model${up}, from NOAA’s gauge at the Battery at ${at(t.at)} The same level is used all over the city.`); }
   const n = $('#wxNote'); n.hidden = !say.length; n.textContent = say.join(' '); poke();
 }
 $('#wxNow').onclick = () => { wxPick = false; if (!st.now) $('#nw').click(); nowUI(); hashSoon(); };
-function setWeather(id) { sky.set(id); for (const b of $('#wxs').children) b.setAttribute('aria-pressed', b.dataset.w === sky.id); light(); if (st.sun) icon($('#sky'), sky.w.icon || (st.sun.alt < 0 ? 'moon' : 'sun')); poke(); }
-$('#wxs').onclick = e => { const w = e.target.dataset.w; if (!w) return; wxPick = true; sky.auto = false; sky.wind(null); setWeather(w); nowUI(); sunUI(); hashSoon(); };
+const lit = b => b.dataset.w === sky.id && (!b.dataset.a || Math.abs(RAINS[b.dataset.a] - sky.amt) < .05), inches = mm => mm < .4 ? 'A trace' : mm < 1.3 ? 'Less than a twentieth of an inch' : `About ${(mm / 25.4).toFixed(1).replace('0.0', '0.1')} inches`;
+function setWeather(id, amt) { sky.set(id, amt); for (const b of $('#wxs').children) b.setAttribute('aria-pressed', !sky.auto && lit(b)); light(); if (st.sun) icon($('#sky'), sky.w.icon || (st.sun.alt < 0 ? 'moon' : 'sun')); poke(); }
+$('#wxs').onclick = e => { const { w, a } = e.target.dataset; if (!w) return; wxPick = true; sky.auto = false; sky.wind(null); setWeather(w, RAINS[a] ?? .6); nowUI(); sunUI(); hashSoon(); };
 $('#boards').onchange = e => { boards_.on = e.target.checked; poke(); };
 $('#yards').onchange = e => { yard.on = e.target.checked; for (const t of near.values()) yardSee(t); shDirty.fill(1); poke(); };
 $('#fronts').onchange = e => { fronts.on = e.target.checked; for (const t of near.values()) frontSee(t); shDirty.fill(1); poke(); };
@@ -1228,26 +1243,36 @@ function scard(s) { select(null); const T = { Subway: 'Underground', 'Open Cut':
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(s.n)}</h2><p class="sub">Station for the ${esc(s.r.split(' ').join(', ').replace(/_/g, ' '))}</p>${blocks}<p class="how">${s.all.some(x => x[8]) ? 'The white outline is the MTA’s own drawing of the station’s extent.' : 'White outlines mark platforms mapped by OpenStreetMap contributors.'}</p>`; $('#card').hidden = false; $('#card').scrollTop=0; $('#card .x').onclick = () => select(null); }
 const menus = { bWater: '#water', bTraffic: '#traffic', bSun: '#sun', bView: '#view', bFuture: '#future' }; function closeMenus(x) { for (const b in menus) if (b !== x) { $(menus[b]).classList.remove('on'); $('#' + b).setAttribute('aria-expanded', false); } } for (const b in menus) $('#' + b).onclick = () => { closeMenus(b); const on = $(menus[b]).classList.toggle('on'); $('#' + b).setAttribute('aria-expanded', on); };
 // ---------- what the future could bring: loaded the first time someone asks
-let ahead = null, aheadWant = false, aheadLoad = null;
+let ahead = null, aheadWant = false, aheadLoad = null, aheadL = null, aheadSet = null;
 async function setAhead(on) {
   aheadWant = on; $('#bFuture').setAttribute('aria-pressed', on); whenUI();
   if (on && !ahead) try {
-    await (aheadLoad ||= import('./future.js').then(async q => { const a = q.future({ R, U, cam, groundZ, work, small: small || touch, poke, flags: $('#flags'), open: a => futureCard(a) }); await a.load(); a.items = q.ITEMS; ahead = a; }));
+    await (aheadLoad ||= import('./future.js').then(async q => { aheadL = [q.LEVELS, q.LEVEL]; const a = q.future({ R, U, cam, groundZ, work, small: small || touch, poke, flags: $('#flags'), open: a => futureCard(a) }); await a.load(); a.items = q.ITEMS; ahead = a; }));
   } catch (e) { console.warn(e); aheadLoad = null; aheadWant = false; $('#bFuture').setAttribute('aria-pressed', false); $('#future').classList.remove('on'); return notify('The future couldn’t load. Try again.'); }
-  if (ahead) ahead.on = aheadWant; aheadBody(); poke();
+  if (ahead) { ahead.on = aheadWant; if (aheadSet) { aheadRead(aheadSet); aheadSet = null; } if (!aheadWant) ahead.side = null; } aheadBody(); splitUI(); poke();
 }
 function aheadBody() {
   if (!ahead) return; const on = ahead.on;
-  $('#futureBody').innerHTML = `<p>This is a guess, and much of it may never happen. Everything in orange is planned, being tested or already running nearby, drawn as if it had arrived. How many robots and drones there are, and what they’re doing, is imagined.</p><button id="ahGo" class="wide" aria-pressed="${on}">${on ? 'Back to today' : 'Show the future'}</button>` +
-    Object.entries(ahead.items).map(([k, [n, f]]) => `<div class="ah"><label class="ck"><input type="checkbox" data-ah="${k}" ${ahead.show[k] ? 'checked' : ''}>${n}</label><button data-see="${k}" aria-label="Show me: ${n}">Show me</button><p class="note">${f(ahead.count)}</p></div>`).join('') + '<p class="note">For one video maker’s vision of the city in 2040, watch <a href="https://www.youtube.com/watch?v=3reczGxjZZc" target="_blank" rel="noopener">MegaBuilds</a>. Nothing here is taken from it.</p><a class="method" href="method.html#what-the-city-could-look-like-in-20-years" target="_blank" rel="noopener">Sources</a>';
+  $('#futureBody').innerHTML = `<p>A guess, much of it in orange. A lot of this may never happen.</p><button id="ahGo" class="wide" aria-pressed="${on}">${on ? 'Back to today' : 'Show the future'}</button><h3 id="ahl">Show what’s</h3><div class="presets" id="ahLv" role="group" aria-labelledby="ahl">${aheadL[0].map((n, i) => `<button data-lv="${i}" aria-pressed="${ahead.lv[i]}">${n}</button>`).join('')}</div>` +
+    Object.entries(ahead.items).map(([k, [n, f]]) => `<div class="ah"><label class="ck"><input type="checkbox" data-ah="${k}" ${ahead.show[k] ? 'checked' : ''}>${n}</label><button data-about aria-expanded="false" aria-label="About: ${n}">About</button><button data-see="${k}" aria-label="Show me: ${n}">Show me</button><p class="note" hidden>${f(ahead.count)}</p></div>`).join('') + '<p class="note">For one video maker’s vision of the city in 2040, watch <a href="https://www.youtube.com/watch?v=3reczGxjZZc" target="_blank" rel="noopener">MegaBuilds</a>. Nothing here is taken from it.</p><a class="method" href="method.html#what-the-city-could-look-like-in-20-years" target="_blank" rel="noopener">Sources</a>';
   $('#ahGo').onclick = () => { setAhead(!on); hashSoon(); if (on) closeMenus(); };
-  for (const q of document.querySelectorAll('[data-ah]')) q.onchange = () => { ahead.show[q.dataset.ah] = q.checked; poke(); };
+  for (const q of document.querySelectorAll('[data-ah]')) q.onchange = () => { ahead.show[q.dataset.ah] = q.checked; hashSoon(); poke(); };
+  for (const q of document.querySelectorAll('[data-lv]')) q.onclick = () => { const i = +q.dataset.lv; ahead.lv[i] = !ahead.lv[i]; q.setAttribute('aria-pressed', ahead.lv[i]); hashSoon(); poke(); };
+  for (const q of document.querySelectorAll('[data-about]')) q.onclick = () => { const n = q.parentNode.querySelector('.note'), on = n.hidden; n.hidden = !on; q.setAttribute('aria-expanded', on); };
   for (const q of document.querySelectorAll('[data-see]')) q.onclick = () => aheadSee(q.dataset.see);
 }
+// which kinds of things are showing, as one number for links, then the place of the line if comparing
+function aheadCode() { if (aheadSet) return aheadSet === '0' ? '' : aheadSet; const k = Object.keys(ahead?.items || {}); if (!ahead) return ''; let n = 0; k.forEach((q, i) => { if (!ahead.show[q]) n |= 1 << i + 3; }); ahead.lv.forEach((q, i) => { if (!q) n |= 1 << i; }); return n || ahead.side !== null ? n + (ahead.side === null ? '' : 's' + Math.round(ahead.side * 100)) : ''; }
+function aheadRead(c) { const [n, s] = c.split('s'); ahead.lv = [0, 1, 2].map(i => !(+n >> i & 1)); Object.keys(ahead.items).forEach((q, i) => { ahead.show[q] = !(+n >> i + 3 & 1); }); ahead.side = s === undefined ? null : clamp(+s / 100, 0, 1); }
+// ---------- today on one side of a line, the future on the other
+function splitUI() { const can = aheadWant && !!ahead?.on && aheadCity() && !document.body.classList.contains('intro'), s = can && ahead.side !== null, b = $('#ahBoth'); if (b.hidden === can) b.hidden = !can; if (b.ariaPressed !== String(s)) { b.setAttribute('aria-pressed', s); b.textContent = s ? 'Stop comparing' : 'Compare with today'; } const q = $('#split'); if (q.hidden === s) q.hidden = !s; if (s) { q.style.left = ahead.side * 100 + '%'; $('#split button').setAttribute('aria-valuenow', Math.round(ahead.side * 100)); } }
+function sideTo(f) { if (!ahead || ahead.side === null) return; ahead.side = clamp(f, .02, .98); splitUI(); poke(); hashSoon(); }
+$('#ahBoth').onclick = () => { ahead.side = ahead.side === null ? .5 : null; closeMenus(); splitUI(); hashSoon(); poke(); };
+{ const b = $('#split button'); let on = false; b.onpointerdown = e => { on = true; b.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation(); }; b.onpointermove = e => { if (on) sideTo(e.clientX / innerWidth); }; b.onpointerup = b.onpointercancel = () => { on = false; }; b.onkeydown = e => { const d = { ArrowLeft: -.03, ArrowRight: .03 }[e.key]; if (d) { sideTo(ahead.side + d); e.preventDefault(); e.stopPropagation(); } }; }
 let seeing = 0, chase = null; for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { chase = null; }, true);
 function aheadRide() { if (!chase || fly) return; const p = ahead?.on && !st.walk && chase.at(st.min * 60, dow(0)); if (!p) { chase = null; return; } const up = Math.max(0, p[2] - groundZ(p[0], p[1])), was = chase.up ?? up, q = aimAt(p, st.az, st.tilt, Math.max(30, st.d - was / Math.sin(st.tilt * RAD))); chase.up = up; const g = up ? 1 : .15; st.x += (q.x - st.x) * g; st.y += (q.y - st.y) * g; if (!up) return lim(); st.x = q.x; st.y = q.y; st.d = q.d; lim(); }
 async function aheadSee(k) {
-  const me = ++seeing; if (!ahead?.on) await setAhead(true); if (!ahead.show[k]) { ahead.show[k] = true; aheadBody(); } leaveTools(); if (st.mode && st.mode !== 6) setMode(0); if (mv.xOn) $('#bSub').click();
+  const me = ++seeing; if (!ahead?.on) await setAhead(true); { const L = aheadL[1][k], off = L === undefined ? !ahead.lv[0] && !ahead.lv[1] : !ahead.lv[L]; if (!ahead.show[k] || off) { ahead.show[k] = true; if (off) ahead.lv[L ?? 0] = true; aheadBody(); } } leaveTools(); if (st.mode && st.mode !== 6) setMode(0); if (mv.xOn) $('#bSub').click();
   if (tool.past) tool.year(0); for (const id of { cars: ['cars'], robots: ['walkers'], chargers: ['parked'], bins: ['parked'] }[k] || []) if (!$('#' + id).checked) $('#' + id).click();
   if ((k === 'drones' && (st.min < 545 || st.min > 1015 || dow(0) % 6 === 0)) || (k === 'taxis' && (st.min < 425 || st.min > 1195))) { st.min = 660; st.rate = 1; while (dow(0) % 6 === 0) st.day = st.day > 5 ? st.day - 1 : st.day + 3; setT(); notify('Set to a weekday at 11 a.m., when these would be flying.'); }
   const p = ahead.place(k, st.min * 60, dow(0));
@@ -1270,11 +1295,11 @@ function futureCard(a) {
 // ---------- three ways to pick a time: now, a moment that changes with each press, and 20 years on
 const weekday = d => { while ([0, 6].includes(new Date(YEAR, 0, d).getDay())) d = d % 365 + 1; return d; };
 const THENS = [['Summer day', 'See a summer day', () => [196, 840, 'clear']], ['After midnight', 'See the city after midnight', d => [d, 75, 'clear']], ['Fall day', 'See a fall day', () => [303, 900, 'clear']], ['Snowy day', 'See a snowy day', () => [20, 600, 'snow']], ['Rush hour', 'See rush hour', d => [weekday(d), 1050, 'clear']], ['Spring day', 'See a spring day', () => [120, 660, 'clear']], ['Rainy night', 'See a rainy night', d => [d, 1260, 'rain']]];
-let then = 0;
-function whenUI() { const now = st.now && !aheadWant && !tool.past, b = $('#wNow'); if (b.ariaPressed !== String(now)) b.setAttribute('aria-pressed', now); const t = THENS[then]; if ($('#wThen').textContent !== t[0]) { $('#wThen').textContent = t[0]; $('#wThen').title = t[1]; $('#wThen').setAttribute('aria-label', t[1]); const q = $('[data-try=then]'); if (q) q.textContent = t[1]; } }
+let then = 0, moment = null;
+function whenUI() { splitUI(); if (moment && (st.now || !wxPick || st.day !== moment[0] || sky.id !== moment[1] || tool.past)) { moment = null; then = (then + 1) % THENS.length; } const now = st.now && !aheadWant && !tool.past, b = $('#wNow'); if (b.ariaPressed !== String(now)) b.setAttribute('aria-pressed', now); const t = THENS[then], next = THENS[(then + 1) % THENS.length], face = t[0] + (moment ? ' ›' : ''); if ($('#wThen').textContent !== face) { $('#wThen').textContent = face; $('#wThen').setAttribute('aria-pressed', !!moment); $('#wThen').title = moment ? `Next: ${next[0].toLowerCase()}` : t[1]; $('#wThen').setAttribute('aria-label', moment ? `${t[0]}, showing now. Press for the next one, ${next[0].toLowerCase()}` : t[1]); const q = $('[data-try=then]'); if (q) q.textContent = t[1]; } }
 function plainCity() { seeing++; chase = null; leaveTools(); if (tool.past) tool.year(0); if (st.mode && st.mode < 6) setMode(0); }
 function cityNow() { plainCity(); closeMenus(); if (aheadWant) setAhead(false); if (wet.want) { $('#flood').value = ''; $('#flood').onchange({ target: $('#flood') }); } $('#nw').click(); whenUI(); }
-function cityThen() { plainCity(); closeMenus(); const [name, , f] = THENS[then], [day, min, wx] = f(nyNow().day); st.day = day; st.min = min; st.rate = 1; wxPick = true; sky.auto = false; sky.wind(null); setT(); setWeather(wx); nowUI(); sunUI(); hashSoon(); then = (then + 1) % THENS.length; whenUI(); notify(`${name}: ${new Date(YEAR, 0, day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, ${hm(min)} Press Now to come back.`); }
+function cityThen() { plainCity(); closeMenus(); if (moment) then = (then + 1) % THENS.length; const [name, , f] = THENS[then], [day, min, wx] = f(nyNow().day); st.day = day; st.min = min; st.rate = 1; wxPick = true; sky.auto = false; sky.wind(null); setT(); setWeather(wx, .6); nowUI(); sunUI(); hashSoon(); moment = [st.day, sky.id]; whenUI(); notify(`${name}: ${new Date(YEAR, 0, day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, ${hm(min)} Press again for ${THENS[(then + 1) % THENS.length][0].toLowerCase()}, or Now to come back.`); }
 $('#wNow').onclick = cityNow; $('#wThen').onclick = cityThen;
 // ---------- places and search
 const areas = ['Manhattan','Manhattan','East River','Manhattan','Brooklyn','Brooklyn','Queens','Queens','Bronx','Bronx','Staten Island','Brooklyn','The Narrows','New York Harbor'];
@@ -1438,8 +1463,8 @@ let ht;
 const optKey=i=>i>10?'d':i>9?'v':String(i);
 function viewHash(snapshot=false) {
   const f=focus(), live=st.now&&!snapshot;
-  const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+(live&&!wxPick?'':sky.w.key||(live?'u':''))+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+(ahead?.on||aheadWant?'x':'')+
-    roads.options.map((id,i)=>$('#'+id).checked?'':optKey(i)).join('')+($('#wild').checked?'':'z')+($('#boats').checked?'':'j')+(tool.past?'y'+Math.floor(tool.past):'')+(st.walk&&st.pz!=null?'p'+Math.round(st.pz*10):'')+(wet.want?'~'+wet.want:'');
+  const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+(live&&!wxPick?'':sky.id==='rain'?sky.amt<.42?'i':sky.amt>.8?'m':'r':sky.w.key||(live?'u':''))+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+(ahead?.on||aheadWant?'x':'')+
+    roads.options.map((id,i)=>$('#'+id).checked?'':optKey(i)).join('')+($('#wild').checked?'':'z')+($('#boats').checked?'':'j')+(tool.past?'y'+Math.floor(tool.past):'')+(st.walk&&st.pz!=null?'p'+Math.round(st.pz*10):'')+(wet.want||(aheadWant&&aheadCode())?'~'+wet.want:'')+(aheadWant&&aheadCode()?'~'+aheadCode():'');
   const round=x=>Math.round(x*10)/10;
   const fields=[round(f.x),round(f.y),round(st.d),round(st.az),round(st.walk?st.look:st.tilt),st.mode,
     live?'now':st.day,live?0:Math.floor(st.min*1000)/1000,flags, YEAR, snapshot?0:st.rate];
@@ -1464,8 +1489,8 @@ $('#share').onclick=async()=>{
 };
 function fromHash() {
   const a=location.hash.slice(1).split(',');
-  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrngvzdjux0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]+)?$/.test(a[8])) return false;
-  const [flags,flood]=a[8].split('~'), year=flags.match(/y(\d{4})/), high=flags.match(/p(-?\d+)/); a[8]=flags.replace(/[yp].*/,'');
+  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrngvzdjuxim0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]*)?(~\d+(s\d+)?)?$/.test(a[8])) return false;
+  const [flags,flood,fut]=a[8].split('~'), year=flags.match(/y(\d{4})/), high=flags.match(/p(-?\d+)/); a[8]=flags.replace(/[yp].*/,'');
   st.x=clamp(+a[0],200,47600); st.y=clamp(+a[1],-1200,47000); st.d=clamp(+a[2],45,92000);
   st.az=((+a[3]%360)+360)%360; st.tilt=clamp(+a[4],4,90); st.mode=clamp(+a[5]|0,0,LEG.length-1);
   st.now=!(Number.isFinite(+a[6]) && Number.isFinite(+a[7]));
@@ -1477,9 +1502,9 @@ function fromHash() {
   mv.xOn=a[8].includes('s'); $('#bSub').setAttribute('aria-pressed',mv.xOn);
   U.uFloors.value=+($('#fl').checked=a[8].includes('l'));
   mv.showBus=mv.showSub=$('#ck').checked=!a[8].includes('h');
-  fleet_.on=$('#boats').checked=!a[8].includes('j'); air.on=$('#planes').checked=!a[8].includes('a'); U.uShed.value=+($('#shedOn').checked=!a[8].includes('k')); shopOn=$('#shopOn').checked=!a[8].includes('b'); { const k=Object.keys(WX).find(k=>WX[k].key&&a[8].includes(WX[k].key)); wxPick=!!k||a[8].includes('u'); sky.auto=false; setWeather(k||'clear'); nowUI(); }
+  fleet_.on=$('#boats').checked=!a[8].includes('j'); air.on=$('#planes').checked=!a[8].includes('a'); U.uShed.value=+($('#shedOn').checked=!a[8].includes('k')); shopOn=$('#shopOn').checked=!a[8].includes('b'); { const lvl=a[8].includes('i')?.25:a[8].includes('m')?1:.6, k=lvl!==.6?'rain':Object.keys(WX).find(k=>WX[k].key&&a[8].includes(WX[k].key)); wxPick=!!k||a[8].includes('u'); sky.auto=false; setWeather(k||'clear',lvl); nowUI(); }
   U.uElev.value=+($('#elev').checked=a[8].includes('e')); $('#elevLeg').hidden=!U.uElev.value; if(a[8].includes('q')) $('#sensors').click(); wet.want=flood||'';
-  setAhead(a[8].includes('x')); roads.options.forEach((id,i)=>$('#'+id).checked=!a[8].includes(optKey(i))); $('#wild').checked=!a[8].includes('z');
+  aheadSet=fut||'0'; setAhead(a[8].includes('x')); roads.options.forEach((id,i)=>$('#'+id).checked=!a[8].includes(optKey(i))); $('#wild').checked=!a[8].includes('z');
   if(a[8].startsWith('w')) {
     const az=st.az; st.tilt=30; setWalk(true,{x:st.x,y:st.y,exact:true,...(high?{z:+high[1]/10}:{})}); st.az=az; st.look=clamp(+a[4],-80,80); if(!high) setTimeout(ashore);
   }
@@ -1542,10 +1567,10 @@ sunUI(); setMode(st.mode); applyCam();
 const quiet = sound({ button: $('#sound'), look: () => {
   const f = focus(), w = st.walk, ear = w ? { x: cam.position.x + C0, y: cam.position.y + C0, z: cam.position.z, az: st.az * Math.PI / 180 } : { x: f.x, y: f.y, z: Math.max(2, st.d * Math.sin(Math.max(5, st.tilt) * Math.PI / 180) * .45), az: st.az * Math.PI / 180 }, still = past() || mv.xOn || painted(), pick = q => still ? [] : q;
   const s = roads.near.find(q => q[4].siren), g = fauna.groups;
-  return { ear, speed: st.now ? 1 : st.rate, busy: Math.min(1, (roads.level || .5) / 1.7), rain: sky.id === 'rain' ? 1 : 0, snow: sky.id === 'snow', cars: pick(roads.moving), siren: !still && s, gulls: !still && ear.z < 500 && g && [...g.values()].some(q => q && /gull/i.test(q.name || q.birds?.[0]?.name || '')),
+  return { ear, speed: st.now ? 1 : st.rate, busy: Math.min(1, (roads.level || .5) / 1.7), rain: sky.id === 'rain' ? .2 + sky.amt : 0, snow: sky.id === 'snow', cars: pick(roads.moving), siren: !still && s, gulls: !still && ear.z < 500 && g && [...g.values()].some(q => q && /gull/i.test(q.name || q.birds?.[0]?.name || '')),
     moving: pick(mv.vis).map(v => ({ id: v.s.kind + ':' + v.q, x: v.x, y: v.y, z: v.z, train: v.s.kind === 1 || v.s.kind === 2, boat: v.s.kind === 3 })), planes: pick(air.vis).map(v => v.s) };
 } });
-window.__m = { get ahead() { return ahead; }, setAhead, aheadSee,  quiet, wetWalls, gz: groundZ,  boards: boards_, PJ, fleet: fleet_, roads, occ, fauna, shop, sign, tool, go, folk, wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
+window.__m = { cutMat, CUTS, sky, get ahead() { return ahead; }, setAhead, aheadSee,  quiet, wetWalls, gz: groundZ,  boards: boards_, PJ, fleet: fleet_, roads, occ, fauna, shop, sign, tool, go, folk, wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
 // The base meshes can download and decode while the ground textures load.
 // Start painting as soon as the textures are ready, as before.
 async function startMap() {

@@ -3,7 +3,7 @@ export const COMMON = `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
 uniform mat4 projectionMatrix, viewMatrix, modelMatrix, modelViewMatrix;
 uniform vec3 uCam, uSunDir, uSunCol, uSky, uGnd, uBg; uniform float uFog, uMode, uPx, uSel, uNight, uRain, uSnow;
-uniform vec3 uZen, uHor, uAft, uSunT; uniform float uSkyOn, uYr;
+uniform vec3 uZen, uHor, uAft, uSunT; uniform float uSkyOn, uYr, uOld;
 uniform sampler2D uMask;
 #define DATA (uMode>.5&&uMode<5.5)
 #define FLAT (uMode>5.5)
@@ -119,6 +119,12 @@ vec3 worn(vec3 c,vec3 w,vec3 n,float age,float up,float dn){
   return mix(c,c*soot*1.35,clamp(g*age*k*1.25,0.,.5)); }
 float pooled(vec3 w){ return mix(1.,.34,uPool*(1.-smoothstep(120.,200.,distance(w,uCam)))); }
 `;
+// In the 20-year view, buildings that would be replaced are cut out where a picture of their footprints, seen from above, says so
+export const GONE = `uniform sampler2D uGn0,uGn1; uniform vec3 uGb0,uGb1; uniform float uFut;
+bool gone(vec2 p){ if(uFut<.5) return false; vec2 a=(p-uGb0.xy)/uGb0.z; if(max(abs(a.x),abs(a.y))<.97) return texture(uGn0,a*.5+.5).r>.5; a=(p-uGb1.xy)/uGb1.z; return max(abs(a.x),abs(a.y))<.97&&texture(uGn1,a*.5+.5).r>.5; }
+`;
+export const goneFS = (fs, kind) => { const s = /in vec3 [^;]*\bvW\b/.test(fs) ? fs : COMMON.replace(/^#version.*$/m, '') + 'in vec3 vW; void main(){}', n = /in vec3 [^;]*\bvN\b/.test(s) ? '' : 'in vec3 vN; ', i = s.indexOf('void main(){'); return s.slice(0, i) + GONE + n + `void main(){ if(gone(vW.xy-vN.xy*${/near|far|box/.test(kind) ? '.7' : '1.6'})) discard; ` + s.slice(i + 12); };
+export const goneMaskVS = `precision highp float; in vec3 position; uniform vec3 uAt; void main(){ gl_Position=vec4((position.xy-uAt.xy)/uAt.z,0.,1.); }`, goneMaskFS = `precision highp float; out vec4 o; void main(){ o=vec4(1.); }`;
 export const PAL_N = 28;
 
 // plain surfaces on monuments: weathered copper, gold leaf, white steel, marble, red steel, bronzed steel, concrete, gray steel, planting, yellow, dark bronze, pale blue
@@ -196,7 +202,7 @@ in vec3 vW,vN,vC; in vec4 vF; in vec2 vP; flat in float vId, vFade, vUse, vMt, v
 void main(){
   ${far ? `if(ign(gl_FragCoord.xy)<vFade) discard;` : `if(ign(gl_FragCoord.xy)>=uFade) discard;`}
   if(FLAT&&uDeck<.5&&uBk>.5&&ign(gl_FragCoord.xy+3.)<smoothstep(1700.,1750.,distance(vW,uCam))) discard;
-  vec3 n=normalize(vN), wall=vC; if(uMode<.5&&uDeck<.5&&vLot>-.5&&n.z>(vUse>.5&&vUse<1.5?.3:.8)){ float r=fract(vLot*31.7); wall=n.z<.96&&vUse>.5&&vUse<1.5?(r<.3?vec3(.47,.46,.45):r<.55?vec3(.57,.50,.44):r<.78?vec3(.55,.57,.59):r<.94?vec3(.66,.62,.56):vec3(.56,.37,.31)):(r<.42?vec3(.80,.795,.78):r<.68?vec3(.89,.88,.86):r<.84?vec3(.67,.66,.64):r<.95?vec3(.75,.72,.66):vec3(.50,.49,.48)); } // roofs: shingles on houses, silver coat, gravel or tar on flat ones. Drawn, not recorded
+  vec3 n=normalize(vN), wall=vC; if(uMode<.5&&uDeck<.5&&vLot>-.5&&n.z>(vUse>.5&&vUse<1.5?.3:.8)){ float r=fract(vLot*31.7); wall=n.z<.96&&vUse>.5&&vUse<1.5?(r<.3?vec3(.47,.46,.45):r<.55?vec3(.57,.50,.44):r<.78?vec3(.55,.57,.59):r<.94?vec3(.66,.62,.56):vec3(.56,.37,.31)):(r<.42?vec3(.80,.795,.78):r<.68?vec3(.89,.88,.86):r<.84?vec3(.67,.66,.64):r<.95?vec3(.75,.72,.66):vec3(.50,.49,.48)); if(uOld>.5&&n.z>.96){ float q=fract(vLot*71.3); if(q<.24){ vec2 g=vW.xy/vec2(1.08,2.3), f=fract(g), e=fwidth(g); float on=smoothstep(.02,.02+e.x,f.x)*smoothstep(.02,.02+e.x,1.-f.x)*smoothstep(.22,.22+e.y,f.y)*step(fract(vW.x/19.),.9)*step(fract(vW.y/16.),.88), k=smoothstep(.25,.7,e.y); wall=mix(wall*.72,vec3(.09,.13,.22)+.04*step(.5,fract(f.y*4.)),mix(on,.6,k)); } else if(q<.34) wall=mix(vec3(.37,.46,.26),vec3(.50,.52,.31),spot(floor(vW.xy/1.7))*.6+.4*spot(floor(vW.xy/6.))); } } // roofs: shingles on houses, silver coat, gravel or tar on flat ones. Drawn, not recorded. In 20 years some have solar panels or plants
   vec3 fc_=vC; if(uMode>4.5&&vKey>=16777216){ float up=step(.55,n.z); fc_=mix(vC,FLAT?uFl[4]:uUses[4],up>.5?hatch(vW.xy,4.6):1.-smoothstep(4.1,4.1+fwidth(vF.x)+.001,vF.x)); }
   vec3 c=FLAT?(uDeck>.5?uFl[11]:fc_*(1.+.13*(fract(float(KEY)*.6180339)-.5))):wx(uMode<.5?worn(wall,vW,n,vAge,vF.x,vF.y-vF.x):fc_,n,uDeck>.5?.3:1.); ${far ? '' : OPENED}
   ${far ? '' : `if(vId>-.5&&abs(vId-uSel)<.5) c=FLAT?vec3(.04,.04,.05):mix(c,vec3(1.,.82,.25),.85);
@@ -341,6 +347,7 @@ void main(){
   int kd=int(aB.y+.5)>>3; vKind=kd;
   bool con=(int(aB.y+.5)&4)!=0, over=(int(aB.y+.5)&3)==2&&aB.z>254.; // branches over a road, no trunk
   ${trunk ? 'if(over){ vW=vN=vC=vec3(0.); vHeight=0.; gl_Position=vec4(2.,2.,2.,1.); return; }' : ''}
+  if(uOld>.5){ h+=4.6*clamp(1.-h/25.,0.,1.); r+=1.5*clamp(1.-r/9.,0.,1.); } // twenty more years of growth, most of it in the small ones
   float a=6.2831853*seed;
   mat2 rot=mat2(cos(a),sin(a),-sin(a),cos(a));
   float shape=fract(seed*31.7), hue=fract(seed*17.4);
@@ -865,12 +872,12 @@ in vec4 aA, aB; out vec4 vB; uniform float uLeast; void main(){ vB=aB; gl_Positi
 export const buoyFS = `precision highp float; in vec4 vB; layout(location=0) out vec4 o; void main(){ vec2 p=gl_PointCoord*2.-1.; float r=length(p), e=fwidth(r); if(r>1.) discard; vec3 c=mix(vB.rgb,vec3(.063,.098,.133),smoothstep(.70-e,.70+e,r)); o=vec4(mix(c,vec3(1.),step(1.5,vB.a)*smoothstep(.70-e,.70+e,r)),1.-smoothstep(1.-e*1.5,1.,r)); }`;
 
 // Falling rain and snow fill a box around the camera and wrap at its edges, so they stay put in the city as you move through them
-const FALL = `in vec3 position; in float aE; uniform float uT,uBox; out float vA;
+const FALL = `in vec3 position; in float aE; uniform float uT,uBox,uAmt; out float vA;
 vec3 fall(vec3 v){ vec3 o=uCam-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])*uBox*.44, c=o/uBox, p=fract(position+v*uT-c)-.5; vA=smoothstep(.5,.34,max(max(abs(p.x),abs(p.y)),abs(p.z))); return p*uBox+o; }`;
 export const rainVS = COMMON + FALL + `
 uniform vec2 uBlow;
-void main(){ vec3 v=vec3(uBlow,-.62)*(.85+.3*fract(position.x*37.)); vec3 p=fall(v)-v*aE*.06*uBox; vA*=1.-.7*aE; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
-export const rainFS = COMMON + HID + `in float vA; layout(location=0) out vec4 o; void main(){ if(hid()) discard; o=vec4(mix(vec3(.86,.90,.94),vec3(.62,.68,.78),uNight),vA*mix(.5,.3,uNight)); }`;
+void main(){ vec3 v=vec3(uBlow,-mix(.4,.66,uAmt))*(.85+.3*fract(position.x*37.)); vec3 p=fall(v)-v*aE*mix(.022,.066,uAmt)*uBox; vA*=1.-.7*aE; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+export const rainFS = COMMON + HID + `in float vA; layout(location=0) out vec4 o; uniform float uAmt; void main(){ if(hid()) discard; o=vec4(mix(vec3(.86,.90,.94),vec3(.62,.68,.78),uNight),vA*mix(.5,.3,uNight)*mix(.5,1.05,uAmt)); }`;
 export const snowVS = COMMON + FALL + `
 uniform vec2 uBlow;
 void main(){ float r=fract(position.y*53.); vec3 p=fall(vec3(uBlow*.45,-.085)*(.7+.6*r)); p.xy+=vec2(sin(uT*(.6+r)+position.x*40.),cos(uT*(.5+r)+position.z*40.))*.006*uBox; vec4 q=projectionMatrix*viewMatrix*vec4(p,1.); gl_Position=q; gl_PointSize=clamp(uPx*uBox*(.0016+.0016*r)/max(q.w,.01),uPx*.0011,uPx*.0095); }`;
