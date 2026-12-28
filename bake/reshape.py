@@ -4,7 +4,7 @@ import sys; sys.path.insert(0,'bake'); import os,gzip,json,pickle,shutil,collect
 from multiprocessing import Pool
 from tiles import enc,Pack
 import solids as so,osmparts as op
-T=500.; DROP=65535; KEEP='work/shapes/t0'; EXTRA={}; HOW={'laser':0,'map':1,'mapnew':1,'drawn':2,'filed':3,'lot':3}; NEWER='work/newer/fix.pkl'
+T=500.; DROP=65535; KEEP='work/shapes/t0'; EXTRA={}; HOW={'laser':0,'map':1,'mapnew':1,'drawn':2,'filed':3,'lot':3}; NEWER='work/newer/fix.pkl'; TALLER='work/newer/heights.pkl'
 def dec(body,e):
     a=np.frombuffer(body,np.uint8,e[1]*2,e[0]).astype(np.int32); q=a[:e[1]]|(a[e[1]:]<<8); d=(q>>1)^-(q&1); v=np.cumsum(d.reshape(-1,e[3]),0); return ((v+32768)&65535)-32768
 def read(f):
@@ -44,7 +44,7 @@ def tile(a):
     mi=(S['mi'][0].ravel()&65535 if 'mi' in S else S['mi2'][0].astype(int) if 'mi2' in S else np.zeros(0,int)).reshape(-1,2); mv=e2('mv',3); ms=np.r_[0,np.cumsum(mi[:,1])].astype(int); mesh={}
     for (b,c),s in zip(mi,ms): mesh.setdefault(int(b),[]).append((mv[s:s+c],np.zeros(c//3,int)))
     base=S['base'][0].ravel()/20.; src=S['src'][0]; err=S['err'][0]; NR=[];RN=[];RK=[];RZ=[];V=[];LO=[];PP=[]; new={int(i):o for i,o in L}; tri=0; lost=0; W=[]
-    at={int(b):j for j,b in enumerate(bin_)}; done={at[o['bin']]:o for o in new.values()}; assert len(done)==len(new); done.update({n0+k_:dict(e,pick={'map':'mapnew','survey':'file'}.get(e['how'],e['how'])) for k_,e in enumerate(E)})
+    at={int(b):j for j,b in enumerate(bin_)}; bt=np.load('work/btile.npy',mmap_mode='r'); here=np.flatnonzero((bt[:,0]==ti)&(bt[:,1]==tj)); own={int(i):j for j,i in enumerate(here)}; done={(own[i] if o['bin']%1000000==0 and len(here)==n0 else at[o['bin']]):o for i,o in new.items()}     # the city reuses a number ending in six zeros, so those go by position; assert len(done)==len(new); done.update({n0+k_:dict(e,pick={'map':'mapnew','survey':'file'}.get(e['how'],e['how'])) for k_,e in enumerate(E)})
     for j in range(n):
         o=done.get(j)
         if o is None or o.get('keep'): r0,r1=rs[j],rs[j+1]; a0,a1=vs[r0],vs[r1]; NR.append(r1-r0); RN.append(rn[r0:r1]); RK.append(rk[r0:r1]); RZ.append(rz[r0:r1]); V.append(v[a0:a1]); LO.append(lo[a0:a1]); PP.append(pp[pk[r0]:pk[r1]])
@@ -142,6 +142,7 @@ def results():
     R={i:o for i,o in R.items() if o and o.get('pick') and o.get('S')}
     if os.path.exists(NEWER):
         q=pickle.load(open(NEWER,'rb')); R.update(q['fix']); import pandas as pd; b=pd.read_pickle('work/attrs.pkl').bin; R.update({i:dict(i=i,bin=int(b[i]),pick='gone',S=[]) for i in q['gone']}); [R.setdefault(i,dict(i=i,bin=int(b[i]),pick='paint',S=[],keep=True)).update(mat=a['mat']) for i,a in q['attr'].items()]
+        if os.path.exists(TALLER): R.update(pickle.load(open(TALLER,'rb')))     # heights corrected by taller.py
     return {i:o for i,o in R.items() if i!=987267}     # the Queens Museum stays as it is: the hidden opening flies through it
 if __name__=='__main__':
     t=time.time(); os.makedirs(KEEP,exist_ok=True); R=results(); import pandas as pd; A=pd.read_pickle('work/attrs.pkl'); bt=np.load('work/btile.npy'); N=pickle.load(open('work/shapes/monuments.pkl','rb'))

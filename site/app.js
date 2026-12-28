@@ -3,6 +3,7 @@ import { sound } from './sound.js';
 import { restriction } from './curbs.js';
 import { aircraft, PORTS } from './air.js';
 import { billboards } from './boards.js';
+import { marquees } from './marquee.js';
 import { traffic } from './traffic.js';
 import { canopy, crown, stick, pit, foliageTexture, treeBatch } from './trees.js';
 import * as THREE from './vendor/three.module.min.js';
@@ -529,6 +530,7 @@ function busNote() { const n = live.good() ? `Buses are where the MTA last repor
 let wetSeen = 0; const wet = water({ R, U, cam, work, tex: (u, a) => tex(u, a), poke, small: small || touch, changed: () => waterUI() });
 const tide = sea({ R, U, cam, small: small || touch });
 const boards_ = billboards({ R, U, cam, poke, small: small || touch });
+const signs_ = marquees({ R, U, cam, poke, small: small || touch, today: () => { const d = new Date(Date.UTC(YEAR, 0, st.day)); return d.toISOString().slice(0, 10); } });
 const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge;
 const shop = shops({ U, R, inst }); kinds.sign.color.uniforms.uGlyph = U.uGlyph; shop.ready.then(() => poke()).catch(() => { $('#shopOn').disabled = true; });
 const folk = people({ R, U, work, cam, poke, small: small || touch, roads, blocked: (x, y) => occ(x, y), on: () => $('#walkers').checked && !mv.xOn && !mv.x && U.uYr.value > 2500, weather: () => sky.id, wet: () => sky.amt }); roads.sim.walkers = folk.sim.busy; roads.weather = () => sky.id;
@@ -641,7 +643,7 @@ function show(dt) { if (painted() && !st.walk && !film?.on && stats.frames) { //
   fleet_.place(st.min * 60, new Date(YEAR, 0, st.day).getMonth()); roads.clock = st.min * 60; if (past) mv.vis.length = 0; else if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate);
   if (!st.mode && mv.x < .5) tide.draw(rt, NF.value, past ? [] : (mv.boats || []).concat(fleet_.wakes));
   if (!past && !mv.xOn && mv.x<.5) { folk.move(focus(), st.min * 60, dayType(0) > 0); folk.shadows(); fauna.move(focus(), st.sun.alt, new Date(YEAR,0,st.day).getMonth(), st.day, st.min); }
-  if (!past && !mv.xOn && mv.x<.5 && !data()) boards_.draw(st.walk ? 0 : st.d, rt.depthTexture, NF.value); else boards_.seen = false;
+  if (!past && !mv.xOn && mv.x<.5 && !data()) { boards_.draw(st.walk ? 0 : st.d, rt.depthTexture, NF.value); signs_.draw(st.walk ? 0 : st.d, rt.depthTexture, NF.value); } else boards_.seen = signs_.seen = false;
   if (!past && !mv.xOn && mv.x<.5) roads.dow=dow(0), roads.day=st.day, roads.draw(focus(),st.min*60,dayType(0),new Date(YEAR,0,st.day).getMonth(),rt.depthTexture,NF.value);
   if (!past && !mv.xOn && mv.x<.5) folk.draw(new Date(YEAR,0,st.day).getMonth(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) fauna.draw(focus(), rt.depthTexture, NF.value);
@@ -752,7 +754,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 function tap(x, y) {
-  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = painted() ? null : pick(x, y); if (!meas) { const l = !painted() && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return l[4].pen ? pcard(l[4]) : scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); if (painted()) return select(null); const fu = ahead?.on && !mv.xOn && !data() && !past() && ahead.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (fu) return futureCard(fu); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const s = stationAt(x, y); if (s) return scard(s); const bo = !mv.xOn && boards_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (bo) return ocard(bo); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
+  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = painted() ? null : pick(x, y); if (!meas) { const l = !painted() && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return l[4].pen ? pcard(l[4]) : scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); if (painted()) return select(null); const fu = ahead?.on && !mv.xOn && !data() && !past() && ahead.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (fu) return futureCard(fu); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const mq = !mv.xOn && signs_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (mq) return ocard(mq); const s = stationAt(x, y); if (s) return scard(s); const bo = !mv.xOn && boards_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (bo) return ocard(bo); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
   if (dbl && !st.walk) { flyTo({ x: h.x, y: h.y, d: Math.max(120, st.d * .4) }, 800); return; }
   if (h.tree && !st.mode && !mv.xOn && !past() && !wet.id && !U.uElev.value) return treeCard(h.tree);
   if (h.tile?.info && h.id < h.tile.info.bin.length) select(h.tile, h.id, h); else if (st.walk) { if (st.pz == null) st.go = h; } else if ((U.uElev.value || wet.id || st.d < 1700) && st.d < 9000 && (groundZ(h.x, h.y) > .2 || wet.id && wet.at(h.x, h.y))) gcard(h); else { select(null); if (st.d > 5200 || !near.size || Math.hypot(h.x-st.x,h.y-st.y)>nearR()) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
@@ -1063,7 +1065,7 @@ $('#wxNow').onclick = () => { wxPick = false; if (!st.now) $('#nw').click(); now
 const lit = b => b.dataset.w === sky.id && (!b.dataset.a || Math.abs(RAINS[b.dataset.a] - sky.amt) < .05), inches = mm => mm < .4 ? 'A trace' : mm < 1.3 ? 'Less than a twentieth of an inch' : `About ${(mm / 25.4).toFixed(1).replace('0.0', '0.1')} inches`;
 function setWeather(id, amt) { sky.set(id, amt); for (const b of $('#wxs').children) b.setAttribute('aria-pressed', !sky.auto && lit(b)); light(); if (st.sun) icon($('#sky'), sky.w.icon || (st.sun.alt < 0 ? 'moon' : 'sun')); poke(); }
 $('#wxs').onclick = e => { const { w, a } = e.target.dataset; if (!w) return; wxPick = true; sky.auto = false; sky.wind(null); setWeather(w, RAINS[a] ?? .6); nowUI(); sunUI(); hashSoon(); };
-$('#boards').onchange = e => { boards_.on = e.target.checked; poke(); };
+$('#boards').onchange = e => { boards_.on = signs_.on = e.target.checked; poke(); };
 $('#yards').onchange = e => { yard.on = e.target.checked; for (const t of near.values()) yardSee(t); shDirty.fill(1); poke(); };
 $('#fronts').onchange = e => { fronts.on = e.target.checked; for (const t of near.values()) frontSee(t); shDirty.fill(1); poke(); };
 $('#shopOn').onchange = e => { shopOn = e.target.checked; for (const t of near.values()) shopSee(t); refreshShops(); hashSoon(); poke(); };
@@ -1578,7 +1580,7 @@ const quiet = sound({ button: $('#sound'), look: () => {
   return { ear, speed: st.now ? 1 : st.rate, busy: Math.min(1, (roads.level || .5) / 1.7), rain: sky.id === 'rain' ? .2 + sky.amt : 0, snow: sky.id === 'snow', cars: pick(roads.moving), siren: !still && s, gulls: !still && ear.z < 500 && g && [...g.values()].some(q => q && /gull/i.test(q.name || q.birds?.[0]?.name || '')),
     moving: pick(mv.vis).map(v => ({ id: v.s.kind + ':' + v.q, x: v.x, y: v.y, z: v.z, train: v.s.kind === 1 || v.s.kind === 2, boat: v.s.kind === 3 })), planes: pick(air.vis).map(v => v.s) };
 } });
-window.__m = { cutMat, CUTS, sky, get ahead() { return ahead; }, setAhead, aheadSee,  quiet, wetWalls, gz: groundZ,  boards: boards_, PJ, fleet: fleet_, roads, occ, fauna, shop, sign, tool, go, folk, wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
+window.__m = { cutMat, CUTS, sky, get ahead() { return ahead; }, setAhead, aheadSee,  quiet, wetWalls, gz: groundZ,  boards: boards_, signs: signs_, PJ, fleet: fleet_, roads, occ, fauna, shop, sign, tool, go, folk, wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
 // The base meshes can download and decode while the ground textures load.
 // Start painting as soon as the textures are ready, as before.
 async function startMap() {

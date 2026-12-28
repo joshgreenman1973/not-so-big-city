@@ -1,0 +1,24 @@
+name: Refresh tonight's shows and games
+on:
+  schedule: [{ cron: '23 9 * * *' }, { cron: '23 15 * * *' }]
+  workflow_dispatch:
+permissions: { contents: write, actions: write }
+concurrency: { group: tonight }
+jobs:
+  tonight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "bake/tonight.py\nsite/tonight.json", sparse-checkout-cone-mode: false, filter: 'blob:none' }
+      - id: go
+        continue-on-error: true
+        run: python3 bake/tonight.py
+      - name: Save and publish what changed
+        run: |
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site/tonight.json
+          if git diff --cached --quiet; then echo 'Nothing changed'; else git commit -qm "Refresh tonight's shows and games" && git pull -q --rebase && git push -q && gh workflow run pages.yml; fi
+      - if: steps.go.outcome == 'failure'
+        run: echo 'Some listings could not be refreshed. See the step above.' && exit 1
