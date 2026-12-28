@@ -141,10 +141,10 @@ dialog::backdrop{background:#000000b0}
   .keyed:not(:has(#card:not([hidden]))) #maptools{bottom:calc(var(--above) + 96px)}.keyed #scale{bottom:calc(var(--above) + 92px)}
   #maptools button{height:40px}#maptools #north{height:40px}
   #scale{bottom:var(--above)}
-  #card,.pan{width:min(400px,100% - 20px);inset:auto auto var(--above) 50%;transform:translateX(-50%);margin:0;padding:16px;max-height:calc(100dvh - var(--above) - var(--top) - 132px);z-index:5}
-  #card{max-height:min(42dvh,calc(100dvh - var(--above) - var(--top) - 132px))}
+  #card,.pan{width:min(400px,100% - 20px);inset:auto auto var(--above) 50%;transform:translateX(-50%);margin:0;padding:16px;max-height:calc(100dvh - var(--above) - var(--top) - 176px);z-index:5}
+  #card{max-height:min(42dvh,calc(100dvh - var(--above) - var(--top) - 176px))}
   #sign>b{font-size:16px;padding:4px 12px 5px}
-  #toast{top:calc(var(--top) + 152px)}body.walking #toast{top:calc(var(--top) + 218px)}#wh,#ruler,#key{font-size:13px;text-align:center}
+  #toast{top:calc(var(--top) + 196px)}body.walking #toast{top:calc(var(--top) + 262px)}#wh,#ruler,#key{font-size:13px;text-align:center}
   body:has(#card:not([hidden]),.pan.on,#key:not([hidden]),#wh:not([hidden]),#ruler:not([hidden])) #scale{visibility:hidden}
   body:has(.pan.on) #card,body:has(#card:not([hidden])) #wh{display:none}
 }
@@ -170,10 +170,10 @@ dialog::backdrop{background:#000000b0}
 #activity i+i,.charthead span+span:before{background:#5dd6d0}
 #streetDemo{font-size:14px;padding:8px 11px;border:1px solid #ffffff59;margin-right:18px}
 #streetDemo:hover{background:var(--hover)}
-@media(min-width:761px){.pan{max-height:calc(100dvh - var(--above) - var(--top) - 160px)}#traffic{margin-left:-85px}#view{margin-left:-100px}#sun{margin-left:155px}}
+@media(min-width:761px){.pan{max-height:calc(100dvh - var(--above) - var(--top) - 208px)}#traffic{margin-left:-85px}#view{margin-left:-100px}#sun{margin-left:155px}}
 @media(min-width:1280px){.pan{max-height:calc(100dvh - var(--above) - var(--top))}}
 @media(min-width:761px) and (max-width:969px){#bar button{padding:0 8px;gap:5px;font-size:14px}#bar{gap:0}#locator{display:none}}
-@media(max-width:760px){#traffic{max-height:calc(100dvh - var(--above) - var(--top) - 132px)}}
+@media(max-width:760px){#traffic{max-height:calc(100dvh - var(--above) - var(--top) - 176px)}}
 @media(max-height:540px){#traffic,.pan{margin:0;max-height:calc(100dvh - var(--above) - var(--top))}}
 
 #water h3{margin:16px 0 8px;font-size:15px}#water select{width:100%;text-align:left}#water .method{display:inline-block;margin-top:4px}
@@ -201,7 +201,7 @@ body:has(.pan.on,#card:not([hidden]),#ruler:not([hidden])) #yrb{display:none}
 #stops button{display:flex;flex-direction:column;gap:5px}#stops img{width:100%;height:auto;aspect-ratio:8/5;object-fit:cover;background:#2a2d2a}
 #stops b{font-size:15px;font-weight:700;margin-top:3px}#stops span{font-size:13px;color:var(--muted);font-weight:400;text-wrap:pretty}#stops button:hover b{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:760px),(max-height:540px){#snap{display:none!important}#yrb{padding:9px 13px}#yrb p{font-size:12px}#stops{grid-template-columns:1fr 1fr;gap:14px 11px}#stops span{font-size:12px}}
-@media(max-width:760px),(max-height:540px){#sign{top:calc(var(--top) + 152px);max-width:82vw}#sign>b{font-size:16px;padding:4px 12px 5px}}
+@media(max-width:760px),(max-height:540px){#sign{top:calc(var(--top) + 196px);max-width:82vw}#sign>b{font-size:16px;padding:4px 12px 5px}}
 @media(max-height:540px){#sign{top:var(--top);left:61%;max-width:40vw}}
 @media(max-width:900px) and (min-height:541px){body:has(#yrb:not([hidden])) #maptools{bottom:calc(var(--above) + 162px)}body:has(#wh:not([hidden])) #maptools{bottom:calc(var(--above) + 72px)}}
 /* the hidden opening */
@@ -258,7 +258,7 @@ body:has(#evening[open])>:not(#c,#evening,script){visibility:hidden}
 @media(prefers-reduced-motion:reduce){#paint.fade{animation:none}}
 
 #still{position:fixed;inset:0;background:#0c1420 center/auto 100% no-repeat;z-index:1!important;transition:opacity .9s;pointer-events:none}#still.off{opacity:0}
-#intro{position:fixed;left:var(--space);top:calc(var(--top) + 142px);width:338px;padding:14px 16px 13px}
+#intro{position:fixed;left:var(--space);top:calc(var(--top) + 152px);width:338px;padding:14px 16px 13px}
 #intro h2{font-size:18px;padding-right:44px}#intro p{margin-top:6px;font-size:14px;color:var(--muted)}
 .tries{display:grid;gap:1px;margin-top:9px}.tries button{font-weight:700;padding:5px 0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 @media(hover:hover){.tries button:hover{color:var(--muted)}}
@@ -278,7 +278,7 @@ body:has(#evening[open])>:not(#c,#evening,script){visibility:hidden}
 @media(max-width:760px){.voyage svg{height:100px}}
 
 @media(max-width:760px){
-  #card:has(.voyage:not([hidden])){max-height:min(31dvh,calc(100dvh - var(--above) - var(--top) - 132px));padding-block:12px}
+  #card:has(.voyage:not([hidden])){max-height:min(31dvh,calc(100dvh - var(--above) - var(--top) - 176px));padding-block:12px}
   #card:has(.voyage) h2{font-size:19px;margin-bottom:2px}
   #card:has(.voyage) .sub{margin:0 0 5px;font-size:13px}
   #card:has(.voyage) .links{margin:0}
@@ -287,3 +287,24 @@ body:has(#evening[open])>:not(#c,#evening,script){visibility:hidden}
 }
 #card #frontDoor{display:block;margin-top:9px;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 #card #frontDoor:hover{color:var(--muted)}
+
+/* what the future could bring */
+#when{display:flex;gap:6px;margin-top:9px}
+#when button{flex:1 1 auto;border:1px solid #ffffff59;font-size:14px;font-weight:700;min-height:36px;padding:0 8px;white-space:nowrap}
+#when button[aria-pressed=true]{background:#fff;color:var(--bg);border-color:#fff}
+#when #bFuture{border-color:#ff6b1a}#when #bFuture[aria-pressed=true]{background:#ff6b1a;color:var(--bg)}
+@media(hover:hover){#when button:not([aria-pressed=true]):hover,.whens button:hover{background:var(--hover)}}
+.whens{display:grid;gap:6px;margin-top:11px}.whens button{border:1px solid #ffffff59;font-weight:700;min-height:40px;padding:6px 10px;text-align:left}.whens button:last-child{border-color:#ff6b1a}
+#intro .tries{grid-template-columns:auto auto;justify-content:start;gap:1px 18px}
+@media(max-width:760px),(max-height:540px){#when{margin-top:4px}#when button{min-height:34px;font-size:13.5px}.whens button{font-size:14px;min-height:38px}}
+body:has(#intro:not([hidden])) #when{display:none}@media(max-height:540px){body:has(#intro:not([hidden])) #when{display:flex}}
+#flags{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+#flags button{position:absolute;left:0;top:0;pointer-events:auto;background:#ff6b1a;color:#111311;font-size:12.5px;font-weight:700;line-height:1;padding:5px 7px;white-space:nowrap}
+#flags button:after{content:"";position:absolute;left:50%;top:100%;width:2px;margin-left:-1px;height:var(--pole,0);background:#ff6b1a;pointer-events:none}
+#flags button[hidden]{display:none}
+#future .wide{width:100%;margin:4px 0 6px}
+.ah{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;border-top:1px solid var(--line);padding:9px 0 3px}
+.ah .ck{font-weight:700;margin:0}
+.ah>button{font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:6px 0}
+.ah .note{grid-column:1/-1;margin:3px 0 8px}
+#future i.k1,#future i.k2{display:inline-block;width:11px;height:11px;background:#ff6b1a;vertical-align:-1px}#future i.k2{background:#ffcc8c}

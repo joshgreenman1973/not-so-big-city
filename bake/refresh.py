@@ -33,6 +33,7 @@ G=dict(
  ferry=('NYC Ferry and Staten Island Ferry timetables','https://www.ferry.nyc/developer-tools/',ferry,['site/ferry.bin','work/ferrycount.json'],lambda:json.load(open('work/ferrycount.json'))['Weekday'],'weekday trips'),
  rail=('Railroad timetables','https://www.mta.info/developers',rail,['site/rail.bin','site/platforms.json','site/tram.json','site/railstops.json','work/rail.pkl'],railtrips,'weekday trips in the city'),
  sheds=('Sidewalk shed permits','https://data.cityofnewyork.us/d/rbx6-tga4',sheds,['site/sheds.bin','work/sheds.json'],lambda:json.load(open('work/sheds.json'))['drawn'],'buildings with sheds drawn'),
+ lights=('Street lights likely out, from 311 reports','https://data.cityofnewyork.us/d/erm2-nwe9',lambda:run('bake/lightsout.py','--fetch'),['site/lightsout.bin','site/lightsout.json'],lambda:json.load(open('site/lightsout.json'))['dark'],'lights left dark'),
  street=('Plazas, open streets and outdoor dining','https://data.cityofnewyork.us/d/fpeh-f7ci',street,['site/streetlife.json'],lambda:S_()['sidewalk']+S_()['roadway'],'cafes drawn'))
 F='site/fresh.json'
 def say(d): t=datetime.date.fromisoformat(d); return f"{['Jan.','Feb.','March','April','May','June','July','Aug.','Sept.','Oct.','Nov.','Dec.'][t.month-1]} {t.day}, {t.year}"

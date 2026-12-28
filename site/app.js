@@ -571,7 +571,7 @@ function tick(el) { // the clock
   const gap = Math.max(st.mode || U.uDusk.value <= 0 || !st.walk && st.d > 2500 ? 1 : st.sun.alt < -2.2 * RAD ? .1 : .25, st.rate / 60 * .45); /* after dark and close in, look often, so lights don't all change on the minute */ if (st.ld !== st.day || Math.abs(st.min - st.lm) >= gap) { light(); poke(); } if (Math.floor(st.min) !== st.shown) sunUI(1);
 }
 function frame(t) {
-  requestAnimationFrame(frame); const el = Math.min(1.5, (t - tPrev) / 1000), dt = Math.min(.05, el); tPrev = t; pace(el); tick(el); wet.tick(el); if (!evening) tool.tick(el); sign.tick(t, el, st.walk ? { x: st.ex, y: st.ey, d: 0 } : focus(), st.walk && st.pz == null && !mv.xOn, st.az); if (!evening && st.fol && (st.rate || st.now)) ride(el); if (film?.on) film.step(el); else if (!evening) move(dt, t);
+  requestAnimationFrame(frame); const el = Math.min(1.5, (t - tPrev) / 1000), dt = Math.min(.05, el); tPrev = t; pace(el); tick(el); wet.tick(el); if (!evening) tool.tick(el); sign.tick(t, el, st.walk ? { x: st.ex, y: st.ey, d: 0 } : focus(), st.walk && st.pz == null && !mv.xOn, st.az); if (!evening && st.fol && (st.rate || st.now)) ride(el); aheadRide(); if (film?.on) film.step(el); else if (!evening) move(dt, t);
   fadeOn = !!film?.open;
   let fading = false;
   for (const k of near.values()) if (k.state && k.fade < 1) {
@@ -615,6 +615,7 @@ function telly() {
 function show(dt) { if (painted() && !st.walk && !film?.on && stats.frames) { // the painting needs only the places of things, not the 3D picture
     mv.all = true; if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate); mv.all = false; if (st.d < 5500) { folk.move(focus(), st.min * 60, dayType(0) > 0); roads.dow = dow(0); roads.day = st.day; roads.clock = st.min * 60; roads.draw(focus(), st.min * 60, dayType(0), new Date(YEAR, 0, st.day).getMonth(), null, null, true); } paint_.draw(performance.now()); stats.shows = (stats.shows || 0) + 1; return; }
   const past = U.uYr.value < 2500; // the city by year shows buildings, not today's traffic
+  const soon = ahead?.on && !past && !mv.xOn && mv.x < .5 && !data(); roads.future = soon ? ahead : null; folk.bot = soon ? ahead.bot : null; if (soon) ahead.begin(); else ahead?.hush();
   // the finished city, then everything that moves
   telly(); fM.uniforms.uDim.value = mv.x; quad.material = fM; R.setRenderTarget(null); R.clear(); R.render(qS, gCam);
   fleet_.place(st.min * 60, new Date(YEAR, 0, st.day).getMonth()); roads.clock = st.min * 60; if (past) mv.vis.length = 0; else if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate);
@@ -627,7 +628,7 @@ function show(dt) { if (painted() && !st.walk && !film?.on && stats.frames) { //
   if (!past && !mv.xOn && mv.x < .5 && !data()) fleet_.draw(rt.depthTexture, NF.value);
   if (mv.ready && !past) { mv.draw(rt.depthTexture, NF.value, W_, H_, dt); if (!evening && vsel && !vsel.v.air && !vsel.v.ship) vtick(); if (mv.x > 0 && mv.x < 1) names(); }
   if (!evening && vsel?.v.ship) vtick();
-  if (!mv.xOn && mv.x < .5) { const f = focus(), r = roads.ready ? roads.range(f) : 0; wet.draw(f, r, rt.depthTexture, NF.value); if (wet.version !== wetSeen) { wetSeen = wet.version; const on = !!wet.id; roads.flood(on ? wet.over : null); folk.flood(on ? wet.over : null); fauna.flood(on ? wet.over : null); mv.wet = on ? wet.over : null; mv.sea = wet.now?.sea ? wet.level : null; lift.uLift = wet.now?.sea ? wet.level(18200, 22000) : mv.tide; nowUI(); poke(); } } if (!mv.xOn && mv.x < .5) { if (!past) { air.draw(st.min * 60, rt.depthTexture, NF.value, vsel?.v.air); if (!evening && vsel?.v.air) vtick(); } if (!data()) sky.draw(st.walk ? 45 : st.d, rt.depthTexture, NF.value); } stats.shows = (stats.shows || 0) + 1;
+  if (!mv.xOn && mv.x < .5) { const f = focus(), r = roads.ready ? roads.range(f) : 0; wet.draw(f, r, rt.depthTexture, NF.value); if (wet.version !== wetSeen) { wetSeen = wet.version; const on = !!wet.id; roads.flood(on ? wet.over : null); folk.flood(on ? wet.over : null); fauna.flood(on ? wet.over : null); mv.wet = on ? wet.over : null; mv.sea = wet.now?.sea ? wet.level : null; lift.uLift = wet.now?.sea ? wet.level(18200, 22000) : mv.tide; nowUI(); poke(); } } if (!mv.xOn && mv.x < .5) { if (!past) { air.draw(st.min * 60, rt.depthTexture, NF.value, vsel?.v.air); if (!evening && vsel?.v.air) vtick(); } if (soon) ahead.draw(focus(), st.min * 60, dow(0), rt.depthTexture, NF.value, W_, H_, st.mode === 6); if (!data()) sky.draw(st.walk ? 45 : st.d, rt.depthTexture, NF.value); } stats.shows = (stats.shows || 0) + 1;
 }
 const bench = n => { const q = window.requestAnimationFrame, b = new Uint8Array(4), g = R.getContext(), T = []; window.requestAnimationFrame = () => 0; for (let i = 0; i < n * 2; i++) { const t = performance.now(); if (i < n) dirty = true; else { dirty = false; lastMv = 0; } if (i < n) frame(t); else show(.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); T.push(performance.now() - t); } window.requestAnimationFrame = q; const md = a => a.sort((x, y) => x - y)[a.length >> 1]; return { full: +md(T.slice(0, n)).toFixed(1), moving: +md(T.slice(n)).toFixed(1), size: [canvas.width, canvas.height] }; };
 // ---------- picking
@@ -731,7 +732,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 function tap(x, y) {
-  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = painted() ? null : pick(x, y); if (!meas) { const l = !painted() && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return l[4].pen ? pcard(l[4]) : scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); if (painted()) return select(null); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const s = stationAt(x, y); if (s) return scard(s); const bo = !mv.xOn && boards_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (bo) return ocard(bo); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
+  const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = painted() ? null : pick(x, y); if (!meas) { const l = !painted() && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return l[4].pen ? pcard(l[4]) : scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); if (painted()) return select(null); const fu = ahead?.on && !mv.xOn && !data() && !past() && ahead.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (fu) return futureCard(fu); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const s = stationAt(x, y); if (s) return scard(s); const bo = !mv.xOn && boards_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (bo) return ocard(bo); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
   if (dbl && !st.walk) { flyTo({ x: h.x, y: h.y, d: Math.max(120, st.d * .4) }, 800); return; }
   if (h.tree && !st.mode && !mv.xOn && !past() && !wet.id && !U.uElev.value) return treeCard(h.tree);
   if (h.tile?.info && h.id < h.tile.info.bin.length) select(h.tile, h.id, h); else if (st.walk) { if (st.pz == null) st.go = h; } else if ((U.uElev.value || wet.id || st.d < 1700) && st.d < 9000 && (groundZ(h.x, h.y) > .2 || wet.id && wet.at(h.x, h.y))) gcard(h); else { select(null); if (st.d > 5200 || !near.size || Math.hypot(h.x-st.x,h.y-st.y)>nearR()) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
@@ -1225,7 +1226,56 @@ function stationAt(x, y) { if (!mv.xOn || !stations()) return null; let b = null
 function scard(s) { select(null); const T = { Subway: 'Underground', 'Open Cut': 'Open cut' }, G = new Map(); for (const x of s.all) { const dz = x[3] - x[4], k = [T[x[8]] || x[8] || (x[5] === 0 ? 'Underground' : x[5] === 2 ? 'Elevated' : 'Open air'), x[5] === 0 ? (x[9] ? `${x[8] ? 'Platform' : 'Platforms about'} ${x[9]} feet below the street, as published` : x[8] ? `Drawn ${ft(-dz)} feet below the street. No measured depth is published` : `Drawn ${ft(-dz)} feet below the street. That depth is an estimate`) : dz > 2 ? `${ft(dz)} feet above the street, from the laser scan` : dz < -2 ? `${ft(-dz)} feet below the street, in the open` : 'At street level'].join('|'); G.set(k, [...(G.get(k) || []), ...x[6].split(' ').map(q => q.replace(/_/g, ' '))]); }
   const blocks = [...G].map(([k, l]) => { const [a, b] = k.split('|'); return `<dl>${G.size > 1 ? `<dt>Lines</dt><dd>${esc(l.join(', '))}</dd>` : ''}<dt>Type</dt><dd>${esc(a)}</dd><dt>Tracks</dt><dd>${esc(b)}</dd></dl>`; }).join('');
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(s.n)}</h2><p class="sub">Station for the ${esc(s.r.split(' ').join(', ').replace(/_/g, ' '))}</p>${blocks}<p class="how">${s.all.some(x => x[8]) ? 'The white outline is the MTA’s own drawing of the station’s extent.' : 'White outlines mark platforms mapped by OpenStreetMap contributors.'}</p>`; $('#card').hidden = false; $('#card').scrollTop=0; $('#card .x').onclick = () => select(null); }
-const menus = { bWater: '#water', bTraffic: '#traffic', bSun: '#sun', bView: '#view' }; function closeMenus(x) { for (const b in menus) if (b !== x) { $(menus[b]).classList.remove('on'); $('#' + b).setAttribute('aria-expanded', false); } } for (const b in menus) $('#' + b).onclick = () => { closeMenus(b); const on = $(menus[b]).classList.toggle('on'); $('#' + b).setAttribute('aria-expanded', on); };
+const menus = { bWater: '#water', bTraffic: '#traffic', bSun: '#sun', bView: '#view', bFuture: '#future' }; function closeMenus(x) { for (const b in menus) if (b !== x) { $(menus[b]).classList.remove('on'); $('#' + b).setAttribute('aria-expanded', false); } } for (const b in menus) $('#' + b).onclick = () => { closeMenus(b); const on = $(menus[b]).classList.toggle('on'); $('#' + b).setAttribute('aria-expanded', on); };
+// ---------- what the future could bring: loaded the first time someone asks
+let ahead = null, aheadWant = false, aheadLoad = null;
+async function setAhead(on) {
+  aheadWant = on; $('#bFuture').setAttribute('aria-pressed', on); whenUI();
+  if (on && !ahead) try {
+    await (aheadLoad ||= import('./future.js').then(async q => { const a = q.future({ R, U, cam, groundZ, work, small: small || touch, poke, flags: $('#flags'), open: a => futureCard(a) }); await a.load(); a.items = q.ITEMS; ahead = a; }));
+  } catch (e) { console.warn(e); aheadLoad = null; aheadWant = false; $('#bFuture').setAttribute('aria-pressed', false); $('#future').classList.remove('on'); return notify('The future couldn’t load. Try again.'); }
+  if (ahead) ahead.on = aheadWant; aheadBody(); poke();
+}
+function aheadBody() {
+  if (!ahead) return; const on = ahead.on;
+  $('#futureBody').innerHTML = `<p>This is a guess, and much of it may never happen. Everything in orange is planned, being tested or already running nearby, drawn as if it had arrived. How many robots and drones there are, and what they’re doing, is imagined.</p><button id="ahGo" class="wide" aria-pressed="${on}">${on ? 'Back to today' : 'Show the future'}</button>` +
+    Object.entries(ahead.items).map(([k, [n, f]]) => `<div class="ah"><label class="ck"><input type="checkbox" data-ah="${k}" ${ahead.show[k] ? 'checked' : ''}>${n}</label><button data-see="${k}" aria-label="Show me: ${n}">Show me</button><p class="note">${f(ahead.count)}</p></div>`).join('') + '<p class="note">For one video maker’s vision of the city in 2040, watch <a href="https://www.youtube.com/watch?v=3reczGxjZZc" target="_blank" rel="noopener">MegaBuilds</a>. Nothing here is taken from it.</p><a class="method" href="method.html#what-the-city-could-look-like-in-20-years" target="_blank" rel="noopener">Sources</a>';
+  $('#ahGo').onclick = () => { setAhead(!on); hashSoon(); if (on) closeMenus(); };
+  for (const q of document.querySelectorAll('[data-ah]')) q.onchange = () => { ahead.show[q.dataset.ah] = q.checked; poke(); };
+  for (const q of document.querySelectorAll('[data-see]')) q.onclick = () => aheadSee(q.dataset.see);
+}
+let seeing = 0, chase = null; for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { chase = null; }, true);
+function aheadRide() { if (!chase || fly) return; const p = ahead?.on && !st.walk && chase.at(st.min * 60, dow(0)); if (!p) { chase = null; return; } const up = Math.max(0, p[2] - groundZ(p[0], p[1])), was = chase.up ?? up, q = aimAt(p, st.az, st.tilt, Math.max(30, st.d - was / Math.sin(st.tilt * RAD))); chase.up = up; const g = up ? 1 : .15; st.x += (q.x - st.x) * g; st.y += (q.y - st.y) * g; if (!up) return lim(); st.x = q.x; st.y = q.y; st.d = q.d; lim(); }
+async function aheadSee(k) {
+  const me = ++seeing; if (!ahead?.on) await setAhead(true); if (!ahead.show[k]) { ahead.show[k] = true; aheadBody(); } leaveTools(); if (st.mode && st.mode !== 6) setMode(0); if (mv.xOn) $('#bSub').click();
+  if (tool.past) tool.year(0); for (const id of { cars: ['cars'], robots: ['walkers'], chargers: ['parked'], bins: ['parked'] }[k] || []) if (!$('#' + id).checked) $('#' + id).click();
+  if ((k === 'drones' && (st.min < 545 || st.min > 1015 || dow(0) % 6 === 0)) || (k === 'taxis' && (st.min < 425 || st.min > 1195))) { st.min = 660; st.rate = 1; while (dow(0) % 6 === 0) st.day = st.day > 5 ? st.day - 1 : st.day + 3; setT(); notify('Set to a weekday at 11 a.m., when these would be flying.'); }
+  const p = ahead.place(k, st.min * 60, dow(0));
+  if (p.ride) { const q = p.ride(st.min * 60 + 1.5, dow(0)) || [p.x, p.y, 0], tilt = p.tilt; chase = { at: p.ride, z: q[2], me }; flyTo(aimAt(q, st.az, tilt, p.near), 1500); hashSoon(); return; }
+  flyTo(p, 1500); hashSoon(); if (k === 'towers' || k === 'works') return;
+  for (let i = 0; i < 24; i++) { // wait for the streets to load, then move in on one that nothing hides
+    await new Promise(r => setTimeout(r, 500)); if (me !== seeing || st.walk) return; if (i < 4 || fly) continue;
+    const a = ahead.near(k, st.x, st.y, k === 'rail' ? 4000 : 260).find(a => k === 'rail' || plain(a)); if (!a) continue;
+    if (k === 'rail') { let az = 90 - a.h / RAD; if (Math.cos((az - st.az) * RAD) < 0) az += 180; flyTo({ x: a.x, y: a.y, d: 300, tilt: 26, az: az + 28 }, 900); } else flyTo({ x: a.x, y: a.y, d: k === 'robots' ? 45 : 55, tilt: st.tilt }, 900); if (a.who) chase = { at: ahead.track(a.who) }; return; }
+}
+const plain = a => { const v = new THREE.Vector3(a.x - C0, a.y - C0, a.z + a.tall / 2).project(cam); if (Math.abs(v.x) > .8 || Math.abs(v.y) > .7) return false; const h = pick((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight); return h && Math.hypot(h.x - a.x, h.y - a.y, h.z - a.z) < 4; };
+// where to point the camera so something up in the air sits in the middle of the view
+const aimAt = (q, az, tilt, near) => { const up = Math.max(0, q[2] - groundZ(q[0], q[1])), r = up / Math.tan(tilt * RAD); return { x: q[0] + Math.sin(az * RAD) * r, y: q[1] + Math.cos(az * RAD) * r, d: up / Math.sin(tilt * RAD) + near, tilt, az }; };
+$('#bFuture').onclick = () => { const on = !$('#future').classList.contains('on'); closeMenus(on ? 'bFuture' : ''); $('#future').classList.toggle('on', on); $('#bFuture').setAttribute('aria-expanded', on); if (on && !aheadWant) { setAhead(true); if (st.mode && st.mode !== 6) setMode(0); if (mv.xOn) $('#bSub').click(); hashSoon(); } };
+function futureCard(a) {
+  select(null); const [name, sub, rows, how] = ahead.about(a);
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2><p class="sub">${sub}</p>${rows.length ? `<dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(String(q[1]))}</dd>`).join('')}</dl>` : ''}<p class="how">${how}</p>`;
+  $('#card').hidden = false; $('#card').scrollTop = 0; $('#card .x').onclick = () => select(null);
+}
+// ---------- three ways to pick a time: now, a moment that changes with each press, and 20 years on
+const weekday = d => { while ([0, 6].includes(new Date(YEAR, 0, d).getDay())) d = d % 365 + 1; return d; };
+const THENS = [['Summer day', 'See a summer day', () => [196, 840, 'clear']], ['After midnight', 'See the city after midnight', d => [d, 75, 'clear']], ['Fall day', 'See a fall day', () => [303, 900, 'clear']], ['Snowy day', 'See a snowy day', () => [20, 600, 'snow']], ['Rush hour', 'See rush hour', d => [weekday(d), 1050, 'clear']], ['Spring day', 'See a spring day', () => [120, 660, 'clear']], ['Rainy night', 'See a rainy night', d => [d, 1260, 'rain']]];
+let then = 0;
+function whenUI() { const now = st.now && !aheadWant && !tool.past, b = $('#wNow'); if (b.ariaPressed !== String(now)) b.setAttribute('aria-pressed', now); const t = THENS[then]; if ($('#wThen').textContent !== t[0]) { $('#wThen').textContent = t[0]; $('#wThen').title = t[1]; $('#wThen').setAttribute('aria-label', t[1]); const q = $('[data-try=then]'); if (q) q.textContent = t[1]; } }
+function plainCity() { seeing++; chase = null; leaveTools(); if (tool.past) tool.year(0); if (st.mode && st.mode < 6) setMode(0); }
+function cityNow() { plainCity(); closeMenus(); if (aheadWant) setAhead(false); if (wet.want) { $('#flood').value = ''; $('#flood').onchange({ target: $('#flood') }); } $('#nw').click(); whenUI(); }
+function cityThen() { plainCity(); closeMenus(); const [name, , f] = THENS[then], [day, min, wx] = f(nyNow().day); st.day = day; st.min = min; st.rate = 1; wxPick = true; sky.auto = false; sky.wind(null); setT(); setWeather(wx); nowUI(); sunUI(); hashSoon(); then = (then + 1) % THENS.length; whenUI(); notify(`${name}: ${new Date(YEAR, 0, day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, ${hm(min)} Press Now to come back.`); }
+$('#wNow').onclick = cityNow; $('#wThen').onclick = cityThen;
 // ---------- places and search
 const areas = ['Manhattan','Manhattan','East River','Manhattan','Brooklyn','Brooklyn','Queens','Queens','Bronx','Bronx','Staten Island','Brooklyn','The Narrows','New York Harbor'];
 const places = man.places.map((p,i)=>({...p,name:p.n,meta:areas[i],match:normalize(p.n+' '+areas[i])}));
@@ -1388,7 +1438,7 @@ let ht;
 const optKey=i=>i>10?'d':i>9?'v':String(i);
 function viewHash(snapshot=false) {
   const f=focus(), live=st.now&&!snapshot;
-  const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+(live&&!wxPick?'':sky.w.key||(live?'u':''))+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+
+  const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+(live&&!wxPick?'':sky.w.key||(live?'u':''))+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+(ahead?.on||aheadWant?'x':'')+
     roads.options.map((id,i)=>$('#'+id).checked?'':optKey(i)).join('')+($('#wild').checked?'':'z')+($('#boats').checked?'':'j')+(tool.past?'y'+Math.floor(tool.past):'')+(st.walk&&st.pz!=null?'p'+Math.round(st.pz*10):'')+(wet.want?'~'+wet.want:'');
   const round=x=>Math.round(x*10)/10;
   const fields=[round(f.x),round(f.y),round(st.d),round(st.az),round(st.walk?st.look:st.tilt),st.mode,
@@ -1414,7 +1464,7 @@ $('#share').onclick=async()=>{
 };
 function fromHash() {
   const a=location.hash.slice(1).split(',');
-  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrngvzdju0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]+)?$/.test(a[8])) return false;
+  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrngvzdjux0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]+)?$/.test(a[8])) return false;
   const [flags,flood]=a[8].split('~'), year=flags.match(/y(\d{4})/), high=flags.match(/p(-?\d+)/); a[8]=flags.replace(/[yp].*/,'');
   st.x=clamp(+a[0],200,47600); st.y=clamp(+a[1],-1200,47000); st.d=clamp(+a[2],45,92000);
   st.az=((+a[3]%360)+360)%360; st.tilt=clamp(+a[4],4,90); st.mode=clamp(+a[5]|0,0,LEG.length-1);
@@ -1429,7 +1479,7 @@ function fromHash() {
   mv.showBus=mv.showSub=$('#ck').checked=!a[8].includes('h');
   fleet_.on=$('#boats').checked=!a[8].includes('j'); air.on=$('#planes').checked=!a[8].includes('a'); U.uShed.value=+($('#shedOn').checked=!a[8].includes('k')); shopOn=$('#shopOn').checked=!a[8].includes('b'); { const k=Object.keys(WX).find(k=>WX[k].key&&a[8].includes(WX[k].key)); wxPick=!!k||a[8].includes('u'); sky.auto=false; setWeather(k||'clear'); nowUI(); }
   U.uElev.value=+($('#elev').checked=a[8].includes('e')); $('#elevLeg').hidden=!U.uElev.value; if(a[8].includes('q')) $('#sensors').click(); wet.want=flood||'';
-  roads.options.forEach((id,i)=>$('#'+id).checked=!a[8].includes(optKey(i))); $('#wild').checked=!a[8].includes('z');
+  setAhead(a[8].includes('x')); roads.options.forEach((id,i)=>$('#'+id).checked=!a[8].includes(optKey(i))); $('#wild').checked=!a[8].includes('z');
   if(a[8].startsWith('w')) {
     const az=st.az; st.tilt=30; setWalk(true,{x:st.x,y:st.y,exact:true,...(high?{z:+high[1]/10}:{})}); st.az=az; st.look=clamp(+a[4],-80,80); if(!high) setTimeout(ashore);
   }
@@ -1463,6 +1513,9 @@ if ($('#intro') && !$('#intro').hidden) {
     const what=e.target.closest('[data-try]')?.dataset.try; if(!what) return; done();
     if(what==='find') $('#q').focus();
     if(what==='paint') setMode(7);
+    if(what==='now') cityNow();
+    if(what==='then') cityThen();
+    if(what==='future') { $('#bFuture').click(); aheadSee('towers'); }
     if(what==='flood') go('#20900,20300,1000,25,26,0,303,1000,fc~sandy,2026,1');
     if(what==='train') {
       let v=train();
@@ -1492,7 +1545,7 @@ const quiet = sound({ button: $('#sound'), look: () => {
   return { ear, speed: st.now ? 1 : st.rate, busy: Math.min(1, (roads.level || .5) / 1.7), rain: sky.id === 'rain' ? 1 : 0, snow: sky.id === 'snow', cars: pick(roads.moving), siren: !still && s, gulls: !still && ear.z < 500 && g && [...g.values()].some(q => q && /gull/i.test(q.name || q.birds?.[0]?.name || '')),
     moving: pick(mv.vis).map(v => ({ id: v.s.kind + ':' + v.q, x: v.x, y: v.y, z: v.z, train: v.s.kind === 1 || v.s.kind === 2, boat: v.s.kind === 3 })), planes: pick(air.vis).map(v => v.s) };
 } });
-window.__m = { quiet, wetWalls, gz: groundZ,  boards: boards_, PJ, fleet: fleet_, roads, occ, fauna, shop, sign, tool, go, folk, wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
+window.__m = { get ahead() { return ahead; }, setAhead, aheadSee,  quiet, wetWalls, gz: groundZ,  boards: boards_, PJ, fleet: fleet_, roads, occ, fauna, shop, sign, tool, go, folk, wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
 // The base meshes can download and decode while the ground textures load.
 // Start painting as soon as the textures are ready, as before.
 async function startMap() {
@@ -1515,3 +1568,5 @@ if(!mv.sub) { $('#bSub').disabled=true; mv.xOn=false; $('#bSub').setAttribute('a
 if(!mv.sub || !mv.bus || !mv.fer) notify('Some transit schedules couldn’t load.');
 { const q=new URLSearchParams(location.search); if(q.has('panorama')) { q.delete('panorama'); history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+location.hash); backOut(); } }
 poke();
+
+whenUI(); setInterval(whenUI, 400);

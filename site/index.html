@@ -32,15 +32,25 @@
     <button id="help" title="Guide to the model (?)">Guide</button>
     <button id="share" title="Copy a link to this view">Share</button>
   </nav>
+  <div id="when" role="group" aria-label="When">
+    <button id="wNow" aria-pressed="false" title="See the city now, more or less" aria-label="See the city now, more or less">Now</button>
+    <button id="wThen"></button>
+    <button id="bFuture" aria-pressed="false" aria-expanded="false" aria-controls="future" title="See what the city could look like in 20 years" aria-label="See what the city could look like in 20 years">In 20 years</button>
+  </div>
 </header>
 <section id="intro" class="box" hidden aria-labelledby="introh">
   <button class="x" aria-label="Close introduction">Close</button>
   <h2 id="introh">All of New York City</h2>
   <p>More than a million buildings, under the sky outside right now. Trains and buses run where they’re reported or scheduled to be.</p>
+  <div class="whens">
+    <button data-try="now">See the city now, more or less</button>
+    <button data-try="then"></button>
+    <button data-try="future">See what it could look like in 20 years</button>
+  </div>
   <div class="tries">
     <button data-try="find">Find your building</button>
     <button data-try="train">Follow a train</button>
-    <button data-try="flood">See where Sandy reached</button>
+    <button data-try="flood">See Sandy’s flood</button>
     <button data-try="paint">See it as a painting</button>
   </div>
 </section>
@@ -150,6 +160,10 @@
   <p class="note">The maps say where water would stand. How deep it’s drawn is this model’s estimate. Traffic turning back is simulated.</p>
   <a class="method" href="method.html#flooding" target="_blank" rel="noopener">Sources</a>
 </section>
+<section id="future" class="pan box" aria-label="What the city could look like in 20 years">
+  <h2>What the city could look like in 20 years</h2><button class="x" aria-label="Close">Close</button>
+  <div id="futureBody"><p class="note">Loading…</p></div>
+</section>
 <div id="key" class="box" hidden></div>
 <nav id="bar" class="box" aria-label="Map tools">
   <button id="bView" aria-expanded="false" aria-controls="view">Layers</button>
@@ -161,6 +175,7 @@
   <div class="divider"></div>
   <button id="bSun" aria-expanded="false" aria-controls="sun"><svg id="sky" class="icon" data-icon="sun"></svg><span><strong id="time">Time</strong><small id="date"></small></span></button>
 </nav>
+<div id="flags"></div>
 <aside id="card" class="box" hidden aria-live="polite"></aside>
 <div id="ruler" class="box" hidden><span id="rt" role="status"></span><button id="undo">Undo</button><button id="rx">Done</button></div>
 <div id="sign" role="status" aria-live="off" hidden></div>
@@ -179,7 +194,7 @@
   <h3>Getting around</h3>
   <dl class="kb"><dt>Move</dt><dd>Drag or use the arrow keys</dd><dt>Turn and tilt</dt><dd>Right-drag or Shift-drag</dd><dt>Spin</dt><dd>On a trackpad, slide two fingers sideways. In Safari you can also twist them</dd><dt>Zoom</dt><dd>Scroll, pinch, double-click or press + / −</dd><dt>Search</dt><dd>Press / and type a name or address</dd><dt>Reset</dt><dd>H for home, N for north, Esc to exit a tool</dd></dl>
   <dl class="tc"><dt>Move</dt><dd>Drag with one finger</dd><dt>Spin</dt><dd>Twist two fingers, or slide them sideways together</dd><dt>Tilt</dt><dd>Slide two fingers up or down together</dd><dt>Zoom</dt><dd>Pinch or double-tap</dd></dl>
-  <p>Start with <b>Explore</b>, or open <b>Layers</b> to compare buildings and see the city by year. Use <b>Street</b> to see simulated traffic by hour. Zoom in for storefronts, street signs, delivery riders, parked cars and more, and click one to see where it comes from. Choose <b>Subway</b> to see underground. Buses show live MTA positions when the clock is set to now. Select a train, bus or ferry to follow it. Select a building, then <b>View from this window</b>, to look out from it and see when it gets sun. In <b>Walk</b>, the sign names your street. Use the <b>clock</b> to change the light, the weather or the speed of time. <b>Flood</b> shows where heavy rain, high tides and Hurricane Sandy put water, and how high the ground is.</p>
+  <p>Start with <b>Explore</b>, or open <b>Layers</b> to compare buildings and see the city by year. Use <b>Street</b> to see simulated traffic by hour. Zoom in for storefronts, street signs, delivery riders, parked cars and more, and click one to see where it comes from. Press <b>Now</b> for the city as it is at this moment, more or less. The button beside it changes each time: a summer day, after midnight, a snowy day. <b>In 20 years</b> adds what’s planned and what might come. Choose <b>Subway</b> to see underground. Buses show live MTA positions when the clock is set to now. Select a train, bus or ferry to follow it. Select a building, then <b>View from this window</b>, to look out from it and see when it gets sun. In <b>Walk</b>, the sign names your street. Use the <b>clock</b> to change the light, the weather or the speed of time. <b>Flood</b> shows where heavy rain, high tides and Hurricane Sandy put water, and how high the ground is.</p>
   <p class="note">The city comes from public surveys. Most tunnel depths are estimates. The people, traffic, delivery riders, sirens, food carts, birds, rats, zoo animals, weather and lights in windows are simulated. Storefronts are businesses on public lists, with made-up signs and windows. Wear, bricks and window frames are drawn. Don’t rely on any of it for safety, insurance or property decisions.</p>
   <p class="note">The number of people on each sidewalk comes from <a href="https://cityform.mit.edu/projects/nycwalks" target="_blank" rel="noopener">NYC Walks</a>, a model of foot traffic by the City Form Lab at MIT. Which birds appear each month comes from <a href="https://www.inaturalist.org" target="_blank" rel="noopener">iNaturalist</a> and the number flying over at night from <a href="https://birdcast.org" target="_blank" rel="noopener">BirdCast</a>. The places of railroad tracks and platforms, the outlines of playgrounds and about a quarter of the courts and fields, the traffic lights and most zoo yards, the shapes of about 300 newer towers, the side of the street that many bike lanes run on and more than half of the storefronts are © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
   <p>For a flat map of the same buildings, colored by age, height or use, see <a href="https://nyc-building-age.vercel.app/" target="_blank" rel="noopener">Every Building</a>.</p>
