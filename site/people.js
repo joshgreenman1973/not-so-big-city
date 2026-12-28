@@ -1,6 +1,6 @@
 // People on foot near the camera, drawn from the simulation in walkers.js. What they look like is invented.
 import * as THREE from './vendor/three.module.min.js';
-import { folkVS, folkFS } from './shaders.js';
+import { folkVS, folkFS, dogVS } from './shaders.js';
 import { walkers, unpackWalks } from './walkers.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // coat colors for cold, mild and warm months
@@ -26,11 +26,12 @@ function figure(near) {
     for (let j = 1; j < n - 1; j++) I.push(start, start + j + 1, start + j, end, end + j, end + j + 1);
   }
   // Units digit: left/right leg (1/2), left/right arm (3/4) or torso (0).
-  // Tens: shirt, trousers, skin, hair, shoes, sleeves, shorts, bag, sole, cap.
+  // Tens: shirt, trousers, skin, hair, shoes, sleeves, shorts, bag, sole, cap, busy arm.
   if (!near) {
     for (const s of [-1, 1]) form(s < 0 ? 11 : 12, s * .09, [[0,.08,.07],[.89,.14,.12]], 4);
     form(0, 0, [[.81,.18,.31],[1.38,.18,.36],[1.49,.11,.16,.03]], 4);
     form(20, 0, [[1.47,.12,.11,.05],[1.73,.13,.12,.04]], 4);
+    for (const s of [-1, 1]) form(s < 0 ? 103 : 104, s * .214, [[.76,.035,.035],[1.105,.05,.05],[1.4,.06,.06]], 4); // drawn only when the arm is holding something
   } else {
     for (const s of [-1, 1]) {
       const leg = s < 0 ? 1 : 2, arm = leg + 2, y = s * .09, a = s * .214;
@@ -58,13 +59,65 @@ function figure(near) {
   g.setAttribute('part', new THREE.Float32BufferAttribute(K, 1)); g.computeVertexNormals();
   return g;
 }
-function brolly() { const c = new THREE.ConeGeometry(.55, .24, 8, 1, true).rotateX(Math.PI / 2).toNonIndexed(), s = new THREE.CylinderGeometry(.012, .012, .95, 4).rotateX(Math.PI / 2).toNonIndexed(); c.computeVertexNormals(); c.translate(.06, .12, 2.12); s.translate(.06, .12, 1.7); const g = new THREE.InstancedBufferGeometry(), j = n => new THREE.Float32BufferAttribute([...c.attributes[n].array, ...s.attributes[n].array], 3); g.setAttribute('position', j('position')); g.setAttribute('normal', j('normal')); g.setAttribute('part', new THREE.Float32BufferAttribute([...Array(c.attributes.position.count).fill(0), ...Array(s.attributes.position.count).fill(40)], 1)); return g; }
+// loose triangles, flat shaded: panels, tubes between two points, wheels
+function kit() {
+  const P = [], N = [], K = [], tri = (k, a, b, c) => { const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1; P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) { N.push(n[0] / l, n[1] / l, n[2] / l || +(l === 1)); K.push(k.length ? k[i] : k); } }, quad = (k, a, b, c, d) => { tri(k, a, b, c); tri(k.length ? [k[0], k[2], k[3]] : k, a, c, d); };
+  const tube = (k, a, b, r, n = 4) => { const d = b.map((v, i) => v - a[i]), l = Math.hypot(...d), t = d.map(v => v / l), o = Math.abs(t[2]) > .8 ? [1, 0, 0] : [0, 0, 1], u = [t[1] * o[2] - t[2] * o[1], t[2] * o[0] - t[0] * o[2], t[0] * o[1] - t[1] * o[0]], m = Math.hypot(...u), U = u.map(v => v / m), V = [t[1] * U[2] - t[2] * U[1], t[2] * U[0] - t[0] * U[2], t[0] * U[1] - t[1] * U[0]], at = (p, j) => { const q = (j + .5) * 6.28319 / n, c = Math.cos(q) * r, s = Math.sin(q) * r; return p.map((v, i) => v + U[i] * c + V[i] * s); }; for (let j = 0; j < n; j++) quad(k, at(a, j), at(a, j + 1), at(b, j + 1), at(b, j)); for (let j = 1; j < n - 1; j++) { tri(k, at(a, 0), at(a, j + 1), at(a, j)); tri(k, at(b, 0), at(b, j), at(b, j + 1)); } };
+  return { tri, quad, tube, done() { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('part', new THREE.Float32BufferAttribute(K, 1)); return g; } };
+}
+// An umbrella whose shaft runs through the raised left hand, leaning back so the canopy is over the head
+function brolly() {
+  const g = kit(), hand = [.233, .15, 1.36], top = [.09, .07, 2.12], d = top.map((v, i) => v - hand[i]), l = Math.hypot(...d), t = d.map(v => v / l), U = [t[2], 0, -t[0]], m = Math.hypot(...U), u = U.map(v => v / m), v = [t[1] * u[2] - t[2] * u[1], t[2] * u[0] - t[0] * u[2], t[0] * u[1] - t[1] * u[0]];
+  const at = (r, z, a) => top.map((q, i) => q + t[i] * z + (u[i] * Math.cos(a) + v[i] * Math.sin(a)) * r), S = Math.PI / 4;
+  for (let j = 0; j < 8; j++) { const a = j * S, b = a + S, c = a + S / 2; g.tri(0, at(0, 0, 0), at(.3, -.055, a), at(.3, -.055, b)); g.quad(0, at(.3, -.055, a), at(.52, -.2, a), at(.47, -.175, c), at(.3, -.055, b)); g.tri(0, at(.3, -.055, b), at(.47, -.175, c), at(.52, -.2, b)); }
+  g.tube(80, hand.map((q, i) => q - t[i] * .05), at(0, .05, 0), .008); g.tube(40, hand.map((q, i) => q - t[i] * .13), hand.map((q, i) => q + t[i] * .06), .016); return g.done();
+}
+// A stroller, measured from the feet of whoever pushes it, with the handle where their hands are
+function stroller() {
+  const g = kit(), Q = [-1, 1];
+  for (const s of Q) { // wheels, then the frame
+    g.tube(40, [.68, s * .25, .12], [.68, s * .29, .12], .12, 8); g.tube(40, [1.24, s * .17, .09], [1.24, s * .21, .09], .09, 8);
+    g.tube(80, [.39, s * .22, 1.0], [1.24, s * .19, .11], .013); g.tube(80, [.68, s * .25, .12], [.92, s * .22, .47], .013);
+  }
+  g.tube(40, [.39, -.24, 1.0], [.39, .24, 1.0], .019, 5); g.tube(80, [.68, -.25, .12], [.68, .25, .12], .01);
+  // seat: a tapered tub, then the basket beneath
+  const box = (k, a, b, c, e, w, W, z0, z1) => { const L = [[a, -w, z0], [b, -w, z0], [b, w, z0], [a, w, z0]], H = [[c, -W, z1], [e, -W, z1], [e, W, z1], [c, W, z1]]; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; g.quad(k, L[i], L[j], H[j], H[i]); } g.quad(k, L[3], L[2], L[1], L[0]); return H; };
+  const T = box(0, .74, 1.08, .64, 1.16, .15, .19, .42, .64); g.quad(10, ...T.map(p => [p[0], p[1], .6])); box(40, .74, 1.08, .7, 1.12, .15, .17, .2, .3);
+  // hood over the back of the seat
+  const n = 5, h = (i, y) => { const a = Math.PI * (1.02 - .56 * i / n); return [.86 + Math.cos(a) * .25, y, .66 + Math.sin(a) * .32]; };
+  for (let i = 0; i < n; i++) { g.quad(0, h(i, -.19), h(i, .19), h(i + 1, .19), h(i + 1, -.19)); for (const s of Q) g.tri(0, [.86, s * .19, .64], h(i, s * .19), h(i + 1, s * .19)); }
+  // the child: blanket, face, hat
+  box(50, .84, 1.12, .84, 1.06, .12, .1, .6, .7); g.tube(20, [.80, 0, .69], [.87, 0, .83], .068, 7); g.tube(10, [.79, 0, .77], [.83, 0, .875], .075, 7);
+  // a rain cover from hood to foot, only in the wet
+  const F = [h(n, 0), [1.12, 0, .84], [1.2, 0, .6]]; for (let i = 0; i < 2; i++) { const a = F[i], b = F[i + 1]; g.quad(110, [a[0], -.2, a[2]], [a[0], .2, a[2]], [b[0], .2, b[2]], [b[0], -.2, b[2]]); for (const s of Q) g.tri(110, [.86, s * .2, .62], [a[0], s * .2, a[2]], [b[0], s * .2, b[2]]); }
+  return g.done();
+}
+// A dog, .6 m at the shoulder before scaling, x forward, and its leash. Digits as for people: 1-4 legs, 5 tail, 6 leash at the hand, 7 its middle, 8 its collar end.
+const FUR = [0x1d1a18, 0x3b2a1e, 0x8a5f38, 0xb98d57, 0xd9c19a, 0xe9e4d8, 0x5e5b58, 0x9b6a3c, 0x2b2624];
+function dog() {
+  const g = kit(), sweep = (k, R, n = 7) => { const at = ([x, z, ry, rz], j) => { const a = (j + .5) * 6.28319 / n; return [x, Math.cos(a) * ry, z + Math.sin(a) * rz]; }; for (let i = 1; i < R.length; i++) for (let j = 0; j < n; j++) g.quad(k, at(R[i - 1], j), at(R[i], j), at(R[i], j + 1), at(R[i - 1], j + 1)); for (const q of [0, R.length - 1]) for (let j = 1; j < n - 1; j++) g.tri(k, at(R[q], 0), at(R[q], q ? j : j + 1), at(R[q], q ? j + 1 : j)); };
+  sweep(0, [[-.40, .50, .05, .06], [-.34, .49, .10, .11], [-.12, .47, .105, .115], [.12, .455, .12, .145], [.27, .48, .105, .14], [.36, .53, .07, .10]]); // body
+  g.tube(0, [.26, 0, .52], [.42, 0, .72], .072, 7); sweep(0, [[.33, .76, .05, .06], [.40, .765, .078, .075], [.50, .755, .066, .062], [.53, .74, .042, .042]]); sweep(10, [[.49, .735, .056, .055], [.57, .728, .049, .047], [.625, .722, .038, .038]], 7); g.tube(40, [.615, 0, .752], [.64, 0, .748], .02, 5);
+  for (const s of [-1, 1]) { g.tri(50, [.37, s * .035, .825], [.40, s * .085, .80], [.36, s * .085, .885]); g.tri(50, [.40, s * .085, .80], [.43, s * .04, .82], [.36, s * .085, .885]); g.tube(40, [.50, s * .044, .785], [.512, s * .05, .787], .011, 4);
+    const f = s < 0 ? 1 : 2, b = s < 0 ? 4 : 3; g.tube(f, [.24, s * .075, .46], [.23, s * .075, .22], .038, 5); g.tube(10 + f, [.23, s * .075, .22], [.24, s * .075, .02], .025, 5); g.tube(10 + f, [.225, s * .075, .02], [.285, s * .075, .02], .024, 5);
+    g.tube(b, [-.28, s * .075, .48], [-.25, s * .08, .27], .058, 5); g.tube(b, [-.25, s * .08, .27], [-.345, s * .08, .17], .03, 5); g.tube(10 + b, [-.345, s * .08, .17], [-.32, s * .08, .02], .024, 5); g.tube(10 + b, [-.335, s * .08, .02], [-.27, s * .08, .02], .024, 5); }
+  g.tube(5, [-.38, 0, .54], [-.52, 0, .62], .03, 5); g.tube(5, [-.52, 0, .62], [-.60, 0, .74], .019, 5);
+  g.tube(120, [.335, 0, .60], [.355, 0, .625], .082, 8); // collar
+  const r = .006, e = [[0, r, 0], [0, -r, 0], [0, 0, r * 1.7]]; for (const [m, n] of [[126, 127], [127, 128]]) for (let j = 0; j < 3; j++) g.quad([m, m, n, n], e[j], e[(j + 1) % 3], e[(j + 1) % 3], e[j]);
+  // round the shading, so a fluffy coat can swell without opening seams
+  const o = g.done(), P = o.attributes.position.array, N = o.attributes.normal.array, K = o.attributes.part.array, at = new Map(), key = i => [K[i], ...[0, 1, 2].map(q => Math.round(P[i * 3 + q] * 2000))].join();
+  for (let i = 0; i < K.length; i++) { const k = key(i), v = at.get(k) || [0, 0, 0]; for (let q = 0; q < 3; q++) v[q] += N[i * 3 + q]; at.set(k, v); }
+  for (let i = 0; i < K.length; i++) { const v = at.get(key(i)), l = Math.hypot(...v); if (l > .01) for (let q = 0; q < 3; q++) N[i * 3 + q] = v[q] / l; }
+  return o;
+}
 export function people({ R, U, work, cam, poke, small, blocked, roads, on, weather, wet = () => .6 }) {
   const C0 = 24000, scene = new THREE.Scene(), depth = { value: null }, nf = { value: null }, mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, uD: depth, uNF: nf }, vertexShader: folkVS, fragmentShader: folkFS, side: THREE.DoubleSide }), sim = walkers(), cache = new Map(), loading = new Set(), bad = new Map(), MAX = small ? 2600 : 11000;
   const batch = (g, max) => { const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; const a = ['pose', 'look'].map(n => { const q = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, q); return q; }); scene.add(mesh); return { g, mesh, a, max, n: 0 }; };
-  const close = batch(figure(true), small ? 260 : 900), far = batch(figure(false), MAX), cover = batch(brolly(), small ? 500 : 2200), all = [close, far, cover]; let meta = null, tiles = null, last = '', list = [], stale = false, R0 = 0;
+  const close = batch(figure(true), small ? 260 : 900), far = batch(figure(false), MAX), cover = batch(brolly(), small ? 500 : 2200), prams = batch(stroller(), small ? 90 : 360), dogs = batch(dog(), small ? 90 : 360), all = [close, far, cover, prams, dogs]; let near_ = null; dogs.mesh.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: mat.uniforms, vertexShader: dogVS, fragmentShader: folkFS, side: THREE.DoubleSide }); let meta = null, tiles = null, last = '', list = [], stale = false, R0 = 0;
   const me = { sim, ready: false, drawn: 0, all, mat };
-  me.load = async () => { const r = await fetch('walk/index.json'); if (!r.ok) throw Error('walks'); meta = await r.json(); tiles = new Set(meta.blocks); me.ready = true; poke(); };
+  me.load = async () => { const r = await fetch('walk/index.json'); if (!r.ok) throw Error('walks'); meta = await r.json(); tiles = new Set(meta.blocks); me.ready = true; poke(); work({ t: 'json', url: 'walkwith.bin' }).then(k => { near_ = k; poke(); }).catch(() => { }); };
+  // the share of people on foot by day who push a stroller or walk a dog here, from bake/walkwith.py
+  const local_ = (w, x, y) => { const i = Math.floor(x / near_.s), j = Math.floor(y / near_.s), n = near_.n; return i < 0 || j < 0 || i >= n || j >= n ? 0 : (near_[w].q.charCodeAt(j * n + i) - 35) / 1000 * near_[w].k; };
   // how much each modeled hour counts at this time of day
   const mix = (weekend, seconds) => { const T = meta.hours[weekend ? 1 : 0], h = seconds / 3600 - .5, i = Math.floor(h), u = h - i, a = T[(i + 24) % 24], b = T[(i + 25) % 24]; return [weekend ? 1 : 0, ...a.map((v, k) => Math.round((v * (1 - u) + b[k] * u) * 50) / 50)]; };
   me.range = f => f.d > 1500 ? 0 : clamp(f.d * .5 + 270, 300, small ? 340 : 720);
@@ -115,6 +168,13 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
         }
         p.nextInCell = grid.get(cell); grid.set(cell,p);
       }
+      for (const p of local) if (p.pram || p.dog) {
+        const l = p.dog ? .5 * (p.ds || -1) : 0, X = p.x+p.ox+p.dx+.9*Math.cos(p.h)-l*Math.sin(p.h), Y = p.y+p.oy+p.dy+.9*Math.sin(p.h)+l*Math.cos(p.h), cell = Math.floor(X)*65536 + Math.floor(Y);
+        for (let a=cell-65536; a<=cell+65536; a+=65536) for (let b=a-1; b<=a+1; b++) for (let q=grid.get(b); q; q=q.nextInCell) {
+          if (q === p) continue; const dx = q.x+q.ox+q.dx-X, dy = q.y+q.oy+q.dy-Y, d2 = dx*dx+dy*dy; if (d2 >= .42 || Math.abs(p.z-q.z) > .8) continue;
+          const side = dy*Math.cos(p.h)-dx*Math.sin(p.h) >= 0 ? 1 : -1, k = (.65-Math.sqrt(d2))*.7; q.dx -= side*k*Math.sin(p.h); q.dy += side*k*Math.cos(p.h);
+        }
+      }
     }
     for (const p of local) {
       p.nextInCell = null;
@@ -126,7 +186,8 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
     grid.clear(); local.length = 0;
   }
   // move everyone up to the clock. Runs before the traffic is drawn, so shadows underfoot go down with the cars'.
-  me.move = (f, seconds, weekend) => {
+  me.hour = 12; me.move = (f, seconds, weekend) => {
+    me.hour = seconds / 3600;
     roads.soft.length = 0; me.on = me.ready && on(); if (!me.on) { if (sim.time !== null) { sim.clear(); last = ''; } return; }
     const W = mix(weekend, seconds); plan(f, W); if (!R0) { if (sim.time !== null) sim.clear(); return; }
     let d = sim.time === null ? 1e9 : seconds - sim.time; if (d < -43200) d += 86400; if (d < 0 || d > 90) { sim.clear(); stale = true; } const changed = stale; if (stale) { sim.time ??= seconds; sim.load(list, W); stale = false; }
@@ -134,14 +195,22 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
     if (d > 0 || changed) spacing(d > 0 ? d : 1);
   };
   me.draw = (month, tex, near) => {
-    if (!me.on || !R0) return; M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); for (const b of all) b.n = 0; const ex = cam.position.x + C0, ey = cam.position.y + C0, ez = cam.position.z, T = COATS[month < 2 || month > 10 ? 0 : month > 4 && month < 9 ? 2 : 1], warm = month > 4 && month < 9, w = weather(), share = w === 'rain' ? .2 + .65 * Math.min(1, wet() * 1.25) : w === 'snow' ? .16 : 0;
+    if (!me.on || !R0) return; M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); for (const b of all) b.n = 0; const ex = cam.position.x + C0, ey = cam.position.y + C0, ez = cam.position.z, T = COATS[month < 2 || month > 10 ? 0 : month > 4 && month < 9 ? 2 : 1], warm = month > 4 && month < 9, w = weather(), share = w === 'rain' ? .2 + .65 * Math.min(1, wet() * 1.25) : w === 'snow' ? .16 : 0, hr = me.hour, out = (hr < 6 ? .02 : hr < 8 ? .02 + .49 * (hr - 6) : hr < 18.5 ? 1 : hr < 21.5 ? 1 - .32 * (hr - 18.5) : .04) * (share ? .45 : 1), walkies = (hr < 5 ? .5 : hr < 6 ? .5 + 1.1 * (hr - 5) : hr < 9 ? 1.6 : hr < 10 ? 1.6 - .8 * (hr - 9) : hr < 16 ? .8 : hr < 18 ? .8 + .3 * (hr - 16) : hr < 23 ? 1.4 : 1.4 - .9 * (hr - 23)) * (share ? .6 : 1);
     for (const c of roads.carts.folk.length ? sim.all.concat(roads.carts.folk) : sim.all) {
       const d2 = (c.x - ex) ** 2 + (c.y - ey) ** 2 + (c.z - ez) ** 2; if (d2 < .8 || !seen(c.x, c.y, c.z + 1) || !c.still && blocked(c.x, c.y)) continue; if (!c.still && me.bot?.(c, d2)) continue; if (d2 >= 3600 && d2 < 40000 && !c.still) { const q = roads.carts.around(c.x, c.y), k = .12; c.ox = (c.ox || 0) + ((q ? q[0] : 0) - (c.ox || 0)) * k; c.oy = (c.oy || 0) + ((q ? q[1] : 0) - (c.oy || 0)) * k; } const k = c.k * 9973, a = k % 1, b = k * 7.31 % 1, e = k * 3.77 % 1, g = k * 11.9 % 1, child = b < .07, tall = child ? .62 + .3 * e : .92 + .15 * e;
+      // who has a stroller or a dog is settled out of view, so nobody's vanishes as the hour changes
+      if (near_ && !c.still && (c.pr === undefined || d2 > 90000)) { if (c.pr === undefined) { c.pr = k * 5.13 % 1 / Math.max(1e-6, local_('kids', c.x, c.y)); c.dr = k * 6.37 % 1 / Math.max(1e-6, local_('dogs', c.x, c.y)); } c.pram = !child && c.pr < out; c.dog = !child && !c.pram && c.dr < walkies; }
+      const pram = c.pram && d2 < 62500, pup = c.dog && d2 < 62500, held = !pram && share && g * 1.7 % 1 < share && !child && d2 < 62500 && !c.still;
       const skin = Math.floor(a * 6), hair = g > .9 ? 4 : g > .84 ? 5 : Math.min(3, Math.floor(g * 5)), legs = warm && e < .38 ? 7 : Math.floor(e * 7), bare = warm && b > .25 ? 1 : 0;
-      const style = Math.floor(k * 5.71 % 1 * 4), bag = k * 2.17 % 1 < (child ? .58 : .23), cap = style !== 2 && k * 8.93 % 1 < .18;
-      const outfit = style * 1024 + bag * 4096 + cap * 8192 + Math.floor(k * 7.97 % 1 * 9) * 16384;
-      put(d2 < (small ? 900 : 3600) ? close : far, c, T[Math.floor(b * T.length)], legs + skin * 8 + hair * 64 + bare * 512 + outfit, c.go ? c.ph % 6.2832 : -1, tall);
-      if (share && g * 1.7 % 1 < share && !child && d2 < 62500) put(cover, c, [0x15171b, 0x15171b, 0x20304a, 0x5b1f28, 0xb7bdc2, 0x2f5d50, 0xc9a23a][Math.floor(a * 7)], 0, -1, tall);
+      const style = Math.floor(k * 5.71 % 1 * 4), bag = k * 2.17 % 1 < (child ? .58 : .23), cap = style !== 2 && k * 8.93 % 1 < (pram && share ? .9 : .18);
+      const outfit = style * 1024 + bag * 4096 + cap * 8192 + Math.floor(k * 7.97 % 1 * 9) * 16384 + (held ? 262144 : 0) + (pram ? 524288 : 0) + (pup ? 1048576 : 0), tone = legs + skin * 8 + hair * 64 + bare * 512 + outfit, step = c.go ? c.ph % 6.2832 : -1;
+      put(d2 < (small ? 900 : 3600) ? close : far, c, T[Math.floor(b * T.length)], tone, step, tall);
+      if (held) put(cover, c, [0x15171b, 0x15171b, 0x20304a, 0x5b1f28, 0xb7bdc2, 0x2f5d50, 0xc9a23a][Math.floor(a * 7)], tone, step, tall);
+      if (pram) put(prams, c, [0x1b1d21, 0x24282e, 0x2b3a52, 0x55595c, 0x7d2b30, 0x3f5a4c, 0x8c7a5c][Math.floor(e * 7)], (Math.floor(b * 5) + 1) % 7 + skin * 8 + 4 * 16384 + (share ? 262144 : 0), -1, tall);
+      if (pup) { // a leash length ahead and to one side, or the other side where a wall is in the way
+        const u = k * 4.41 % 1, v = k * 9.17 % 1, [S, Q] = near_.dogs.mix, big = u < S ? 0 : u < S + Q ? 1 : 2, on = .55 + Math.floor(v * 8) * .11, side = (q, m) => blocked(c.x + (c.ox || 0) + Math.cos(c.h) * on - Math.sin(c.h) * q * m, c.y + (c.oy || 0) + Math.sin(c.h) * on + Math.cos(c.h) * q * m); c.ds ??= -1; if (d2 < 10000 && side(c.ds, .55) && !side(-c.ds, .55)) c.ds = -c.ds;
+        const fluff = big === 0 ? (e < .75 ? 1 : 0) : big === 1 ? (e < .3 ? 1 : 0) : e < .25 ? 1 : 0; put(dogs, c, FUR[Math.floor(b * FUR.length)], Math.min(7, Math.max(0, Math.round((tall - .92) / .022))) + Math.floor(v * 8) * 8 + (c.ds > 0 ? 64 : 0) + Math.floor(g * 4) * 128 + fluff * 512 + (big === 0 ? 1024 : 0) + Math.floor(a * 4) * 2048 + (e * 13.7 % 1 < .65 ? 8192 : 0), c.go ? c.ph * 2 % 6.2832 : -1, big === 0 ? .56 + .14 * e : big === 1 ? .74 + .12 * e : .98 + .14 * e);
+      }
     }
     depth.value = tex; nf.value = near; me.drawn = close.n + far.n; for (const b of all) { b.mesh.visible = b.n > 0; if (!b.n) continue; b.g.instanceCount = b.n; for (const q of b.a) { q.clearUpdateRanges(); q.addUpdateRange(0, b.n * 4); q.needsUpdate = true; } } R.render(scene, cam);
   };

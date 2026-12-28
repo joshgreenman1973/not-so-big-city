@@ -914,8 +914,8 @@ void bend(inout vec3 q,inout vec3 n,float pivot,float angle){
 void main(){
   int key=int(part+.5), m=key%10, tone=key/10, w=int(look.y+.5);
   int legs=w%8, skin=(w/8)%8, hair=(w/64)%8, style=(w/1024)%4;
-  bool bare=(w&512)!=0, bag=(w&4096)!=0, cap=(w&8192)!=0;
-  if((tone==7&&!bag)||(tone==9&&!cap)||(tone==6&&legs!=7)){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  bool bare=(w&512)!=0, bag=(w&4096)!=0, cap=(w&8192)!=0, held=(w&262144)!=0, push=(w&524288)!=0, lead=(w&1048576)!=0; // held: an umbrella in the left hand. push: both hands on a stroller. lead: a leash in the right
+  if((tone==7&&!bag)||(tone==9&&!cap)||(tone==6&&legs!=7)||(tone==10&&!push&&!(held&&m==4)&&!(lead&&m==3))||(tone==11&&!held)){ gl_Position=vec4(2.,2.,2.,1.); return; }
   vFace=vec4(position,tone==2&&m==0?float((w/32)%6):-1.);
   vec3 q=position,n=normal;
   float phase=max(look.z,0.), a=sin(phase), side=m==1||m==4?1.:-1.;
@@ -925,13 +925,20 @@ void main(){
     else if(style==2) q=vec3(.02,0.,1.59)+(q-vec3(.02,0.,1.59))*vec3(1.26,1.32,1.21);
     else if(style==3){ q.z-=.012; q.xy*=.96; }
   }
-  q.y*=.90+.025*float((w/16384)%9);
+  q.y*=.90+.025*float(((w/16384)%16)%9);
   if(m==1||m==2){
     // The foot coming forward clears the sidewalk. Keep the planted sole level.
     float lift=look.z<0.?0.:max(0.,cos(phase)*side), stride=.402*a*side;
     if(tone==4||tone==8) bend(q,n,.08,-stride+.16*lift);
     if(q.z<.47) bend(q,n,.47,-.80*lift);
     bend(q,n,.88,stride+.40*lift);
+  } else if(m==3&&lead){
+    if(q.z<1.105) bend(q,n,1.105,.75);
+    bend(q,n,1.36,.10);
+  } else if(m>2&&(push||held&&m==4)){
+    float up=smoothstep(1.105,.80,q.z); q.y-=side*(push?.03:.075)*-up;
+    if(q.z<1.105) bend(q,n,1.105,push?.85:2.35);
+    bend(q,n,1.36,push?.35:.15);
   } else if(m>2){
     if(q.z<1.105) bend(q,n,1.105,.23+.14*a*side);
     bend(q,n,1.36,.31*a*side-.075);
@@ -943,7 +950,27 @@ void main(){
   vec3 pack=style==2?vec3(.35,.23,.15):style==0?vec3(.115,.16,.21):vec3(.106,.10,.102);
   vC=tone==0?coat:tone==1?(legs==7?SKIN[skin]:LEGS[legs]):tone==2?SKIN[skin]:tone==3?HAIR[hair]:
      tone==4?(style==1?vec3(.74,.72,.67):vec3(.115,.108,.11)):tone==5?(bare?SKIN[skin]:coat*.93):
-     tone==6?LEGS[2]:tone==7?pack:tone==8?vec3(.55,.54,.51):mix(pack,coat,.21);
+     tone==6?LEGS[2]:tone==7?pack:tone==8?vec3(.55,.54,.51):tone==10?coat*.93:tone==11?vec3(.66,.71,.74):mix(pack,coat,.21);
+  gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
+}`;
+// A dog on a leash, placed from the feet of the person walking it. look: coat, packed choices, gait, scale
+export const dogVS = COMMON + `
+in vec3 position,normal; in float part; in vec4 pose,look; out vec3 vW,vN,vC; out vec4 vFace;
+void main(){
+  int key=int(part+.5), m=key%10, tone=key/10, w=int(look.y+.5), mark=(w/128)%4, cord=(w/2048)%4;
+  bool fluffy=(w&512)!=0, low=(w&1024)!=0; vFace=vec4(0.,0.,0.,-1.); vec3 q=position,n=normal;
+  float tall=.92+float(w%8)*.022, ahead=.55+float((w/8)%8)*.11, side=(w&64)!=0?1.:-1., ph=look.z;
+  vec3 at=vec3(ahead,side*.55,0.), hand=vec3(.235,-.205,.86)*tall, neck=vec3(.345,0.,low?.60:.68);
+  if(m>=1&&m<=4){ float a=ph<0.?0.:.42*sin(ph+(m==1||m==3?0.:3.1416)), c=cos(a),s=sin(a); q.z-=.46; q.xz=mat2(c,s,-s,c)*q.xz; q.z+=.46; }
+  if(m==5&&ph>=0.) q.y+=(-.36-q.x)*.35*sin(ph);
+  if(fluffy&&tone!=4&&tone!=12) q+=n*(m>=1&&m<=4?.016:.034);
+  if((w&8192)!=0&&tone==5&&position.z>.84){ q.z-=.155; q.y*=1.18; q.x+=.035; } // floppy ears
+  if(low) q.z=q.z<.40?q.z*.80:q.z-.08; // short legs
+  if(tone==12&&m>=6){ vec3 b=neck*look.w+at; q+=m==6?hand:m==8?b:mix(hand,b,.55)-vec3(0.,0.,.10); } else q=q*look.w+at;
+  float c=cos(pose.w),s=sin(pose.w); mat2 t=mat2(c,s,-s,c); vW=pose.xyz+vec3(t*q.xy,q.z); vN=vec3(t*n.xy,n.z);
+  vec3 coat=vec3(floor(look.x/65536.),floor(mod(look.x,65536.)/256.),mod(look.x,256.))/255., other=mark==0?coat:mark==1?mix(coat,vec3(.90,.87,.80),.75):mark==2?coat*.55:mix(coat,vec3(.62,.42,.25),.5);
+  vec3 c0=mix(coat,other,mark==1?smoothstep(.44,.36,position.z)*step(-.2,position.x):0.);
+  vC=tone==0?c0:tone==1?other:tone==4?vec3(.06,.055,.055):tone==5?coat*.8:cord==0?vec3(.55,.10,.10):cord==1?vec3(.10,.10,.11):cord==2?vec3(.12,.24,.45):vec3(.42,.28,.17);
   gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
 }`;
 export const folkFS = COMMON + LIGHT + HID + `
