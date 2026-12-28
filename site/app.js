@@ -1515,7 +1515,7 @@ if ($('#intro') && !$('#intro').hidden) {
     if(what==='paint') setMode(7);
     if(what==='now') cityNow();
     if(what==='then') cityThen();
-    if(what==='future') { $('#bFuture').click(); aheadSee('towers'); }
+    if(what==='future') { $('#bFuture').click(); aheadSee('towers').then(() => notify('Orange is planned or possible. Press In 20 years for the list, or Now to come back.')); }
     if(what==='flood') go('#20900,20300,1000,25,26,0,303,1000,fc~sandy,2026,1');
     if(what==='train') {
       let v=train();

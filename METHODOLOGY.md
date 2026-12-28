@@ -136,7 +136,7 @@ No record says which windows are lit. The model draws a regular grid of windows 
 - **Televisions, computers and cats.** All invented. Up to about a fifth of the lit rooms at home have a television on, most of them around 10:30 p.m., and about one in 14 has a computer. Televisions flicker close up, unless the clock is stopped or running fast. One window in 22 belongs to a cat, which is in it about a third of the time.
 - **Row houses.** Fronts narrower than about 30 feet get a window about every 6 feet, so a typical brownstone has three across. That's the usual pattern, and it isn't a record of any one house.
 - **Everything else is assumed.** That covers how many homes are occupied at each hour; office, store, school and hotel hours; the size and spacing of windows; and the color of the light. Offices are mostly dark on weekends.
-- **Street light.** Its brightness in each part of the city follows NASA's [Black Marble](https://blackmarble.gsfc.nasa.gov/) satellite readings, 2022 to 2024. Close to the camera, light from individual street lights is added to that.
+- **Street light.** Its brightness in each part of the city follows NASA's [Black Marble](https://blackmarble.gsfc.nasa.gov/) satellite readings, 2022 to 2024, on the same grid of squares about 500 meters wide as Vital City's [map of darkness and crime](https://www.vitalcitynyc.org/rubber-meets-road-lighting-satellite-crime-map/). Close to the camera, light from individual street lights is added to that.
 
 ## Water tanks
 
