@@ -3,7 +3,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { mapPlaces } from './mapplaces.js';
 import { HID } from './shaders.js';
-const C0 = 24000, N = 160, INK = { B: '#ffffff', h: '#ffffff', w: '#bfe0ee', p: '#c9efb4', i: '#ffffff', b: '#ffe3b8', l: '#ffe3b8', s: '#f2f2ee', cem:'#f4d4b1' };
+const C0 = 24000, N = 160, INK = { B: '#ffffff', h: '#ffffff', w: '#86d3ff', p: '#93ee7c', i: '#ffffff', b: '#ff9f68', l: '#ffcf3f', s: '#dfe2dd', cem:'#f4d4b1' }; // areas white, landmarks gold, bridges orange, parks green, water blue. The key in index.html uses the same colors.
 // the least-known place of each kind worth naming when the view is this wide, in meters
 const least = { h: d => d > 26000 ? 999 : d > 14000 ? 30 : d > 8000 ? 19 : d > 5000 ? 12 : d > 3000 ? 6 : 2, l: d => d > 14000 ? 999 : d > 8000 ? 74 : d > 5000 ? 45 : d > 3000 ? 32 : d > 1800 ? 24 : 15, p: d => d > 26000 ? 999 : d > 12000 ? 80 : d > 7000 ? 30 : d > 4000 ? 13 : d > 2200 ? 8 : 5, b: d => d > 14000 ? 999 : d > 7000 ? 32 : d > 3500 ? 10 : 5, i: d => d > 22000 ? 999 : d > 9000 ? 24 : 8, w: d => d > 60000 ? 999 : d > 20000 ? 55 : d > 9000 ? 40 : 10, B: d => d > 9000 && d < 90000 ? 0 : 999 };
 const ORDER = { c: 80, cem: 65, B: 400, w: 60, h: 100, l: 70, b: 70, p: 55, i: 50, s: 0 };
@@ -14,7 +14,7 @@ export function labels({ R, cam, groundZ, small, streets, on, only, reserved }) 
   const geo = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(new Float32Array(N * 3), 3); pos.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', pos); geo.setAttribute('slot', new THREE.BufferAttribute(Float32Array.from({ length: N }, (_, i) => i), 1));
   const nf = { value: null }, dep = { value: null }, mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { uD: dep, uNF: nf }, vertexShader: `precision highp float; uniform mat4 projectionMatrix,viewMatrix; in vec3 position; in float slot; out vec3 vP; void main(){ vec4 q=projectionMatrix*viewMatrix*vec4(position,1.); vP=q.xyz/q.w*.5+.5; gl_PointSize=1.; gl_Position=vec4((slot+.5)/${N}.*2.-1.,0.,0.,1.); }`, fragmentShader: 'precision highp float; precision highp sampler2D;' + HID.split('bool hid')[0] + 'in vec3 vP; layout(location=0) out vec4 o; void main(){ ivec2 z=textureSize(uD,0); float a=lz(vP.z),far=0.; for(int k=0;k<5;k++){ vec2 e=vec2(k==1?-5:k==2?5:0,k==3?-5:k==4?5:0); far=max(far,lz(texelFetch(uD,clamp(ivec2(vP.xy*vec2(z)+e),ivec2(0),z-1),0).r)); } o=vec4(a>far+2.+.004*far?0.:1.); }', depthTest: false, depthWrite: false });
   const pts = new THREE.Points(geo, mat), scene = new THREE.Scene(), rt = new THREE.WebGLRenderTarget(N, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }), buf = new Uint8Array(N * 4); pts.frustumCulled = false; scene.add(pts);
-  const v = new THREE.Vector3(), M = new THREE.Matrix4(), size = (k, r, d) => { const s = small ? .92 : 1; return s * (k === 'B' ? 21 : k === 'h' ? (d > 5000 && r > 30 ? 16 : 15) : k === 'w' ? 14 : k === 's' ? 12.5 : 13); }, font = (k, r, d) => `${k === 'w' ? 'italic 500' : k === 's' ? 500 : 700} ${size(k, r, d)}px "Helvetica Neue",Helvetica,Arial,sans-serif`.replace('italic ', '');
+  const v = new THREE.Vector3(), M = new THREE.Matrix4(), size = (k, r, d) => { const s = small ? .92 : 1; return s * (k === 'B' ? 22 : k === 'h' ? (d > 5000 && r > 30 ? 17.5 : 16.5) : k === 'i' ? 14 : k === 'w' ? 14 : k === 's' ? 12.5 : 13); }, font = (k, r, d) => `${k === 'w' ? 'italic 500' : k === 's' ? 500 : 700} ${size(k, r, d)}px "Helvetica Neue",Helvetica,Arial,sans-serif`.replace('italic ', '');
   const at = (x, y, z) => { v.set(x - C0, y - C0, z).applyMatrix4(M); return v.z < 1 && v.z > -1 ? [(v.x * .5 + .5) * W, (.5 - v.y * .5) * H] : null; };
   // Label animation and depth readback do not need another city render.
   const canvas = document.querySelector('#c'), hits=[];
@@ -136,7 +136,9 @@ export function labels({ R, cam, groundZ, small, streets, on, only, reserved }) 
       }
       if (o.up) {
         g.fillStyle='rgba(17,19,17,.85)';
-        g.fillRect(-1.5,o.h/2,3,o.up-o.h/2+1);
+        g.fillRect(-2.5,o.h/2,5,o.up-o.h/2+2);
+        g.fillStyle=o.spot?.ink || INK[o.k];
+        g.fillRect(-1,o.h/2+1,2,o.up-o.h/2);
       }
       g.strokeStyle='rgba(13,17,16,.9)';
       g.lineWidth=o.k==='s' ? 3 : 3.6;

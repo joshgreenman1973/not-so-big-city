@@ -550,3 +550,6 @@ canvas#c.overName:not(:active){cursor:pointer}
 @media(max-width:760px),(max-height:540px){
   #head.slim #drop{right:-48px}
 }
+/* The colors of the place names on the map, as in labels.js. */
+#nameKey{display:flex;flex-wrap:wrap;gap:3px 11px;margin:-2px 0 8px 26px;font-size:12.5px;line-height:1.35}
+#view:has(#names1:not(:checked)) #nameKey,.isolating #nameKey{display:none}
