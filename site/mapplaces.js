@@ -15,7 +15,7 @@ const nicknames = {
 const ranges = {B:36500, h:2200, p:1900, i:2750, b:2400, w:6700};
 let catalogue;
 export function mapPlaces() {
-  return catalogue ??= fetch('labels.json?v=18d3153a').then(r=>{
+  return catalogue ??= fetch('labels.json?v=0f53a1f0').then(r=>{
     if (!r.ok) throw new Error('Place names unavailable');
     return r.json();
   }).then(rows=>rows.map(([name,x,y,z,k,rank,borough,building])=>{

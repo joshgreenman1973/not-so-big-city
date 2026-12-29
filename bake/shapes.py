@@ -125,7 +125,7 @@ def prepare():
 def todo():
     A=pd.read_pickle('work/attrs.pkl'); s=np.load('work/city.npz')['src']; P,J=pickle.load(open('work/osmparts.pkl','rb')); IX=pickle.load(open('work/shapes/index.pkl','rb')); y=A.construction_year.values; h=A.height_roof.fillna(0).values*.3048
     new=[i for i in np.flatnonzero((s==1)&~(y<2017)&(h>12)) if i in J]; return sorted(set(IX)|set(map(int,new)))
-MONUMENTS=(438863,790445,163185,409919,60451,236931,264833,551961,613571,885414,680886,883043,318108,764338)   # drawn one by one in monuments.py and canalarch.py
+MONUMENTS=(438863,790445,163185,409919,60451,236931,264833,551961,613571,885414,680886,883043,318108,764338,1073926,880913,815315,571322,1083398)   # drawn one by one in monuments.py, canalarch.py and memorials.py
 if __name__=='__main__':
     prepare(); t=time.time(); a=sys.argv[1:]; W=todo(); more=a==['more']; S2=set(int(i) for f in glob.glob('work/shapes/scan2/*.npz') for i in np.load(f)['ids']) if more else set(); old=pickle.load(open('work/shapes/new.pkl','rb')) if more else {}; W=[int(x) for x in a[0].split(',')] if a and not more else [i for i in W if i not in MONUMENTS and (i not in old or i in S2)]; out='new2' if more else 'try' if a else 'new'; print(len(W),'buildings',flush=True); R={}
     with Pool(8,init) as p:

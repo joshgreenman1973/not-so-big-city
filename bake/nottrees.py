@@ -16,7 +16,7 @@ def judge():
     json.dump(dict(laser=int((t['src']==2).sum()),out=n(out),paved=n(np.isin(g,(6,7))&~roof),water=n((g==4)&~roof),roof=n(roof),rail=n((g==8)&~roof),offshore=int(out.sum())-had,height=float(np.median(t['h'][out]))),open('work/nottrees.json','w')); return t,out
 def built(t):
     "trees that stood where a building newer than the scan is drawn now"
-    import pickle,shapely as sh; b=pickle.load(open('work/newer/fix.pkl','rb')); g=[e['g'] for e in b['extra'] if e['year']>=2014]+[sh.union_all([q['g'] for q in o['S'] if q['g'] is not None]) for o in b['fix'].values() if o['how']=='lot']
+    import pickle,shapely as sh; b=pickle.load(open('work/newer/fix.pkl','rb')); g=[e['g'] for e in b['extra'] if e['year']>=2014 or e['how']=='laser']+[sh.union_all([q['g'] for q in o['S'] if q['g'] is not None]) for o in b['fix'].values() if o['how']=='lot']
     m=np.zeros(len(t['x']),bool); m[np.unique(sh.STRtree(g).query(sh.points(np.c_[t['x'],t['y']]),'intersects')[0])]=True; return m
 def init(P,o): global K,O; K=cKDTree(P); O=o
 def tile(f):
