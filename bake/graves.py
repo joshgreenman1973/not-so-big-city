@@ -16,6 +16,7 @@ def person(p):
     # The years have their own place on the card, so they come out of the descriptions.
     d=re.sub(r'\s*\([^()]*\d{2}[\d_/]*\s*[-–—][^()]*\d{4}\)\s*|\s*\((?:born|died) \d{4}\)|Peerage person ID=\d+,?\s*','',p['d'] or '')
     d=re.sub(rf"[\s,]*\b{p['b'] or 'x'}\s*[-–—]\s*{p['x'] or 'x'}\b[\s,]*",'',d).strip(' ,')
+    d=re.sub(r'^\d{4}\s*[-–—]\s*\d{4}[\s,]+','',d)
     if re.search(r'\d{4}',d) and not re.search(r'[A-Za-z]{4,}',re.sub(r'\b(?:born|died|date will proven|New Brunswick|New Jersey|Brooklyn|New York)\b','',d,flags=re.I)): d=''
     return [curl(p['n']),curl(d[:1].upper()+d[1:]),p['b'] or '',p['x'] or '',p['w'] or '']
 def kind(p):
@@ -24,7 +25,7 @@ def kind(p):
     if s=="Potter's Field": return 'Public burial ground'
     if t=='Native American': return 'Native American burial ground'
     if t=='Military': return 'Military cemetery'
-    if t=='Religious': return (r+' ' if r else 'Religious ')+('churchyard or burial ground' if s=='House of Worship' and r not in('Jewish','Quaker') else 'burial ground' if s=='House of Worship' else 'cemetery')
+    if t=='Religious': return (r+' ' if r else 'Religious ')+('burial ground' if s=='House of Worship' else 'cemetery')
     if t=='Public': return 'Public burial ground'
     return 'Private cemetery'
 def count(p):

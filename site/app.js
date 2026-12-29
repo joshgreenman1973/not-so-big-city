@@ -826,10 +826,10 @@ function tap(x, y) {
     const station = stationAt(x,y); if (station) return scard(station);
   } else { const fu = ahead?.on && !mv.xOn && !data() && !past() && ahead.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (fu) return futureCard(fu); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const mq = !mv.xOn && signs_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (mq) return ocard(mq); const s = stationAt(x, y); if (s) return scard(s); const bo = !mv.xOn && boards_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (bo) return ocard(bo); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
   if (dbl && !st.walk) { flyTo({ x: h.x, y: h.y, d: Math.max(120, st.d * .4) }, 800); return; }
-  // The trees in a cemetery cover much of it, so they answer only up close.
-  if (!st.walk && !mv.xOn && !wet.id && !U.uElev.value && st.d<14000 && (h.tree ? st.d>300 : !(h.tile?.info && h.id<h.tile.info.bin.length))) {
+  // The trees in a cemetery cover much of it, so they answer only up close, and closer still in a small churchyard.
+  if (!st.walk && !mv.xOn && !wet.id && !U.uElev.value && st.d<14000 && (h.tree || !(h.tile?.info && h.id<h.tile.info.bin.length))) {
     const asked=asks;
-    return void graveAt(h.x,h.y).then(g=>{ if (asked===asks) g && (!past() || !g.f || g.f<=U.uYr.value) ? showGrave(g) : land(h); });
+    return void graveAt(h.x,h.y).then(g=>{ if (asked===asks) g && !(h.tree && st.d<Math.min(300,g.d*.4)) && (!past() || !g.f || g.f<=U.uYr.value) ? showGrave(g) : land(h); });
   }
   land(h);
 }

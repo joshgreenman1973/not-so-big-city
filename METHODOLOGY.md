@@ -579,7 +579,7 @@ Parkland follows the city's aerial survey, on a grid about 38 feet across. Small
 
 ## Cemeteries
 
-Tap a cemetery, or search for one by name, to see its age, size and some of the people buried there. Up close, a tap on a tree shows the tree instead. With a flood or the elevation colors showing, a tap describes the ground.
+Tap a cemetery, or search for one by name, to see its age, size and some of the people buried there. Up close, a tap on a tree shows the tree instead. Where burial grounds overlap, the card opens on one with names and links to the others. With a flood or the elevation colors showing, a tap describes the ground.
 
 - **People.** 45 of the 195 cemeteries have names, 1,508 in all. They come from the author's [map of the city's cemeteries](https://joshgreenman1973.github.io/nyc-cemeteries/), which takes them from [Wikidata's](https://www.wikidata.org/wiki/Property:P119) records of where people are buried and leaves out claims its research found to be wrong. The order follows how many Wikipedia editions and related sites cover each person. Where more than 150 people are on record, the card lists the first 150. Wikidata favors people with Wikipedia articles, so these lists are a small and uneven sample of the dead.
 - **How many are buried.** 40 cemeteries have a published count, and the card names and links its source. Some count graves or markers. The rest show no figure.
