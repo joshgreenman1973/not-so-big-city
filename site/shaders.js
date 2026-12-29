@@ -171,11 +171,11 @@ void main(){
       if(style<=3) vUse=-1.;
     }
     if(uDeck<.5 && uMode<.5 && aNrm.w>2.5 && aNrm.w<3.5 && (flags>>19)>1 && (flags>>19)<4) c=vec3(.66,.64,.60); // sloped seating in the two ballparks
-    if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); if(!DATA) c=uPaint[k]; vUse=-1.; vMt=k>13?-float(k):-1.; vLot=-1.; vP=vec2(0.); vAge=.1; }`}
+    if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); bool made=k>31; if(!DATA&&!(made&&FLAT)) c=k==58?uPaint[7]:k==59?uPaint[3]:made?vec3(.6):uPaint[k]; if(!made) vUse=-1.; vMt=k>13?-float(k):-1.; vLot=-1.; if(made) vP=aWal*vec2(1.,.05); else vP=vec2(0.); vAge=.1; }`}
   ${far ? '' : `if(uDeck<.5&&aNrm.w>4.5){ if(uShed<.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z-=20.; vF.x-=20.; int k=int(aWal.x+.5); vLot=-1.; c=DATA?vec3(.5):k==0?vec3(.13,.31,.20):k==1?vec3(.46,.40,.32):k==2?vec3(.30,.27,.23):k==3?vec3(.42,.45,.47):vec3(.9,.88,.8); vUse=-1.; vP=vec2(0.); }`}
   ${far ? `int l=int(B.w+.5); vFade=texelFetch(uMask,ivec2(uBlock)+ivec2(l&3,l>>2),0).r; if(vFade>.996){gl_Position=vec4(2.,2.,2.,0.);return;}` : `vFade=0.;`}
   #ifdef ONLY
-  if(uDeck<.5 && (aNrm.w>3.5 || !category(int(id+.5),c))) { gl_Position=vec4(2.,2.,2.,1.); return; }
+  if(uDeck<.5 && ((aNrm.w>3.5${far ? '' : ' && !(aNrm.w<4.5 && aWal.x>31.5)'}) || !category(int(id+.5),c))) { gl_Position=vec4(2.,2.,2.,1.); return; }
   #endif
   vN=aNrm.xyz/127.; vC=c; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.));
 }`;
@@ -394,10 +394,56 @@ vec3 joinery(vec3 L,vec2 q,float fh,int key,vec3 n,vec3 v,float sun,float distan
   return mix(L,paneColor,detail*smoothstep(0.,density,edge));
 }
 `;
+// The new towers of Gowanus: each style's wall color and the spacing of its columns, the color between floors and the floor height, the window's share of its bay and floor,
+// where the first full floor starts, how windows are shaped, the color of any band and how many floors apart, the glass and how many panes across. Read by eye from photographs.
+// Shapes: 0 plain, 1 some arched, 2 rounded corners, 3 arches on the top row, 4 no windows, ribbed, 5 no windows, panels
+const FACADE = `
+const vec4 fA[26]=vec4[26](vec4(.88,.85,.79,2.1),vec4(.25,.26,.28,2.4),vec4(.58,.34,.26,3.),vec4(.21,.25,.29,1.6),vec4(.52,.60,.65,1.6),vec4(.13,.15,.19,3.4),vec4(.80,.80,.78,3.6),vec4(.80,.75,.67,4.6),vec4(.80,.80,.78,2.),vec4(.36,.33,.30,2.),
+ vec4(.57,.53,.48,3.1),vec4(.52,.32,.22,3.2),vec4(.75,.73,.69,2.7),vec4(.87,.86,.83,3.9),vec4(.66,.32,.23,3.8),vec4(.62,.58,.47,3.2),vec4(.25,.26,.27,3.),vec4(.56,.56,.55,1.2),vec4(.76,.70,.60,3.4),vec4(.37,.17,.14,3.6),
+ vec4(.17,.18,.20,2.6),vec4(.70,.54,.29,.9),vec4(.66,.64,.60,5.2),vec4(.80,.79,.76,2.),vec4(.60,.68,.73,1.5),vec4(.63,.41,.31,3.3));
+const vec4 fB[26]=vec4[26](vec4(.30,.29,.28,3.05),vec4(.36,.37,.39,3.05),vec4(.58,.34,.26,3.05),vec4(.16,.19,.22,3.2),vec4(.40,.48,.53,3.),vec4(.13,.15,.19,3.05),vec4(.80,.80,.78,3.05),vec4(.80,.75,.67,3.05),vec4(.30,.31,.32,2.95),vec4(.26,.25,.24,3.),
+ vec4(.57,.53,.48,3.),vec4(.52,.32,.22,3.05),vec4(.75,.73,.69,3.05),vec4(.87,.86,.83,3.05),vec4(.66,.32,.23,3.05),vec4(.62,.58,.47,3.1),vec4(.25,.26,.27,3.05),vec4(.5,.5,.5,3.),vec4(.76,.70,.60,3.05),vec4(.37,.17,.14,3.1),
+ vec4(.17,.18,.20,3.05),vec4(.6,.45,.24,3.),vec4(.66,.64,.60,4.),vec4(.80,.79,.76,3.),vec4(.42,.50,.55,3.),vec4(.63,.41,.31,3.05));
+const vec4 fC[26]=vec4[26](vec4(.60,.68,5.,0.),vec4(.66,.70,5.,0.),vec4(.60,.66,5.,3.),vec4(.95,.82,5.6,0.),vec4(.95,.84,5.,0.),vec4(.82,.76,5.,0.),vec4(.80,.74,4.6,0.),vec4(.80,.64,5.,0.),vec4(.78,.80,4.4,0.),vec4(.80,.80,4.6,0.),
+ vec4(.52,.60,4.6,0.),vec4(1.,.54,5.,0.),vec4(.58,.72,5.,1.),vec4(.76,.74,5.,2.),vec4(.78,.74,4.,0.),vec4(.52,.58,5.,0.),vec4(.4,.5,4.,5.),vec4(1.,1.,0.,4.),vec4(.80,.76,4.6,0.),vec4(.72,.74,4.6,0.),
+ vec4(.74,.76,4.6,0.),vec4(1.,1.,0.,4.),vec4(.80,.74,.6,0.),vec4(1.,1.,0.,5.),vec4(.97,.86,5.,0.),vec4(.66,.68,5.6,0.));
+const vec4 fD[26]=vec4[26](vec4(.88,.85,.79,7.),vec4(0.),vec4(0.),vec4(.26,.30,.34,1.),vec4(.6,.68,.72,1.),vec4(0.),vec4(.86,.86,.84,1.),vec4(0.),vec4(.86,.86,.84,2.),vec4(.72,.69,.64,3.),
+ vec4(0.),vec4(.60,.38,.27,1.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(.66,.73,.77,1.),vec4(.70,.68,.64,4.));
+const float fE[26]=float[26](2.,2.,2.,1.,1.,2.,2.,3.,1.,1.,2.,2.,1.,2.,2.,1.,1.,1.,3.,4.,2.,1.,4.,1.,1.,2.);
+vec3 facade(vec3 n,float sh){
+  int k=clamp(int(-vMt-31.5),0,25); vec4 A=fA[k],B=fB[k],C=fC[k],D=fD[k]; float W=vTB.x, H=vTB.y, h=vF.x, u=vP.y, away=distance(vW,uCam); vec2 px=max(fwidth(vec2(u,h)),vec2(1e-4));
+  int shape=int(C.w+.5); vec3 wall=A.rgb*(1.-.05*exp(-max(h,0.)*.3)), v=normalize(vW-uCam);
+  if(shape>3){ float t=u/A.a, w=px.x/A.a; wall*=shape==4?1.-.30*(1.-smoothstep(.12,.12+w*1.5,abs(fract(t)-.5)))*(1.-smoothstep(.2,.6,w))-.07*smoothstep(.2,.6,w):1.-.14*(1.-smoothstep(.02,.02+w*1.5,abs(fract(t)-.5)))*(1.-smoothstep(.1,.4,w)); return lit(wall,n,vW,sh); }
+  float gr=C.z, floors=max(1.,floor((H-gr-.9)/B.a+.5)), fh=max(2.4,(H-gr-.9)/floors), row=floor((h-gr)/fh), cols=max(1.,floor(W/A.a+.5)), pitch=W/cols; bool base=h<gr;
+  if(base){ row=-1.; fh=gr; } if(base&&k!=22&&shape!=1){ cols=max(1.,floor(cols*.5+.5)); pitch=W/cols; }
+  float col=min(floor(u/pitch),cols-1.); vec2 p=vec2(u-(col+.5)*pitch,base?h-gr*.5:h-gr-(row+.5)*fh), half_=base?vec2(pitch*.42,gr*.40):vec2(pitch*C.x,fh*C.y)*.5; if(C.x>.99&&!base) half_.x=pitch;
+  int key=KEY+int(W*3.+.03)*7; ivec2 cell=ivec2(int(col)+(n.x+n.y*.37>0.?300:0),int(row)+2); vec3 r3=rnd(ivec3(cell,key));
+  float big=max(px.x/pitch,px.y/fh), soft=smoothstep(.22,.6,big), aa=max(px.x,px.y)*.75;
+  float r=shape==2&&!base?min(half_.x,half_.y)*.42:0.; if(p.y>0.&&!base&&(shape==1&&r3.x<.24||shape==3&&row>floors-1.5)) r=half_.x;
+  vec2 q=abs(p)-half_+r; float d=length(max(q,0.))+min(max(q.x,q.y),0.)-r, open=1.-smoothstep(-aa,aa,d);
+  bool none=W<1.7||h>H-.75||h<.05||!base&&row>=floors||base&&H<gr+1.; if(none) open=0.;
+  float avg=none?0.:min(1.,4.*half_.x*half_.y/(pitch*fh)); open=mix(open,avg,soft);
+  // between windows, one above the other, the wall can be a second color
+  float span=none?0.:(1.-smoothstep(half_.x-aa,half_.x+aa,abs(p.x)))*(1.-soft); if(!base) wall=mix(wall,B.rgb,span); else if(k==25) wall=vec3(.70,.69,.66); else if(k!=22) wall*=.86;
+  if(D.a>.5&&!base){ float f=D.a*fh, y=mod(h-gr+.18,f), b=(1.-smoothstep(.34-px.y,.34+px.y,y))*(1.-smoothstep(.5,2.,px.y)); wall=mix(wall,D.rgb,b); open*=1.-b*(1.-soft); }
+  if(k==2||k==10||k==12||k==15||k==19||k==25){ float m=1.-smoothstep(.008,.05,px.y); if(m>0.){ float y=h/.076; vec2 g=vec2(u/.203+.5*mod(floor(y),2.),y); wall*=mix(1.,.9+.2*rnd(ivec3(floor(g),3)).x,m)*(1.-.16*m*smoothstep(.36,.46,abs(fract(g.y)-.5))); } }
+  float near_=1.-smoothstep(90.,320.,away); wall*=1.-near_*.20*(1.-smoothstep(0.,.22,d))*step(0.,d)*step(p.y,-half_.y)*(1.-soft);
+  vec3 L=lit(wall,n,vW,sh); if(open<=0.) return L;
+  vec3 r_=reflect(v,n); float fc=abs(dot(n,v)), gz=(.10+.62*pow(1.-fc,4.))*(k==3||k==4||k==24?1.45:1.); vec3 sky=lin(skyc(vec3(r_.xy,max(r_.z,.02))));
+  vec3 glass=mix(vec3(.012,.017,.023),lin(vec3(.70,.69,.65))*(uSky*.5+uSunCol*.18*sh),step(.55,r3.y)*.16*smoothstep(-half_.y,half_.y,p.y+half_.y*(r3.z*1.6-.6)))+sky*gz;
+  if(k==4||k==24) glass+=lin(vec3(.42,.52,.58))*(uSky*.30+uSunCol*.10*sh);
+  // set back in the wall: shade under the top edge and on the sunny side, a dark frame, and bars between panes
+  float side=dot(uSunDir.xy,vec2(-n.y,n.x)); glass*=mix(1.,(.5+.5*smoothstep(.05,.28,half_.y-p.y))*(.7+.3*smoothstep(.03,.2,half_.x-sign(side)*p.x)),near_*(1.-soft));
+  float n_=base?max(2.,fE[k]):fE[k], pane=2.*half_.x/n_, bar=n_>1.5?abs(mod(p.x+half_.x+pane*.5,pane)-pane*.5):9.; float frame=max(smoothstep(-.075-aa,-.075+aa,d),1.-smoothstep(.03-aa*.5,.03+aa,bar))*(1.-smoothstep(.12,.4,px.x))*(1.-soft); if(k==19) frame=max(frame,(1.-smoothstep(.02,.02+aa,abs(mod(p.y+half_.y,.75)-.375)))*(1.-smoothstep(.1,.3,px.x)));
+  glass=mix(glass,lit(vec3(.13,.14,.15),n,vW,sh),frame*.9);
+  if(uDusk>0.){ float use=base?3.:2., chance_=chance(use)*uDusk; vec3 on=vec3(0.); if(soft<1.&&lamp(cell,key,use,row+1.)){ vec3 z=rnd(ivec3(cell.yx,key+9)); on=tint(use,z.z)*mix(.55,1.,z.y)*(.62+.38*smoothstep(-half_.y,half_.y,p.y))*mix(1.,.5,z.x<.45?0.:step(half_.y*(1.6-2.2*z.x),p.y)); int sc=screen(cell,key,use); if(sc>0) on=on*.35+vec3(.20,.30,.50); on*=1.-frame*.85; }
+    on=mix(on,tint(use,.5)*chance_*1.2,soft); glass+=on*mix(.3,1.,uNight)*1.25; }
+  return mix(L,glass,open);
+}`;
 export const solidFS = far => COMMON + LIGHT + NIGHT + GRAIN + `
 ${far ? '' : 'flat in vec2 vTB;'} in vec3 vW,vN,vC; in vec4 vF; in vec2 vP; flat in float vId, vFade, vUse, vMt, vAge, vLot; flat in int vKey; uniform vec3 uUses[7];
 #define KEY (vKey&16777215)
- ${far?'':TRIM}
+ ${far?'':TRIM+FACADE}
  uniform float uFade, uFloors, uDeck; ${far ? '' : 'uniform vec2 uCut;'} layout(location=0) out vec4 o;
 void main(){
   ${far ? `if(ign(gl_FragCoord.xy)<vFade) discard;` : `if(ign(gl_FragCoord.xy)>=uFade) discard;`}
@@ -424,6 +470,7 @@ void main(){
     if(k==15){ float q=dot(vW.xy,vec2(.966,-.259))/5.2, w=fwidth(q); c=mix(c,vec3(.55,.42,.27),.35*smoothstep(.55,.9,spot(floor(vW.xy/2.3)))); c*=1.-.38*(1.-smoothstep(.035,.035+w*1.5,abs(fract(q)-.5)))*(1.-smoothstep(.1,.4,w)); }
     if(k==16){ vec2 e=fwidth(a)/vec2(1.8,3.)+.001, f=abs(fract(a/vec2(1.8,3.))-.5); float bar=max(smoothstep(.47-e.x,.47,f.x),smoothstep(.48-e.y,.48,f.y))*(1.-smoothstep(.2,.7,e.x)); c=mix(c,vec3(.26,.27,.28),bar); } }`}
   float s=uNight<.999?shadow(vW,n):1.; if(uMode<.5) c*=1.+.16*grain(vW); vec3 L=lit(c,n,vW,s);${far ? '' : `
+  if(vMt<-31.5&&vMt>-57.5&&uMode<.5&&uDeck<.5&&abs(n.z)<.3&&abs(vId-uSel)>.5) L=facade(n,s);
   if(vMt<=-21. && vMt>=-23. && abs(n.z)<.28 && abs(vId-uSel)>.5) L=arenaFront(int(.5-vMt),L,n,s);
   if(uMode<.5&&vMt<-13.5){ int k=int(.5-vMt); if(k==19) L+=lin(c)*uNight*vec3(.23,.205,.165)*(.35+.65*exp(-abs(vF.x-13.)*.15)); if(k==18) L+=lin(vC)*mix(.12,1.5,uNight); if(k==16){ vec3 v=normalize(vW-uCam),r=reflect(v,n); vec2 a=vec2(dot(vW.xy,vec2(-n.y,n.x)),vF.x)/vec2(1.8,3.); L+=lin(skyc(vec3(r.xy,max(r.z,.02))))*(.04+.26*pow(1.-abs(dot(n,v)),4.))*(vF.x<9.?.45:1.)+vec3(1.,.72,.42)*(.03+uNight*.42)*(.55+.45*spot(floor(a))); } if(k==17&&n.z<-.5) L+=lin(vC)*vec3(1.,.8,.55)*uNight*.5; }`}
   if(uMode<.5&&uDusk+uWin>0.){ if(uDusk>0.) L+=lin(c)*street(vW.xy,vF.x)*(vF.w>1.5?.5:n.z>.5?.05:.62)*pooled(vW); if(vUse>-.5&&vF.w>.5&&vF.w<1.5&&vF.x>.6&&abs(n.z)<.3){ vec2 q;

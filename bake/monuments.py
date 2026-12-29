@@ -2,7 +2,7 @@
 the Statue of Liberty, One World Trade Center, the Oculus, the arches at Washington Square and Grand Army Plaza, the Parachute Jump, the Wonder Wheel and the New York State
 Pavilion are measured; the Vessel, finished after the scan, is built from its published numbers. Barclays Center is in arena.py. Sculpture, lattice and railings are simplified.
 Writes work/shapes/monuments.pkl: building -> pieces, each a set of triangles with a paint number (0 = an ordinary building surface)."""
-import sys; sys.path.insert(0,'bake'); import guggenheim,os,glob,pickle,numpy as np,shapely as sh,solids as so,liberty,arena,osmparts as op
+import sys; sys.path.insert(0,'bake'); import guggenheim,gowanus,os,glob,pickle,numpy as np,shapely as sh,solids as so,liberty,arena,osmparts as op
 from dem_check import at
 FT=.3048; COPPER,GOLD,WHITE,MARBLE,RED,BRONZED,STONE,STEEL,PLANT,YELLOW,BRONZE,GLASS=range(1,13); Z3=np.array([0,0,1.])
 def load(ids):
@@ -179,8 +179,13 @@ def rose(D,fp):
     return T,dict(cube=round((top-21.3)/FT),gilder=round((roof-23.3)/FT),area=round(west.area),far=None),S
 def near_roofs(g):
     R=pickle.load(open('work/shapes/new.pkl','rb')) if os.path.exists('work/shapes/new.pkl') else pickle.load(open('work/shapes/prev.pkl','rb')); return [s for s in R[223063]['S'] if s['g'] is not None and s['g'].area>150 and sh.distance(s['g'],g)<3 and s['z']>50]
+def towers_(O,fp):
+    "the new Gowanus towers: bake/gowanus.py. 'monuments.py towers' redoes only these"
+    F={x[0]:x[1] for x in pickle.load(open('work/far.pkl','rb'))}; X=pickle.load(open('work/newer/fix.pkl','rb'))['extra']; G=gowanus.build(fp,X,F.__getitem__); O.update(G); print('Gowanus',len(G),'triangles',sum(len(t) for g in G.values() for t,_ in g['T'])); return list(G)
 FAR={790445:(36,True),163185:(6,True),409919:(8,False),60451:(8,False),236931:(12,False),264833:(7,False),551961:(6,False),885414:(9,False),680886:(8,False)}   # height of the slices in the distant view, and whether they are solid
 HOW={551961:'drawn'}
+if __name__=='__main__' and sys.argv[1:]==['towers']:
+    O=pickle.load(open('work/shapes/monuments.pkl','rb')); print(*towers_(O,sh.from_wkb(np.load('work/fp_model.npy',allow_pickle=True)))); pickle.dump(O,open('work/shapes/monuments.pkl','wb')); sys.exit()
 if __name__=='__main__':
     fp=sh.from_wkb(np.load('work/fp_model.npy',allow_pickle=True)); ids=(438863,790445,163185,775215,409919,60451,236931,264833,551961,885414,883043); D=load(ids); O={}
     for i,f in ((790445,wtc),(163185,oculus),(409919,wsq),(60451,gap),(236931,jump),(264833,wheel),(551961,vessel),(885414,tent),(680886,towers)):
@@ -190,4 +195,4 @@ if __name__=='__main__':
     T,info,S=rose(D,fp); print(883043,info,len(S)); O[883043]=dict(T=T,info=info,S=S,how='laser')
     T,info=guggenheim.build(); O[guggenheim.ID]=dict(T=T,info=info,how="drawn")
     T,info=arena.build(fp); print(318108,info); O[318108]=dict(T=T,info=info,how='laser')
-    pickle.dump(O,open('work/shapes/monuments.pkl','wb'))
+    towers_(O,fp); pickle.dump(O,open('work/shapes/monuments.pkl','wb'))

@@ -89,6 +89,8 @@ if __name__=='__main__':
     yr=A.year.values.copy();yr[np.isin(A.bin.values,tiles.BADYEAR)]=0;mt=A.mat.values.copy();us=tiles.use(A); yr=np.r_[yr,[e['year'] for e in EX]].astype(int); mt=np.r_[mt,[e.get('mat',0) for e in EX]].astype(int); us=np.r_[us,[2 if (e.get('du') or 0)>0 or e['kind']=='apartments' else 3 for e in EX]].astype(int); J={}
     for i,o in NW['fix'].items(): yr[i]=o.get('newyear',yr[i])
     for i,o in NW['attr'].items(): mt[i]=o['mat']
+    for i,m in pickle.load(open('work/shapes/monuments.pkl','rb')).items():
+        if 'mat' in m: mt[i]=m['mat']
     import facades; wc=np.load('work/facade.npy').astype(int); ids=np.r_[A.bin.values,[e['bin'] for e in EX]]; wc=np.r_[wc,[0]*len(EX)]; mt=np.array([m if m else w or facades.extra(b) for m,w,b in zip(mt,wc,ids)])     # wall colors from facades.py
     gone=set(pickle.load(open('work/pools.pkl','rb'))['gone'])
     for i,base,top,ev,e,big in F:

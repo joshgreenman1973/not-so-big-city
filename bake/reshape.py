@@ -44,7 +44,8 @@ def tile(a):
     mi=(S['mi'][0].ravel()&65535 if 'mi' in S else S['mi2'][0].astype(int) if 'mi2' in S else np.zeros(0,int)).reshape(-1,2); mv=e2('mv',3); ms=np.r_[0,np.cumsum(mi[:,1])].astype(int); mesh={}
     for (b,c),s in zip(mi,ms): mesh.setdefault(int(b),[]).append((mv[s:s+c],np.zeros(c//3,int)))
     base=S['base'][0].ravel()/20.; src=S['src'][0]; err=S['err'][0]; NR=[];RN=[];RK=[];RZ=[];V=[];LO=[];PP=[]; new={int(i):o for i,o in L}; tri=0; lost=0; W=[]
-    at={int(b):j for j,b in enumerate(bin_)}; bt=np.load('work/btile.npy',mmap_mode='r'); here=np.flatnonzero((bt[:,0]==ti)&(bt[:,1]==tj)); own={int(i):j for j,i in enumerate(here)}; done={(own[i] if o['bin']%1000000==0 and len(here)==n0 else at[o['bin']]):o for i,o in new.items()}     # the city reuses a number ending in six zeros, so those go by position; assert len(done)==len(new); done.update({n0+k_:dict(e,pick={'map':'mapnew','survey':'file'}.get(e['how'],e['how'])) for k_,e in enumerate(E)})
+    at={int(b):j for j,b in enumerate(bin_)}; bt=np.load('work/btile.npy',mmap_mode='r'); here=np.flatnonzero((bt[:,0]==ti)&(bt[:,1]==tj)); own={int(i):j for j,i in enumerate(here)}; done={(own[i] if o['bin']%1000000==0 and len(here)==n0 else at[o['bin']]):o for i,o in new.items()}     # the city reuses a number ending in six zeros, so those go by position
+    assert len(done)==len(new); done.update({n0+k_:dict(e,pick={'map':'mapnew','survey':'file'}.get(e['how'],e['how'])) for k_,e in enumerate(E)})
     for j in range(n):
         o=done.get(j)
         if o is None or o.get('keep'): r0,r1=rs[j],rs[j+1]; a0,a1=vs[r0],vs[r1]; NR.append(r1-r0); RN.append(rn[r0:r1]); RK.append(rk[r0:r1]); RZ.append(rz[r0:r1]); V.append(v[a0:a1]); LO.append(lo[a0:a1]); PP.append(pp[pk[r0]:pk[r1]])
@@ -101,7 +102,10 @@ def extras():
     "what newer.py adds, sorted into squares, with a building class and a use for the lights"
     if not os.path.exists(NEWER): return None
     q=pickle.load(open(NEWER,'rb')); import pandas as pd,tiles; A=pd.read_pickle('work/attrs.pkl'); cl=json.load(open('work/classes.json')); us=np.asarray(tiles.use(A)).astype(int); typ={}
-    for e in q['extra']:
+    N=pickle.load(open('work/shapes/monuments.pkl','rb'))
+    for k_,e in enumerate(q['extra']):
+        m=N.get(len(A)+k_)
+        if m: e.update(S=[dict(g=None,z=None,rings=None,T=t_,k=k) for t_,k in m['T']],mat=m['mat'],mon=m)     # drawn by hand in monuments.py
         du=e.get('du') or 0; k='A1' if du==1 else 'B1' if du==2 else 'C1' if du>2 and 0<e['fl']<=4 else 'D1' if du>0 or e['kind'] in ('apartments','residential') else 'O4' if e['kind'] in('commercial','office') else ''; w=A.cls.values==k; typ.setdefault(k,int(np.bincount(us[w]).argmax()) if w.any() else 0); e['cls']=cl.index(k) if k in cl else 0; e['us']=typ[k]; c=e['g'].centroid; e['tile']=(int(c.x//T),int(c.y//T)); EXTRA.setdefault(e['tile'],[]).append(e)
     return q
 def details(q,bt,A):
@@ -146,7 +150,8 @@ def results():
     return {i:o for i,o in R.items() if i!=987267}     # the Queens Museum stays as it is: the hidden opening flies through it
 if __name__=='__main__':
     t=time.time(); os.makedirs(KEEP,exist_ok=True); R=results(); import pandas as pd; A=pd.read_pickle('work/attrs.pkl'); bt=np.load('work/btile.npy'); N=pickle.load(open('work/shapes/monuments.pkl','rb'))
-    for i,m in N.items(): R[i]=dict(i=i,bin=int(A.bin[i]),pick=m.get('how','laser'),S=m.get('S',[])+[dict(g=None,z=None,rings=None,T=t_,k=k) for t_,k in m['T']],keep=m['info'].get('keep',False),mon=m)
+    for i,m in N.items():
+        if i<len(A): R[i]=dict(i=i,bin=int(A.bin[i]),pick=m.get('how','laser'),S=m.get('S',[])+[dict(g=None,z=None,rings=None,T=t_,k=k) for t_,k in m['T']],keep=m['info'].get('keep',False),mon=m,**({'mat':m['mat']} if 'mat' in m else {}))
     NW=extras()
     J=collections.defaultdict(list); [J[tuple(map(int,bt[i]))].append((i,o)) for i,o in R.items()]; [J[t_] for t_ in EXTRA]; old=[f[:-4] for f in os.listdir(KEEP)]
     for k in old:   # a tile changed last time and not this time goes back to its original
@@ -175,5 +180,5 @@ if __name__=='__main__':
             if o['pick']!='file': ev=5+HOW[o['pick']]; e=127
         G.append((i,base,top,ev,e,big))
     for k,e in enumerate(NW['extra'] if NW else []):
-        L=[q for s in e['S'] for q in rings(s,e['base'])]; G.append((len(A)+k,e['base'],e['h'],5+HOW.get({'map':'mapnew'}.get(e['how'],e['how']),-5),127,L if L and (e['h']>28 or e['g'].area>2500 or e['how']=='survey') else None))
+        L=slices(e['mon']['T'],e['base'],*e['mon']['info'].get('far',(12,True))) if e.get('mon') else [q for s in e['S'] for q in rings(s,e['base'])]; G.append((len(A)+k,e['base'],e['h'],5+HOW.get({'map':'mapnew'}.get(e['how'],e['how']),-5),127,L if L and (e['h']>28 or e['g'].area>2500 or e['how']=='survey') else None))
     pickle.dump(G,open('work/far.pkl','wb')); print('far list written',round(time.time()-t),'s')
