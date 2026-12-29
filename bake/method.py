@@ -1,6 +1,6 @@
 """Writes site/method.html and METHODOLOGY.md from one text, with every number read from the build's own output."""
 import gzip, collections, json, re, pickle, pandas as pd, numpy as np, os, glob
-import json as _cj; CM=_cj.load(open('work/cemeteries.json'))
+import json as _cj; CM=_cj.load(open('work/cemeteries.json')); GV=_cj.load(open('work/graves.json'))
 NB=json.load(open('work/newer/stats.json')); _f=pickle.load(open('work/newer/fix.pkl','rb')); SM=NB['small']; NX=dict(map=sum(e['how']=='map' for e in _f['extra']),lot=sum(e['how']=='lot' for e in _f['extra']),over=7)
 s=json.load(open('work/tileindex.json'))['stats']; old=s['b']; s['b']=json.load(open('site/years.json'))['all']; RS=json.load(open('work/residents.json')); a=json.load(open('work/accuracy_raw.json')); g=json.load(open('work/dem_check.json')); A=pd.read_pickle('work/attrs.pkl'); t=np.load('work/trees.npz'); m=json.load(open('site/manifest.json')); f=a['flat']; p=a['pitched']; n=lambda x:f'{int(x):,}'; import pickle, collections; pk=lambda q:pickle.load(open(q,'rb')); trips=lambda q:collections.Counter(str(k) for o in pk(q)['out'] for k in o['svc']); TR=trips('work/trains.pkl'); BU=trips('work/buses.pkl'); TK=json.load(open('work/tankcount.json'))['n']; km=[float(x) for x in re.findall(r'float64\(([\d.]+)\)',open('work/r1.log').read().split('kinds (under')[1])[:3]]; KM=dict(mi=float(re.search(r'km ([\d.]+)',open('work/r1.log').read()).group(1))*.621371,under=km[0]/sum(km)); DEEPS='191 St (173 feet), 190 St (140), 34 St-Hudson Yards (126), 72 St on the Q (105), Lexington Av/63 St (100), Roosevelt Island (89), Grand Central on the 7 (71), Times Sq on the 7 (52), 14 St-Union Sq on the L (43), Fulton St on the A and C (38) and Flushing-Main St (36)'; new=int((A.src==1).sum()); mb=sum(os.path.getsize(q) for q in glob.glob('site/**/*',recursive=True) if os.path.isfile(q))/1e6
 FACD=json.load(open('work/facade.json')); import pandas as _pd; _y=_pd.read_pickle('work/attrs.pkl').year; _o=_y[(_y>1700)&(_y<1950)]; _n=_y[_y>=1990]; YB=dict(old=len(_o),round=(_o%5==0).mean(),new=(_n%5==0).mean(),turn=int(_y.between(1899,1901).sum()))
@@ -598,6 +598,14 @@ Houses of worship are the buildings matched to congregations in the author's rel
 Cemeteries are the {CM['n']} burial grounds that still exist in the author's [map of the city's cemeteries](https://joshgreenman1973.github.io/nyc-cemeteries/), including churchyards, vaults and family plots. Its list, dates and status come from Elizabeth D. Meade's [Cemeteries of New York City](https://cemeteriesofnyc.com/). Outlines for {CM['osm']} are from OpenStreetMap and {CM['meade']} from Meade's catalogue. The other {CM['point']} have no outline and show only as dots. Cemeteries that were built over aren't included.
 
 Parkland follows the city's aerial survey, on a grid about 38 feet across. Small parks can disappear. Bridges use surveyed decks near named bridges and the water crossings with laser points. This can include parts of an approach or miss unnamed overpasses. Subway stations appear on their own or with trains. Trains and buses use the model's usual timetable and live updates. Zoom in for small buildings and vehicles.
+
+## Cemeteries
+
+Tap a cemetery, or search for one by name, to see its age, size and some of the people buried there. Up close, a tap on a tree shows the tree instead. With a flood or the elevation colors showing, a tap describes the ground.
+
+- **People.** {GV['lists']} of the {GV['cems']} cemeteries have names, {n(GV['people'])} in all. They come from the author's [map of the city's cemeteries](https://joshgreenman1973.github.io/nyc-cemeteries/), which takes them from [Wikidata's](https://www.wikidata.org/wiki/Property:P119) records of where people are buried and leaves out claims its research found to be wrong. The order follows how many Wikipedia editions and related sites cover each person. Where more than 150 people are on record, the card lists the first 150. Wikidata favors people with Wikipedia articles, so these lists are a small and uneven sample of the dead.
+- **How many are buried.** {GV['counts']} cemeteries have a published count, and the card names and links its source. Some count graves or markers. The rest show no figure.
+- **Dates, status and size.** Opening dates and status come mostly from Elizabeth D. Meade's [Cemeteries of New York City](https://www.cemeteriesofnyc.com/map). Size is measured from the outline the model uses, so it can differ from the cemetery's own figure.
 
 ## Building use in color blocks
 

@@ -13,6 +13,7 @@ stamp('app.js',['worker.js',*skyline])
 stamp('index.html',skyline)
 stamp('boards.js',['boards.json'])
 stamp('mapplaces.js',['labels.json'])
+stamp('graves.js',['graves.json','buried.json'])
 stamp('only.js',['only.bin'])
 stamp('future.js',['future.bin','climate.bin']); stamp('tools.js',['tour.json'])      # first, because the marks below depend on these
 J=sorted(os.path.relpath(f,'site') for f in glob.glob('site/*.js')+glob.glob('site/vendor/*.js'))

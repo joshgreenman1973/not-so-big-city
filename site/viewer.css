@@ -240,6 +240,7 @@ body:has(#evening[open])>:not(#c,#evening,script){visibility:hidden}
 @media(max-width:420px){.reelTitle strong{font-size:22px}.reelTitle span{font-size:12px}.reelButtons button{padding-inline:11px}}
 /* shops on a building's card */
 #card h3{margin:0 0 8px;font-size:15px}
+.who{list-style:none;margin:0 0 12px;padding:0;font-size:14px;display:grid;gap:9px}.who b{display:block;overflow-wrap:anywhere}.who a{color:inherit;text-underline-offset:3px}.who span{color:var(--muted)}#buried .wide{margin:0 0 13px}
 .shops{list-style:none;margin:0 0 10px;padding:0;font-size:14px;display:grid;gap:7px}
 .shops button{display:block;text-align:left;font:inherit;font-weight:700;overflow-wrap:anywhere;padding:2px 0}.shops button:is(:hover,:focus-visible){text-decoration:underline}.shops span{color:var(--muted)}
 

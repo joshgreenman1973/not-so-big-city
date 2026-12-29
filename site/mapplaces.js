@@ -1,5 +1,6 @@
 // One catalogue for label placement, tapping a label and text search.
 import { normalize } from './search.js';
+import { burialPlaces } from './graves.js';
 
 const types = {B:'Borough',h:'Neighborhood',p:'Park',i:'Island',b:'Bridge',l:'Landmark',w:'Water'};
 const nicknames = {
@@ -33,7 +34,7 @@ export function mapPlaces() {
 }
 
 export async function mapMatches(term,focus,preferred) {
-  const list = await mapPlaces(), unique = new Map();
+  const list = [...await mapPlaces(), ...await burialPlaces()], unique = new Map();
   for (const p of list) {
     let rank = 3;
     for (const n of p.terms) {

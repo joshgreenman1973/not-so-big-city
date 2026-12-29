@@ -577,6 +577,14 @@ Cemeteries are the 195 burial grounds that still exist in the author's [map of t
 
 Parkland follows the city's aerial survey, on a grid about 38 feet across. Small parks can disappear. Bridges use surveyed decks near named bridges and the water crossings with laser points. This can include parts of an approach or miss unnamed overpasses. Subway stations appear on their own or with trains. Trains and buses use the model's usual timetable and live updates. Zoom in for small buildings and vehicles.
 
+## Cemeteries
+
+Tap a cemetery, or search for one by name, to see its age, size and some of the people buried there. Up close, a tap on a tree shows the tree instead. With a flood or the elevation colors showing, a tap describes the ground.
+
+- **People.** 45 of the 195 cemeteries have names, 1,508 in all. They come from the author's [map of the city's cemeteries](https://joshgreenman1973.github.io/nyc-cemeteries/), which takes them from [Wikidata's](https://www.wikidata.org/wiki/Property:P119) records of where people are buried and leaves out claims its research found to be wrong. The order follows how many Wikipedia editions and related sites cover each person. Where more than 150 people are on record, the card lists the first 150. Wikidata favors people with Wikipedia articles, so these lists are a small and uneven sample of the dead.
+- **How many are buried.** 40 cemeteries have a published count, and the card names and links its source. Some count graves or markers. The rest show no figure.
+- **Dates, status and size.** Opening dates and status come mostly from Elizabeth D. Meade's [Cemeteries of New York City](https://www.cemeteriesofnyc.com/map). Size is measured from the outline the model uses, so it can differ from the cemetery's own figure.
+
 ## Building use in color blocks
 
 Color blocks gives each building the color of its main use, going by the building class in the city's [tax lot file](https://data.cityofnewyork.us/d/64uk-42ks). Purple stripes on the roof and a purple band at street level mark 62,499 buildings with shops under something else, mostly apartments. For 52,151 of them the class itself says so. For 5,620 more, the lot has retail space on record along with homes, offices or hotel rooms. The other 4,728 have a mapped storefront in the model. From farther away, buildings with the same mix of uses on a block join into one shape at their average height.

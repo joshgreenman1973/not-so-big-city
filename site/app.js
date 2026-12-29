@@ -37,6 +37,7 @@ import { signs, frameTexture } from './signs.js';
 import { YEAR_OF, SPECIES } from './seasons.js';
 import { water, wetUniforms, TINT, SENSOR } from './water.js';
 import { only, setupOnly } from './only.js';
+import { graveAt, graveNear, graveCard } from './graves.js';
 import { movers } from './move.js';
 
 const $ = s => document.querySelector(s), C0 = 24000, RAD = Math.PI / 180, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
@@ -805,6 +806,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 function tap(x, y) {
+  asks++;
   if (!meas && !painted()) {
     const spot=names_.hit(x,y);
     if (spot) {
@@ -816,6 +818,7 @@ function tap(x, y) {
     const dot=only.hit(x,y);
     if (dot) {
       select(null);
+      if (!dot.bin) return void graveNear(dot.x,dot.y).then(g=>{ if (g) flyTo({x:g.x,y:g.y,d:g.d,tilt:52,then:()=>showGrave(g)}); }).catch(()=>notify('This cemetery’s details couldn’t load.'));
       return flyTo({x:dot.x,y:dot.y,tilt:45,d:780,then:()=>{
         pendAt={x:dot.x,y:dot.y}; pendBin=dot.bin; trySelectBin();
       }});
@@ -823,6 +826,16 @@ function tap(x, y) {
     const station = stationAt(x,y); if (station) return scard(station);
   } else { const fu = ahead?.on && !mv.xOn && !data() && !past() && ahead.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (fu) return futureCard(fu); const a = !mv.xOn && air.on && air.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (a) return vcard({ air: a }); const sh_ = !data() && !mv.xOn && mv.x < .5 && fleet_.on && fleet_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (sh_) return vcard({ ship: sh_ }); const mq = !mv.xOn && signs_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (mq) return ocard(mq); const s = stationAt(x, y); if (s) return scard(s); const bo = !mv.xOn && boards_.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (bo) return ocard(bo); const o = !mv.xOn && roads.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (o) return o.rider ? vcard({ rider: o.rider }) : ocard(o); const q = wet.showSensors && !mv.xOn && wet.hit(x, y, W_, H_); if (q) return qcard(q); } } if (meas) { if (h) addMeas(h); return; } if (!h) return select(null);
   if (dbl && !st.walk) { flyTo({ x: h.x, y: h.y, d: Math.max(120, st.d * .4) }, 800); return; }
+  // The trees in a cemetery cover much of it, so they answer only up close.
+  if (!st.walk && !mv.xOn && !wet.id && !U.uElev.value && st.d<14000 && (h.tree ? st.d>300 : !(h.tile?.info && h.id<h.tile.info.bin.length))) {
+    const asked=asks;
+    return void graveAt(h.x,h.y).then(g=>{ if (asked===asks) g && (!past() || !g.f || g.f<=U.uYr.value) ? showGrave(g) : land(h); });
+  }
+  land(h);
+}
+let asks=0;
+function showGrave(g) { select(null); graveCard(g,$('#card'),esc,()=>select(null)); }
+function land(h) {
   if (h.tree && !st.mode && !mv.xOn && !past() && !wet.id && !U.uElev.value) return treeCard(h.tree);
   if (h.tile?.info && h.id < h.tile.info.bin.length) select(h.tile, h.id, h); else if (st.walk) { if (st.pz == null) st.go = h; } else if ((U.uElev.value || wet.id || st.d < 1700) && st.d < 9000 && (groundZ(h.x, h.y) > .2 || wet.id && wet.at(h.x, h.y))) gcard(h); else { select(null); if (st.d > 5200 || !near.size || Math.hypot(h.x-st.x,h.y-st.y)>nearR()) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
 }
@@ -1480,7 +1493,7 @@ function visit(hit) {
   } else if (hit.d) {
     if (hit.zoo) { if (past()) $('#yrx').click(); if (mv.xOn) $('#bSub').click(); if (st.mode) setMode(0); $('#wild').checked = true; }
     const v = hit.warm && st.day > 95 && st.day < 300 ? hit.warm : hit;
-    flyTo({x:v.x,y:v.y,d:v.d,az:v.az,tilt:v.t});
+    flyTo({x:v.x,y:v.y,d:v.d,az:v.az,tilt:v.t,then:hit.k==='cem' ? ()=>graveNear(hit.x,hit.y).then(g=>g && showGrave(g)).catch(()=>{}) : undefined});
   } else {
     if (st.mode===7) setMode(0);
     const point=hit.coords ? PJ(...hit.coords) : hit.coordsXY || {x:hit.x,y:hit.y};
