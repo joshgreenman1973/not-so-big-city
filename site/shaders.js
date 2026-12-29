@@ -172,7 +172,7 @@ void main(){
       if(style<=3) vUse=-1.;
     }
     if(uDeck<.5 && uMode<.5 && aNrm.w>2.5 && aNrm.w<3.5 && (flags>>19)>1 && (flags>>19)<4) c=vec3(.66,.64,.60); // sloped seating in the two ballparks
-    if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); bool made=k>31; if(!DATA&&!(made&&FLAT)) c=k==58?uPaint[7]:k==59?uPaint[3]:made?vec3(.6):uPaint[k]; if(!made) vUse=-1.; vMt=k>13?-float(k):-1.; vLot=-1.; if(k>=60) vF.xy-=float((flags>>8)&2047)*.05; if(made) vP=aWal*vec2(1.,.05); else vP=vec2(0.); vAge=.1; }`}
+    if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); bool made=k>31; if(!DATA&&!(made&&FLAT)) c=k==58?uPaint[7]:k==59?uPaint[3]:made?vec3(.6):uPaint[k]; if(!made) vUse=-1.; vMt=k>13?-float(k):-1.; vLot=-1.; if(k>=60&&k<96) vF.xy-=float((flags>>8)&2047)*.05; if(made) vP=aWal*vec2(1.,.05); else vP=vec2(0.); vAge=.1; }`}
   ${far ? '' : `if(uDeck<.5&&aNrm.w>4.5){ if(uShed<.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z-=20.; vF.x-=20.; int k=int(aWal.x+.5); vLot=-1.; c=DATA?vec3(.5):k==0?vec3(.13,.31,.20):k==1?vec3(.46,.40,.32):k==2?vec3(.30,.27,.23):k==3?vec3(.42,.45,.47):vec3(.9,.88,.8); vUse=-1.; vP=vec2(0.); }`}
   ${far ? `int l=int(B.w+.5); vFade=texelFetch(uMask,ivec2(uBlock)+ivec2(l&3,l>>2),0).r; if(vFade>.996){gl_Position=vec4(2.,2.,2.,0.);return;}` : `vFade=0.;`}
   #ifdef ONLY
@@ -411,8 +411,11 @@ const vec4 fC[26]=vec4[26](vec4(.60,.68,5.,0.),vec4(.66,.70,5.,0.),vec4(.60,.66,
 const vec4 fD[26]=vec4[26](vec4(.88,.85,.79,7.),vec4(0.),vec4(0.),vec4(.26,.30,.34,1.),vec4(.6,.68,.72,1.),vec4(0.),vec4(.86,.86,.84,1.),vec4(0.),vec4(.86,.86,.84,2.),vec4(.72,.69,.64,3.),
  vec4(0.),vec4(.60,.38,.27,1.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(0.),vec4(.66,.73,.77,1.),vec4(.70,.68,.64,4.));
 const float fE[26]=float[26](2.,2.,2.,1.,1.,2.,2.,3.,1.,1.,2.,2.,1.,2.,2.,1.,1.,1.,3.,4.,2.,1.,4.,1.,1.,2.);
+uniform highp sampler2D uFac; // walls numbered 96 and up have their row in walls.js
 vec3 facade(vec3 n,float sh){
-  int k=clamp(int(-vMt-31.5),0,25); vec4 A=fA[k],B=fB[k],C=fC[k],D=fD[k]; float W=vTB.x, H=vTB.y, h=vF.x, u=vP.y, away=distance(vW,uCam); vec2 px=max(fwidth(vec2(u,h)),vec2(1e-4));
+  int k=clamp(int(-vMt-31.5),0,25), own=int(.5-vMt)-96; vec4 A,B,C,D,E;
+  if(own>=0){ A=texelFetch(uFac,ivec2(0,own),0); B=texelFetch(uFac,ivec2(1,own),0); C=texelFetch(uFac,ivec2(2,own),0); D=texelFetch(uFac,ivec2(3,own),0); E=texelFetch(uFac,ivec2(4,own),0); k=99; }
+  else { A=fA[k]; B=fB[k]; C=fC[k]; D=fD[k]; E=vec4(fE[k],0.,0.,0.); } float W=vTB.x, H=vTB.y, h=vF.x, u=vP.y, away=distance(vW,uCam); vec2 px=max(fwidth(vec2(u,h)),vec2(1e-4));
   int shape=int(C.w+.5); vec3 wall=A.rgb*(1.-.05*exp(-max(h,0.)*.3)), v=normalize(vW-uCam);
   if(shape>3){ float t=u/A.a, w=px.x/A.a; wall*=shape==4?1.-.30*(1.-smoothstep(.12,.12+w*1.5,abs(fract(t)-.5)))*(1.-smoothstep(.2,.6,w))-.07*smoothstep(.2,.6,w):1.-.14*(1.-smoothstep(.02,.02+w*1.5,abs(fract(t)-.5)))*(1.-smoothstep(.1,.4,w)); return lit(wall,n,vW,sh); }
   float gr=C.z, floors=max(1.,floor((H-gr-.9)/B.a+.5)), fh=max(2.4,(H-gr-.9)/floors), row=floor((h-gr)/fh), cols=max(1.,floor(W/A.a+.5)), pitch=W/cols; bool base=h<gr;
@@ -427,18 +430,21 @@ vec3 facade(vec3 n,float sh){
   // between windows, one above the other, the wall can be a second color
   float span=none?0.:(1.-smoothstep(half_.x-aa,half_.x+aa,abs(p.x)))*(1.-soft); if(!base) wall=mix(wall,B.rgb,span); else if(k==25) wall=vec3(.70,.69,.66); else if(k!=22) wall*=.86;
   if(D.a>.5&&!base){ float f=D.a*fh, y=mod(h-gr+.18,f), b=(1.-smoothstep(.34-px.y,.34+px.y,y))*(1.-smoothstep(.5,2.,px.y)); wall=mix(wall,D.rgb,b); open*=1.-b*(1.-soft); }
-  if(k==2||k==10||k==12||k==15||k==19||k==25){ float m=1.-smoothstep(.008,.05,px.y); if(m>0.){ float y=h/.076; vec2 g=vec2(u/.203+.5*mod(floor(y),2.),y); wall*=mix(1.,.9+.2*rnd(ivec3(floor(g),3)).x,m)*(1.-.16*m*smoothstep(.36,.46,abs(fract(g.y)-.5))); } }
+  if(k==2||k==10||k==12||k==15||k==19||k==25||E.y>.5){ float m=1.-smoothstep(.008,.05,px.y); if(m>0.){ float y=h/.076; vec2 g=vec2(u/.203+.5*mod(floor(y),2.),y); wall*=mix(1.,.9+.2*rnd(ivec3(floor(g),3)).x,m)*(1.-.16*m*smoothstep(.36,.46,abs(fract(g.y)-.5))); } }
   float near_=1.-smoothstep(90.,320.,away); wall*=1.-near_*.20*(1.-smoothstep(0.,.22,d))*step(0.,d)*step(p.y,-half_.y)*(1.-soft);
   vec3 L=lit(wall,n,vW,sh); if(open<=0.) return L;
-  vec3 r_=reflect(v,n); float fc=abs(dot(n,v)), gz=(.10+.62*pow(1.-fc,4.))*(k==3||k==4||k==24?1.45:1.); vec3 sky=lin(skyc(vec3(r_.xy,max(r_.z,.02))));
+  vec3 r_=reflect(v,n); float fc=abs(dot(n,v)), gz=(.10+.62*pow(1.-fc,4.))*(k==3||k==4||k==24||E.z>.5?1.45:1.); vec3 sky=lin(skyc(vec3(r_.xy,max(r_.z,.02))));
   vec3 glass=mix(vec3(.012,.017,.023),lin(vec3(.70,.69,.65))*(uSky*.5+uSunCol*.18*sh),step(.55,r3.y)*.16*smoothstep(-half_.y,half_.y,p.y+half_.y*(r3.z*1.6-.6)))+sky*gz;
   if(k==4||k==24) glass+=lin(vec3(.42,.52,.58))*(uSky*.30+uSunCol*.10*sh);
+  if(own>=0&&E.z>.5) glass+=lin(E.z<1.5?vec3(.40,.51,.58):E.z<2.5?vec3(.20,.23,.26):E.z<3.5?vec3(.36,.29,.21):vec3(.33,.48,.45))*(uSky*.30+uSunCol*.10*sh);
+  if(E.w>0.&&!base) glass*=mix(1.,.30,step(r3.z,E.w)*(1.-soft)+E.w*soft); // panes that open, darker and scattered over a mirrored wall
   // set back in the wall: shade under the top edge and on the sunny side, a dark frame, and bars between panes
   float side=dot(uSunDir.xy,vec2(-n.y,n.x)); glass*=mix(1.,(.5+.5*smoothstep(.05,.28,half_.y-p.y))*(.7+.3*smoothstep(.03,.2,half_.x-sign(side)*p.x)),near_*(1.-soft));
-  float n_=base?max(2.,fE[k]):fE[k], pane=2.*half_.x/n_, bar=n_>1.5?abs(mod(p.x+half_.x+pane*.5,pane)-pane*.5):9.; float frame=max(smoothstep(-.075-aa,-.075+aa,d),1.-smoothstep(.03-aa*.5,.03+aa,bar))*(1.-smoothstep(.12,.4,px.x))*(1.-soft); if(k==19) frame=max(frame,(1.-smoothstep(.02,.02+aa,abs(mod(p.y+half_.y,.75)-.375)))*(1.-smoothstep(.1,.3,px.x)));
+  float n_=base?max(2.,E.x):E.x, pane=2.*half_.x/n_, bar=n_>1.5?abs(mod(p.x+half_.x+pane*.5,pane)-pane*.5):9.; float frame=max(smoothstep(-.075-aa,-.075+aa,d),1.-smoothstep(.03-aa*.5,.03+aa,bar))*(1.-smoothstep(.12,.4,px.x))*(1.-soft); if(k==19) frame=max(frame,(1.-smoothstep(.02,.02+aa,abs(mod(p.y+half_.y,.75)-.375)))*(1.-smoothstep(.1,.3,px.x)));
   glass=mix(glass,lit(vec3(.13,.14,.15),n,vW,sh),frame*.9);
   if(uDusk>0.){ float use=base?3.:2., chance_=chance(use)*uDusk; vec3 on=vec3(0.); if(soft<1.&&lamp(cell,key,use,row+1.)){ vec3 z=rnd(ivec3(cell.yx,key+9)); on=tint(use,z.z)*mix(.55,1.,z.y)*(.62+.38*smoothstep(-half_.y,half_.y,p.y))*mix(1.,.5,z.x<.45?0.:step(half_.y*(1.6-2.2*z.x),p.y)); int sc=screen(cell,key,use); if(sc>0) on=on*.35+vec3(.20,.30,.50); on*=1.-frame*.85; }
-    on=mix(on,tint(use,.5)*chance_*1.2,soft); glass+=on*mix(.3,1.,uNight)*1.25; }
+    if(soft>0.){ float k_=clamp(floor(log2(max(big,.01)*2.2)),0.,7.), n2=exp2(2.*k_); vec3 y=rnd(ivec3(floor(vec2(cell)/exp2(k_)),key*8+int(k_))); float g=clamp(chance_+(y.x-.5)*3.2*sqrt(chance_*(1.-chance_)/n2),0.,1.); on=mix(on,tint(use,y.z)*(k_<.5?step(y.x,chance_):g)*.8,soft); }
+    glass+=on*mix(.3,1.,uNight)*1.25; }
   return mix(L,glass,open);
 }`;
 // Use a separate color material only on the relevant wall triangles.
@@ -496,7 +502,7 @@ void main(){
     if(k==15){ float q=dot(vW.xy,vec2(.966,-.259))/5.2, w=fwidth(q); c=mix(c,vec3(.55,.42,.27),.35*smoothstep(.55,.9,spot(floor(vW.xy/2.3)))); c*=1.-.38*(1.-smoothstep(.035,.035+w*1.5,abs(fract(q)-.5)))*(1.-smoothstep(.1,.4,w)); }
     if(k==16){ vec2 e=fwidth(a)/vec2(1.8,3.)+.001, f=abs(fract(a/vec2(1.8,3.))-.5); float bar=max(smoothstep(.47-e.x,.47,f.x),smoothstep(.48-e.y,.48,f.y))*(1.-smoothstep(.2,.7,e.x)); c=mix(c,vec3(.26,.27,.28),bar); } }`}
   float s=uNight<.999?shadow(vW,n):1.; if(uMode<.5) c*=1.+.16*grain(vW); vec3 L=lit(c,n,vW,s);${far ? '' : `
-  if(vMt<-31.5&&vMt>-57.5&&uMode<.5&&uDeck<.5&&abs(n.z)<.3&&abs(vId-uSel)>.5) L=facade(n,s);
+  if((vMt<-31.5&&vMt>-57.5||vMt<-95.5)&&uMode<.5&&uDeck<.5&&abs(n.z)<.3&&abs(vId-uSel)>.5) L=facade(n,s);
   if(vMt<=-21. && vMt>=-23. && abs(n.z)<.28 && abs(vId-uSel)>.5) L=arenaFront(int(.5-vMt),L,n,s);
   if(uMode<.5&&vMt<-13.5){ int k=int(.5-vMt); if(k==19) L+=lin(c)*uNight*vec3(.23,.205,.165)*(.35+.65*exp(-abs(vF.x-13.)*.15)); if(k==18) L+=lin(vC)*mix(.12,1.5,uNight); if(k==16){ vec3 v=normalize(vW-uCam),r=reflect(v,n); vec2 a=vec2(dot(vW.xy,vec2(-n.y,n.x)),vF.x)/vec2(1.8,3.); L+=lin(skyc(vec3(r.xy,max(r.z,.02))))*(.04+.26*pow(1.-abs(dot(n,v)),4.))*(vF.x<9.?.45:1.)+vec3(1.,.72,.42)*(.03+uNight*.42)*(.55+.45*spot(floor(a))); } if(k==17&&n.z<-.5) L+=lin(vC)*vec3(1.,.8,.55)*uNight*.5; }`}
   if(uMode<.5&&uDusk+uWin>0.){ if(uDusk>0.) L+=lin(c)*street(vW.xy,vF.x)*(vF.w>1.5?.5:n.z>.5?.05:.62)*pooled(vW); if(vUse>-.5&&vF.w>.5&&vF.w<1.5&&vF.x>.6&&abs(n.z)<.3){ vec2 q;

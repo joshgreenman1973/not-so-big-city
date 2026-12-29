@@ -1,0 +1,10469 @@
+[
+{
+"bin": 1090627,
+"name": "Casoni",
+"architect": "C3D Architecture",
+"floors": 70,
+"roof_m": 239.3,
+"status": "topped out",
+"height": 240.4,
+"tiers": [
+{
+"to": 7,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "podium",
+"round": 7,
+"from": 0
+},
+{
+"to": 23,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "lower",
+"round": 6,
+"from": 7
+},
+{
+"to": 60,
+"rect": [
+0.0,
+1.0,
+0.02,
+0.98
+],
+"wall": "shaft",
+"round": 5,
+"from": 23
+},
+{
+"to": 70,
+"rect": [
+0.08,
+0.92,
+0.08,
+0.92
+],
+"wall": "shaft",
+"round": 3,
+"from": 60
+}
+],
+"bulkhead": {
+"rect": [
+0.1,
+0.7,
+0.12,
+0.88
+],
+"to_m": 239.3,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+24,
+62
+],
+"sides": [
+"b0"
+],
+"kind": "corner"
+},
+"walls": {
+"podium": {
+"color": [
+0.2,
+0.17,
+0.14
+],
+"between": [
+0.28,
+0.23,
+0.17
+],
+"band": [
+0.35,
+0.29,
+0.21
+],
+"band_every": 1,
+"bay_m": 1.5,
+"win_w": 0.9,
+"win_h": 0.8,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "bronze"
+},
+"lower": {
+"color": [
+0.56,
+0.47,
+0.31
+],
+"between": [
+0.5,
+0.43,
+0.3
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.78,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "bronze"
+},
+"shaft": {
+"color": [
+0.74,
+0.69,
+0.56
+],
+"between": [
+0.66,
+0.61,
+0.49
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.74,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "bronze"
+},
+"crown": {
+"color": [
+0.62,
+0.57,
+0.47
+],
+"between": [
+0.62,
+0.57,
+0.47
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3,
+"win_w": 0.15,
+"win_h": 0.3,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "bronze"
+}
+},
+"conf": "medium",
+"note": "Setback floors estimated from a rendering; which side carries the stacked balconies is read from one aerial image and may be wrong. No street-level photo of the finished building.",
+"sources": [
+"https://www.cityrealty.com/nyc/midtown-west/989-sixth-avenue/77311",
+"https://data.cityofnewyork.us/resource/w9ak-ipjd.json"
+]
+},
+{
+"bin": 1091905,
+"name": "Link Apartments 8 Carlisle (111 Washington Street)",
+"architect": "Handel Architects",
+"floors": 64,
+"roof_m": 239.3,
+"status": "topped out",
+"height": 240.1,
+"tiers": [
+{
+"to": 8,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "grid",
+"round": 0,
+"from": 0
+},
+{
+"to": 53,
+"rect": [
+0.08,
+0.95,
+0.05,
+0.9
+],
+"wall": "grid",
+"round": 0,
+"from": 8
+},
+{
+"to": 64,
+"rect": [
+0.12,
+0.9,
+0.1,
+0.85
+],
+"wall": "crown",
+"round": 0,
+"from": 53
+}
+],
+"bulkhead": {
+"rect": [
+0.16,
+0.86,
+0.14,
+0.8
+],
+"to_m": 239.3,
+"wall": "screen"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"grid": {
+"color": [
+0.78,
+0.76,
+0.71
+],
+"between": [
+0.66,
+0.65,
+0.62
+],
+"band": [
+0.8,
+0.78,
+0.73
+],
+"band_every": 1,
+"bay_m": 1.9,
+"win_w": 0.68,
+"win_h": 0.72,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "blue"
+},
+"crown": {
+"color": [
+0.74,
+0.73,
+0.7
+],
+"between": [
+0.35,
+0.45,
+0.58
+],
+"band": [
+0.8,
+0.78,
+0.73
+],
+"band_every": 2,
+"bay_m": 3,
+"win_w": 0.85,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"screen": {
+"color": [
+0.75,
+0.74,
+0.7
+],
+"between": [
+0.45,
+0.52,
+0.62
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.7,
+"win_h": 0.95,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Crown not finished when photographed; setback floor and footprint of the upper part estimated from a rendering and distant photos.",
+"sources": [
+"https://www.fieldcondition.com/blog/2026/9/22/construction-update-8-carlisle-handel-architects",
+"https://handelarchitects.com/project/8-carlisle",
+"https://www.cityrealty.com/nyc/financial-district/link-apartments-8-carlisle-8-carlisle-street/31543",
+"https://data.cityofnewyork.us/resource/ic3t-wcy2.json"
+]
+},
+{
+"bin": 1090526,
+"name": "520 Park Avenue",
+"architect": "Robert A.M. Stern Architects",
+"floors": 54,
+"roof_m": 238.0,
+"status": "finished",
+"height": 238.0,
+"main": 219.0,
+"tiers": [
+{
+"to": 8,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 50,
+"rect": [
+0.02,
+0.98,
+0.03,
+0.97
+],
+"wall": "shaft",
+"round": 0,
+"from": 8
+},
+{
+"from": 50,
+"to": 54,
+"top_m": 238.0,
+"rect": [
+0.05,
+0.32,
+0.05,
+0.32
+],
+"wall": "crown",
+"round": 0
+},
+{
+"from": 50,
+"to": 54,
+"top_m": 238.0,
+"rect": [
+0.05,
+0.32,
+0.68,
+0.95
+],
+"wall": "crown",
+"round": 0
+},
+{
+"from": 50,
+"to": 54,
+"top_m": 238.0,
+"rect": [
+0.68,
+0.95,
+0.05,
+0.32
+],
+"wall": "crown",
+"round": 0
+},
+{
+"from": 50,
+"to": 54,
+"top_m": 238.0,
+"rect": [
+0.68,
+0.95,
+0.68,
+0.95
+],
+"wall": "crown",
+"round": 0
+},
+{
+"from": 50,
+"to": 54,
+"top_m": 230.0,
+"rect": [
+0.12,
+0.88,
+0.12,
+0.88
+],
+"wall": "crown",
+"round": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.2,
+0.8,
+0.2,
+0.8
+],
+"to_m": 232,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+27,
+47
+],
+"sides": [
+"b1"
+],
+"kind": "corner"
+},
+"walls": {
+"base": {
+"color": [
+0.73,
+0.69,
+0.61
+],
+"between": [
+0.73,
+0.69,
+0.61
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.4,
+"win_h": 0.62,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "clear"
+},
+"shaft": {
+"color": [
+0.8,
+0.77,
+0.69
+],
+"between": [
+0.77,
+0.74,
+0.66
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.5,
+"win_h": 0.6,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "blue"
+},
+"crown": {
+"color": [
+0.8,
+0.77,
+0.69
+],
+"between": [
+0.8,
+0.77,
+0.69
+],
+"band": null,
+"band_every": 0,
+"bay_m": 4.5,
+"win_w": 0.3,
+"win_h": 0.7,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "dark"
+}
+},
+"conf": "high",
+"note": "Northwest face not seen; balcony side inferred from a view taken from the east.",
+"sources": [
+"https://en.wikipedia.org/wiki/520_Park_Avenue",
+"https://data.cityofnewyork.us/resource/ic3t-wcy2.json"
+]
+},
+{
+"bin": 1090115,
+"name": "19 Dutch",
+"architect": "Gerner Kronick + Valcarcel; SLCE",
+"floors": 63,
+"roof_m": 231.0,
+"status": "finished",
+"height": 222.4,
+"tiers": [
+{
+"to": 8,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 61,
+"rect": [
+0.03,
+0.97,
+0.03,
+0.97
+],
+"wall": "glass",
+"round": 0,
+"from": 8
+},
+{
+"to": 63,
+"rect": [
+0.2,
+0.97,
+0.05,
+0.95
+],
+"wall": "dark",
+"round": 0,
+"from": 61
+}
+],
+"bulkhead": {
+"rect": [
+0.3,
+0.9,
+0.15,
+0.85
+],
+"to_m": 231.0,
+"wall": "dark"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"glass": {
+"color": [
+0.2,
+0.26,
+0.32
+],
+"between": [
+0.17,
+0.22,
+0.27
+],
+"band": [
+0.34,
+0.41,
+0.46
+],
+"band_every": 2,
+"bay_m": 1.5,
+"win_w": 0.94,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "dark"
+},
+"dark": {
+"color": [
+0.11,
+0.11,
+0.11
+],
+"between": [
+0.11,
+0.11,
+0.11
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2,
+"win_w": 0.2,
+"win_h": 0.4,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "One elevated photo only; podium massing not seen.",
+"sources": [
+"https://en.wikipedia.org/wiki/19_Dutch",
+"https://data.cityofnewyork.us/resource/ic3t-wcy2.json"
+]
+},
+{
+"bin": 1090475,
+"name": "25 Park Row",
+"architect": "COOKFOX Architects",
+"floors": 50,
+"roof_m": 202.7,
+"status": "finished",
+"height": 205.7,
+"tiers": [
+{
+"to": 22,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "cream",
+"round": 0,
+"from": 0
+},
+{
+"to": 38,
+"rect": [
+0.0,
+0.82,
+0.0,
+0.88
+],
+"wall": "cream",
+"round": 0,
+"from": 22
+},
+{
+"to": 43,
+"rect": [
+0.06,
+0.74,
+0.03,
+0.78
+],
+"wall": "taupe",
+"round": 0,
+"from": 38
+},
+{
+"to": 47,
+"rect": [
+0.12,
+0.68,
+0.08,
+0.7
+],
+"wall": "taupe",
+"round": 0,
+"from": 43
+},
+{
+"to": 50,
+"rect": [
+0.2,
+0.62,
+0.15,
+0.62
+],
+"wall": "taupe",
+"round": 0,
+"from": 47
+}
+],
+"bulkhead": {
+"rect": [
+0.25,
+0.58,
+0.2,
+0.56
+],
+"to_m": 202.7,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+24,
+47
+],
+"sides": [
+"a1",
+"b0"
+],
+"kind": "corner"
+},
+"walls": {
+"cream": {
+"color": [
+0.8,
+0.76,
+0.66
+],
+"between": [
+0.34,
+0.3,
+0.25
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.8,
+"win_w": 0.68,
+"win_h": 0.66,
+"panes": 3,
+"arched": false,
+"rounded": false,
+"material": "precast",
+"glass_tint": "dark"
+},
+"taupe": {
+"color": [
+0.52,
+0.47,
+0.39
+],
+"between": [
+0.45,
+0.4,
+0.33
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.5,
+"win_h": 0.68,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "precast",
+"glass_tint": "dark"
+},
+"crown": {
+"color": [
+0.42,
+0.37,
+0.3
+],
+"between": [
+0.42,
+0.37,
+0.3
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.2,
+"win_h": 0.5,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "bronze"
+}
+},
+"conf": "medium",
+"note": "Setback floors estimated from photos; rear (east) face not seen.",
+"sources": [
+"https://commons.wikimedia.org/wiki/File:25_Park_Row_001.jpg",
+"https://data.cityofnewyork.us/resource/ic3t-wcy2.json"
+]
+},
+{
+"bin": 1090860,
+"name": "45 Park Place (43 Park Place)",
+"architect": "SOMA Architects (Michel Abboud)",
+"floors": 43,
+"roof_m": 202.7,
+"status": "stalled",
+"height": 202.2,
+"tiers": [
+{
+"to": 10,
+"rect": [
+0.28,
+1.0,
+0.0,
+1.0
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 10,
+"rect": [
+0.0,
+0.28,
+0.28,
+1.0
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 30,
+"rect": [
+0.08,
+0.95,
+0.0,
+0.92
+],
+"wall": "glass",
+"round": 0,
+"from": 10
+},
+{
+"to": 43,
+"rect": [
+0.14,
+0.9,
+0.05,
+0.88
+],
+"wall": "bare",
+"round": 0,
+"from": 30
+}
+],
+"bulkhead": null,
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"glass": {
+"color": [
+0.36,
+0.5,
+0.55
+],
+"between": [
+0.3,
+0.43,
+0.48
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.4,
+"win_w": 0.94,
+"win_h": 0.9,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "green"
+},
+"bare": {
+"color": [
+0.55,
+0.45,
+0.39
+],
+"between": [
+0.42,
+0.27,
+0.21
+],
+"band": [
+0.66,
+0.64,
+0.6
+],
+"band_every": 1,
+"bay_m": 3.0,
+"win_w": 0.7,
+"win_h": 0.7,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Exact floor where glass stops is estimated; only the street face was seen in a photo. roof_m is the published design height; DOB lists 562 ft (171 m) and CityRealty 642 ft. The finished-look image is a rendering.",
+"sources": [
+"https://www.cityrealty.com/nyc/tribeca/45-park-place/57113",
+"https://www.fieldcondition.com/blog/tag/45+Park+Place",
+"https://tribecacitizen.com/2026/11/10/update-on-the-dinosaurs-of-tribeca-unfinished-buildings-and-abandoned-lots/",
+"https://data.cityofnewyork.us/resource/ic3t-wcy2.json"
+]
+},
+{
+"bin": 1090257,
+"name": "161 Maiden Lane (One Seaport, unfinished)",
+"architect": "Hill West Architects",
+"floors": 60,
+"roof_m": 204.2,
+"status": "stalled",
+"height": 197.2,
+"tiers": [
+{
+"to": 60,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "bare",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": null,
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"bare": {
+"color": [
+0.62,
+0.6,
+0.56
+],
+"between": [
+0.55,
+0.52,
+0.47
+],
+"band": [
+0.66,
+0.64,
+0.6
+],
+"band_every": 1,
+"bay_m": 4.0,
+"win_w": 0.6,
+"win_h": 0.7,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Could not confirm how much glass curtain wall remains on the lowest floors. Floors: DOB says 57, common figure 60.",
+"sources": [
+"https://www.newsweek.com/nyc-unfinished-leaning-skyscraper-safe-engineers-message-12224778",
+"https://www.skyscrapercenter.com/building/seaport-residences/16256",
+"https://data.cityofnewyork.us/resource/ic3t-wcy2.json"
+]
+},
+{
+"bin": 4617820,
+"name": "Tower 28",
+"architect": "Hill West Architects",
+"floors": 58,
+"roof_m": 197.2,
+"status": "finished",
+"height": 181.6,
+"tiers": [
+{
+"to": 3,
+"rect": [
+0.0,
+0.49,
+0.4,
+0.8
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 6,
+"rect": [
+0.49,
+1.0,
+0.0,
+1.0
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 46,
+"rect": [
+0.52,
+0.96,
+0.08,
+0.96
+],
+"wall": "glass",
+"round": 0,
+"from": 6
+},
+{
+"to": 58,
+"rect": [
+0.52,
+0.96,
+0.4,
+0.96
+],
+"wall": "glass",
+"round": 0,
+"from": 46
+}
+],
+"bulkhead": {
+"rect": [
+0.56,
+0.92,
+0.45,
+0.9
+],
+"to_m": 197.2,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+6,
+56
+],
+"sides": [
+"a1"
+],
+"kind": "corner"
+},
+"walls": {
+"glass": {
+"color": [
+0.4,
+0.52,
+0.54
+],
+"between": [
+0.29,
+0.39,
+0.42
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.6,
+"win_w": 0.9,
+"win_h": 0.75,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "green"
+},
+"crown": {
+"color": [
+0.55,
+0.6,
+0.62
+],
+"between": [
+0.55,
+0.6,
+0.62
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2,
+"win_w": 0.5,
+"win_h": 0.6,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Which face carries the balcony column and which end steps down are inferred. roof_m is 647 ft as published; DOB says 596 ft, matching the model height.",
+"sources": [
+"https://en.wikipedia.org/wiki/Tower_28",
+"https://www.cityrealty.com/nyc/long-island-city/tower-28-42-12-28th-street/review/58474",
+"https://www.archdaily.com/920272/residential-tower-28-hill-west-architects",
+"https://data.cityofnewyork.us/resource/ic3t-wcy2.json"
+]
+},
+{
+"bin": 1091604,
+"name": "The Set & Coterie Hudson Yards",
+"architect": "Handel Architects",
+"floors": 44,
+"roof_m": 179.1,
+"status": "finished",
+"height": 179.1,
+"tiers": [
+{
+"to": 14,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 44,
+"rect": [
+0.0,
+0.93,
+0.0,
+0.86
+],
+"wall": "tower",
+"round": 0,
+"from": 14
+}
+],
+"bulkhead": {
+"rect": [
+0.08,
+0.85,
+0.08,
+0.78
+],
+"to_m": 179.1,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"base": {
+"color": [
+0.43,
+0.34,
+0.26
+],
+"between": [
+0.33,
+0.27,
+0.21
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.66,
+"win_h": 0.78,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "terracotta",
+"glass_tint": "clear"
+},
+"tower": {
+"color": [
+0.62,
+0.41,
+0.29
+],
+"between": [
+0.4,
+0.28,
+0.21
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.8,
+"win_w": 0.6,
+"win_h": 0.76,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "terracotta",
+"glass_tint": "clear"
+},
+"crown": {
+"color": [
+0.62,
+0.42,
+0.3
+],
+"between": [
+0.35,
+0.42,
+0.48
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.8,
+"win_w": 0.7,
+"win_h": 0.9,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "terracotta",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Footprint of the upper tower estimated; side and rear faces not seen clearly.",
+"sources": [
+"https://handelarchitects.com/project/the-set-coterie-hudson-yards",
+"https://mw-skins.com/project/the-set-coterie-hudson-yards/",
+"https://www.cityrealty.com/nyc/midtown-west/move-ins-begin-the-set-related039s-new-take-pied-a-terres-hudson-yards/56862",
+"https://data.cityofnewyork.us/resource/ic3t-wcy2.json"
+]
+},
+{
+"bin": 4618318,
+"name": "5203 Center Boulevard",
+"architect": "ODA; SLCE",
+"floors": 56,
+"roof_m": 171.9,
+"status": "finished",
+"height": 171.2,
+"tiers": [
+{
+"to": 6,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "stone",
+"round": 0,
+"from": 0
+},
+{
+"to": 14,
+"rect": [
+0.0,
+0.62,
+0.0,
+0.15
+],
+"wall": "light",
+"round": 0,
+"from": 6
+},
+{
+"to": 23,
+"rect": [
+0.0,
+0.62,
+0.15,
+0.28
+],
+"wall": "light",
+"round": 0,
+"from": 6
+},
+{
+"to": 36,
+"rect": [
+0.0,
+0.62,
+0.28,
+0.41
+],
+"wall": "light",
+"round": 0,
+"from": 6
+},
+{
+"to": 56,
+"rect": [
+0.0,
+0.62,
+0.41,
+0.56
+],
+"wall": "light",
+"round": 0,
+"from": 6
+},
+{
+"to": 56,
+"rect": [
+0.0,
+0.62,
+0.56,
+0.86
+],
+"wall": "dark",
+"round": 0,
+"from": 6
+},
+{
+"to": 56,
+"rect": [
+0.0,
+0.62,
+0.86,
+1.0
+],
+"wall": "light",
+"round": 0,
+"from": 6
+}
+],
+"bulkhead": {
+"rect": [
+0.1,
+0.5,
+0.55,
+0.85
+],
+"to_m": 178.0,
+"wall": "box"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"stone": {
+"color": [
+0.7,
+0.63,
+0.52
+],
+"between": [
+0.62,
+0.56,
+0.47
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.6,
+"win_h": 0.65,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "precast",
+"glass_tint": "clear"
+},
+"light": {
+"color": [
+0.82,
+0.81,
+0.77
+],
+"between": [
+0.62,
+0.63,
+0.62
+],
+"band": [
+0.82,
+0.81,
+0.77
+],
+"band_every": 1,
+"bay_m": 2.4,
+"win_w": 0.7,
+"win_h": 0.65,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "precast",
+"glass_tint": "blue"
+},
+"dark": {
+"color": [
+0.3,
+0.29,
+0.27
+],
+"between": [
+0.25,
+0.25,
+0.24
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.5,
+"win_h": 0.65,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+},
+"box": {
+"color": [
+0.14,
+0.14,
+0.14
+],
+"between": [
+0.14,
+0.14,
+0.14
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2,
+"win_w": 0.1,
+"win_h": 0.3,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "East-west depth of the tower over the podium is estimated. roof_m is DOB 564 ft; a 587 ft figure also circulates.",
+"sources": [
+"https://www.fieldcondition.com/blog/2021/10/06/construction-update-hunters-point-south-center-boulevard-oda",
+"https://data.cityofnewyork.us/resource/ic3t-wcy2.json"
+]
+},
+{
+"bin": 4596921,
+"name": "2 Jackson Park / 28-30 Jackson Avenue (tallest of the three)",
+"architect": "Hill West Architects with Mack Scogin Merrill Elam",
+"floors": 54,
+"roof_m": 169.8,
+"status": "finished",
+"height": 169.1,
+"tiers": [
+{
+"to": 4,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 54,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.84
+],
+"wall": "glass",
+"round": 0,
+"from": 4
+},
+{
+"to": 50,
+"rect": [
+0.0,
+0.45,
+0.84,
+1.0
+],
+"wall": "glass",
+"round": 0,
+"from": 4
+}
+],
+"bulkhead": {
+"rect": [
+0.2,
+0.8,
+0.35,
+0.6
+],
+"to_m": 173.0,
+"wall": "box"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"glass": {
+"color": [
+0.55,
+0.63,
+0.69
+],
+"between": [
+0.5,
+0.58,
+0.66
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.9,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue",
+"scatter": 0.3
+},
+"box": {
+"color": [
+0.2,
+0.21,
+0.22
+],
+"between": [
+0.2,
+0.21,
+0.22
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2,
+"win_w": 0.1,
+"win_h": 0.3,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Which of the three towers in the photo is this address is not certain (sources disagree on 42 vs 53-54 floors; DOB says 54). Bulkhead height estimated.",
+"sources": [
+"https://hillwest.com/project/jackson-park/",
+"https://www.cityrealty.com/nyc/long-island-city/28-34-jackson-avenue/61289",
+"https://www.6sqft.com/long-island-citys-jackson-park-will-feature-two-pools-spinning-studio-and-1-6-acre-park/",
+"https://data.cityofnewyork.us/resource/ic3t-wcy2.json"
+]
+},
+{
+"bin": 3426190,
+"name": "One Willoughby Square (420 Albee Square)",
+"architect": "FXCollaborative",
+"floors": 35,
+"roof_m": 168.2,
+"status": "finished",
+"height": 168.5,
+"tiers": [
+{
+"to": 3,
+"rect": [
+0.0,
+0.5,
+0.25,
+0.55
+],
+"wall": "blue",
+"round": 0,
+"from": 0
+},
+{
+"to": 9,
+"rect": [
+0.5,
+1.0,
+0.0,
+1.0
+],
+"wall": "blue",
+"round": 0,
+"from": 0
+},
+{
+"to": 35,
+"rect": [
+0.54,
+1.0,
+0.04,
+0.96
+],
+"wall": "blue",
+"round": 0,
+"from": 9
+}
+],
+"bulkhead": {
+"rect": [
+0.6,
+0.9,
+0.15,
+0.85
+],
+"to_m": 168.2,
+"wall": "screen"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"blue": {
+"color": [
+0.13,
+0.17,
+0.27
+],
+"between": [
+0.13,
+0.17,
+0.27
+],
+"band": [
+0.52,
+0.54,
+0.58
+],
+"band_every": 0,
+"bay_m": 7.0,
+"win_w": 0.9,
+"win_h": 0.52,
+"panes": 5,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "dark"
+},
+"screen": {
+"color": [
+0.3,
+0.32,
+0.37
+],
+"between": [
+0.3,
+0.32,
+0.37
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2,
+"win_w": 0.3,
+"win_h": 0.6,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Rear and the west wing toward Duffield Street not seen. CTBUH/older pages give 495 ft; completion reports 552 ft, which matches the model.",
+"sources": [
+"https://en.wikipedia.org/wiki/One_Willoughby_Square",
+"https://data.cityofnewyork.us/resource/ic3t-wcy2.json"
+]
+},
+{
+"bin": 1090823,
+"name": "Hotel Riu Plaza Manhattan Times Square",
+"architect": "Berg + Moss Architects",
+"floors": 48,
+"roof_m": 158.2,
+"status": "finished",
+"height": 159.1,
+"tiers": [
+{
+"to": 6,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "podium",
+"round": 0,
+"from": 0
+},
+{
+"to": 40,
+"rect": [
+0.12,
+0.88,
+0.18,
+0.9
+],
+"wall": "bands",
+"round": 0,
+"from": 6
+},
+{
+"to": 47,
+"rect": [
+0.12,
+0.72,
+0.18,
+0.9
+],
+"wall": "bands",
+"round": 0,
+"from": 40
+}
+],
+"bulkhead": {
+"rect": [
+0.2,
+0.65,
+0.25,
+0.75
+],
+"to_m": 158.2,
+"wall": "cube"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"podium": {
+"color": [
+0.7,
+0.71,
+0.72
+],
+"between": [
+0.3,
+0.32,
+0.34
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.0,
+"win_w": 0.9,
+"win_h": 0.7,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+},
+"bands": {
+"color": [
+0.79,
+0.81,
+0.82
+],
+"between": [
+0.79,
+0.81,
+0.82
+],
+"band": [
+0.84,
+0.86,
+0.87
+],
+"band_every": 1,
+"bay_m": 3.0,
+"win_w": 0.96,
+"win_h": 0.45,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "blue"
+},
+"cube": {
+"color": [
+0.55,
+0.68,
+0.66
+],
+"between": [
+0.55,
+0.68,
+0.66
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2,
+"win_w": 0.9,
+"win_h": 0.9,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "green"
+}
+},
+"conf": "medium",
+"note": "Crown cube and red logo are from report text, not seen in a saved photo; only the street face seen. Floors: DOB 48, RIU says 47.",
+"sources": [
+"https://www.riu.com/blog/en/riu-opens-its-second-hotel-in-new-york/",
+"https://www.riu.com/en/hotel/united-states/new-york/hotel-riu-plaza-manhattan-times-square",
+"https://data.cityofnewyork.us/resource/ic3t-wcy2.json"
+]
+},
+{
+"bin": 1080352,
+"name": "Hotel Meta (450 Eleventh Avenue)",
+"architect": "DSM Design Group; Moshe Zur Architects",
+"floors": 51,
+"roof_m": 195.7,
+"status": "finished",
+"height": 189.6,
+"tiers": [
+{
+"to": 8,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "podium",
+"round": 0,
+"from": 0
+},
+{
+"to": 51,
+"rect": [
+0.0,
+0.66,
+0.34,
+1.0
+],
+"wall": "ripple",
+"round": 0,
+"from": 8
+},
+{
+"to": 51,
+"rect": [
+0.66,
+0.76,
+0.2,
+1.0
+],
+"wall": "blank",
+"round": 0,
+"from": 8
+},
+{
+"to": 51,
+"rect": [
+0.0,
+0.66,
+0.2,
+0.34
+],
+"wall": "blank",
+"round": 0,
+"from": 8
+}
+],
+"bulkhead": {
+"rect": [
+0.05,
+0.6,
+0.38,
+0.95
+],
+"to_m": 195.7,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"podium": {
+"color": [
+0.55,
+0.58,
+0.6
+],
+"between": [
+0.35,
+0.42,
+0.48
+],
+"band": [
+0.62,
+0.64,
+0.66
+],
+"band_every": 2,
+"bay_m": 2.5,
+"win_w": 0.85,
+"win_h": 0.75,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"ripple": {
+"color": [
+0.34,
+0.45,
+0.62
+],
+"between": [
+0.3,
+0.4,
+0.56
+],
+"band": [
+0.12,
+0.16,
+0.22
+],
+"band_every": 2,
+"bay_m": 4.5,
+"win_w": 0.92,
+"win_h": 0.95,
+"panes": 3,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue",
+"scatter": 0.45
+},
+"blank": {
+"color": [
+0.33,
+0.38,
+0.35
+],
+"between": [
+0.33,
+0.38,
+0.35
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.5,
+"win_w": 0.2,
+"win_h": 0.35,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "dark"
+},
+"crown": {
+"color": [
+0.22,
+0.26,
+0.32
+],
+"between": [
+0.22,
+0.26,
+0.32
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.5,
+"win_h": 0.8,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Finished south and east walls not seen (photos show them under construction). roof_m is 642 ft as published; the model height of 158.7 m looks low (DOB 622 ft).",
+"sources": [
+"https://www.fieldcondition.com/blog/2024/1/12/construction-update-450-eleventh-avenue",
+"https://data.cityofnewyork.us/resource/ic3t-wcy2.json"
+]
+},
+{
+"bin": 4620885,
+"name": "The Italic (26-32 Jackson Avenue)",
+"architect": "SLCE Architects",
+"floors": 49,
+"roof_m": 160.3,
+"status": "finished",
+"height": 155.6,
+"tiers": [
+{
+"to": 14,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 49,
+"rect": [
+0.0,
+0.86,
+0.04,
+0.96
+],
+"wall": "glass",
+"round": 0,
+"from": 14
+}
+],
+"bulkhead": {
+"rect": [
+0.05,
+0.8,
+0.1,
+0.9
+],
+"to_m": 160.3,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"glass": {
+"color": [
+0.32,
+0.47,
+0.66
+],
+"between": [
+0.27,
+0.4,
+0.56
+],
+"band": [
+0.62,
+0.68,
+0.74
+],
+"band_every": 1,
+"bay_m": 1.5,
+"win_w": 0.93,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"crown": {
+"color": [
+0.34,
+0.36,
+0.38
+],
+"between": [
+0.34,
+0.36,
+0.38
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2,
+"win_w": 0.2,
+"win_h": 0.4,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Setback floor and side estimated; only one real photo, showing two sides.",
+"sources": [
+"https://www.6sqft.com/long-island-city-skyscraper-opens-lottery-for-109-apartments-from-1548-month/",
+"https://qns.com/2025/03/the-italic-a-new-50-story-residential-tower-on-jackson-avenue/",
+"https://yieldpro.com/2026/02/the-italic",
+"https://data.cityofnewyork.us/resource/w9ak-ipjd.json"
+]
+},
+{
+"bin": 3424477,
+"name": "The Paxton (540 Fulton Street)",
+"architect": "Marvel Architects",
+"floors": 43,
+"roof_m": 163.1,
+"status": "finished",
+"height": 152.9,
+"tiers": [
+{
+"to": 8,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "grid",
+"round": 0,
+"from": 0
+},
+{
+"to": 43,
+"rect": [
+0.05,
+0.95,
+0.15,
+0.85
+],
+"wall": "grid",
+"round": 0,
+"from": 8
+}
+],
+"bulkhead": {
+"rect": [
+0.08,
+0.92,
+0.18,
+0.82
+],
+"to_m": 163.1,
+"wall": "gold"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"grid": {
+"color": [
+0.68,
+0.66,
+0.63
+],
+"between": [
+0.55,
+0.54,
+0.52
+],
+"band": [
+0.7,
+0.68,
+0.64
+],
+"band_every": 1,
+"bay_m": 3.0,
+"win_w": 0.8,
+"win_h": 0.82,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "blue"
+},
+"gold": {
+"color": [
+0.66,
+0.54,
+0.33
+],
+"between": [
+0.66,
+0.54,
+0.33
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.4,
+"win_h": 0.9,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "bronze"
+}
+},
+"conf": "medium",
+"note": "The dark solid side wall is not given its own tier because which side it faces is unclear; podium and footprint estimated from a rendering. Published heights range 498-535 ft.",
+"sources": [
+"https://www.skyscrapercenter.com/building/the-paxton/37218",
+"https://www.cityrealty.com/nyc/market-insight/features/future-nyc/the-paxton-downtown-brooklyn-skyscraper-offering-15-months-free-rent/37161",
+"https://www.6sqft.com/the-paxton-in-downtown-brooklyn-opens-affordable-housing-lottery/",
+"https://data.cityofnewyork.us/resource/ic3t-wcy2.json"
+]
+},
+{
+"bin": 1091776,
+"name": "255 East 77th Street",
+"architect": "Robert A.M. Stern Architects (Hill West, architect of record)",
+"floors": 36,
+"roof_m": 152.4,
+"status": "topped out",
+"height": 148.9,
+"tiers": [
+{
+"to": 15,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "stone",
+"round": 0,
+"from": 0
+},
+{
+"to": 29,
+"rect": [
+0.06,
+0.94,
+0.05,
+0.9
+],
+"wall": "stone",
+"round": 0,
+"from": 0
+},
+{
+"to": 33,
+"rect": [
+0.14,
+0.86,
+0.12,
+0.84
+],
+"wall": "stone",
+"round": 0,
+"from": 0
+},
+{
+"to": 36,
+"rect": [
+0.22,
+0.78,
+0.2,
+0.76
+],
+"wall": "stone",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.3,
+0.7,
+0.28,
+0.68
+],
+"to_m": 152.4,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"stone": {
+"color": [
+0.8,
+0.75,
+0.68
+],
+"between": [
+0.8,
+0.75,
+0.68
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.6,
+"win_w": 0.45,
+"win_h": 0.62,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "precast",
+"glass_tint": "clear"
+},
+"crown": {
+"color": [
+0.8,
+0.75,
+0.68
+],
+"between": [
+0.8,
+0.75,
+0.68
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.12,
+"win_h": 0.5,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "precast",
+"glass_tint": "dark"
+}
+},
+"conf": "low",
+"note": "Only renderings seen, no photo of the finished building. Setback floors and rectangles are estimates.",
+"sources": [
+"https://www.cityrealty.com/nyc/lenox-hill/255-east-77th-street/186511"
+]
+},
+{
+"bin": 3429537,
+"name": "100 Flatbush Avenue (505 State Street, Alloy Block)",
+"architect": "Alloy",
+"floors": 44,
+"roof_m": 146.9,
+"status": "finished",
+"height": 148.4,
+"tiers": [
+{
+"to": 3,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 38,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "curtain",
+"round": 0,
+"from": 0
+},
+{
+"to": 41,
+"rect": [
+0.0,
+0.85,
+0.0,
+1.0
+],
+"wall": "curtain",
+"round": 0,
+"from": 0
+},
+{
+"to": 44,
+"rect": [
+0.0,
+0.7,
+0.0,
+1.0
+],
+"wall": "curtain",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": null,
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"base": {
+"color": [
+0.22,
+0.22,
+0.23
+],
+"between": [
+0.22,
+0.22,
+0.23
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.7,
+"win_h": 0.75,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "dark"
+},
+"curtain": {
+"color": [
+0.2,
+0.21,
+0.23
+],
+"between": [
+0.17,
+0.22,
+0.3
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.6,
+"win_w": 0.65,
+"win_h": 0.9,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "blue"
+}
+},
+"conf": "medium",
+"note": "Exact floors of the top steps and which end they are on not confirmed. Building footprint is a triangle; rects are clipped by it.",
+"sources": [
+"https://www.fieldcondition.com/blog/2024/1/10/construction-update-100-flatbush-alloy",
+"https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Brooklyn"
+]
+},
+{
+"bin": 1091798,
+"name": "175 East 82nd Street",
+"architect": "CetraRuddy",
+"floors": 39,
+"roof_m": 145.7,
+"status": "topped out",
+"height": 145.8,
+"tiers": [
+{
+"to": 12,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "brick",
+"round": 0,
+"from": 0
+},
+{
+"to": 35,
+"rect": [
+0.1,
+0.88,
+0.1,
+0.9
+],
+"wall": "brick",
+"round": 0,
+"from": 0
+},
+{
+"to": 39,
+"rect": [
+0.18,
+0.8,
+0.18,
+0.82
+],
+"wall": "brick",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.3,
+0.7,
+0.3,
+0.7
+],
+"to_m": null,
+"wall": "brick"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"brick": {
+"color": [
+0.74,
+0.55,
+0.33
+],
+"between": [
+0.74,
+0.55,
+0.33
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.45,
+"win_h": 0.6,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Base behind sidewalk shed. Setback floors counted approximately from photos.",
+"sources": [
+"https://www.fieldcondition.com/blog/2026/12/01/construction-update-175-east-82nd-street"
+]
+},
+{
+"bin": 4617913,
+"name": "5241 Center Boulevard",
+"architect": "ODA New York (SLCE, architect of record)",
+"floors": 46,
+"roof_m": null,
+"status": "finished",
+"height": 144.3,
+"tiers": [
+{
+"to": 9,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "frame",
+"round": 0,
+"from": 0
+},
+{
+"to": 46,
+"rect": [
+0.0,
+0.4,
+0.0,
+1.0
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 46,
+"rect": [
+0.4,
+0.58,
+0.04,
+0.96
+],
+"wall": "dark",
+"round": 0,
+"from": 0
+},
+{
+"to": 44,
+"rect": [
+0.58,
+1.0,
+0.0,
+1.0
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.15,
+0.75,
+0.2,
+0.8
+],
+"to_m": null,
+"wall": "dark"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"frame": {
+"color": [
+0.7,
+0.69,
+0.66
+],
+"between": [
+0.55,
+0.45,
+0.34
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.6,
+"win_w": 0.75,
+"win_h": 0.7,
+"panes": 3,
+"arched": false,
+"rounded": false,
+"material": "precast",
+"glass_tint": "clear"
+},
+"glass": {
+"color": [
+0.74,
+0.75,
+0.74
+],
+"between": [
+0.66,
+0.68,
+0.69
+],
+"band": [
+0.78,
+0.78,
+0.76
+],
+"band_every": 1,
+"bay_m": 2.4,
+"win_w": 0.85,
+"win_h": 0.7,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "green"
+},
+"dark": {
+"color": [
+0.22,
+0.23,
+0.25
+],
+"between": [
+0.22,
+0.23,
+0.25
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.8,
+"win_w": 0.35,
+"win_h": 0.6,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Published roof height not found. Where the upper shaft steps is estimated.",
+"sources": [
+"https://www.fieldcondition.com/blog/2021/10/06/construction-update-hunters-point-south-center-boulevard-oda"
+]
+},
+{
+"bin": 4596920,
+"name": "Jackson Park, 28-10 Jackson Avenue",
+"architect": "Hill West Architects with Mack Scogin Merrill Elam",
+"floors": 45,
+"roof_m": 152.6,
+"status": "finished",
+"height": 143.6,
+"tiers": [
+{
+"to": 4,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 45,
+"rect": [
+0.0,
+0.9,
+0.0,
+0.66
+],
+"wall": "mirror",
+"round": 0,
+"from": 0
+},
+{
+"to": 41,
+"rect": [
+0.0,
+0.25,
+0.66,
+1.0
+],
+"wall": "mirror",
+"round": 0,
+"from": 0
+},
+{
+"to": 40,
+"rect": [
+0.9,
+1.0,
+0.0,
+0.32
+],
+"wall": "mirror",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": null,
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"mirror": {
+"color": [
+0.55,
+0.63,
+0.69
+],
+"between": [
+0.5,
+0.58,
+0.66
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.9,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue",
+"scatter": 0.3
+},
+"base": {
+"color": [
+0.28,
+0.3,
+0.32
+],
+"between": [
+0.28,
+0.3,
+0.32
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.8,
+"win_h": 0.8,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Could not tell for certain which tower is which in photos; slab heights are estimates. Height/floors from Wikipedia list matched by coordinates.",
+"sources": [
+"https://www.cityrealty.com/nyc/long-island-city/jackson-park",
+"https://www.cityrealty.com/nyc/long-island-city/3-jackson-park-28-10-jackson-avenue/review/61288",
+"https://www.6sqft.com/long-island-citys-jackson-park-will-feature-two-pools-spinning-studio-and-1-6-acre-park/",
+"https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Queens"
+]
+},
+{
+"bin": 1086559,
+"name": "Claremont Hall",
+"architect": "Robert A.M. Stern Architects",
+"floors": 41,
+"roof_m": 143.6,
+"status": "finished",
+"height": 143.2,
+"tiers": [
+{
+"to": 8,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "rubble",
+"round": 0,
+"from": 0
+},
+{
+"to": 19,
+"rect": [
+0.08,
+0.92,
+0.08,
+0.92
+],
+"wall": "rubble",
+"round": 0,
+"from": 0
+},
+{
+"to": 33,
+"rect": [
+0.14,
+0.86,
+0.14,
+0.86
+],
+"wall": "rubble",
+"round": 0,
+"from": 0
+},
+{
+"to": 41,
+"rect": [
+0.2,
+0.8,
+0.2,
+0.8
+],
+"wall": "rubble",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.3,
+0.7,
+0.3,
+0.7
+],
+"to_m": null,
+"wall": "trim"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"rubble": {
+"color": [
+0.55,
+0.52,
+0.48
+],
+"between": [
+0.57,
+0.54,
+0.5
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.8,
+"win_w": 0.5,
+"win_h": 0.62,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "clear"
+},
+"trim": {
+"color": [
+0.74,
+0.71,
+0.64
+],
+"between": [
+0.74,
+0.71,
+0.64
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.3,
+"win_h": 0.5,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "precast",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Setback floors and rectangles are estimated from street photos (Oct. 2022, hoist still on).",
+"sources": [
+"https://www.fieldcondition.com/blog/2022/12/21/construction-tour-claremont-hall-100-claremont-avenue",
+"https://www.cityrealty.com/nyc/morningside-heights/claremont-hall-100-claremont-avenue/172671"
+]
+},
+{
+"bin": 1090608,
+"name": "200 East 59th Street",
+"architect": "CetraRuddy with Macklowe Properties",
+"floors": 35,
+"roof_m": 149.4,
+"status": "finished",
+"height": 142.0,
+"tiers": [
+{
+"to": 3,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 35,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "terrace",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.2,
+0.75,
+0.2,
+0.8
+],
+"to_m": null,
+"wall": "white"
+},
+"balconies": {
+"floors": [
+4,
+35
+],
+"sides": [
+"a0",
+"a1",
+"b0",
+"b1"
+],
+"kind": "full"
+},
+"walls": {
+"base": {
+"color": [
+0.4,
+0.42,
+0.44
+],
+"between": [
+0.4,
+0.42,
+0.44
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.5,
+"win_w": 0.9,
+"win_h": 0.85,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "clear"
+},
+"terrace": {
+"color": [
+0.86,
+0.86,
+0.84
+],
+"between": [
+0.55,
+0.62,
+0.66
+],
+"band": [
+0.88,
+0.88,
+0.86
+],
+"band_every": 1,
+"bay_m": 3.2,
+"win_w": 0.92,
+"win_h": 0.82,
+"panes": 3,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "clear"
+},
+"white": {
+"color": [
+0.82,
+0.82,
+0.8
+],
+"between": [
+0.82,
+0.82,
+0.8
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3,
+"win_w": 0.1,
+"win_h": 0.3,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "clear"
+}
+},
+"conf": "high",
+"note": "Published height varies (435 to 490 ft).",
+"sources": [
+"https://www.fieldcondition.com/blog/2018/11/26/construction-tour-200-e-59"
+]
+},
+{
+"bin": 1091784,
+"name": "110 John Street (ARIA, 7 Platt Street)",
+"architect": "Hill West Architects",
+"floors": 38,
+"roof_m": 141.4,
+"status": "finished",
+"height": 140.7,
+"tiers": [
+{
+"to": 7,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "podium",
+"round": 0,
+"from": 0
+},
+{
+"to": 38,
+"rect": [
+0.04,
+0.8,
+0.05,
+0.98
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 27,
+"rect": [
+0.8,
+1.0,
+0.0,
+0.55
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.12,
+0.7,
+0.2,
+0.85
+],
+"to_m": null,
+"wall": "screen"
+},
+"balconies": {
+"floors": [
+24,
+37
+],
+"sides": [
+"b1",
+"a1"
+],
+"kind": "corner"
+},
+"walls": {
+"podium": {
+"color": [
+0.45,
+0.46,
+0.48
+],
+"between": [
+0.55,
+0.58,
+0.6
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.8,
+"win_w": 0.7,
+"win_h": 0.8,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+},
+"glass": {
+"color": [
+0.55,
+0.62,
+0.7
+],
+"between": [
+0.45,
+0.53,
+0.62
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.85,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"screen": {
+"color": [
+0.3,
+0.27,
+0.24
+],
+"between": [
+0.3,
+0.27,
+0.24
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.0,
+"win_w": 0.3,
+"win_h": 0.9,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "low",
+"note": "No photo of the finished tower; massing from a developer rendering. Status 'finished' is assumed from the 2025 schedule and not confirmed. Side the balconies face is a guess.",
+"sources": [
+"https://www.enr.com/articles/61068-team-erects-460-ft-tall-tower-on-tight-manhattan-site",
+"https://cityrealty.com/nyc/market-insight/features/future-nyc/moinian-group-plans-462-foot-tall-rental-hotel-tower-7-platt-street/45003"
+]
+},
+{
+"bin": 1015093,
+"name": "140 West 28th Street (TownePlace / SpringHill Suites)",
+"architect": "Gene Kaufman Architect",
+"floors": 46,
+"roof_m": 143.3,
+"status": "finished",
+"height": 137.8,
+"tiers": [
+{
+"to": 3,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 46,
+"rect": [
+0.0,
+1.0,
+0.12,
+0.88
+],
+"wall": "metal",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.2,
+0.8,
+0.25,
+0.75
+],
+"to_m": null,
+"wall": "dark"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"base": {
+"color": [
+0.6,
+0.62,
+0.64
+],
+"between": [
+0.6,
+0.62,
+0.64
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.5,
+"win_w": 0.8,
+"win_h": 0.8,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "clear"
+},
+"metal": {
+"color": [
+0.72,
+0.74,
+0.76
+],
+"between": [
+0.62,
+0.66,
+0.7
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.2,
+"win_w": 0.45,
+"win_h": 0.65,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "blue"
+},
+"dark": {
+"color": [
+0.3,
+0.31,
+0.33
+],
+"between": [
+0.3,
+0.31,
+0.33
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.2,
+"win_h": 0.6,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "low",
+"note": "No photo of the finished facade (renderings and one mid-construction photo). Depth of the tower on the lot is estimated; published height also given as 419 ft.",
+"sources": [
+"https://omnibuild.com/work/towne-place-suites-springhill-suites/",
+"https://newyork.citybuzz.co/article/559093/soaring-gene-kaufman-designed-dual-brand-marriott-hotel-in-chelsea-tops-out"
+]
+},
+{
+"bin": 1014986,
+"name": "Renaissance New York Chelsea Hotel",
+"architect": "Nobutaka Ashihara",
+"floors": 39,
+"roof_m": 137.2,
+"status": "finished",
+"height": 137.2,
+"tiers": [
+{
+"to": 4,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "stone",
+"round": 0,
+"from": 0
+},
+{
+"to": 16,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.88
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 39,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.72
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.15,
+0.85,
+0.1,
+0.6
+],
+"to_m": null,
+"wall": "white"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"stone": {
+"color": [
+0.72,
+0.66,
+0.54
+],
+"between": [
+0.72,
+0.66,
+0.54
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.4,
+"win_h": 0.6,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "dark"
+},
+"glass": {
+"color": [
+0.32,
+0.46,
+0.6
+],
+"between": [
+0.28,
+0.42,
+0.57
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.4,
+"win_w": 0.94,
+"win_h": 0.9,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"white": {
+"color": [
+0.78,
+0.76,
+0.72
+],
+"between": [
+0.78,
+0.76,
+0.72
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3,
+"win_w": 0.1,
+"win_h": 0.4,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "clear"
+}
+},
+"conf": "low",
+"note": "Only renderings and construction photos. Which face steps back and by how much is estimated; side walls may be plainer than modeled.",
+"sources": [
+"https://www.cityrealty.com/nyc/market-insight/features/future-nyc/monstrous-marriott-renaissance-chelsea-hotel-tops-out-see-new-renderings/16921"
+]
+},
+{
+"bin": 1090820,
+"name": "611 West 56th Street",
+"architect": "Alvaro Siza (SLCE and Gabellini Sheppard)",
+"floors": 37,
+"roof_m": 137.2,
+"status": "finished",
+"height": 137.2,
+"main": 121,
+"tiers": [
+{
+"to": 8,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "stone",
+"round": 0,
+"from": 0
+},
+{
+"to": 34,
+"rect": [
+0.55,
+0.97,
+0.0,
+0.8
+],
+"wall": "stone",
+"round": 0,
+"from": 0,
+"faces": {
+"a0": "blank",
+"a1": "blank"
+}
+}
+],
+"bulkhead": {
+"rect": [
+0.55,
+0.97,
+0,
+0.8
+],
+"to_m": 137.2,
+"wall": "blank"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"stone": {
+"color": [
+0.88,
+0.88,
+0.86
+],
+"between": [
+0.88,
+0.88,
+0.86
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.72,
+"win_h": 0.68,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "green"
+},
+"blank": {
+"color": [
+0.88,
+0.88,
+0.86
+],
+"between": [
+0.88,
+0.88,
+0.86
+],
+"band": null,
+"band_every": 0,
+"bay_m": 6,
+"win_w": 0.0,
+"win_h": 0.0,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Tower position along the long lot (Eleventh Avenue end) and podium height are estimated. Floor count given as 35 to 37.",
+"sources": [
+"https://www.fieldcondition.com/blog/2020/1/9/construction-update-611-w-56-alvaro-siza",
+"https://afasiaarchzine.com/2022/03/alvaro-siza-611-west-56th-street-new-york-city/",
+"https://www.archdaily.com/983076/611-west-56th-street-tower-alvaro-siza-vieira"
+]
+},
+{
+"bin": 1091044,
+"name": "200 East 83rd Street",
+"architect": "Robert A.M. Stern Architects",
+"floors": 35,
+"roof_m": 136.9,
+"status": "finished",
+"height": 136.5,
+"tiers": [
+{
+"to": 17,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "lime",
+"round": 0,
+"from": 0
+},
+{
+"to": 28,
+"rect": [
+0.04,
+0.9,
+0.08,
+0.94
+],
+"wall": "lime",
+"round": 0,
+"from": 0
+},
+{
+"to": 31,
+"rect": [
+0.1,
+0.84,
+0.14,
+0.88
+],
+"wall": "lime",
+"round": 0,
+"from": 0
+},
+{
+"to": 35,
+"rect": [
+0.2,
+0.74,
+0.22,
+0.8
+],
+"wall": "lime",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.3,
+0.66,
+0.32,
+0.7
+],
+"to_m": null,
+"wall": "lime"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"lime": {
+"color": [
+0.8,
+0.73,
+0.61
+],
+"between": [
+0.8,
+0.73,
+0.61
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.4,
+"win_w": 0.45,
+"win_h": 0.65,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "clear"
+}
+},
+"conf": "low",
+"note": "Only renderings seen. Height also reported as 489 ft. Setback floors and rectangles estimated.",
+"sources": [
+"https://naftaligroup.com/200-east-83rd/",
+"https://www.6sqft.com/?p=17102",
+"https://www.cityrealty.com/nyc/market-insight/features/future-nyc/200-east-83rd-upcoming-robert-am-stern-designed-tower-among-tallest-upper-east-side/38041"
+]
+},
+{
+"bin": 3430308,
+"name": "House 55 (55 Willoughby Street)",
+"architect": "Colberg Architecture with Architecture Outfit",
+"floors": 43,
+"roof_m": null,
+"status": "finished",
+"height": 135.6,
+"tiers": [
+{
+"to": 3,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "frame",
+"round": 0,
+"from": 0
+},
+{
+"to": 13,
+"rect": [
+0.0,
+0.68,
+0.0,
+1.0
+],
+"wall": "dark",
+"round": 0,
+"from": 0
+},
+{
+"to": 13,
+"rect": [
+0.68,
+0.86,
+0.0,
+1.0
+],
+"wall": "light",
+"round": 0,
+"from": 0
+},
+{
+"to": 41,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "dark",
+"round": 0,
+"from": 13
+},
+{
+"to": 43,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "crown",
+"round": 0,
+"from": 41
+}
+],
+"bulkhead": {
+"rect": [
+0.25,
+0.7,
+0.25,
+0.75
+],
+"to_m": null,
+"wall": "light"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"frame": {
+"color": [
+0.72,
+0.69,
+0.66
+],
+"between": [
+0.72,
+0.69,
+0.66
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.2,
+"win_w": 0.7,
+"win_h": 0.7,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "precast",
+"glass_tint": "clear"
+},
+"dark": {
+"color": [
+0.24,
+0.26,
+0.31
+],
+"between": [
+0.24,
+0.26,
+0.31
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.75,
+"win_h": 0.82,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "blue"
+},
+"light": {
+"color": [
+0.73,
+0.7,
+0.66
+],
+"between": [
+0.73,
+0.7,
+0.66
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.0,
+"win_w": 0.35,
+"win_h": 0.65,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+},
+"crown": {
+"color": [
+0.74,
+0.71,
+0.68
+],
+"between": [
+0.74,
+0.71,
+0.68
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.7,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+}
+},
+"conf": "low",
+"note": "Only renderings seen; published roof height not found (Wikipedia's 376 ft looks outdated). Cantilever floor and extent estimated. City record calls it 47 Willoughby.",
+"sources": [
+"https://www.6sqft.com/?p=230590",
+"https://www.cityrealty.com/nyc/downtown-brooklyn/house-55-55-willoughby-street/186411",
+"https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Brooklyn"
+]
+},
+{
+"bin": 4618925,
+"name": "Jackson Park, 28-40 Jackson Avenue (30-02 Queens Boulevard)",
+"architect": "Hill West Architects with Mack Scogin Merrill Elam",
+"floors": 43,
+"roof_m": 143.4,
+"status": "finished",
+"height": 134.9,
+"tiers": [
+{
+"to": 4,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 43,
+"rect": [
+0.15,
+0.75,
+0.3,
+1.0
+],
+"wall": "mirror",
+"round": 0,
+"from": 0
+},
+{
+"to": 39,
+"rect": [
+0.75,
+1.0,
+0.3,
+1.0
+],
+"wall": "mirror",
+"round": 0,
+"from": 0
+},
+{
+"to": 36,
+"rect": [
+0.04,
+0.15,
+0.3,
+0.95
+],
+"wall": "mirror",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": null,
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"mirror": {
+"color": [
+0.55,
+0.63,
+0.69
+],
+"between": [
+0.5,
+0.58,
+0.66
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.9,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue",
+"scatter": 0.3
+},
+"base": {
+"color": [
+0.28,
+0.3,
+0.32
+],
+"between": [
+0.28,
+0.3,
+0.32
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.8,
+"win_h": 0.8,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "dark"
+}
+},
+"conf": "low",
+"note": "Sources mix up the tower addresses; slab heights and break points are estimated from shared complex photos.",
+"sources": [
+"https://www.cityrealty.com/nyc/long-island-city/jackson-park",
+"https://www.cityrealty.com/nyc/long-island-city/3-jackson-park-28-10-jackson-avenue/review/61288",
+"https://www.6sqft.com/long-island-citys-jackson-park-will-feature-two-pools-spinning-studio-and-1-6-acre-park/",
+"https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Queens"
+]
+},
+{
+"bin": 1090830,
+"name": "Trinity Commons (76 Trinity Place)",
+"architect": "Pelli Clarke Pelli",
+"floors": 27,
+"roof_m": 132.0,
+"status": "finished",
+"height": 134.8,
+"tiers": [
+{
+"to": 8,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "bronze",
+"round": 0,
+"from": 0
+},
+{
+"to": 25,
+"rect": [
+0.0,
+0.95,
+0.0,
+0.74
+],
+"wall": "tower",
+"round": 0,
+"from": 0
+},
+{
+"to": 27,
+"rect": [
+0.05,
+0.85,
+0.05,
+0.68
+],
+"wall": "tower",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.2,
+0.75,
+0.2,
+0.6
+],
+"to_m": null,
+"wall": "tower"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"bronze": {
+"color": [
+0.34,
+0.24,
+0.16
+],
+"between": [
+0.34,
+0.24,
+0.16
+],
+"band": [
+0.34,
+0.24,
+0.16
+],
+"band_every": 1,
+"bay_m": 2.6,
+"win_w": 0.82,
+"win_h": 0.85,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "bronze"
+},
+"tower": {
+"color": [
+0.38,
+0.33,
+0.28
+],
+"between": [
+0.28,
+0.36,
+0.48
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.85,
+"win_h": 0.88,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+}
+},
+"conf": "medium",
+"note": "Corner steps and west side not seen. Published height 424 to 445 ft.",
+"sources": [
+"https://www.fieldcondition.com/blog/2018/10/12/construction-update-76-trinity-place",
+"https://en.wikipedia.org/wiki/Trinity_Court_Building",
+"https://www.cityrealty.com/nyc/market-insight/features/future-nyc/76-trinity-receives-beautiful-facade-see-new-renderings-photos/25021"
+]
+},
+{
+"bin": 1090733,
+"name": "Hard Rock Hotel New York",
+"architect": "SLCE Architects",
+"floors": 36,
+"roof_m": 134.7,
+"status": "finished",
+"height": 134.8,
+"tiers": [
+{
+"to": 7,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "podium",
+"round": 0,
+"from": 0
+},
+{
+"to": 34,
+"rect": [
+0.1,
+0.72,
+0.08,
+0.8
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 36,
+"rect": [
+0.15,
+0.65,
+0.12,
+0.7
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 28,
+"rect": [
+0.72,
+0.92,
+0.2,
+0.8
+],
+"wall": "side",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.25,
+0.55,
+0.25,
+0.65
+],
+"to_m": null,
+"wall": "side"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"podium": {
+"color": [
+0.66,
+0.63,
+0.59
+],
+"between": [
+0.66,
+0.63,
+0.59
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.8,
+"win_w": 0.28,
+"win_h": 0.8,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "dark"
+},
+"glass": {
+"color": [
+0.68,
+0.72,
+0.76
+],
+"between": [
+0.6,
+0.66,
+0.72
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.94,
+"win_h": 0.92,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "clear"
+},
+"side": {
+"color": [
+0.27,
+0.25,
+0.25
+],
+"between": [
+0.27,
+0.25,
+0.25
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.5,
+"win_w": 0.15,
+"win_h": 0.6,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Tower rectangles estimated from one street photo; rear not seen.",
+"sources": [
+"https://en.wikipedia.org/wiki/Hard_Rock_Hotel_New_York",
+"https://www.hardrock.com/blog/hard-rock-hotel-new-york-hosts-topping-out-ceremony-at-its-future-location-in-times-square"
+]
+},
+{
+"bin": 1090158,
+"name": "The Park Loggia, 15 West 61st Street",
+"architect": "Skidmore, Owings & Merrill",
+"floors": 33,
+"roof_m": 126.8,
+"status": "finished",
+"height": 134.4,
+"tiers": [
+{
+"to": 6,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "tc",
+"round": 0,
+"from": 0
+},
+{
+"to": 33,
+"rect": [
+0.0,
+0.85,
+0.0,
+1.0
+],
+"wall": "tc",
+"round": 0,
+"from": 6
+}
+],
+"bulkhead": {
+"rect": [
+0.08,
+0.65,
+0.15,
+0.85
+],
+"to_m": null,
+"wall": "bronze"
+},
+"balconies": {
+"floors": [
+7,
+32
+],
+"sides": [
+"a1"
+],
+"kind": "full"
+},
+"walls": {
+"tc": {
+"color": [
+0.76,
+0.72,
+0.65
+],
+"between": [
+0.72,
+0.68,
+0.61
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.2,
+"win_w": 0.62,
+"win_h": 0.75,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "terracotta",
+"glass_tint": "clear"
+},
+"bronze": {
+"color": [
+0.34,
+0.28,
+0.22
+],
+"between": [
+0.34,
+0.28,
+0.22
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1,
+"win_w": 0,
+"win_h": 0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "bronze"
+}
+},
+"conf": "medium",
+"note": "Podium setback extent and top-of-bulkhead height estimated; the plan outline is narrower than the podium seen in photos. Published roof 416 ft.",
+"sources": [
+"https://www.som.com/projects/the-park-loggia-at-15-west-61st-street/",
+"https://www.cityrealty.com/nyc/lincoln-center/the-park-loggia-15-west-61st-street/59056",
+"CityTracker DOB filings"
+]
+},
+{
+"bin": 1090706,
+"name": "Monogram New York, 135 East 47th Street",
+"architect": "Ismael Leyva Architects",
+"floors": 35,
+"roof_m": 138.4,
+"status": "finished",
+"height": 132.6,
+"tiers": [
+{
+"to": 12,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "navy",
+"round": 0,
+"from": 0
+},
+{
+"to": 29,
+"rect": [
+0.0,
+0.9,
+0.12,
+1.0
+],
+"wall": "navy",
+"round": 0,
+"from": 12
+},
+{
+"to": 31,
+"rect": [
+0.05,
+0.86,
+0.17,
+0.95
+],
+"wall": "navy",
+"round": 0,
+"from": 29
+},
+{
+"to": 33,
+"rect": [
+0.1,
+0.81,
+0.21,
+0.9
+],
+"wall": "navy",
+"round": 0,
+"from": 31
+},
+{
+"to": 35,
+"rect": [
+0.15,
+0.76,
+0.26,
+0.85
+],
+"wall": "navy",
+"round": 0,
+"from": 33
+}
+],
+"bulkhead": {
+"rect": [
+0.18,
+0.73,
+0.3,
+0.82
+],
+"to_m": 138.4,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"navy": {
+"color": [
+0.11,
+0.15,
+0.27
+],
+"between": [
+0.33,
+0.29,
+0.23
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.72,
+"win_h": 0.68,
+"panes": 3,
+"arched": false,
+"rounded": false,
+"material": "terracotta",
+"glass_tint": "dark"
+},
+"crown": {
+"color": [
+0.78,
+0.7,
+0.52
+],
+"between": [
+0.78,
+0.7,
+0.52
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.6,
+"win_w": 0,
+"win_h": 0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Setback floor numbers and rectangles estimated from a rendering and street-level photos; rear (north) side not seen. CTBUH lists 454 ft.",
+"sources": [
+"https://www.skyscrapercenter.com/building/monogram-new-york/42620",
+"https://www.fieldcondition.com/blog/tag/Neri+%26+Hu",
+"https://www.cityrealty.com/nyc/midtown-east/monogram-new-york-135-east-47th-street/68152"
+]
+},
+{
+"bin": 1091067,
+"name": "125 West 57th Street (Calvary Baptist Church tower)",
+"architect": "FXCollaborative",
+"floors": 30,
+"roof_m": 134.1,
+"status": "finished",
+"height": 130.1,
+"tiers": [
+{
+"to": 10,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "fins",
+"round": 0,
+"from": 0
+},
+{
+"to": 30,
+"rect": [
+0.0,
+0.84,
+0.15,
+1.0
+],
+"wall": "glass",
+"round": 0,
+"from": 10
+},
+{
+"to": 29,
+"rect": [
+0.84,
+1.0,
+0.15,
+1.0
+],
+"wall": "glass",
+"round": 0,
+"from": 10
+}
+],
+"bulkhead": {
+"rect": [
+0.25,
+0.75,
+0.4,
+0.85
+],
+"to_m": null,
+"wall": "dark"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"fins": {
+"color": [
+0.45,
+0.38,
+0.28
+],
+"between": [
+0.14,
+0.14,
+0.15
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.0,
+"win_w": 0.7,
+"win_h": 0.9,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+},
+"glass": {
+"color": [
+0.36,
+0.45,
+0.58
+],
+"between": [
+0.33,
+0.42,
+0.55
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.95,
+"win_h": 0.93,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"dark": {
+"color": [
+0.25,
+0.27,
+0.31
+],
+"between": [
+0.25,
+0.27,
+0.31
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0,
+"win_h": 0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Base height in floors and depth of the setback estimated; published heights range from 420 to 440 ft and floor counts from 26 to 30.",
+"sources": [
+"https://www.fxcollaborative.com/projects/266/125-west-57th-street/",
+"https://commercialobserver.com/2024/12/125-west-57th-street-design-alchemy-abr-investment-partners",
+"https://www.skyscrapercenter.com/building/123-west-57th-street/41149"
+]
+},
+{
+"bin": 1091855,
+"name": "The 74, 201 East 74th Street",
+"architect": "Pelli Clarke & Partners (SLCE architect of record)",
+"floors": 32,
+"roof_m": 128.0,
+"status": "finished",
+"height": 129.8,
+"tiers": [
+{
+"to": 6,
+"rect": [
+0.0,
+0.97,
+0.0,
+0.45
+],
+"wall": "white",
+"round": 0,
+"from": 0
+},
+{
+"to": 5,
+"rect": [
+0.85,
+1.0,
+0.45,
+1.0
+],
+"wall": "white",
+"round": 0,
+"from": 0
+},
+{
+"to": 29,
+"rect": [
+0.0,
+0.6,
+0.02,
+0.42
+],
+"wall": "white",
+"round": 0,
+"from": 6
+},
+{
+"to": 30,
+"rect": [
+0.04,
+0.6,
+0.04,
+0.4
+],
+"wall": "glass",
+"round": 0,
+"from": 29
+},
+{
+"to": 32,
+"rect": [
+0.12,
+0.6,
+0.07,
+0.38
+],
+"wall": "glass",
+"round": 0,
+"from": 30
+}
+],
+"bulkhead": {
+"rect": [
+0.24,
+0.6,
+0.09,
+0.36
+],
+"to_m": 128.0,
+"wall": "blank"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"white": {
+"color": [
+0.87,
+0.85,
+0.8
+],
+"between": [
+0.82,
+0.8,
+0.76
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.7,
+"win_h": 0.66,
+"panes": 3,
+"arched": false,
+"rounded": false,
+"material": "terracotta",
+"glass_tint": "bronze"
+},
+"glass": {
+"color": [
+0.45,
+0.52,
+0.58
+],
+"between": [
+0.45,
+0.52,
+0.58
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.8,
+"win_w": 0.92,
+"win_h": 0.9,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"blank": {
+"color": [
+0.9,
+0.9,
+0.89
+],
+"between": [
+0.9,
+0.9,
+0.89
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.2,
+"win_w": 0,
+"win_h": 0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "terracotta",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Tower footprint and the rear wing height estimated from one aerial-angle photo; north and east faces not seen. Published 420 ft.",
+"sources": [
+"https://commercialobserver.com/2026/12/the-plan-the-74-201-e-74/",
+"https://www.6sqft.com/new-details-and-images-for-east-74th-and-third-avenue-upper-east-side-condo/",
+"https://www.cityrealty.com/nyc/lenox-hill/the-74-201-east-74th-street/86651"
+]
+},
+{
+"bin": 1088815,
+"name": "215 Pearl Street (Courtyard and Residence Inn)",
+"architect": "Gene Kaufman Architect (design begun by Nobutaka Ashihara)",
+"floors": 39,
+"roof_m": 120.7,
+"status": "finished",
+"height": 129.4,
+"tiers": [
+{
+"to": 4,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 22,
+"rect": [
+0.0,
+0.85,
+0.0,
+0.93
+],
+"wall": "tan",
+"round": 0,
+"from": 4
+},
+{
+"to": 39,
+"rect": [
+0.0,
+0.85,
+0.0,
+0.93
+],
+"wall": "white",
+"round": 0,
+"from": 22
+}
+],
+"bulkhead": null,
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"base": {
+"color": [
+0.55,
+0.6,
+0.66
+],
+"between": [
+0.55,
+0.6,
+0.66
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.5,
+"win_w": 0.85,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"tan": {
+"color": [
+0.64,
+0.5,
+0.37
+],
+"between": [
+0.64,
+0.5,
+0.37
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.36,
+"win_h": 0.45,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "dark"
+},
+"white": {
+"color": [
+0.8,
+0.81,
+0.82
+],
+"between": [
+0.8,
+0.81,
+0.82
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.36,
+"win_h": 0.45,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "low",
+"note": "No photo of the finished facade seen: colours, two-tone split and slanted top come from a design rendering; construction photos only otherwise. Published 396 ft.",
+"sources": [
+"https://www.cityrealty.com/nyc/market-insight/features/future-nyc/towering-hideous-40-story-hotel-takes-shape-fidi/17231",
+"CityTracker DOB filings"
+]
+},
+{
+"bin": 1035721,
+"name": "Rolex Building, 665 Fifth Avenue",
+"architect": "David Chipperfield Architects",
+"floors": 30,
+"roof_m": 127.7,
+"status": "topped out",
+"height": 127.7,
+"tiers": [
+{
+"to": 7,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "low",
+"round": 0,
+"from": 0
+},
+{
+"to": 11,
+"rect": [
+0.04,
+0.82,
+0.0,
+1.0
+],
+"wall": "glass",
+"round": 0,
+"from": 7
+},
+{
+"to": 19,
+"rect": [
+0.06,
+0.68,
+0.0,
+0.96
+],
+"wall": "glass",
+"round": 0,
+"from": 11
+},
+{
+"to": 25,
+"rect": [
+0.08,
+0.65,
+0.03,
+0.94
+],
+"wall": "glass",
+"round": 0,
+"from": 19
+},
+{
+"to": 30,
+"rect": [
+0.07,
+0.67,
+0.04,
+0.93
+],
+"wall": "top",
+"round": 0,
+"from": 25
+}
+],
+"bulkhead": null,
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"low": {
+"color": [
+0.66,
+0.64,
+0.58
+],
+"between": [
+0.55,
+0.55,
+0.52
+],
+"band": [
+0.72,
+0.7,
+0.64
+],
+"band_every": 1,
+"bay_m": 1.6,
+"win_w": 0.88,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "clear"
+},
+"glass": {
+"color": [
+0.55,
+0.66,
+0.77
+],
+"between": [
+0.5,
+0.61,
+0.72
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.4,
+"win_w": 0.9,
+"win_h": 0.86,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"top": {
+"color": [
+0.8,
+0.85,
+0.88
+],
+"between": [
+0.7,
+0.78,
+0.84
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.4,
+"win_w": 0.8,
+"win_h": 0.8,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Volume rectangles and floor breaks estimated from renderings and an under-construction photo; no finished photo seen, and roof height is the model figure (DOB filing says 419 ft).",
+"sources": [
+"https://www.cityrealty.com/nyc/market-insight/features/future-nyc/fifth-avenue039s-new-rolex-building-switches-holidays/75506",
+"https://www.6sqft.com/rolex-to-open-30-story-david-chipperfield-designed-office-tower-on-fifth-avenue-this-fall/",
+"https://www.fieldcondition.com/blog/tag/Rolex+Tower"
+]
+},
+{
+"bin": 1091592,
+"name": "150 West 48th Street (Hampton Inn, Home2 Suites, Motto)",
+"architect": "Gene Kaufman Architect",
+"floors": 38,
+"roof_m": 127.4,
+"status": "finished",
+"height": 127.5,
+"tiers": [
+{
+"to": 38,
+"rect": [
+0.0,
+0.35,
+0.0,
+1.0
+],
+"wall": "dark",
+"round": 0,
+"from": 0
+},
+{
+"to": 38,
+"rect": [
+0.35,
+0.7,
+0.0,
+0.86
+],
+"wall": "mid",
+"round": 0,
+"from": 0
+},
+{
+"to": 37,
+"rect": [
+0.7,
+1.0,
+0.0,
+1.0
+],
+"wall": "light",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.3,
+0.7,
+0.2,
+0.65
+],
+"to_m": null,
+"wall": "mid"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"light": {
+"color": [
+0.74,
+0.71,
+0.65
+],
+"between": [
+0.74,
+0.71,
+0.65
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.45,
+"win_h": 0.55,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "dark"
+},
+"mid": {
+"color": [
+0.57,
+0.54,
+0.5
+],
+"between": [
+0.57,
+0.54,
+0.5
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.45,
+"win_h": 0.55,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "dark"
+},
+"dark": {
+"color": [
+0.36,
+0.36,
+0.38
+],
+"between": [
+0.36,
+0.36,
+0.38
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.48,
+"win_h": 0.55,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Which shade is on which end inferred from one rendering and one street photo; south side not seen. Published heights conflict (DOB 373 ft, press 418 ft).",
+"sources": [
+"https://omnibuild.com/work/150-west-48th-st/",
+"https://nyc.urbanize.city/node/13608",
+"CityTracker DOB filings"
+]
+},
+{
+"bin": 1090646,
+"name": "Hyatt Place New York Chelsea, 140 West 24th Street",
+"architect": "Gene Kaufman Architects",
+"floors": 45,
+"roof_m": 127.7,
+"status": "finished",
+"height": 127.4,
+"tiers": [
+{
+"to": 2,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "granite",
+"round": 0,
+"from": 0
+},
+{
+"to": 45,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "stone",
+"round": 0,
+"from": 2
+}
+],
+"bulkhead": {
+"rect": [
+0.2,
+0.8,
+0.15,
+0.75
+],
+"to_m": null,
+"wall": "mech"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"stone": {
+"color": [
+0.73,
+0.69,
+0.62
+],
+"between": [
+0.73,
+0.69,
+0.62
+],
+"band": null,
+"band_every": 0,
+"bay_m": 4.4,
+"win_w": 0.5,
+"win_h": 0.55,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "blue"
+},
+"granite": {
+"color": [
+0.24,
+0.23,
+0.22
+],
+"between": [
+0.24,
+0.23,
+0.22
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3,
+"win_w": 0.3,
+"win_h": 0.5,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "dark"
+},
+"mech": {
+"color": [
+0.55,
+0.53,
+0.5
+],
+"between": [
+0.55,
+0.53,
+0.5
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2,
+"win_w": 0,
+"win_h": 0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Upper floors and roof seen only from below and in an early rendering (whose red colouring is not what was built). Published 419 ft.",
+"sources": [
+"https://www.bdcnetwork.com/building-sector-reports/hotel-facilities/news/55164576/510-room-hyatt-place-hotel-completes-in-chelsea",
+"https://www.cityrealty.com/nyc/market-insight/features/future-nyc/gene-kaufman-designs-another-banal-hotel-sam-chang-hyatt-place-soar-45-floors-over-chelsea/15861",
+"CityTracker DOB filings"
+]
+},
+{
+"bin": 1091781,
+"name": "Kimpton Era Midtown, 32 West 48th Street",
+"architect": "SLCE Architects",
+"floors": 33,
+"roof_m": 139.0,
+"status": "finished",
+"height": 126.9,
+"tiers": [
+{
+"to": 6,
+"rect": [
+0.0,
+1.0,
+0.52,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 3,
+"rect": [
+0.3,
+0.7,
+0.0,
+0.52
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 33,
+"rect": [
+0.0,
+1.0,
+0.56,
+0.96
+],
+"wall": "glass",
+"round": 0,
+"from": 6
+}
+],
+"bulkhead": null,
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"base": {
+"color": [
+0.18,
+0.18,
+0.19
+],
+"between": [
+0.18,
+0.18,
+0.19
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.4,
+"win_w": 0.75,
+"win_h": 0.8,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+},
+"glass": {
+"color": [
+0.29,
+0.34,
+0.4
+],
+"between": [
+0.24,
+0.27,
+0.31
+],
+"band": [
+0.12,
+0.13,
+0.15
+],
+"band_every": 1,
+"bay_m": 1.5,
+"win_w": 0.93,
+"win_h": 0.8,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "One street photo only; top, sides and the narrow annex through to 47th Street (height guessed) not seen. Published 456 ft.",
+"sources": [
+"https://www.westsidespirit.com/news/towering-hotel-at-rockefeller-center-nears-completion-ND5005429"
+]
+},
+{
+"bin": 3427523,
+"name": "Maxwell Downtown, 111 Willoughby Street",
+"architect": "GF55 Architects",
+"floors": 40,
+"roof_m": 133.2,
+"status": "finished",
+"height": 126.7,
+"tiers": [
+{
+"to": 5,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 40,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.9
+],
+"wall": "glass",
+"round": 0,
+"from": 5
+}
+],
+"bulkhead": {
+"rect": [
+0.25,
+0.75,
+0.2,
+0.7
+],
+"to_m": null,
+"wall": "white"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"base": {
+"color": [
+0.17,
+0.16,
+0.16
+],
+"between": [
+0.17,
+0.16,
+0.16
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.0,
+"win_w": 0.7,
+"win_h": 0.82,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+},
+"glass": {
+"color": [
+0.27,
+0.34,
+0.4
+],
+"between": [
+0.2,
+0.23,
+0.27
+],
+"band": [
+0.86,
+0.86,
+0.84
+],
+"band_every": 2,
+"bay_m": 1.6,
+"win_w": 0.9,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "dark"
+},
+"white": {
+"color": [
+0.86,
+0.86,
+0.85
+],
+"between": [
+0.86,
+0.86,
+0.85
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3,
+"win_w": 0,
+"win_h": 0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Which compass side carries the big blank white wall was not determined; rear faces not seen. Published 437 ft (DOB filing 417 ft).",
+"sources": [
+"https://www.cityrealty.com/nyc/downtown-brooklyn/maxwell-downtown-111-willoughby-street/181771",
+"https://www.triangleequities.com/real-estate-development-press/111-willoughby-street-rises-in-downtown-brooklyn"
+]
+},
+{
+"bin": 3429042,
+"name": "LIU Brooklyn athletic field and garage, 152 Ashland Place",
+"architect": "",
+"floors": 1,
+"roof_m": 4.3,
+"status": "finished",
+"height": 4.3,
+"main": 4.3,
+"ground": 4.3,
+"tiers": [
+{
+"to": 1,
+"rect": [
+0.2,
+1.0,
+0.0,
+0.92
+],
+"wall": "conc",
+"round": 0,
+"from": 0
+},
+{
+"to": 1,
+"rect": [
+0.0,
+0.2,
+0.82,
+1.0
+],
+"wall": "conc",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": null,
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"conc": {
+"color": [
+0.68,
+0.67,
+0.65
+],
+"between": [
+0.68,
+0.67,
+0.65
+],
+"band": null,
+"band_every": 0,
+"bay_m": 5,
+"win_w": 0.2,
+"win_h": 0.4,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "dark"
+}
+},
+"conf": "high",
+"note": "Exact parapet height not published beyond the DOB 14 ft; the deck may sit somewhat higher.",
+"sources": [
+"https://data.cityofnewyork.us/resource/5zhs-2jue.json",
+"https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+"CityTracker DOB filings"
+]
+},
+{
+"bin": 1091951,
+"name": "1520 First Avenue (Hospital for Special Surgery medical office tower)",
+"architect": "Perkins Eastman",
+"floors": 30,
+"roof_m": 126.0,
+"status": "finished",
+"height": 125.7,
+"tiers": [
+{
+"to": 8,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 12,
+"rect": [
+0.0,
+0.95,
+0.08,
+0.95
+],
+"wall": "white",
+"round": 0,
+"from": 8
+},
+{
+"to": 16,
+"rect": [
+0.0,
+0.9,
+0.2,
+0.9
+],
+"wall": "white",
+"round": 0,
+"from": 12
+},
+{
+"to": 26,
+"rect": [
+0.0,
+0.78,
+0.44,
+0.82
+],
+"wall": "white",
+"round": 0,
+"from": 16
+},
+{
+"to": 30,
+"rect": [
+0.0,
+0.78,
+0.44,
+0.82
+],
+"wall": "crown",
+"round": 0,
+"from": 26
+}
+],
+"bulkhead": null,
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"base": {
+"color": [
+0.84,
+0.84,
+0.82
+],
+"between": [
+0.5,
+0.55,
+0.6
+],
+"band": null,
+"band_every": 0,
+"bay_m": 6,
+"win_w": 0.8,
+"win_h": 0.75,
+"panes": 4,
+"arched": false,
+"rounded": false,
+"material": "precast",
+"glass_tint": "blue"
+},
+"white": {
+"color": [
+0.86,
+0.86,
+0.84
+],
+"between": [
+0.86,
+0.86,
+0.84
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.62,
+"win_h": 0.72,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "precast",
+"glass_tint": "blue"
+},
+"crown": {
+"color": [
+0.86,
+0.86,
+0.84
+],
+"between": [
+0.25,
+0.25,
+0.27
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.8,
+"win_w": 0.5,
+"win_h": 0.95,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Position of the tower along the block and setback rectangles estimated from a rendering, one photo with the hoist still up and a construction-era orthophoto. DOB height 414 ft.",
+"sources": [
+"https://www.bisnow.com/news/new-york/healthcare/extells-newest-tower-is-redefining-manhattans-medical-office-market-132991",
+"https://nyc.urbanize.city/node/22159",
+"https://www.skyscrapercenter.com/building/1520-first-avenue/42151"
+]
+},
+{
+"bin": 3426373,
+"name": "The Willoughby, 196 Willoughby Street",
+"architect": "Perkins Eastman",
+"floors": 34,
+"roof_m": 135.6,
+"status": "finished",
+"height": 125.3,
+"tiers": [
+{
+"to": 2,
+"rect": [
+0.1,
+0.9,
+0.08,
+0.9
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 22,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.96
+],
+"wall": "glass",
+"round": 0,
+"from": 2
+},
+{
+"to": 34,
+"rect": [
+0.0,
+0.9,
+0.03,
+0.65
+],
+"wall": "glass",
+"round": 0,
+"from": 22
+}
+],
+"bulkhead": {
+"rect": [
+0.08,
+0.82,
+0.08,
+0.6
+],
+"to_m": 135.6,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"base": {
+"color": [
+0.78,
+0.77,
+0.74
+],
+"between": [
+0.78,
+0.77,
+0.74
+],
+"band": null,
+"band_every": 0,
+"bay_m": 5,
+"win_w": 0.7,
+"win_h": 0.9,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "clear"
+},
+"glass": {
+"color": [
+0.42,
+0.5,
+0.6
+],
+"between": [
+0.34,
+0.39,
+0.46
+],
+"band": [
+0.8,
+0.81,
+0.82
+],
+"band_every": 2,
+"bay_m": 1.7,
+"win_w": 0.86,
+"win_h": 0.82,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"crown": {
+"color": [
+0.2,
+0.21,
+0.23
+],
+"between": [
+0.2,
+0.21,
+0.23
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2,
+"win_w": 0,
+"win_h": 0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Only renderings and an orthophoto seen, no finished street photo; the split floor (about 22) is estimated. Published height 445 ft (CTBUH 426 ft).",
+"sources": [
+"https://www.cityrealty.com/nyc/downtown-brooklyn/willoughby-196-willoughby-street/115311",
+"https://www.skyscrapercenter.com/building/the-willoughby/42753",
+"https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+"CityTracker DOB filings"
+]
+},
+{
+"bin": 1091635,
+"name": "600 West 125th Street (Columbia University residences), 3191 Broadway",
+"architect": "Renzo Piano Building Workshop with CetraRuddy",
+"floors": 34,
+"roof_m": 122.8,
+"status": "finished",
+"height": 124.8,
+"tiers": [
+{
+"to": 5,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.7
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 18,
+"rect": [
+0.0,
+0.93,
+0.03,
+0.64
+],
+"wall": "white",
+"round": 0,
+"from": 5
+},
+{
+"to": 26,
+"rect": [
+0.0,
+0.82,
+0.03,
+0.64
+],
+"wall": "white",
+"round": 0,
+"from": 18
+},
+{
+"to": 34,
+"rect": [
+0.0,
+0.68,
+0.03,
+0.64
+],
+"wall": "white",
+"round": 0,
+"from": 26
+}
+],
+"bulkhead": {
+"rect": [
+0.15,
+0.45,
+0.2,
+0.45
+],
+"to_m": null,
+"wall": "steel"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"base": {
+"color": [
+0.86,
+0.87,
+0.87
+],
+"between": [
+0.86,
+0.87,
+0.87
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3,
+"win_w": 0.45,
+"win_h": 0.55,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+},
+"white": {
+"color": [
+0.86,
+0.87,
+0.88
+],
+"between": [
+0.8,
+0.82,
+0.84
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.0,
+"win_w": 0.52,
+"win_h": 0.78,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "blue"
+},
+"steel": {
+"color": [
+0.55,
+0.56,
+0.57
+],
+"between": [
+0.55,
+0.56,
+0.57
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1,
+"win_w": 0,
+"win_h": 0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "South face not seen; step floors counted approximately from a distant photo; flue height guessed. Published about 400 ft (DOB 403 ft).",
+"sources": [
+"https://www.rpbw.com/project/600-w-125th-street",
+"CityTracker DOB filings"
+]
+},
+{
+"bin": 1090387,
+"name": "Moxy NYC Chelsea, 105 West 28th Street",
+"architect": "Stonehill Taylor",
+"floors": 35,
+"roof_m": 128.1,
+"status": "finished",
+"height": 124.5,
+"tiers": [
+{
+"to": 5,
+"rect": [
+0.0,
+0.14,
+0.0,
+1.0
+],
+"wall": "conc",
+"round": 0,
+"from": 0
+},
+{
+"to": 5,
+"rect": [
+0.86,
+1.0,
+0.0,
+1.0
+],
+"wall": "conc",
+"round": 0,
+"from": 0
+},
+{
+"to": 5,
+"rect": [
+0.14,
+0.86,
+0.0,
+1.0
+],
+"wall": "green",
+"round": 0,
+"from": 0
+},
+{
+"to": 35,
+"rect": [
+0.0,
+0.14,
+0.12,
+0.88
+],
+"wall": "conc",
+"round": 0,
+"from": 5
+},
+{
+"to": 35,
+"rect": [
+0.86,
+1.0,
+0.12,
+0.88
+],
+"wall": "conc",
+"round": 0,
+"from": 5
+},
+{
+"to": 35,
+"rect": [
+0.14,
+0.86,
+0.12,
+0.9
+],
+"wall": "steel",
+"round": 0,
+"from": 5
+}
+],
+"bulkhead": {
+"rect": [
+0.14,
+0.86,
+0.15,
+0.85
+],
+"to_m": null,
+"wall": "black"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"conc": {
+"color": [
+0.76,
+0.75,
+0.72
+],
+"between": [
+0.76,
+0.75,
+0.72
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.2,
+"win_w": 0.6,
+"win_h": 0.65,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "dark"
+},
+"steel": {
+"color": [
+0.33,
+0.24,
+0.19
+],
+"between": [
+0.33,
+0.24,
+0.19
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.86,
+"win_h": 0.76,
+"panes": 3,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+},
+"green": {
+"color": [
+0.25,
+0.2,
+0.16
+],
+"between": [
+0.25,
+0.2,
+0.16
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.2,
+"win_w": 0.9,
+"win_h": 0.9,
+"panes": 3,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "green"
+},
+"black": {
+"color": [
+0.09,
+0.09,
+0.1
+],
+"between": [
+0.09,
+0.09,
+0.1
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.4,
+"win_w": 0.9,
+"win_h": 0.9,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "dark"
+}
+},
+"conf": "high",
+"note": "Rear face only partly seen.",
+"sources": [
+"https://www.skyscrapercenter.com/building/moxy-chelsea/26611",
+"https://news.marriott.com/2019/02/new-yorks-moxy-chelsea-opens-as-the-flower-districts-new-secret-garden/"
+]
+},
+{
+"bin": 4624033,
+"name": "Aura, 23-10 42nd Road",
+"architect": "Fogarty Finger",
+"floors": 37,
+"roof_m": 123.4,
+"status": "finished",
+"height": 124.2,
+"tiers": [
+{
+"to": 7,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "porc",
+"round": 0,
+"from": 0
+},
+{
+"to": 37,
+"rect": [
+0.24,
+1.0,
+0.0,
+1.0
+],
+"wall": "porc",
+"round": 0,
+"from": 7
+}
+],
+"bulkhead": {
+"rect": [
+0.4,
+0.85,
+0.2,
+0.8
+],
+"to_m": null,
+"wall": "porcsolid"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"porc": {
+"color": [
+0.84,
+0.82,
+0.76
+],
+"between": [
+0.7,
+0.72,
+0.7
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.9,
+"win_w": 0.74,
+"win_h": 0.78,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "terracotta",
+"glass_tint": "green"
+},
+"porcsolid": {
+"color": [
+0.82,
+0.8,
+0.74
+],
+"between": [
+0.82,
+0.8,
+0.74
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3,
+"win_w": 0,
+"win_h": 0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Roof height is the city footprint 405 ft (DOB filing 386 ft); rear faces not seen. 6sqft says 35 storeys, listings 37.",
+"sources": [
+"https://www.cityrealty.com/nyc/long-island-city/aura-23-10-42nd-road/190074",
+"https://www.6sqft.com/long-island-city-luxury-tower-opens-lottery-for-72-apartments-from-3423-month/",
+"https://data.cityofnewyork.us/resource/5zhs-2jue.json"
+]
+},
+{
+"bin": 1090697,
+"name": "Sendero Verde (tower)",
+"architect": "Handel Architects",
+"floors": 35,
+"roof_m": 121.3,
+"status": "finished",
+"height": 124.2,
+"tiers": [
+{
+"to": 3,
+"rect": [
+0.0,
+0.67,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 3,
+"rect": [
+0.67,
+1.0,
+0.48,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 31,
+"rect": [
+0.0,
+0.67,
+0.0,
+0.48
+],
+"wall": "tan",
+"round": 0,
+"from": 3
+},
+{
+"to": 35,
+"rect": [
+0.0,
+0.67,
+0.54,
+1.0
+],
+"wall": "tan",
+"round": 0,
+"from": 3
+},
+{
+"to": 31,
+"rect": [
+0.0,
+0.6,
+0.48,
+0.54
+],
+"wall": "red",
+"round": 0,
+"from": 3
+}
+],
+"bulkhead": {
+"rect": [
+0.05,
+0.62,
+0.56,
+0.97
+],
+"to_m": 124,
+"wall": "tan"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"tan": {
+"color": [
+0.74,
+0.58,
+0.42
+],
+"between": [
+0.66,
+0.5,
+0.36
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.42,
+"win_h": 0.55,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "clear"
+},
+"red": {
+"color": [
+0.56,
+0.14,
+0.15
+],
+"between": [
+0.56,
+0.14,
+0.15
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.0,
+"win_w": 0.5,
+"win_h": 0.6,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+},
+"base": {
+"color": [
+0.62,
+0.5,
+0.38
+],
+"between": [
+0.62,
+0.5,
+0.38
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.5,
+"win_h": 0.6,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "One distant view of the tower (from the Park Avenue viaduct side). Split between halves and lower-half floor count estimated from that photo.",
+"sources": [
+"https://handelarchitects.com/project/sendero-verde"
+]
+},
+{
+"bin": 1090457,
+"name": "VU",
+"architect": "SLCE Architects",
+"floors": 35,
+"roof_m": 125.0,
+"status": "finished",
+"height": 123.4,
+"tiers": [
+{
+"to": 35,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "grid",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.08,
+0.85,
+0.08,
+0.92
+],
+"to_m": 130,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"grid": {
+"color": [
+0.82,
+0.79,
+0.72
+],
+"between": [
+0.78,
+0.75,
+0.68
+],
+"band": [
+0.84,
+0.81,
+0.74
+],
+"band_every": 1,
+"bay_m": 3.2,
+"win_w": 0.82,
+"win_h": 0.72,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+},
+"crown": {
+"color": [
+0.82,
+0.81,
+0.78
+],
+"between": [
+0.82,
+0.81,
+0.78
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.5,
+"win_w": 0.2,
+"win_h": 0.5,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+}
+},
+"conf": "high",
+"note": "Photos taken near the end of facade work (Dec 2020); hoist and netting still present. Any podium setback on Third Avenue not resolved.",
+"sources": [
+"https://www.fieldcondition.com/blog/tag/VU",
+"https://www.cityrealty.com/nyc/murray-hill/vu-new-york-368-third-avenue/76512"
+]
+},
+{
+"bin": 1090952,
+"name": "185 Broadway",
+"architect": "FXCollaborative",
+"floors": 34,
+"roof_m": 123.1,
+"status": "finished",
+"height": 123.3,
+"tiers": [
+{
+"to": 6,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.5
+],
+"wall": "dark",
+"round": 0,
+"from": 0
+},
+{
+"to": 6,
+"rect": [
+0.0,
+0.68,
+0.5,
+0.66
+],
+"wall": "dark",
+"round": 0,
+"from": 0
+},
+{
+"to": 6,
+"rect": [
+0.0,
+0.36,
+0.66,
+1.0
+],
+"wall": "dark",
+"round": 0,
+"from": 0
+},
+{
+"to": 22,
+"rect": [
+0.68,
+1.0,
+0.0,
+0.5
+],
+"wall": "dark",
+"round": 0,
+"from": 6
+},
+{
+"to": 34,
+"rect": [
+0.62,
+1.0,
+0.0,
+0.55
+],
+"wall": "glass",
+"round": 0,
+"from": 22
+},
+{
+"to": 31,
+"rect": [
+0.36,
+0.68,
+0.0,
+0.62
+],
+"wall": "glass",
+"round": 0,
+"from": 6
+},
+{
+"to": 27,
+"rect": [
+0.0,
+0.36,
+0.0,
+0.9
+],
+"wall": "glass",
+"round": 0,
+"from": 6
+}
+],
+"bulkhead": {
+"rect": [
+0.65,
+0.95,
+0.05,
+0.45
+],
+"to_m": 128,
+"wall": "dark"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"dark": {
+"color": [
+0.2,
+0.21,
+0.23
+],
+"between": [
+0.2,
+0.21,
+0.23
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.45,
+"win_h": 0.75,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "dark"
+},
+"glass": {
+"color": [
+0.36,
+0.46,
+0.58
+],
+"between": [
+0.78,
+0.8,
+0.82
+],
+"band": [
+0.8,
+0.82,
+0.84
+],
+"band_every": 1,
+"bay_m": 2.2,
+"win_w": 0.95,
+"win_h": 0.72,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+}
+},
+"conf": "medium",
+"note": "Step heights and positions estimated from one completed photo and renderings; south party wall not seen.",
+"sources": [
+"https://www.fxcollaborative.com/projects/214/185-broadway",
+"https://stobuildinggroup.com/projects/185-broadway"
+]
+},
+{
+"bin": 1023395,
+"name": "The Six (106 West 56th Street)",
+"architect": "Perkins Eastman",
+"floors": 27,
+"roof_m": 122.8,
+"status": "finished",
+"height": 123.3,
+"tiers": [
+{
+"to": 10,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 13,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.93
+],
+"wall": "glass",
+"round": 0,
+"from": 10
+},
+{
+"to": 16,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.86
+],
+"wall": "glass",
+"round": 0,
+"from": 13
+},
+{
+"to": 19,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.8
+],
+"wall": "glass",
+"round": 0,
+"from": 16
+},
+{
+"to": 21,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.74
+],
+"wall": "glass",
+"round": 0,
+"from": 19
+},
+{
+"to": 27,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.66
+],
+"wall": "glass",
+"round": 0,
+"from": 21
+}
+],
+"bulkhead": {
+"rect": [
+0.1,
+0.9,
+0.1,
+0.55
+],
+"to_m": 125,
+"wall": "metal"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"glass": {
+"color": [
+0.62,
+0.68,
+0.76
+],
+"between": [
+0.6,
+0.65,
+0.72
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.96,
+"win_h": 0.9,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "clear"
+},
+"metal": {
+"color": [
+0.55,
+0.56,
+0.58
+],
+"between": [
+0.55,
+0.56,
+0.58
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.0,
+"win_w": 0.1,
+"win_h": 0.3,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "high",
+"note": "Setback floor numbers estimated from an upward photo (published story counts 26-27, height about 402-403 ft). Rear and side walls not seen.",
+"sources": [
+"https://perkinseastman.com/?p=1582",
+"https://www.cityrealty.com/nyc/market-insight/features/future-nyc/106-west-56th-street-first-look-inside-new-billionaires039-row-office-tower/27002"
+]
+},
+{
+"bin": 1091832,
+"name": "Maison 78 (1487 First Avenue)",
+"architect": "Hill West Architects",
+"floors": 37,
+"roof_m": 123.1,
+"status": "finished",
+"height": 123.2,
+"tiers": [
+{
+"to": 8,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 28,
+"rect": [
+0.08,
+0.95,
+0.08,
+0.92
+],
+"wall": "brick",
+"round": 0,
+"from": 8
+},
+{
+"to": 34,
+"rect": [
+0.1,
+0.92,
+0.1,
+0.9
+],
+"wall": "upper",
+"round": 0,
+"from": 28
+},
+{
+"to": 37,
+"rect": [
+0.18,
+0.86,
+0.18,
+0.82
+],
+"wall": "upper",
+"round": 0,
+"from": 34
+}
+],
+"bulkhead": {
+"rect": [
+0.3,
+0.7,
+0.3,
+0.7
+],
+"to_m": 128,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"base": {
+"color": [
+0.72,
+0.7,
+0.66
+],
+"between": [
+0.72,
+0.7,
+0.66
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.55,
+"win_h": 0.65,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "dark"
+},
+"brick": {
+"color": [
+0.76,
+0.72,
+0.65
+],
+"between": [
+0.42,
+0.38,
+0.34
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.2,
+"win_w": 0.65,
+"win_h": 0.75,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "dark"
+},
+"upper": {
+"color": [
+0.74,
+0.71,
+0.66
+],
+"between": [
+0.3,
+0.32,
+0.35
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.84,
+"win_h": 0.82,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"crown": {
+"color": [
+0.66,
+0.62,
+0.54
+],
+"between": [
+0.66,
+0.62,
+0.54
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.0,
+"win_w": 0.1,
+"win_h": 0.3,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "high",
+"note": "Setback floors estimated from photos (architect lists 35 stories, DOB 37).",
+"sources": [
+"https://hillwest.com/?p=6028"
+]
+},
+{
+"bin": 1090374,
+"name": "Embassy Suites by Hilton Midtown",
+"architect": "Peter Poon Architects",
+"floors": 42,
+"roof_m": 123.7,
+"status": "finished",
+"height": 119.4,
+"tiers": [
+{
+"to": 3,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.3
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 26,
+"rect": [
+0.0,
+1.0,
+0.3,
+1.0
+],
+"wall": "glass",
+"round": 0,
+"from": 0
+},
+{
+"to": 40,
+"rect": [
+0.0,
+1.0,
+0.3,
+0.82
+],
+"wall": "glass",
+"round": 0,
+"from": 26
+},
+{
+"to": 42,
+"rect": [
+0.05,
+0.75,
+0.35,
+0.75
+],
+"wall": "crown",
+"round": 0,
+"from": 40
+}
+],
+"bulkhead": {
+"rect": [
+0.1,
+0.6,
+0.4,
+0.7
+],
+"to_m": 128,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"glass": {
+"color": [
+0.3,
+0.31,
+0.33
+],
+"between": [
+0.4,
+0.4,
+0.4
+],
+"band": [
+0.22,
+0.23,
+0.25
+],
+"band_every": 1,
+"bay_m": 1.6,
+"win_w": 0.75,
+"win_h": 0.68,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "dark"
+},
+"crown": {
+"color": [
+0.65,
+0.74,
+0.8
+],
+"between": [
+0.65,
+0.74,
+0.8
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.0,
+"win_w": 0.9,
+"win_h": 0.9,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Finished building seen only in one steep upward view; massing and crown follow the architect's rendering. Rear (36th Street) garage extent estimated.",
+"sources": [
+"https://rebusinessonline.com/embassy-suites-by-hilton-tops-out-first-hotel-in-midtown-manhattan",
+"https://gace.net/projects/embassy-suites-60-west-37th-street",
+"https://www.cityrealty.com/nyc/market-insight/features/future-nyc/trio-hotels-office-tower-rise-bustling-midtown-block/14249"
+]
+},
+{
+"bin": 3422087,
+"name": "The Greenpoint",
+"architect": "Ismael Leyva Architects",
+"floors": 40,
+"roof_m": 119.5,
+"status": "finished",
+"height": 119.0,
+"tiers": [
+{
+"to": 5,
+"rect": [
+0.22,
+1.0,
+0.0,
+1.0
+],
+"wall": "low",
+"round": 0,
+"from": 0
+},
+{
+"to": 5,
+"rect": [
+0.0,
+0.22,
+0.37,
+0.6
+],
+"wall": "low",
+"round": 0,
+"from": 0
+},
+{
+"to": 29,
+"rect": [
+0.06,
+0.42,
+0.1,
+0.9
+],
+"wall": "glass",
+"round": 0,
+"from": 5
+},
+{
+"to": 36,
+"rect": [
+0.09,
+0.4,
+0.14,
+0.86
+],
+"wall": "glass",
+"round": 0,
+"from": 29
+},
+{
+"to": 39,
+"rect": [
+0.14,
+0.37,
+0.22,
+0.78
+],
+"wall": "glass",
+"round": 0,
+"from": 36
+}
+],
+"bulkhead": {
+"rect": [
+0.19,
+0.33,
+0.32,
+0.68
+],
+"to_m": 123,
+"wall": "glass"
+},
+"balconies": {
+"floors": [
+6,
+38
+],
+"sides": [
+"a0",
+"b0",
+"b1"
+],
+"kind": "corner"
+},
+"walls": {
+"glass": {
+"color": [
+0.2,
+0.22,
+0.26
+],
+"between": [
+0.22,
+0.24,
+0.28
+],
+"band": [
+0.18,
+0.19,
+0.21
+],
+"band_every": 1,
+"bay_m": 1.8,
+"win_w": 0.93,
+"win_h": 0.75,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"low": {
+"color": [
+0.66,
+0.58,
+0.48
+],
+"between": [
+0.66,
+0.58,
+0.48
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.6,
+"win_h": 0.65,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Faceted plan and setback floors approximated as rectangles from two river photos.",
+"sources": [
+"https://en.wikipedia.org/wiki/The_Greenpoint",
+"https://www.cityrealty.com/nyc/greenpoint/the-greenpoint-21-india-street/68912"
+]
+},
+{
+"bin": 1038564,
+"name": "The Gilroy (232 East 54th Street)",
+"architect": "Ismael Leyva Architects",
+"floors": 39,
+"roof_m": 128.0,
+"status": "finished",
+"height": 118.8,
+"tiers": [
+{
+"to": 9,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "stone",
+"round": 0,
+"from": 0
+},
+{
+"to": 37,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.7
+],
+"wall": "stone",
+"round": 0,
+"from": 9
+}
+],
+"bulkhead": {
+"rect": [
+0,
+1,
+0.02,
+0.68
+],
+"to_m": 128,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"stone": {
+"color": [
+0.74,
+0.73,
+0.7
+],
+"between": [
+0.74,
+0.73,
+0.7
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.7,
+"win_h": 0.68,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "dark"
+},
+"crown": {
+"color": [
+0.8,
+0.79,
+0.75
+],
+"between": [
+0.8,
+0.79,
+0.75
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.2,
+"win_w": 0.45,
+"win_h": 0.9,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "dark"
+}
+},
+"conf": "low",
+"note": "Saw renderings only, no photo of the finished building. Podium height and tower setback read from the rendering. Story counts vary (DOB 37, published 39-40).",
+"sources": [
+"https://cityrealty.com/nyc/midtown-east/the-gilroy-232-east-54th-street/1869"
+]
+},
+{
+"bin": 1090305,
+"name": "Beckford Tower",
+"architect": "Studio Sofield (SLCE executive architect)",
+"floors": 31,
+"roof_m": 117.0,
+"status": "finished",
+"height": 118.7,
+"tiers": [
+{
+"to": 8,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 26,
+"rect": [
+0.1,
+0.95,
+0.12,
+0.86
+],
+"wall": "brick",
+"round": 0,
+"from": 8
+},
+{
+"to": 28,
+"rect": [
+0.13,
+0.92,
+0.15,
+0.83
+],
+"wall": "brick",
+"round": 0,
+"from": 26
+},
+{
+"to": 31,
+"rect": [
+0.13,
+0.34,
+0.15,
+0.83
+],
+"wall": "crown",
+"round": 0,
+"from": 28
+},
+{
+"to": 31,
+"rect": [
+0.71,
+0.92,
+0.15,
+0.83
+],
+"wall": "crown",
+"round": 0,
+"from": 28
+},
+{
+"to": 29,
+"rect": [
+0.34,
+0.71,
+0.2,
+0.76
+],
+"wall": "brick",
+"round": 0,
+"from": 28
+}
+],
+"bulkhead": null,
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"base": {
+"color": [
+0.68,
+0.66,
+0.62
+],
+"between": [
+0.68,
+0.66,
+0.62
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.2,
+"win_w": 0.45,
+"win_h": 0.62,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "dark"
+},
+"brick": {
+"color": [
+0.62,
+0.58,
+0.52
+],
+"between": [
+0.62,
+0.58,
+0.52
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.42,
+"win_h": 0.6,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "dark"
+},
+"crown": {
+"color": [
+0.66,
+0.63,
+0.57
+],
+"between": [
+0.66,
+0.63,
+0.57
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.35,
+"win_h": 0.65,
+"panes": 2,
+"arched": true,
+"rounded": false,
+"material": "brick",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Finished photos not seen: construction photos (2019-20) plus developer rendering of the crown. Which faces carry the two pavilions is assumed to be the street front.",
+"sources": [
+"https://www.fieldcondition.com/blog/tag/Studio+Sofield",
+"https://www.traditionalbuilding.com/projects/sofield-high-rise",
+"https://www.cityrealty.com/nyc/yorkville/beckford-tower-301-east-80th-street/3385"
+]
+},
+{
+"bin": 1090691,
+"name": "The Central at 5th by Hilton Club",
+"architect": "Handel Architects",
+"floors": 32,
+"roof_m": 111.6,
+"status": "finished",
+"height": 118.6,
+"tiers": [
+{
+"to": 2,
+"rect": [
+0.47,
+1.0,
+0.0,
+0.5
+],
+"wall": "silver",
+"round": 0,
+"from": 0
+},
+{
+"to": 2,
+"rect": [
+0.0,
+1.0,
+0.5,
+1.0
+],
+"wall": "silver",
+"round": 0,
+"from": 0
+},
+{
+"to": 32,
+"rect": [
+0.0,
+1.0,
+0.55,
+0.95
+],
+"wall": "silver",
+"round": 0,
+"from": 2
+}
+],
+"bulkhead": {
+"rect": [
+0.15,
+0.85,
+0.6,
+0.85
+],
+"to_m": 116,
+"wall": "silver"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"silver": {
+"color": [
+0.77,
+0.78,
+0.79
+],
+"between": [
+0.77,
+0.78,
+0.79
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.6,
+"win_w": 0.7,
+"win_h": 0.6,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "green"
+}
+},
+"conf": "medium",
+"note": "Only the 48th Street face seen. Extent of the low 47th Street wing and tower depth estimated.",
+"sources": [
+"https://handelarchitects.com/project/the-central-at-5th",
+"https://mgmclaren.com/projects/metal-panels-hilton-grand-vacations-hotel"
+]
+},
+{
+"bin": 1024945,
+"name": "The Ellery (312 West 43rd / 313 West 42nd Street)",
+"architect": "Handel Architects",
+"floors": 32,
+"roof_m": 121.6,
+"status": "finished",
+"height": 117.4,
+"tiers": [
+{
+"to": 3,
+"rect": [
+0.25,
+1.0,
+0.0,
+0.56
+],
+"wall": "fins",
+"round": 0,
+"from": 0
+},
+{
+"to": 30,
+"rect": [
+0.3,
+0.9,
+0.03,
+0.42
+],
+"wall": "tower",
+"round": 0,
+"from": 3
+},
+{
+"to": 7,
+"rect": [
+0.0,
+0.87,
+0.5,
+0.93
+],
+"wall": "brick",
+"round": 0,
+"from": 0
+},
+{
+"to": 7,
+"rect": [
+0.0,
+0.75,
+0.93,
+1.0
+],
+"wall": "brick",
+"round": 0,
+"from": 0
+},
+{
+"to": 3,
+"rect": [
+0.25,
+0.87,
+0.42,
+0.5
+],
+"wall": "brick",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.3,
+0.9,
+0.03,
+0.42
+],
+"to_m": 121.6,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"tower": {
+"color": [
+0.62,
+0.5,
+0.3
+],
+"between": [
+0.45,
+0.5,
+0.55
+],
+"band": [
+0.65,
+0.56,
+0.4
+],
+"band_every": 1,
+"bay_m": 1.7,
+"win_w": 0.85,
+"win_h": 0.82,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"fins": {
+"color": [
+0.55,
+0.4,
+0.2
+],
+"between": [
+0.55,
+0.4,
+0.2
+],
+"band": null,
+"band_every": 0,
+"bay_m": 0.9,
+"win_w": 0.25,
+"win_h": 0.9,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "bronze"
+},
+"brick": {
+"color": [
+0.6,
+0.59,
+0.57
+],
+"between": [
+0.45,
+0.36,
+0.24
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.8,
+"win_w": 0.6,
+"win_h": 0.72,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "clear"
+},
+"crown": {
+"color": [
+0.3,
+0.26,
+0.19
+],
+"between": [
+0.3,
+0.26,
+0.19
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.0,
+"win_w": 0.05,
+"win_h": 0.3,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Tower seen in developer renderings and a glimpse in one photo; the 43rd Street wing and courtyard face seen in finished photos. Tower footprint estimated.",
+"sources": [
+"https://handelarchitects.com/project/the-ellery",
+"https://www.cityrealty.com/nyc/midtown-west/ellery-312-west-43rd-street/183534",
+"https://commercialobserver.com/2024/08/the-ellergy-design-the-plan/"
+]
+},
+{
+"bin": 1090579,
+"name": "Margaritaville Resort Times Square",
+"architect": "Stonehill Taylor",
+"floors": 32,
+"roof_m": 114.3,
+"status": "finished",
+"height": 116.0,
+"tiers": [
+{
+"to": 5,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.8
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 5,
+"rect": [
+0.0,
+0.21,
+0.8,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 7,
+"rect": [
+0.0,
+1.0,
+0.1,
+0.8
+],
+"wall": "base",
+"round": 0,
+"from": 5
+},
+{
+"to": 32,
+"rect": [
+0.0,
+0.72,
+0.08,
+0.75
+],
+"wall": "glass",
+"round": 0,
+"from": 7
+}
+],
+"bulkhead": {
+"rect": [
+0.1,
+0.6,
+0.2,
+0.65
+],
+"to_m": 118,
+"wall": "glass"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"base": {
+"color": [
+0.3,
+0.38,
+0.42
+],
+"between": [
+0.3,
+0.33,
+0.36
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.0,
+"win_w": 0.94,
+"win_h": 0.88,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "green"
+},
+"glass": {
+"color": [
+0.27,
+0.36,
+0.47
+],
+"between": [
+0.35,
+0.4,
+0.45
+],
+"band": [
+0.4,
+0.42,
+0.45
+],
+"band_every": 1,
+"bay_m": 1.6,
+"win_w": 0.92,
+"win_h": 0.82,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+}
+},
+"conf": "medium",
+"note": "One dusk photo; tower footprint and base step heights estimated, crown cut off.",
+"sources": [
+"https://www.bdcnetwork.com/new-times-square-hotel-positions-itself-resort",
+"https://buildings.com/articles/43247/margaritaville-new-york-city"
+]
+},
+{
+"bin": 1091600,
+"name": "The Suffolk (Broome Street Development, CPC headquarters)",
+"architect": "Dattner Architects",
+"floors": 30,
+"roof_m": 102.1,
+"status": "finished",
+"height": 113.1,
+"tiers": [
+{
+"to": 7,
+"rect": [
+0.6,
+1.0,
+0.0,
+0.83
+],
+"wall": "brick",
+"round": 0,
+"from": 0
+},
+{
+"to": 7,
+"rect": [
+0.37,
+0.6,
+0.36,
+0.83
+],
+"wall": "brick",
+"round": 0,
+"from": 0
+},
+{
+"to": 7,
+"rect": [
+0.0,
+1.0,
+0.83,
+1.0
+],
+"wall": "brick",
+"round": 0,
+"from": 0
+},
+{
+"to": 7,
+"rect": [
+0.3,
+0.6,
+0.69,
+0.83
+],
+"wall": "brick",
+"round": 0,
+"from": 0
+},
+{
+"to": 22,
+"rect": [
+0.62,
+1.0,
+0.07,
+0.2
+],
+"wall": "brick",
+"round": 0,
+"from": 7
+},
+{
+"to": 26,
+"rect": [
+0.62,
+1.0,
+0.2,
+0.4
+],
+"wall": "brick",
+"round": 0,
+"from": 7
+},
+{
+"to": 30,
+"rect": [
+0.62,
+1.0,
+0.4,
+1.0
+],
+"wall": "brick",
+"round": 0,
+"from": 7
+}
+],
+"bulkhead": {
+"rect": [
+0.66,
+0.96,
+0.45,
+0.9
+],
+"to_m": null,
+"wall": "brick"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"brick": {
+"color": [
+0.7,
+0.66,
+0.6
+],
+"between": [
+0.55,
+0.53,
+0.5
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.9,
+"win_w": 0.68,
+"win_h": 0.75,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "green"
+}
+},
+"conf": "high",
+"note": "Floor numbers of the steps estimated from two completed photos (Dattner calls it 30 stories, DOB 32).",
+"sources": [
+"https://www.dattner.com/projects/view/broome-street-development-2/",
+"https://thenyhc.org/projects/broome-street-development/"
+]
+},
+{
+"bin": 1089736,
+"name": "Hudson 36 (515 West 36th Street)",
+"architect": "Ismael Leyva Architects",
+"floors": 39,
+"roof_m": null,
+"status": "finished",
+"height": 111.5,
+"tiers": [
+{
+"to": 2,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 9,
+"rect": [
+0.05,
+0.38,
+0.43,
+1.0
+],
+"wall": "stone",
+"round": 0,
+"from": 2
+},
+{
+"to": 38,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.43
+],
+"wall": "glass",
+"round": 0,
+"from": 2
+}
+],
+"bulkhead": {
+"rect": [
+0,
+1,
+0,
+0.43
+],
+"to_m": 111.5,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"glass": {
+"color": [
+0.36,
+0.46,
+0.54
+],
+"between": [
+0.3,
+0.39,
+0.47
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.5,
+"win_w": 0.95,
+"win_h": 0.8,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"stone": {
+"color": [
+0.82,
+0.81,
+0.77
+],
+"between": [
+0.82,
+0.81,
+0.77
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.4,
+"win_w": 0.6,
+"win_h": 0.6,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "clear"
+},
+"base": {
+"color": [
+0.3,
+0.28,
+0.22
+],
+"between": [
+0.3,
+0.28,
+0.22
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.0,
+"win_w": 0.92,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "bronze"
+},
+"crown": {
+"color": [
+0.38,
+0.33,
+0.2
+],
+"between": [
+0.38,
+0.33,
+0.2
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3,
+"win_w": 0.0,
+"win_h": 0.0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Only one exterior image seen (a dusk view, possibly a rendering); roof height not published, so the crown uses the given model height; floor counts of the low wing estimated.",
+"sources": [
+"https://www.cityrealty.com/nyc/midtown-west/hudson-36-515-west-36th-street/71032"
+]
+},
+{
+"bin": 3429272,
+"name": "The Riverie (1 Java Street)",
+"architect": "Marvel",
+"floors": 37,
+"roof_m": null,
+"status": "finished",
+"height": 111.0,
+"tiers": [
+{
+"to": 6,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "brick",
+"round": 0,
+"from": 0
+},
+{
+"to": 9,
+"rect": [
+0.0,
+0.24,
+0.02,
+0.42
+],
+"wall": "white",
+"round": 0,
+"from": 6
+},
+{
+"to": 37,
+"rect": [
+0.02,
+0.2,
+0.05,
+0.36
+],
+"wall": "white",
+"round": 0,
+"from": 9
+},
+{
+"to": 8,
+"rect": [
+0.0,
+0.22,
+0.58,
+0.98
+],
+"wall": "taupe",
+"round": 0,
+"from": 6
+},
+{
+"to": 20,
+"rect": [
+0.02,
+0.19,
+0.62,
+0.95
+],
+"wall": "taupe",
+"round": 0,
+"from": 8
+}
+],
+"bulkhead": {
+"rect": [
+0.05,
+0.16,
+0.1,
+0.3
+],
+"to_m": null,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+10,
+35
+],
+"sides": [
+"b0",
+"b1"
+],
+"kind": "corner"
+},
+"walls": {
+"white": {
+"color": [
+0.86,
+0.84,
+0.8
+],
+"between": [
+0.86,
+0.84,
+0.8
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.55,
+"win_h": 0.65,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+},
+"taupe": {
+"color": [
+0.55,
+0.5,
+0.45
+],
+"between": [
+0.55,
+0.5,
+0.45
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.8,
+"win_w": 0.6,
+"win_h": 0.65,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+},
+"brick": {
+"color": [
+0.55,
+0.3,
+0.23
+],
+"between": [
+0.55,
+0.3,
+0.23
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.55,
+"win_h": 0.6,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "clear"
+},
+"crown": {
+"color": [
+0.42,
+0.29,
+0.2
+],
+"between": [
+0.42,
+0.29,
+0.2
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.6,
+"win_w": 0,
+"win_h": 0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+}
+},
+"conf": "low",
+"note": "Seen only in renderings; tower positions on the block, podium height and podium material estimated from those views. Roof height not found.",
+"sources": [
+"https://www.cityrealty.com/nyc/greenpoint/the-riverie-1-java-street/64875",
+"https://rebusinessonline.com/lendlease-welcomes-first-residents-to-834-unit-apartment-community-in-brooklyn/",
+"https://www.skyscrapercenter.com/building/the-riverie-north-tower/49197"
+]
+},
+{
+"bin": 1091807,
+"name": "The Delecor (250 East 83rd Street)",
+"architect": "SLCE Architects",
+"floors": 31,
+"roof_m": 112.8,
+"status": "finished",
+"height": 110.5,
+"tiers": [
+{
+"to": 9,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "stone",
+"round": 0,
+"from": 0
+},
+{
+"to": 12,
+"rect": [
+0.05,
+0.95,
+0.05,
+0.95
+],
+"wall": "stone",
+"round": 0,
+"from": 9
+},
+{
+"to": 27,
+"rect": [
+0.13,
+0.87,
+0.13,
+0.87
+],
+"wall": "stone",
+"round": 0,
+"from": 12
+},
+{
+"to": 31,
+"rect": [
+0.19,
+0.81,
+0.19,
+0.81
+],
+"wall": "stone",
+"round": 0,
+"from": 27
+}
+],
+"bulkhead": {
+"rect": [
+0.28,
+0.72,
+0.28,
+0.72
+],
+"to_m": 112.8,
+"wall": "stone"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"stone": {
+"color": [
+0.79,
+0.72,
+0.62
+],
+"between": [
+0.62,
+0.52,
+0.4
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.2,
+"win_w": 0.55,
+"win_h": 0.72,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "stone",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Exterior seen only as a rendering; setback floors estimated from it. The group file's 1597 2nd Avenue is taken to be this corner building (address match inferred).",
+"sources": [
+"https://www.thedelecor.com/",
+"https://www.cityrealty.com/nyc/yorkville/the-delecor-250-east-83rd-street/64189"
+]
+},
+{
+"bin": 1091872,
+"name": "The Remi (1026 Third Avenue)",
+"architect": "Ismael Leyva Architects",
+"floors": 24,
+"roof_m": 93.6,
+"status": "finished",
+"height": 110.3,
+"tiers": [
+{
+"to": 5,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "cream",
+"round": 0,
+"from": 0
+},
+{
+"to": 22,
+"rect": [
+0.05,
+0.95,
+0.2,
+1.0
+],
+"wall": "cream",
+"round": 0,
+"from": 5
+},
+{
+"to": 24,
+"rect": [
+0.05,
+0.95,
+0.2,
+1.0
+],
+"wall": "crown",
+"round": 0,
+"from": 22
+}
+],
+"bulkhead": {
+"rect": [
+0.25,
+0.75,
+0.4,
+0.8
+],
+"to_m": null,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"cream": {
+"color": [
+0.83,
+0.8,
+0.72
+],
+"between": [
+0.45,
+0.44,
+0.42
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.4,
+"win_w": 0.7,
+"win_h": 0.8,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+},
+"crown": {
+"color": [
+0.85,
+0.81,
+0.72
+],
+"between": [
+0.85,
+0.81,
+0.72
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.8,
+"win_w": 0.12,
+"win_h": 0.85,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Seen only as a rendering. Height conflicts: CityRealty 307 ft, Coldspring and YIMBY 273 ft; the group's model height is 110.3 m.",
+"sources": [
+"https://www.cityrealty.com/nyc/lenox-hill/the-remi-1026-third-avenue/26463",
+"https://www.cityrealty.com/nyc/market-insight/features/future-nyc/new-lenox-hill-tower-1026-third-avenue-takes-sky/61990"
+]
+},
+{
+"bin": 3329131,
+"name": "The Shoreline (2230 Cropsey Avenue)",
+"architect": "Hill West Architects",
+"floors": 31,
+"roof_m": 117.0,
+"status": "finished",
+"height": 109.2,
+"tiers": [
+{
+"to": 4,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.78
+],
+"wall": "brick",
+"round": 0,
+"from": 0
+},
+{
+"to": 5,
+"rect": [
+0.18,
+0.55,
+0.2,
+0.65
+],
+"wall": "dark",
+"round": 0,
+"from": 4
+},
+{
+"to": 22,
+"rect": [
+0.1,
+0.62,
+0.12,
+0.72
+],
+"wall": "glass",
+"round": 0,
+"from": 5
+},
+{
+"to": 30,
+"rect": [
+0.14,
+0.58,
+0.14,
+0.68
+],
+"wall": "glass",
+"round": 0,
+"from": 22
+}
+],
+"bulkhead": {
+"rect": [
+0.24,
+0.46,
+0.25,
+0.55
+],
+"to_m": 117.0,
+"wall": "glass"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"glass": {
+"color": [
+0.72,
+0.77,
+0.8
+],
+"between": [
+0.5,
+0.58,
+0.66
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.7,
+"win_w": 0.9,
+"win_h": 0.78,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"brick": {
+"color": [
+0.5,
+0.32,
+0.26
+],
+"between": [
+0.5,
+0.32,
+0.26
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3,
+"win_w": 0.5,
+"win_h": 0.65,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "clear"
+},
+"dark": {
+"color": [
+0.24,
+0.23,
+0.22
+],
+"between": [
+0.24,
+0.23,
+0.22
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3,
+"win_w": 0.2,
+"win_h": 0.8,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "No photo of the finished building; massing from renderings and the zoning diagrams (which show 356 ft against Hill West's published 384 ft).",
+"sources": [
+"https://hillwest.com/project/2230-cropsey-avenue/",
+"https://www.cityrealty.com/nyc/gravesend/2230-cropsey-avenue/182011"
+]
+},
+{
+"bin": 3429317,
+"name": "Eighty Nine DeKalb",
+"architect": "Perkins Eastman",
+"floors": 30,
+"roof_m": null,
+"status": "finished",
+"height": 109.2,
+"tiers": [
+{
+"to": 3,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "bronze",
+"round": 0,
+"from": 0
+},
+{
+"to": 6,
+"rect": [
+0.1,
+0.75,
+0.18,
+0.95
+],
+"wall": "bronze",
+"round": 0,
+"from": 3
+},
+{
+"to": 13,
+"rect": [
+0.12,
+0.73,
+0.3,
+0.95
+],
+"wall": "bronze",
+"round": 0,
+"from": 6
+},
+{
+"to": 20,
+"rect": [
+0.14,
+0.74,
+0.38,
+0.95
+],
+"wall": "bronze",
+"round": 0,
+"from": 13
+},
+{
+"to": 25,
+"rect": [
+0.12,
+0.7,
+0.44,
+0.95
+],
+"wall": "blue",
+"round": 0,
+"from": 20
+},
+{
+"to": 30,
+"rect": [
+0.16,
+0.68,
+0.55,
+0.95
+],
+"wall": "blue",
+"round": 0,
+"from": 25
+}
+],
+"bulkhead": {
+"rect": [
+0.35,
+0.55,
+0.62,
+0.85
+],
+"to_m": null,
+"wall": "core"
+},
+"balconies": {
+"floors": [
+3,
+25
+],
+"sides": [
+"b0"
+],
+"kind": "none"
+},
+"walls": {
+"bronze": {
+"color": [
+0.24,
+0.21,
+0.18
+],
+"between": [
+0.3,
+0.27,
+0.22
+],
+"band": [
+0.55,
+0.48,
+0.38
+],
+"band_every": 2,
+"bay_m": 1.6,
+"win_w": 0.9,
+"win_h": 0.75,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "dark"
+},
+"blue": {
+"color": [
+0.42,
+0.52,
+0.6
+],
+"between": [
+0.36,
+0.44,
+0.52
+],
+"band": [
+0.7,
+0.68,
+0.62
+],
+"band_every": 3,
+"bay_m": 1.6,
+"win_w": 0.93,
+"win_h": 0.8,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "blue"
+},
+"core": {
+"color": [
+0.3,
+0.28,
+0.26
+],
+"between": [
+0.3,
+0.28,
+0.26
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.6,
+"win_w": 0,
+"win_h": 0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+}
+},
+"conf": "low",
+"note": "Renderings only; setback floors and which sides step were read from them by eye. Roof height not found.",
+"sources": [
+"https://commercialobserver.com/2026/01/the-plan-eighty-nine-dekalb/",
+"https://www.cityrealty.com/nyc/downtown-brooklyn/eighty-nine-dekalb-89-dekalb-avenue/190014"
+]
+},
+{
+"bin": 1090660,
+"name": "The Treadwell (249 East 62nd Street)",
+"architect": "INC Architecture & Design; SLCE (architect of record)",
+"floors": 28,
+"roof_m": null,
+"status": "finished",
+"height": 105.9,
+"tiers": [
+{
+"to": 2,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "brick",
+"round": 0,
+"from": 0
+},
+{
+"to": 10,
+"rect": [
+0.0,
+0.33,
+0.0,
+0.9
+],
+"wall": "brick",
+"round": 0,
+"from": 2
+},
+{
+"to": 10,
+"rect": [
+0.33,
+1.0,
+0.27,
+0.95
+],
+"wall": "brick",
+"round": 0,
+"from": 2
+},
+{
+"to": 25,
+"rect": [
+0.3,
+0.95,
+0.35,
+0.92
+],
+"wall": "beige",
+"round": 0,
+"from": 10
+},
+{
+"to": 28,
+"rect": [
+0.42,
+0.85,
+0.45,
+0.82
+],
+"wall": "dark",
+"round": 0,
+"from": 25
+}
+],
+"bulkhead": {
+"rect": [
+0.5,
+0.75,
+0.5,
+0.75
+],
+"to_m": 105.9,
+"wall": "dark"
+},
+"balconies": {
+"floors": [
+13,
+25
+],
+"sides": [
+"a1",
+"b0"
+],
+"kind": "corner"
+},
+"walls": {
+"brick": {
+"color": [
+0.45,
+0.27,
+0.22
+],
+"between": [
+0.45,
+0.27,
+0.22
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.55,
+"win_h": 0.65,
+"panes": 3,
+"arched": false,
+"rounded": false,
+"material": "brick",
+"glass_tint": "dark"
+},
+"beige": {
+"color": [
+0.77,
+0.72,
+0.64
+],
+"between": [
+0.77,
+0.72,
+0.64
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.2,
+"win_w": 0.55,
+"win_h": 0.68,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "terracotta",
+"glass_tint": "dark"
+},
+"dark": {
+"color": [
+0.36,
+0.35,
+0.36
+],
+"between": [
+0.36,
+0.35,
+0.36
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.0,
+"win_w": 0.15,
+"win_h": 0.8,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "Setback floors read by eye; rear faces not seen. Published roof height not confirmed (a forum title says 330 ft).",
+"sources": [
+"https://www.cityrealty.com/nyc/lenox-hill/the-treadwell-249-east-62nd-street/1430"
+]
+},
+{
+"bin": 1090786,
+"name": "1245 Broadway (1241 Broadway)",
+"architect": "Skidmore, Owings & Merrill",
+"floors": 23,
+"roof_m": 119.5,
+"status": "finished",
+"height": 105.7,
+"tiers": [
+{
+"to": 7,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "concrete",
+"round": 0,
+"from": 0
+},
+{
+"to": 10,
+"rect": [
+0.08,
+0.95,
+0.04,
+0.88
+],
+"wall": "concrete",
+"round": 0,
+"from": 7
+},
+{
+"to": 14,
+"rect": [
+0.14,
+0.88,
+0.06,
+0.84
+],
+"wall": "concrete",
+"round": 0,
+"from": 10
+},
+{
+"to": 23,
+"rect": [
+0.2,
+0.82,
+0.1,
+0.76
+],
+"wall": "concrete",
+"round": 0,
+"from": 14
+}
+],
+"bulkhead": {
+"rect": [
+0.3,
+0.7,
+0.3,
+0.6
+],
+"to_m": null,
+"wall": "concrete"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"concrete": {
+"color": [
+0.73,
+0.71,
+0.66
+],
+"between": [
+0.73,
+0.71,
+0.66
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.78,
+"win_h": 0.72,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "blue"
+}
+},
+"conf": "high",
+"note": "Rear (west and north) faces not seen; setback floors counted approximately from the SOM photo.",
+"sources": [
+"https://som.com/?p=16387"
+]
+},
+{
+"bin": 1091643,
+"name": "7 Hudson Square (Robert A. Iger Building, Disney)",
+"architect": "Skidmore, Owings & Merrill (with Gensler)",
+"floors": 22,
+"roof_m": 103.0,
+"status": "finished",
+"height": 105.5,
+"tiers": [
+{
+"to": 9,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "green",
+"round": 0,
+"from": 0
+},
+{
+"to": 12,
+"rect": [
+0.0,
+0.4,
+0.0,
+1.0
+],
+"wall": "green",
+"round": 0,
+"from": 9
+},
+{
+"to": 12,
+"rect": [
+0.6,
+1.0,
+0.0,
+1.0
+],
+"wall": "green",
+"round": 0,
+"from": 9
+},
+{
+"to": 19,
+"rect": [
+0.04,
+0.3,
+0.12,
+0.88
+],
+"wall": "green",
+"round": 0,
+"from": 12
+},
+{
+"to": 19,
+"rect": [
+0.7,
+0.96,
+0.12,
+0.88
+],
+"wall": "green",
+"round": 0,
+"from": 12
+},
+{
+"to": 22,
+"rect": [
+0.09,
+0.24,
+0.25,
+0.75
+],
+"wall": "gold",
+"round": 0,
+"from": 19
+},
+{
+"to": 22,
+"rect": [
+0.75,
+0.9,
+0.25,
+0.75
+],
+"wall": "gold",
+"round": 0,
+"from": 19
+}
+],
+"bulkhead": null,
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"green": {
+"color": [
+0.38,
+0.46,
+0.42
+],
+"between": [
+0.38,
+0.46,
+0.42
+],
+"band": null,
+"band_every": 0,
+"bay_m": 3.0,
+"win_w": 0.75,
+"win_h": 0.72,
+"panes": 3,
+"arched": false,
+"rounded": false,
+"material": "terracotta",
+"glass_tint": "green"
+},
+"gold": {
+"color": [
+0.7,
+0.61,
+0.43
+],
+"between": [
+0.7,
+0.61,
+0.43
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.0,
+"win_w": 0.0,
+"win_h": 0.0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "bronze"
+}
+},
+"conf": "medium",
+"note": "Which end is taller and exact terrace floors estimated; published floors differ (19 CTBUH, 22 SOM). Roof 338 ft per SOM (search text), probably to the gold crowns.",
+"sources": [
+"https://www.architecturalrecord.com/articles/17379-soms-new-terra-cotta-clad-headquarters-for-disney-adds-a-touch-of-magic-to-manhattan",
+"https://www.skyscrapercenter.com/building/7-hudson-square/49419",
+"https://www.fieldcondition.com/blog/tag/Midtown+East"
+]
+},
+{
+"bin": 1091817,
+"name": "Malabar Residences (126 East 57th Street)",
+"architect": "ODA",
+"floors": 28,
+"roof_m": 105.5,
+"status": "topped out",
+"height": 105.4,
+"tiers": [
+{
+"to": 6,
+"rect": [
+0.0,
+1.0,
+0.0,
+0.49
+],
+"wall": "precast",
+"round": 0,
+"from": 0
+},
+{
+"to": 6,
+"rect": [
+0.06,
+0.21,
+0.49,
+1.0
+],
+"wall": "atrium",
+"round": 0,
+"from": 0
+},
+{
+"to": 10,
+"rect": [
+0.08,
+0.95,
+0.0,
+0.47
+],
+"wall": "precast",
+"round": 0,
+"from": 6
+},
+{
+"to": 14,
+"rect": [
+0.18,
+0.88,
+0.0,
+0.45
+],
+"wall": "precast",
+"round": 0,
+"from": 10
+},
+{
+"to": 17,
+"rect": [
+0.35,
+0.85,
+0.0,
+0.43
+],
+"wall": "precast",
+"round": 0,
+"from": 14
+},
+{
+"to": 28,
+"rect": [
+0.2,
+0.85,
+0.0,
+0.43
+],
+"wall": "precast",
+"round": 0,
+"from": 17
+}
+],
+"bulkhead": {
+"rect": [
+0.4,
+0.65,
+0.12,
+0.32
+],
+"to_m": null,
+"wall": "precast"
+},
+"balconies": {
+"floors": [
+6,
+28
+],
+"sides": [
+"b0",
+"a1"
+],
+"kind": "none"
+},
+"walls": {
+"precast": {
+"color": [
+0.74,
+0.72,
+0.68
+],
+"between": [
+0.74,
+0.72,
+0.68
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.66,
+"win_h": 0.74,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "dark"
+},
+"atrium": {
+"color": [
+0.55,
+0.38,
+0.25
+],
+"between": [
+0.55,
+0.38,
+0.25
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.6,
+"win_w": 0.9,
+"win_h": 0.9,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "bronze"
+}
+},
+"conf": "medium",
+"note": "Renderings only; step floors and the cantilever side estimated.",
+"sources": [
+"https://www.archdaily.com/986467/oda-unveils-residential-tower-on-new-york-citys-billionaire-row",
+"https://www.skyscrapercenter.com/building/126-east-57th-street/44720",
+"https://www.cityrealty.com/nyc/midtown-east/malabar-residences-126-east-57th-street/179571",
+"https://malabarnyc.com/"
+]
+},
+{
+"bin": 4620935,
+"name": "The Bold (27-01 Jackson Avenue)",
+"architect": "SLCE Architects",
+"floors": 27,
+"roof_m": 103.0,
+"status": "finished",
+"height": 104.8,
+"tiers": [
+{
+"to": 7,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "podium",
+"round": 0,
+"from": 0
+},
+{
+"to": 26,
+"rect": [
+0.06,
+0.94,
+0.06,
+0.94
+],
+"wall": "glass",
+"round": 0,
+"from": 7
+}
+],
+"bulkhead": {
+"rect": [
+0.15,
+0.85,
+0.15,
+0.85
+],
+"to_m": 103.0,
+"wall": "screen"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"glass": {
+"color": [
+0.68,
+0.72,
+0.75
+],
+"between": [
+0.5,
+0.55,
+0.6
+],
+"band": [
+0.8,
+0.81,
+0.82
+],
+"band_every": 1,
+"bay_m": 1.5,
+"win_w": 0.9,
+"win_h": 0.76,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "clear"
+},
+"podium": {
+"color": [
+0.5,
+0.52,
+0.5
+],
+"between": [
+0.4,
+0.42,
+0.4
+],
+"band": [
+0.75,
+0.75,
+0.73
+],
+"band_every": 1,
+"bay_m": 1.5,
+"win_w": 0.92,
+"win_h": 0.8,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "glass",
+"glass_tint": "green"
+},
+"screen": {
+"color": [
+0.6,
+0.62,
+0.64
+],
+"between": [
+0.6,
+0.62,
+0.64
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.2,
+"win_w": 0.0,
+"win_h": 0.0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Renderings only. Which of the two towers in the views is this one is inferred from CityRealty calling it the smaller. Roof 338 ft from a search summary.",
+"sources": [
+"https://www.cityrealty.com/nyc/long-island-city/the-bold-27-01-jackson-avenue/apartments/60192"
+]
+},
+{
+"bin": 3430552,
+"name": "202 Tillary Street",
+"architect": "Aufgang Architects",
+"floors": 31,
+"roof_m": null,
+"status": "finished",
+"height": 103.6,
+"tiers": [
+{
+"to": 8,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 31,
+"rect": [
+0.0,
+0.44,
+0.0,
+0.47
+],
+"wall": "grey",
+"round": 0,
+"from": 8
+},
+{
+"to": 31,
+"rect": [
+0.43,
+0.76,
+0.22,
+1.0
+],
+"wall": "grey",
+"round": 0,
+"from": 8
+},
+{
+"to": 31,
+"rect": [
+0.43,
+0.76,
+0.0,
+0.22
+],
+"wall": "blank",
+"round": 0,
+"from": 8
+},
+{
+"to": 8,
+"rect": [
+0.76,
+1.0,
+0.74,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+}
+],
+"bulkhead": {
+"rect": [
+0.43,
+0.6,
+0.35,
+0.65
+],
+"to_m": 103.6,
+"wall": "blank"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"grey": {
+"color": [
+0.33,
+0.34,
+0.34
+],
+"between": [
+0.33,
+0.34,
+0.34
+],
+"band": [
+0.45,
+0.46,
+0.46
+],
+"band_every": 1,
+"bay_m": 2.3,
+"win_w": 0.6,
+"win_h": 0.75,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "blue"
+},
+"base": {
+"color": [
+0.27,
+0.27,
+0.28
+],
+"between": [
+0.27,
+0.27,
+0.28
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.3,
+"win_w": 0.55,
+"win_h": 0.72,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+},
+"blank": {
+"color": [
+0.2,
+0.2,
+0.21
+],
+"between": [
+0.2,
+0.2,
+0.21
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.6,
+"win_w": 0,
+"win_h": 0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "concrete",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Images are CityRealty photos and renderings; how the wings sit on the notched lot is estimated. Roof height not found. Gold fins cannot be shown by the wall fields.",
+"sources": [
+"https://www.cityrealty.com/nyc/fort-greene/202-tillary-street/97412"
+]
+},
+{
+"bin": 1090476,
+"name": "No. 33 Park Row",
+"architect": "Rogers Stirk Harbour + Partners (RSHP)",
+"floors": 23,
+"roof_m": 102.0,
+"status": "finished",
+"height": 103.0,
+"tiers": [
+{
+"to": 14,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "frame",
+"round": 0,
+"from": 0
+},
+{
+"to": 20,
+"rect": [
+0.0,
+0.82,
+0.0,
+0.9
+],
+"wall": "frame",
+"round": 0,
+"from": 14
+},
+{
+"to": 23,
+"rect": [
+0.0,
+0.68,
+0.0,
+0.8
+],
+"wall": "frame",
+"round": 0,
+"from": 20
+}
+],
+"bulkhead": {
+"rect": [
+0.15,
+0.55,
+0.2,
+0.65
+],
+"to_m": 102.0,
+"wall": "crown"
+},
+"balconies": {
+"floors": [
+3,
+20
+],
+"sides": [
+"a0",
+"b0"
+],
+"kind": "none"
+},
+"walls": {
+"frame": {
+"color": [
+0.18,
+0.21,
+0.22
+],
+"between": [
+0.22,
+0.27,
+0.27
+],
+"band": [
+0.2,
+0.23,
+0.24
+],
+"band_every": 2,
+"bay_m": 2.2,
+"win_w": 0.82,
+"win_h": 0.8,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+},
+"crown": {
+"color": [
+0.2,
+0.22,
+0.22
+],
+"between": [
+0.2,
+0.22,
+0.22
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.2,
+"win_w": 0.3,
+"win_h": 0.8,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "dark"
+}
+},
+"conf": "medium",
+"note": "The group file calls this 25 Park Row; address 33C Park Row, footprint and height match No. 33 next door. Setback floors estimated from two park views; rear faces not seen. 25 floors counting the bulkhead.",
+"sources": [
+"https://rshp.com/projects/residential/no-33-park-row/",
+"https://wallpaper.com/architecture/33-park-row-rogers-stirk-harbour-and-partners-new-york-usa"
+]
+},
+{
+"bin": 3429691,
+"name": "Hanover House (15 Hanover Place)",
+"architect": "Fogarty Finger",
+"floors": 34,
+"roof_m": null,
+"status": "finished",
+"height": 101.0,
+"tiers": [
+{
+"to": 3,
+"rect": [
+0.0,
+1.0,
+0.0,
+1.0
+],
+"wall": "base",
+"round": 0,
+"from": 0
+},
+{
+"to": 10,
+"rect": [
+0.0,
+0.25,
+0.0,
+0.64
+],
+"wall": "red",
+"round": 0,
+"from": 3
+},
+{
+"to": 34,
+"rect": [
+0.25,
+0.75,
+0.05,
+0.95
+],
+"wall": "red",
+"round": 0,
+"from": 3
+}
+],
+"bulkhead": {
+"rect": [
+0.4,
+0.6,
+0.35,
+0.65
+],
+"to_m": null,
+"wall": "mech"
+},
+"balconies": {
+"floors": [
+0,
+0
+],
+"sides": [],
+"kind": "none"
+},
+"walls": {
+"red": {
+"color": [
+0.62,
+0.23,
+0.17
+],
+"between": [
+0.62,
+0.23,
+0.17
+],
+"band": null,
+"band_every": 0,
+"bay_m": 2.6,
+"win_w": 0.74,
+"win_h": 0.78,
+"panes": 2,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+},
+"base": {
+"color": [
+0.55,
+0.25,
+0.19
+],
+"between": [
+0.55,
+0.25,
+0.19
+],
+"band": null,
+"band_every": 0,
+"bay_m": 5.0,
+"win_w": 0.75,
+"win_h": 0.85,
+"panes": 3,
+"arched": true,
+"rounded": false,
+"material": "brick",
+"glass_tint": "dark"
+},
+"mech": {
+"color": [
+0.62,
+0.62,
+0.62
+],
+"between": [
+0.62,
+0.62,
+0.62
+],
+"band": null,
+"band_every": 0,
+"bay_m": 1.6,
+"win_w": 0,
+"win_h": 0,
+"panes": 1,
+"arched": false,
+"rounded": false,
+"material": "metal",
+"glass_tint": "clear"
+}
+},
+"conf": "medium",
+"note": "Renderings only; tower position along the lot estimated. Published 463 ft looks inconsistent with 34 floors and the 101 m model height, so roof left null.",
+"sources": [
+"https://www.cityrealty.com/nyc/downtown-brooklyn/hanover-house-15-hanover-place/184791"
+]
+}
+]

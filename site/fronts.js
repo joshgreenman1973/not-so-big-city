@@ -286,7 +286,7 @@ export function towerGroups(b){
   let tail=idx.length;
   for(let j=0;j<tail;){
     const i=idx[j], at=4*i, kind=nrm[at+3], id=pos[at+3];
-    const custom=kind===4 && wal[i*2]>=60;
+    const custom=kind===4 && wal[i*2]>=60 && wal[i*2]<96;
     const mapped=kind===1 && (tab[id*8+7]>>19)>=5;
     if((custom || mapped) && Math.abs(nrm[at+2])<89){
       tail-=3;
