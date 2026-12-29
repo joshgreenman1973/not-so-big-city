@@ -55,7 +55,7 @@ const hex = h => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3(
 
 // a dropped download is tried again, up to four times
 async function get(u, n = 0) { try { const r = await fetch(u); if (r.status >= 500) throw new Error(r.status + ' ' + u); return r; } catch (e) { if (n > 3) throw e; await new Promise(q => setTimeout(q, 250 * 2 ** n)); return get(u, n + 1); } }
-const man = await (await get('manifest.json?v=ba8d4368')).json();
+const man = await (await get('manifest.json?v=aaa88b6b')).json();
 // ---------- workers
 const W = [...Array(clamp((navigator.hardwareConcurrency || 4) - 2, 2, small ? 2 : 5))].map(() => {
   const w = { n: 0, up: false, tries: 0 }, start = () => { // a worker whose code didn't arrive is started again with its jobs
@@ -434,7 +434,7 @@ let cityReady = 0, shown = false, drawn = false;
 // The opening picture fades once the blocks around the view are in and a frame has been drawn.
 function reveal() { shown = true; if (!drawn) return; const p = $('#still'); if (p && !p.classList.contains('off')) { poke(); setTimeout(() => p.classList.add('off'), 250); setTimeout(() => p.remove(), 1300); } }
 async function loadCity() {
-  const res = await get('city0.bin?v=70dff3bb'); if (!res.ok || !res.body) throw new Error('city0'); const f = focus(), size = man.blocks.reduce((n, b) => Math.max(n, b[2] + b[3]), 0), buf = new Uint8Array(size), rd = res.body.getReader(), jobs = [];
+  const res = await get('city0.bin?v=00b16304'); if (!res.ok || !res.body) throw new Error('city0'); const f = focus(), size = man.blocks.reduce((n, b) => Math.max(n, b[2] + b[3]), 0), buf = new Uint8Array(size), rd = res.body.getReader(), jobs = [];
   // The blocks are stored nearest the opening view first and drawn as they arrive.
   const away = b => Math.hypot(b[0] * 2000 + 1000 - f.x, b[1] * 2000 + 1000 - f.y), near_ = man.blocks.filter(b => away(b) < 5500).length; let have = 0, next = 0, got = 0;
   const one = async ([i, j, o, n, sb, z0, z1]) => {
@@ -867,7 +867,7 @@ async function select(t, id, at) {
     det.set(t.k,D);
   } catch { D=[]; notify('Only survey details are available for this building.'); } } if (!sel || sel.t !== t || sel.id !== id) return;
   const [addr, nm, mt, arch, style, ld, hd, bbl, units, folks, fk] = D[i] || [], src = I.src[i] & 3, ev = I.src[i] >> 2 & 3, main = I.src[i] >> 4 & 1, top = I.top[i], gr = I.gr[i] / 20, base = I.base[i] / 20, hgt = top - gr, err = I.err[i], cls = man.classes[I.cls[i]] || '', yr = I.year[i], fl = (I.fl[i] & 65535) / 10, tower = towerNotes[I.bin[i]], T = tower ? tower[0] : I.bin[i] === QM ? 'Queens Museum' : nm ? tc(nm) : addr ? ord(tc(addr)) : 'Building ' + I.bin[i], rows = [];
-  const kind = I.fc[i] === 1 ? 'Garage or outbuilding' : cls === 'H8' ? 'Dormitory' : cls === 'I6' ? 'Nursing home' : CL[cls[0]]; const sub = [(nm || tower || I.bin[i] === QM) && addr && (!tower || tc(addr) !== T) ? ord(tc(addr)) : '', kind, yr >= 1950 ? (main ? 'built ' : 'lot built ') + yr : ''].filter(Boolean).join('. ').replace(/\. built/, ', built').replace(/\. lot built/, ', lot built');
+  const kind = I.fc[i] === 1 ? 'Garage or outbuilding' : cls === 'H8' ? 'Dormitory' : cls === 'I6' ? 'Nursing home' : nm && cls[0] === 'V' ? '' : CL[cls[0]]; const sub = [(nm || tower || I.bin[i] === QM) && addr && (!tower || tc(addr) !== T) ? ord(tc(addr)) : '', kind, yr >= 1950 ? (main ? 'built ' : 'lot built ') + yr : ''].filter(Boolean).join('. ').replace(/\. built/, ', built').replace(/\. lot built/, ', lot built');
   // about how many people live here, from the 2020 census; see the method page
   const live = fk === 5 ? ['People living here', 'The 2020 census counted about 3,400 people on Rikers Island, nearly all of them in jail. It gives no figures by building'] : folks ? ['People living here', `About ${folks.toLocaleString()}${fk === 1 ? ' when full. It was built after the 2020 census' : fk === 2 ? ', counting student housing' : fk === 3 ? ', counting a nursing home' : fk === 4 ? ', nearly all of them in jail' : fk === 6 ? ', going by homes on this block' : ''}`] : null; if (live) rows.push(live);
   if (units > 0) rows.push(['Homes on lot', units.toLocaleString()]);
