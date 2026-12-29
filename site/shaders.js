@@ -170,6 +170,7 @@ void main(){
       vMt=-20.-float(style);
       if(style<=3) vUse=-1.;
     }
+    if(uDeck<.5 && uMode<.5 && aNrm.w>2.5 && aNrm.w<3.5 && (flags>>19)>1 && (flags>>19)<4) c=vec3(.66,.64,.60); // sloped seating in the two ballparks
     if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); if(!DATA) c=uPaint[k]; vUse=-1.; vMt=k>13?-float(k):-1.; vLot=-1.; vP=vec2(0.); vAge=.1; }`}
   ${far ? '' : `if(uDeck<.5&&aNrm.w>4.5){ if(uShed<.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z-=20.; vF.x-=20.; int k=int(aWal.x+.5); vLot=-1.; c=DATA?vec3(.5):k==0?vec3(.13,.31,.20):k==1?vec3(.46,.40,.32):k==2?vec3(.30,.27,.23):k==3?vec3(.42,.45,.47):vec3(.9,.88,.8); vUse=-1.; vP=vec2(0.); }`}
   ${far ? `int l=int(B.w+.5); vFade=texelFetch(uMask,ivec2(uBlock)+ivec2(l&3,l>>2),0).r; if(vFade>.996){gl_Position=vec4(2.,2.,2.,0.);return;}` : `vFade=0.;`}
@@ -240,6 +241,8 @@ vec3 arenaFront(int kind, vec3 base, vec3 n, float sh) {
   bool garden=kind==21, mets=kind==22;
   vec2 center=garden?vec2(22562.,28566.):mets?vec2(35042.,29295.):vec2(28221.,37345.);
   vec2 d=vW.xy+24000.-center;
+  // Walls that face the field hold the seating decks, so they stay plain concrete.
+  if(!garden && dot(n.xy,normalize(d))<-.12) return mix(base,lit(vec3(.60,.59,.57)*(1.-.10*step(.5,fract(vF.x/3.4))),n,vW,sh)+uNight*.05*vec3(1.,.9,.75),1.-smoothstep(520.,960.,distance(uCam,vW)));
   float h=vF.x, bays=garden?132.:mets?96.:86.;
   float t=atan(d.y,d.x)*(bays/6.2831853);
   float q=fract(t), x=abs(q-.5), aa=clamp(fwidth(t),.0002,.18);
