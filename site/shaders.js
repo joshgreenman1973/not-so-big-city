@@ -859,6 +859,25 @@ export const ptFS = COMMON + LIGHT + NIGHT + `in vec3 vW,vC; flat in vec3 vN,vE;
   #endif
   float s=shadow(vW,mix(uSunDir,n,.5)); float ru=fract(sin(dot(floor(vW.xy*.35),vec2(12.99,78.23)))*4375.85); vec3 c=mix(vC,vec3(.50,.36,.27),!DATA?.10+.22*step(.72,ru):0.)*(1.+.10*k*(fract(sin(dot(floor(vW*1.6),vec3(12.99,78.23,37.7)))*4375.85)-.5)); o=finish(lit(c,n,vW,s)+lin(c)*(!DATA?street(vW.xy,4.)*.5:vec3(0.)),vW); }`;
 
+// suspension bridges (bake/spans.py): solid towers, and bars and cables drawn as six-sided rods that never get thinner than a pixel
+const SPAN = `const vec3 SP[11]=vec3[11](vec3(.66,.60,.51),vec3(.72,.67,.59),vec3(.33,.45,.55),vec3(.52,.53,.54),vec3(.66,.69,.70),vec3(.60,.61,.60),vec3(.50,.40,.30),vec3(.70,.16,.17),vec3(.93,.93,.90),vec3(.14,.19,.36),vec3(.4,.5,.4)); vec3 spanC(int k){ return !DATA?SP[k]:uMode<1.5?uEv[2]:vec3(.55); }`;
+export const spanVS = COMMON + `uniform vec3 uEv[8];` + SPAN + `in vec3 position, normal; in float aM; out vec3 vW,vC,vN; out vec2 vL; flat out float vM; flat out float vId; void main(){ vId=-1.; vM=aM; vL=vec2(0.); vC=spanC(int(aM+.5)); vN=normal; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*(viewMatrix*w); }`;
+export const barVS = COMMON + `uniform vec3 uEv[8]; uniform float uPtW;` + SPAN + `in vec3 position, aA, aB; in float aR; in vec3 aK; out vec3 vW,vC,vN; out vec2 vL; flat out float vM; flat out float vId;
+void main(){ vId=-1.; vM=aK.x+20.*aK.y; vC=spanC(int(aK.x+.5)); vec3 d=aB-aA; float l=length(d); d/=max(l,.001); vec3 u=normalize(abs(d.z)>.9?cross(d,vec3(1.,0.,0.)):cross(d,vec3(0.,0.,1.))), v=cross(u,d); vec3 c=mix(aA,aB,position.z); float r=aR;
+  if(uPtW<=0.){ vec4 e=projectionMatrix*(viewMatrix*(modelMatrix*vec4(c,1.))); float px=max(e.w,.5)/uPx, m=(aK.y>.5&&aK.y<1.5?.75:.55)*px; if(aK.y>1.5&&aK.z/255.>r*2.6/m+.10){ gl_Position=vec4(2.,2.,2.,0.); return; } r=max(r,m); } else if(aK.y>1.5&&aR<.09){ gl_Position=vec4(2.,2.,2.,0.); return; }
+  vN=u*position.x+v*position.y; vL=vec2(position.z*l,l); vec4 w=modelMatrix*vec4(c+vN*r,1.); vW=w.xyz; gl_Position=projectionMatrix*(viewMatrix*w); }`;
+export const spanFS = COMMON + LIGHT + NIGHT + `in vec3 vW,vC,vN; in vec2 vL; flat in float vM; layout(location=0) out vec4 o; void main(){ vec3 n=normalize(vN), c=vC; float d=distance(vW,uCam);
+  #ifdef ONLY
+  o=vec4(vec3(1.,.59,.30)*(.74+.26*dot(n,vec3(-.38,.42,.82))),1.); return;
+  #endif
+  if(!DATA&&!FLAT&&vM<1.5){ // granite and limestone blocks, about two feet high
+    float k=1.-smoothstep(120.,420.,d); vec2 q=abs(n.z)>.6?vW.xy:vec2(dot(vW.xy,normalize(vec2(-n.y,n.x)+1e-4)),vW.z); vec2 b=q/vec2(1.5,.62); b.x+=.5*mod(floor(b.y),2.); vec2 f=abs(fract(b)-.5), e=fwidth(b)+.001; float r=fract(sin(dot(floor(b),vec2(12.9898,78.233)))*43758.5453); float j=max(smoothstep(.5-.02-e.x,.5,f.x),smoothstep(.5-.045-e.y,.5,f.y));
+    c*=mix(1.,(.95+.09*r)*(1.-(abs(n.z)>.6?.08:.17)*j),k); float r2=fract(sin(dot(floor(q*vec2(.13,.05)),vec2(39.34,11.13)))*4375.85); c*=.95+.10*r2; c*=mix(.72,1.,smoothstep(1.,7.,vW.z)); }
+  if(!DATA&&!FLAT&&vM>5.5&&vM<6.5&&d<160.){ float s=fract(dot(vW.xy,normalize(vec2(.72,.69)))/.28); c*=1.-.25*step(.9,s)*(1.-smoothstep(60.,160.,d)); }
+  if(!DATA) c=wx(c,n,1.); float s=uNight<.999?shadow(vW,n):1.; vec3 L=lit(c,n,vW,s); if(!DATA&&!FLAT){ L+=lin(c)*street(vW.xy,4.)*.35; if(vM<1.5) L+=lin(c)*vec3(1.,.82,.60)*uNight*.20*(.55+.45*abs(n.x))*exp(-max(0.,vW.z-44.)/24.)*step(5.,vW.z);
+    if(vM>20.5&&vM<39.5){ float g=9.2, x=abs(fract(vL.x/vL.y)-.5)*vL.y, p=max(d/uPx,.02); L+=vec3(1.,.95,.84)*uNight*(x<max(.35,p*1.2)?2.6:.05); } }
+  o=finish(L,vW); }`;
+
 export const edgeVS = COMMON + `in vec3 position; in vec3 aE; uniform float uLift; out vec3 vW,vE; void main(){ vE=aE+vec3(uLift,0.,0.); vec4 w=modelMatrix*vec4(position+vec3(0.,0.,position.z<-200.?0.:uLift),1.); vW=w.xyz; gl_Position=projectionMatrix*(viewMatrix*w); }`;
 // New Jersey's side of the harbor, around Liberty and Ellis Islands
 export const apronVS = COMMON + `in vec3 position; uniform float uLift; out vec3 vW; out float vD; void main(){ vD=position.z; vec4 w=modelMatrix*vec4(position.xy,uLift-.03,1.); vW=w.xyz; gl_Position=projectionMatrix*(viewMatrix*w); }`;

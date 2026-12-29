@@ -216,7 +216,7 @@ def stopped(d,lines):
 
 def lowdecks(d,lines):
     """Roadways on a lower level that the model has no deck for. Their traffic is kept in the simulation but not drawn."""
-    ok=(d.rw_type.isin([2,3,9])).to_numpy(); lo=np.minimum(d.from_level_code,d.to_level_code).to_numpy(); hi=np.maximum(d.from_level_code,d.to_level_code).to_numpy()
+    ok=(d.rw_type.isin([2,3,9])&(d.trafdir!='NV')).to_numpy(); lo=np.minimum(d.from_level_code,d.to_level_code).to_numpy(); hi=np.maximum(d.from_level_code,d.to_level_code).to_numpy()
     mid=sh.line_interpolate_point(lines,.5,normalized=True); v=sh.get_coordinates(sh.line_interpolate_point(lines,.55,normalized=True))-sh.get_coordinates(sh.line_interpolate_point(lines,.45,normalized=True)); v/=np.maximum(1e-6,np.linalg.norm(v,axis=1))[:,None]
     i,j=sh.STRtree(lines).query(mid,predicate='dwithin',distance=9); m=(i!=j)&(np.abs((v[i]*v[j]).sum(1))>.95)&(hi[i]<lo[j])&(lo[i]>13)&ok[i]&ok[j]; out=np.zeros(len(d),bool); out[i[m]]=True
     out&=~d.full_street_name.str.contains('MANHATTAN BR').to_numpy(); print('segments under another deck',int(out.sum()),sorted(set(d.full_street_name[out]))[:14],flush=True); return out

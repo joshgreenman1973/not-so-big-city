@@ -167,7 +167,7 @@ export const only = {
   visible(m) {
     switch (m.kind) {
       case 'land': case 'farland': return true;
-      case 'pts': return mask.value & 128;
+      case 'pts': case 'span': case 'bar': return mask.value & 128;
       case 'near': case 'far': case 'box':
         return m.set.uDeck ? mask.value & 128 : (mask.value & 2111) && index[m.userData.only] !== undefined;
       default: return false;
@@ -175,7 +175,7 @@ export const only = {
   },
   // Use separate programs so an ordinary frame never pays for the extra samplers.
   style(m, base) {
-    if (!['near','far','box','land','farland','pts'].includes(m.kind)) return base;
+    if (!['near','far','box','land','farland','pts','span','bar'].includes(m.kind)) return base;
     let a = styles.get(base);
     if (!a) {
       a = new THREE.RawShaderMaterial({

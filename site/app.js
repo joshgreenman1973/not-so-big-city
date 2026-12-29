@@ -54,11 +54,11 @@ const hex = h => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3(
 
 // a dropped download is tried again, up to four times
 async function get(u, n = 0) { try { const r = await fetch(u); if (r.status >= 500) throw new Error(r.status + ' ' + u); return r; } catch (e) { if (n > 3) throw e; await new Promise(q => setTimeout(q, 250 * 2 ** n)); return get(u, n + 1); } }
-const man = await (await get('manifest.json?v=46f48206')).json();
+const man = await (await get('manifest.json?v=a8f2aad0')).json();
 // ---------- workers
 const W = [...Array(clamp((navigator.hardwareConcurrency || 4) - 2, 2, small ? 2 : 5))].map(() => {
   const w = { n: 0, up: false, tries: 0 }, start = () => { // a worker whose code didn't arrive is started again with its jobs
-    const k = w.k = new Worker('./worker.js?v=a3ae81e4', { type: 'module' });
+    const k = w.k = new Worker('./worker.js?v=57f6836c', { type: 'module' });
     k.onmessage = e => { if (e.data.up) { w.up = true; return; } const j = jobs.get(e.data.id); if (!j) return; jobs.delete(e.data.id); w.n--; e.data.e ? j.no(new Error(e.data.e)) : j.ok(e.data.r); };
     k.onerror = () => { if (w.up) return; k.terminate(); const mine = [...jobs.values()].filter(j => j.w === w); if (++w.tries > 5) { for (const j of mine) { jobs.delete(j.m.id); w.n--; j.no(new Error('worker')); } w.n = 1e6; return; } setTimeout(() => { start(); for (const j of [...jobs.values()].filter(j => j.w === w)) w.k.postMessage(j.m); }, 200 * 2 ** w.tries); };
   }; start(); return w;
@@ -117,6 +117,8 @@ const kinds = {
   unit: { color: mat(FR.unitVS, FR.unitFS, { side: THREE.DoubleSide }), depth: mat(FR.unitVS, S.depthFS, sh) },
   stoop: { color: mat(FR.stoopVS, FR.stoopFS, { side: THREE.DoubleSide }), depth: mat(FR.stoopVS, FR.stoopDepth, sh) },
   door: { color: mat(FR.doorVS, FR.doorFS, { side: THREE.DoubleSide }), depth: mat(FR.doorVS, S.depthFS, sh) }, cornice: { color: mat(FR.corniceVS, FR.corniceFS, { side: THREE.DoubleSide }), depth: mat(FR.corniceVS, S.depthFS, sh) },
+  span: { color: mat(S.spanVS, S.spanFS, { side: THREE.DoubleSide }), depth: mat(S.spanVS, S.depthFS, sh), pick: mat(S.spanVS, S.pickFS) },
+  bar: { color: mat(S.barVS, S.spanFS), depth: mat(S.barVS, S.depthFS, sh), pick: mat(S.barVS, S.pickFS) },
   pts: { color: mat(S.ptVS, S.ptFS), depth: mat(S.ptVS, S.depthFS, sh), pick: mat(S.ptVS, S.pickFS) },
   tank: { color: mat(S.tankVS, S.solidFS(false)), depth: mat(S.tankVS, S.depthFS, sh), pick: mat(S.tankVS, S.pickFS) },
   njland: { color: mat(S.njVS, S.njFS) }, nj: { color: nj(mat(S.solidVS(true), S.solidFS(true))), depth: mat(S.solidVS(true), S.depthFadeFS, sh) }, njbox: { color: nj(mat(S.boxVS, S.solidFS(true))), depth: mat(S.boxVS, S.depthFadeFS, sh) },
@@ -468,7 +470,7 @@ function detailArrived() {
   requestAnimationFrame(t => {
     refillPending = false;
     farPlan();
-    bridges();
+    bridges(); spans();
     clearTimeout(finalPaint);
     if (t >= paintAt || !(boxLoads || imgLoads || bl)) {
       paintAt = t + 90;
@@ -500,6 +502,12 @@ function lodBoxes(q) { const k = U.uPx.value; for (const b of blocks.values()) f
 const PB = man.bridges.map(b => ({ n: b[0], x: b[1], y: b[2], r: b[3], z: b[4], c: b[5], f: b[6] }));
 function bridges() { const e = cam.position; for (const b of PB) { const d = Math.hypot(b.x - C0 - e.x, b.y - C0 - e.y, e.z) - b.r; if (!b.s && d < (small ? 5000 : 15000) && bl < 3) { b.s = 1; bl++; work({ t: 'pts', url: `br/${b.f}.bin` }).then(r => { const g = new THREE.BufferGeometry(); g.setAttribute('aPos', attr(r.p, 4)); b.m = add('pts', g, b.x, b.y, {}, 0, b.z, b.r); b.N = r.n; shDirty = shDirty.map(v => v || 1); }).catch(() => { }).finally(() => { bl--; detailArrived(); }); } if (b.m) b.m.geometry.setDrawRange(0, Math.round(b.N * clamp(2600 / Math.max(d, 1), .06, small ? .6 : 1))); } }
 let bl = 0;
+// ---------- the suspension bridges, as solid shapes
+const SPANS = (man.spans || []).map(b => ({ x: b[1], y: b[2], r: b[3], z: b[4], f: b[5] }));
+function spans() { const e = cam.position; for (const b of SPANS) { if (b.s || bl > 4) continue; const d = Math.hypot(b.x - C0 - e.x, b.y - C0 - e.y, e.z) - b.r; if (d > (small ? 9000 : 20000)) continue; b.s = 1; bl++;
+  work({ t: 'span', url: `br/span-${b.f}.bin` }).then(r => { const g = new THREE.BufferGeometry(); g.setAttribute('position', attr(r.pos, 3)); g.setAttribute('normal', attr(r.nrm, 3, true)); g.setAttribute('aM', attr(r.m, 1)); add('span', g, b.x, b.y, {}, -6, b.z, b.r);
+    const h = new THREE.InstancedBufferGeometry(), p = [], ix = [], at = (n, q, k, o) => h.setAttribute(n, new THREE.InterleavedBufferAttribute(q, k, o)); for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * Math.PI; p.push(Math.cos(a), Math.sin(a), 0, Math.cos(a), Math.sin(a), 1); const j = i * 2, k = (i + 1) % 6 * 2; ix.push(j, k, k + 1, j, k + 1, j + 1); }
+    h.setAttribute('position', attr(new Float32Array(p), 3)); h.setIndex(ix); const q = new THREE.InstancedInterleavedBuffer(r.bar, 7); at('aA', q, 3, 0); at('aB', q, 3, 3); at('aR', q, 1, 6); h.setAttribute('aK', new THREE.InstancedBufferAttribute(r.k, 3)); h.instanceCount = r.n; add('bar', h, b.x, b.y, {}, -6, b.z, b.r); shDirty = shDirty.map(v => v || 1); poke(); }).catch(() => { b.t = (b.t || 0) + 1; if (b.t < 3) b.s = 0; }).finally(() => { bl--; detailArrived(); }); } }
 // ---------- rooftop water tanks
 let tankM = null; async function tanks() {
   const r = await work({ t: 'tanks', url: 'tanks.bin' }), p = [], nr = [], N = 14, tri = (...q) => q.forEach(([x, y, z, a, b, c]) => { p.push(x, y, z); nr.push(a, b, c); }), c = i => Math.cos(i / N * 2 * Math.PI), s = i => Math.sin(i / N * 2 * Math.PI);
@@ -645,7 +653,7 @@ function frame(t) {
   }
   dirty = false; applyCam(); if (painted() && !st.walk && !film?.on && stats.frames) { lastMv = t; show(dt); names_.clear(); updateCameraUI(); return; } if (t - lastPlan > 180) {
     clearTimeout(planTimer); planTimer = 0;
-    lastPlan = t; plan(); farPlan(); bridges();
+    lastPlan = t; plan(); farPlan(); bridges(); spans();
   } else if (!planTimer) {
     planTimer = setTimeout(() => { planTimer = 0; poke(); }, 200 - (t - lastPlan));
   }
