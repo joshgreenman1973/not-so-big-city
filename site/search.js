@@ -86,7 +86,7 @@ export function search({places, stations, work, format, visit, focus, vessels, m
       if(cache.size >= 6) cache.delete(cache.keys().next().value);
       cache.set(key, work({t:'json',url:'search/'+key+'.bin'}).then(rows => key==='aliases' ? rows.map(alternate) : rows.map(([label,x,y,bin,h,address])=>{
         const borough = boroughs[Math.floor(bin/1e6)] || '';
-        const name = format(label);
+        const name = key==='names' && /^\d+[A-Z]+\d/.test(label) ? label : format(label);
         return {name,x,y,bin,h,meta:borough,match:normalize(name+' '+borough),address};
       })).catch(e=>{cache.delete(key);throw e;}));
     }
@@ -163,7 +163,8 @@ export function search({places, stations, work, format, visit, focus, vessels, m
     let failed=false;
     const school=schoolQuery(term);
     const shops=storefronts(value).catch(()=>[]), inst=/[a-z]{2}|^[ij]?ps? ?\d/.test(term)&&term.length>2?institutions().then(r=>r.filter(x=>x.match.includes(term)||school?.(x.match,x.bin))).catch(()=>[]):[];
-    const number=/^(\d+)/.exec(term);
+    // Names such as 53W53 start with a number but live in the name index.
+    const number=/^\d+[a-z]+\d/.test(term) ? null : /^(\d+)/.exec(term);
     const other=number && term.includes(' ') ? shard('aliases').catch(()=>[]) : [];
     try {
       const rows=await shard(number ? Number(number[1])%100 : 'names');

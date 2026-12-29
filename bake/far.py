@@ -92,6 +92,8 @@ if __name__=='__main__':
     for i,m in pickle.load(open('work/shapes/monuments.pkl','rb')).items():
         if 'mat' in m: mt[i]=m['mat']
     import facades; wc=np.load('work/facade.npy').astype(int); ids=np.r_[A.bin.values,[e['bin'] for e in EX]]; wc=np.r_[wc,[0]*len(EX)]; mt=np.array([m if m else w or facades.extra(b) for m,w,b in zip(mt,wc,ids)])     # wall colors from facades.py
+    from recent_towers import FAR_TINT
+    for b, color in FAR_TINT.items(): mt[ids==b]=16+color
     gone=set(pickle.load(open('work/pools.pkl','rb'))['gone'])
     for i,base,top,ev,e,big in F:
         if i in gone or not ok[i] and not big: continue

@@ -1,3 +1,4 @@
+import { highRise } from './towers.js';
 // All drawing code for the GPU. One lighting model, three passes: color, depth (shadows), pick.
 export const COMMON = `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
@@ -144,7 +145,7 @@ float pooled(vec3 w){ return mix(1.,.34,uPool*(1.-smoothstep(120.,200.,distance(
 export const GONE = `uniform sampler2D uGn0,uGn1; uniform vec3 uGb0,uGb1; uniform float uFut;
 bool gone(vec2 p){ if(uFut<.5) return false; vec2 a=(p-uGb0.xy)/uGb0.z; if(max(abs(a.x),abs(a.y))<.97) return texture(uGn0,a*.5+.5).r>.5; a=(p-uGb1.xy)/uGb1.z; return max(abs(a.x),abs(a.y))<.97&&texture(uGn1,a*.5+.5).r>.5; }
 `;
-export const goneFS = (fs, kind) => { const s = /in vec3 [^;]*\bvW\b/.test(fs) ? fs : COMMON.replace(/^#version.*$/m, '') + 'in vec3 vW; void main(){}', n = /in vec3 [^;]*\bvN\b/.test(s) ? '' : 'in vec3 vN; ', i = s.indexOf('void main(){'); return s.slice(0, i) + GONE + n + `void main(){ if(gone(vW.xy-vN.xy*${/near|far|box/.test(kind) ? '.7' : '1.6'})) discard; ` + s.slice(i + 12); };
+export const goneFS = (fs, kind) => { const s = /in vec3 [^;]*\bvW\b/.test(fs) ? fs : COMMON.replace(/^#version.*$/m, '') + 'in vec3 vW; void main(){}', n = /in vec3 [^;]*\bvN\b/.test(s) ? '' : 'in vec3 vN; ', i = s.indexOf('void main(){'); return s.slice(0, i) + GONE + n + `void main(){ if(gone(vW.xy-vN.xy*${/near|far|box|tower/.test(kind) ? '.7' : '1.6'})) discard; ` + s.slice(i + 12); };
 export const goneMaskVS = `precision highp float; in vec3 position; uniform vec3 uAt; void main(){ gl_Position=vec4((position.xy-uAt.xy)/uAt.z,0.,1.); }`, goneMaskFS = `precision highp float; out vec4 o; void main(){ o=vec4(1.); }`;
 export const PAL_N = 28;
 
@@ -167,11 +168,11 @@ void main(){
     float us=floor(B.w/16.), mx=step(7.5,us); B.w-=mx*128.; c=albedo(A.y,A.z,A.w,B.x,B.z,us-mx*8.); vId=${far ? '-1.' : 'id'}; vF=vec4((aPos.z+32768.)*.01-grade,B.z-grade,B.y,aNrm.w); float l=floor(B.w+.5); vUse=floor(l/16.); B.w=l-vUse*16.; vKey=(int(id)*37+int(A.x*20.)&16777215)|(mx>.5?16777216:0); vMt=kind(A.z); vLot=lot(A.y,A.x); if(uMode<.5) c*=.92+.16*fract(vLot*7.3); vAge=aged(A.y,float(int(id)%977)+fract(A.x))*(vMt>5.5&&vMt<6.5?.4:1.); if(uYr<2500.){ float g=A.y<1700.?0.:clamp((uYr-A.y+1.)/1.6,0.,1.); if(g<=0.||aNrm.w>4.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z=A.x+(p.z-A.x)*g*(2.-g); } }
   ${far ? '' : `if(uDeck<.5 && aNrm.w==1. && uMode<.5 && (flags>>19)>0){
       int style=flags>>19;
-      vMt=-20.-float(style);
+      vMt=style>=5 ? -63.-float(style) : -20.-float(style);
       if(style<=3) vUse=-1.;
     }
     if(uDeck<.5 && uMode<.5 && aNrm.w>2.5 && aNrm.w<3.5 && (flags>>19)>1 && (flags>>19)<4) c=vec3(.66,.64,.60); // sloped seating in the two ballparks
-    if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); bool made=k>31; if(!DATA&&!(made&&FLAT)) c=k==58?uPaint[7]:k==59?uPaint[3]:made?vec3(.6):uPaint[k]; if(!made) vUse=-1.; vMt=k>13?-float(k):-1.; vLot=-1.; if(made) vP=aWal*vec2(1.,.05); else vP=vec2(0.); vAge=.1; }`}
+    if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); bool made=k>31; if(!DATA&&!(made&&FLAT)) c=k==58?uPaint[7]:k==59?uPaint[3]:made?vec3(.6):uPaint[k]; if(!made) vUse=-1.; vMt=k>13?-float(k):-1.; vLot=-1.; if(k>=60) vF.xy-=float((flags>>8)&2047)*.05; if(made) vP=aWal*vec2(1.,.05); else vP=vec2(0.); vAge=.1; }`}
   ${far ? '' : `if(uDeck<.5&&aNrm.w>4.5){ if(uShed<.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z-=20.; vF.x-=20.; int k=int(aWal.x+.5); vLot=-1.; c=DATA?vec3(.5):k==0?vec3(.13,.31,.20):k==1?vec3(.46,.40,.32):k==2?vec3(.30,.27,.23):k==3?vec3(.42,.45,.47):vec3(.9,.88,.8); vUse=-1.; vP=vec2(0.); }`}
   ${far ? `int l=int(B.w+.5); vFade=texelFetch(uMask,ivec2(uBlock)+ivec2(l&3,l>>2),0).r; if(vFade>.996){gl_Position=vec4(2.,2.,2.,0.);return;}` : `vFade=0.;`}
   #ifdef ONLY
@@ -439,6 +440,31 @@ vec3 facade(vec3 n,float sh){
   if(uDusk>0.){ float use=base?3.:2., chance_=chance(use)*uDusk; vec3 on=vec3(0.); if(soft<1.&&lamp(cell,key,use,row+1.)){ vec3 z=rnd(ivec3(cell.yx,key+9)); on=tint(use,z.z)*mix(.55,1.,z.y)*(.62+.38*smoothstep(-half_.y,half_.y,p.y))*mix(1.,.5,z.x<.45?0.:step(half_.y*(1.6-2.2*z.x),p.y)); int sc=screen(cell,key,use); if(sc>0) on=on*.35+vec3(.20,.30,.50); on*=1.-frame*.85; }
     on=mix(on,tint(use,.5)*chance_*1.2,soft); glass+=on*mix(.3,1.,uNight)*1.25; }
   return mix(L,glass,open);
+}`;
+// Use a separate color material only on the relevant wall triangles.
+// The other passes keep the original mesh, building IDs and vertex shader.
+export const towerFS = COMMON + LIGHT + NIGHT + GRAIN + `
+flat in vec2 vTB;
+in vec3 vW,vN,vC; in vec4 vF; in vec2 vP;
+flat in float vId, vFade, vUse, vMt, vAge, vLot;
+flat in int vKey;
+uniform float uFade, uFloors;
+#define KEY (vKey&16777215)
+${TRIM}
+${highRise}
+layout(location=0) out vec4 o;
+void main(){
+  if(ign(gl_FragCoord.xy)>=uFade) discard;
+  vec3 n=normalize(vN);
+  float s=uNight<.999?shadow(vW,n):1.;
+  vec3 L=towerGlass(int(.5-vMt),n,s);
+  if(uFloors>.5 && vF.z>.9) {
+    float r=vF.x*vF.z/max(1.,vF.y);
+    L*=1.-.35*rib(repeatLine(r,1.),.025,fwidth(r));
+  }
+  if(uDusk>0.) L+=lin(vC)*street(vW.xy,vF.x)*.62*pooled(vW);
+  if(vId>-.5&&abs(vId-uSel)<.5) L=L*.45+vec3(.56,.32,.025);
+  o=finish(L,vW);
 }`;
 export const solidFS = far => COMMON + LIGHT + NIGHT + GRAIN + `
 ${far ? '' : 'flat in vec2 vTB;'} in vec3 vW,vN,vC; in vec4 vF; in vec2 vP; flat in float vId, vFade, vUse, vMt, vAge, vLot; flat in int vKey; uniform vec3 uUses[7];

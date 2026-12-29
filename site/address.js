@@ -1,4 +1,5 @@
 // One address on a page: sun at the front through the year, mapped flooding, people. bake/address.py works out the sun and the floods ahead of time.
+import { towerNotes } from './towers.js';
 import { CL, ft, placeName, tc, esc, ord, kindOf, placeRows, designated } from './names.js';
 import { normalize, schoolQuery, cityAddresses, alternate, PJ } from './search.js';
 import { utcOffset, daysIn, nyNow } from './time.js';
@@ -107,7 +108,7 @@ function chart(A) {
   };
 }
 function draw(A, city, man) {
-  const [addr, nm, , arch, style, , hd, bbl, units, folks, fk] = A.row, name = ord(tc(addr)), boro = BORO[Math.floor(A.bin / 1e6)], cl = man.classes[A.cls] || '', kind = cl === 'H8' ? 'Dormitory' : cl === 'I6' ? 'Nursing home' : CL[cl[0]] || '', S = samples(A, dayOf(5, 21)), W = samples(A, dayOf(11, 21)), wet = A.band.filter(Boolean).length, jail = +bbl === 2026050040;
+  const [addr, nameOnFile, , arch, style, , hd, bbl, units, folks, fk] = A.row, nm = towerNotes[A.bin]?.[0] || nameOnFile, name = ord(tc(addr)), boro = BORO[Math.floor(A.bin / 1e6)], cl = man.classes[A.cls] || '', kind = cl === 'H8' ? 'Dormitory' : cl === 'I6' ? 'Nursing home' : CL[cl[0]] || '', S = samples(A, dayOf(5, 21)), W = samples(A, dayOf(11, 21)), wet = A.band.filter(Boolean).length, jail = +bbl === 2026050040;
   document.title = `${name} | The (not so) big city`;
   const people = fk === 5 ? '' : folks ? `About ${folks.toLocaleString()} ${folks === 1 ? 'person lives' : 'people live'} here${fk === 1 ? ' when it’s full' : ''}` : '';
   const deep = i => { const v = A.deep[i] * 3.28084; return v < .9 ? 'Water at its walls, under a foot' : `Water at its walls, up to about ${Math.round(v)} f${Math.round(v) === 1 ? 'oot' : 'eet'}`; }, say = (b, i) => !b ? 'Not mapped at its walls' : b === 3 ? deep(i - 2) : b === 2 ? 'A foot or more at its walls' : '4 inches to a foot at its walls';
@@ -203,7 +204,7 @@ function light(i) {
 }
 async function look(){
   remote?.abort();
-  const my=++turn, value=q.value.trim(), v=normalize(value), number=v.match(/^\d+/)?.[0];
+  const my=++turn, value=q.value.trim(), v=normalize(value), number=/^\d+[a-z]+\d/.test(v)?null:v.match(/^\d+/)?.[0];
   if(v.length<3) return;
   const school=schoolQuery(v);
   const keys=number?[Number(number)%100]:['places','names'];

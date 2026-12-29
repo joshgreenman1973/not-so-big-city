@@ -7,7 +7,10 @@ def stamp(host,files):
     for f in files:
         s,n=re.subn(r"((?:\./)?"+re.escape(f)+r")(?:\?v=\w+)?(['\"])",lambda m:m[1]+'?v='+mark(f)+m[2],s); assert n,(host,f)
     if s!=t: open('site/'+host,'w').write(s)
-stamp('app.js',['worker.js'])
+# The manifest gives byte offsets into the skyline, including for streaming.
+skyline=['manifest.json','city0.bin']
+stamp('app.js',['worker.js',*skyline])
+stamp('index.html',skyline)
 stamp('boards.js',['boards.json'])
 stamp('mapplaces.js',['labels.json'])
 stamp('only.js',['only.bin'])

@@ -1,3 +1,4 @@
+import { towerNotes } from './towers.js';
 // Front doors, stoops and cornices. bake/fronts.py says how each is placed; nearly all are estimates.
 import * as THREE from './vendor/three.module.min.js';
 import { COMMON, LIGHT } from './shaders.js';
@@ -258,13 +259,43 @@ void main(){
 // twentieths of a metre. All fit exactly in the existing RGBA32F table.
 // The next bits select a near-view facade by building identification number.
 // Keep ordinary roofs, silhouettes, use classes and picks for these buildings.
-const specialFront = new Map([[1082908,1],[4536844,2],[2114490,3],[1015862,4]]);
+const specialFront = new Map([[1082908,1],[4536844,2],[2114490,3],[1015862,4],
+  // Keep these silhouettes. Wall codes 68–72 correspond to site/towers.js.
+  [1091010,5],[4622937,6],[4005166,7],[1090825,8],[1089972,9]]);
 export function facadeTable(tab,{gr,bin}){
+  let towers=false;
   for(let i=0;i<bin.length;i++){
     const o=i*8;
     const grade=Math.max(0,Math.min(gr[i],2047,Math.floor((tab[o+6]-2.3)*20)));
-    tab[o+7]=(tab[o+7]&255)+grade*256+(specialFront.get(bin[i])||0)*524288;
+    const material=tab[o+2], shade=(material-16)%60;
+    // The finish must be mapped or filed. Do not promote estimated colors,
+    // old industrial sheds, or low-rise glass additions to curtain walls.
+    const glazed=material>=76 && shade>=31 && shade<39 &&
+      tab[o+1]>=1990 && tab[o+6]-grade*.05>=36;
+    const style=specialFront.get(bin[i]) || (glazed ? 10 : 0);
+    if(style>=5 || towerNotes[bin[i]]) towers=true;
+    tab[o+7]=(tab[o+7]&255)+grade*256+style*524288;
   }
+  return towers;
+}
+
+// Reorder the index only. A single tile can contain thousands of ordinary
+// houses and one tower. The tower program should never shade the houses.
+export function towerGroups(b){
+  const {pos,nrm,wal,idx,tab}=b;
+  let tail=idx.length;
+  for(let j=0;j<tail;){
+    const i=idx[j], at=4*i, kind=nrm[at+3], id=pos[at+3];
+    const custom=kind===4 && wal[i*2]>=60;
+    const mapped=kind===1 && (tab[id*8+7]>>19)>=5;
+    if((custom || mapped) && Math.abs(nrm[at+2])<89){
+      tail-=3;
+      for(let k=0;k<3;k++){
+        const t=idx[j+k]; idx[j+k]=idx[tail+k]; idx[tail+k]=t;
+      }
+    }else j+=3;
+  }
+  return tail;
 }
 
 export function windowUnits(t,small) {
