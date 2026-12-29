@@ -149,7 +149,7 @@ export const goneMaskVS = `precision highp float; in vec3 position; uniform vec3
 export const PAL_N = 28;
 
 // plain surfaces on monuments: weathered copper, gold leaf, white steel, marble, red steel, bronzed steel, concrete, gray steel, planting, yellow, dark bronze, pale blue
-const PAINT = 'const vec3 uPaint[14]=vec3[14](vec3(.6),vec3(.53,.70,.62),vec3(.86,.68,.27),vec3(.90,.91,.90),vec3(.82,.79,.72),vec3(.72,.20,.17),vec3(.64,.39,.28),vec3(.68,.67,.64),vec3(.55,.58,.60),vec3(.40,.53,.29),vec3(.86,.74,.36),vec3(.27,.31,.27),vec3(.62,.72,.80),vec3(.37,.26,.20));';
+const PAINT = 'const vec3 uPaint[19]=vec3[19](vec3(.6),vec3(.53,.70,.62),vec3(.86,.68,.27),vec3(.90,.91,.90),vec3(.82,.79,.72),vec3(.72,.20,.17),vec3(.64,.39,.28),vec3(.68,.67,.64),vec3(.55,.58,.60),vec3(.40,.53,.29),vec3(.86,.74,.36),vec3(.27,.31,.27),vec3(.62,.72,.80),vec3(.37,.26,.20),vec3(.40,.245,.175),vec3(.42,.47,.24),vec3(.13,.15,.17),vec3(.17,.125,.10),vec3(.36,.62,.90));';
 export const solidVS = far => COMMON + ALBEDO + `
 in vec4 aPos, aNrm; ${far ? '' : `in vec2 aWal, aTB; ${PAINT} flat out vec2 vTB;`} uniform sampler2D uTab; uniform float uS, uDeck, uShed; uniform vec2 uBlock;
 out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge, vLot; flat out int vKey;
@@ -158,7 +158,7 @@ void main(){
   vec3 p; float id=aPos.w; vec4 A=vec4(0.),B=vec4(0.); vec3 c; vUse=-1.; vKey=0; vP=${far ? 'vec2(0.)' : 'aWal*.05; vTB=aTB*.02'};
   if(uDeck>.5){ p=vec3(aPos.xy*uS,aPos.z*.01); B.w=aPos.w; c=!DATA?${far ? 'uDeckC' : '(aPos.w>8.5?vec3(.67,.70,.73):uDeckC)'}:uMode<1.5?uEv[2]:vec3(.55); vId=-1.; vF=vec4(2.,0.,0.,0.); }
   else { int i=int(id+.5); ivec2 t=ivec2((i&255)*2,i>>8); A=texelFetch(uTab,t,0); B=texelFetch(uTab,t+ivec2(1,0),0); p=vec3(aPos.xy*uS,(aPos.z+32768.)*.01+A.x); float us=floor(B.w/16.), mx=step(7.5,us); B.w-=mx*128.; c=albedo(A.y,A.z,A.w,B.x,B.z,us-mx*8.); vId=${far ? '-1.' : 'id'}; vF=vec4((aPos.z+32768.)*.01,B.z,B.y,aNrm.w); float l=floor(B.w+.5); vUse=floor(l/16.); B.w=l-vUse*16.; vKey=(int(id)*37+int(A.x*20.)&16777215)|(mx>.5?16777216:0); vMt=kind(A.z); vLot=lot(A.y,A.x); if(uMode<.5) c*=.92+.16*fract(vLot*7.3); vAge=aged(A.y,float(int(id)%977)+fract(A.x))*(vMt>5.5&&vMt<6.5?.4:1.); if(uYr<2500.){ float g=A.y<1700.?0.:clamp((uYr-A.y+1.)/1.6,0.,1.); if(g<=0.||aNrm.w>4.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z=A.x+(p.z-A.x)*g*(2.-g); } }
-  ${far ? '' : `if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); if(!DATA) c=uPaint[k]; vUse=-1.; vMt=-1.; vLot=-1.; vP=vec2(0.); vAge=.1; }`}
+  ${far ? '' : `if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); if(!DATA) c=uPaint[k]; vUse=-1.; vMt=k>13?-float(k):-1.; vLot=-1.; vP=vec2(0.); vAge=.1; }`}
   ${far ? '' : `if(uDeck<.5&&aNrm.w>4.5){ if(uShed<.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z-=20.; vF.x-=20.; int k=int(aWal.x+.5); vLot=-1.; c=DATA?vec3(.5):k==0?vec3(.13,.31,.20):k==1?vec3(.46,.40,.32):k==2?vec3(.30,.27,.23):k==3?vec3(.42,.45,.47):vec3(.9,.88,.8); vUse=-1.; vP=vec2(0.); }`}
   ${far ? `int l=int(B.w+.5); vFade=texelFetch(uMask,ivec2(uBlock)+ivec2(l&3,l>>2),0).r; if(vFade>.996){gl_Position=vec4(2.,2.,2.,0.);return;}` : `vFade=0.;`}
   #ifdef ONLY
@@ -243,7 +243,12 @@ void main(){
     float k=1.-smoothstep(110.,220.,dc); int m=int(vMt+.5); if(m==15) m=9; bool br=m==1||m==10||m==11; vec2 z=br?vec2(.2127,.0667):m==5?vec2(4.,.15):m==9||m==7?vec2(1.5,3.4):m==8?vec2(2.4,1.2):m>1&&m<5?vec2(1.22,.61):vF.z>7.||vUse>2.5&&vUse<4.5&&vF.z>3.?vec2(1.5,1.):vec2(.61,.2033), a=vec2(vP.y>0.?vP.x:dot(vW.xy,vec2(-n.y,n.x)),vF.x)/z; a.x+=.5*mod(floor(a.y),2.);
     float w=max(fwidth(a.x),fwidth(a.y)); c*=1.+k*(1.-smoothstep(.4,1.2,w))*(br?.17:m==6?0.:.05)*(spot(floor(a))-.5); c*=1.-k*seams(a,vec2(.0045)/z)*(br?.16:m==5?.24:m==6?0.:z.y>.9?.075:.10);
     c*=1.-k*.16*exp(-max(vF.x,0.)*2.6); float t=vF.y-vF.x; if(vF.z>1.5&&t>-.05){ float f=fwidth(t)+.01; c*=1.+k*(.07*smoothstep(.34+f,.34,t)-.22*smoothstep(.34-f,.34,t)*smoothstep(.46+f,.42,t)); } } }`}
-  float s=uNight<.999?shadow(vW,n):1.; if(uMode<.5) c*=1.+.16*grain(vW); vec3 L=lit(c,n,vW,s);
+  ${far ? '' : `if(uMode<.5&&vMt<-13.5){ int k=int(.5-vMt); vec2 a=vec2(dot(vW.xy,vec2(-n.y,n.x)/max(length(n.xy),.01)),vF.x); // Barclays Center: slatted rust-colored panels, a planted roof in long strips and a glass front
+    if(k==14&&abs(n.z)<.9){ vec2 P=vec2(1.5,.5), e=fwidth(a)/P+.001, f=fract(a/P); float slot=smoothstep(.05,.05+e.x*1.5,f.x)*smoothstep(.0,e.x*1.5,.99-f.x)*smoothstep(.60-e.y,.60+e.y,f.y), far_=smoothstep(.2,.8,e.y); c*=mix(mix(1.1,.4,slot),.83,far_)*(1.+.26*(1.-smoothstep(.3,1.,e.x))*(spot(floor(a/vec2(4.5,2.5)))-.5))*mix(1.,.86,.5+.5*sin(a.x*.11+a.y*.4)); }
+    if(k==15){ float q=dot(vW.xy,vec2(.966,-.259))/5.2, w=fwidth(q); c=mix(c,vec3(.55,.42,.27),.35*smoothstep(.55,.9,spot(floor(vW.xy/2.3)))); c*=1.-.38*(1.-smoothstep(.035,.035+w*1.5,abs(fract(q)-.5)))*(1.-smoothstep(.1,.4,w)); }
+    if(k==16){ vec2 e=fwidth(a)/vec2(1.8,3.)+.001, f=abs(fract(a/vec2(1.8,3.))-.5); float bar=max(smoothstep(.47-e.x,.47,f.x),smoothstep(.48-e.y,.48,f.y))*(1.-smoothstep(.2,.7,e.x)); c=mix(c,vec3(.26,.27,.28),bar); } }`}
+  float s=uNight<.999?shadow(vW,n):1.; if(uMode<.5) c*=1.+.16*grain(vW); vec3 L=lit(c,n,vW,s);${far ? '' : `
+  if(uMode<.5&&vMt<-13.5){ int k=int(.5-vMt); if(k==18) L+=lin(vC)*mix(.12,1.5,uNight); if(k==16){ vec3 v=normalize(vW-uCam),r=reflect(v,n); vec2 a=vec2(dot(vW.xy,vec2(-n.y,n.x)),vF.x)/vec2(1.8,3.); L+=lin(skyc(vec3(r.xy,max(r.z,.02))))*(.04+.26*pow(1.-abs(dot(n,v)),4.))*(vF.x<9.?.45:1.)+vec3(1.,.72,.42)*(.03+uNight*.42)*(.55+.45*spot(floor(a))); } if(k==17&&n.z<-.5) L+=lin(vC)*vec3(1.,.8,.55)*uNight*.5; }`}
   if(uMode<.5&&uDusk+uWin>0.){ if(uDusk>0.) L+=lin(c)*street(vW.xy,vF.x)*(vF.w>1.5?.5:n.z>.5?.05:.62)*pooled(vW); if(vUse>-.5&&vF.w>.5&&vF.w<1.5&&vF.x>.6&&abs(n.z)<.3){ vec2 q;
     float fh=vUse>2.5&&vUse<4.5?3.9:3.1; ${far ? `q=vec2(dot(vW.xy,vec2(-n.y,n.x))/3.+5000.,vF.x/fh); int key=int(floor(dot(vW.xy,n.xy)/12.));` : `${WALLGRID}`}
     if(${far ? '' : 'cut||'}vUse<1.5&&vF.z<2.75&&q.y>=2.95){} else { vec3 v=normalize(vW-uCam); float fc=abs(dot(n,v)), w=distance(vW,uCam);

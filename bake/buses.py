@@ -1,7 +1,7 @@
 """Every scheduled bus trip on a typical weekday, Saturday and Sunday, from the MTA's six bus timetables. Paths are the MTA's route shapes moved to the right of the
 street's center line, kept inside the surveyed roadway."""
 import numpy as np, pandas as pd, pickle, sys, time, shapely, warnings
-warnings.filterwarnings('ignore'); sys.path.insert(0,'bake'); import planim
+warnings.filterwarnings('ignore'); sys.path.insert(0,'bake'); import planim,flatbush
 from trains import thin
 from multiprocessing import Pool
 import numba as nb; from dem_check import at
@@ -65,7 +65,7 @@ def feed(z):
             i=np.unique(RT.query(shapely.points(Q[q]+r[q]*(o+(1.2 if o>0 else 0))),predicate='within')[0]); best[q[i]]=o; done[q[i]]=True
         best[~done]=2.
         from scipy.ndimage import median_filter,uniform_filter1d
-        best=uniform_filter1d(median_filter(best,7),5); W=Q+r*best[:,None]; hz,dk,kd=RD.z(W,L.length/n,done); js.append(np.abs(np.diff(hz)).max()); hz=uniform_filter1d(hz,3,mode='nearest'); F=np.c_[W,hz*2]; t_=thin(F,.7); t_|=np.r_[False,kd[1:]!=kd[:-1]]|np.r_[kd[1:]!=kd[:-1],False]; F=F[t_]; F[:,2]/=2; P[k]=(F,done.mean(),dk.mean(),kd[t_])
+        best=uniform_filter1d(median_filter(best,7),5); W=Q+r*best[:,None]; W,_=flatbush.drive(Q,W); hz,dk,kd=RD.z(W,L.length/n,done); js.append(np.abs(np.diff(hz)).max()); hz=uniform_filter1d(hz,3,mode='nearest'); F=np.c_[W,hz*2]; t_=thin(F,.7); t_|=np.r_[False,kd[1:]!=kd[:-1]]|np.r_[kd[1:]!=kd[:-1],False]; F=F[t_]; F[:,2]/=2; P[k]=(F,done.mean(),dk.mean(),kd[t_])
     miss=0
     for (r,s,q),v in tr.groupby(['route_id','shape_id','seq'],sort=False):
         if s not in P: miss+=len(v); continue
@@ -74,10 +74,11 @@ def feed(z):
         F2=F[:,:2]; cl=np.r_[0,np.cumsum(np.hypot(*np.diff(F2,axis=0).T))]
         for i,x in enumerate(stops):
             c=sxy[x]; a,b=F2[:-1],F2[1:]; ab=b-a; l=np.maximum((ab**2).sum(1),1e-9); t=np.clip(((c-a)*ab).sum(1)/l,0,1); m=a+ab*t[:,None]; dd=np.hypot(*(c-m).T); al=cl[:-1]+t*np.sqrt(l); ok=al>=cur-1; dd=np.where(ok,dd,1e9); j=np.flatnonzero(dd<=dd.min()+12)[0]; j2=j+np.argmin(dd[j:j+6]); cur=max(cur,al[j2]); sd[i]=cur
+        sd,kp=flatbush.stops(F2,cl,sd,stops)     # the center lanes' islands replaced the curb stops
         du=np.array([y[-1]-x[0] for x,y in zip(v.a,v.dd)]); A=np.stack([(x-x[0])/max(y[-1]-x[0],1) for x,y in zip(v.a,v.dd)]).mean(0); B=np.stack([(y-x[0])/max(y[-1]-x[0],1) for x,y in zip(v.a,v.dd)]).mean(0); er=np.concatenate([np.abs(x-x[0]-A*d) for x,d in zip(v.a,du)]); S_=[];D_=[];K_=[]
         for sv,x,d in zip(v.service_id,v.a,du):
             for n in on[sv]: S_.append(x[0]);D_.append(d);K_.append(n)
-        out.append(dict(r=r,dir=int(v.direction_id.iloc[0]),head=v.trip_headsign.mode().iloc[0],F=F,k=P[s][3],sh=s,sd=sd,stops=[sp.stop_name[x] for x in stops],prof=np.array([A,B]),start=np.array(S_),dur=np.array(D_),svc=np.array(K_),err=er))
+        out.append(dict(r=r,dir=int(v.direction_id.iloc[0]),head=v.trip_headsign.mode().iloc[0],F=F,k=P[s][3],sh=s,sd=sd[kp],stops=[sp.stop_name[x] for x,k_ in zip(stops,kp) if k_],prof=np.array([A,B])[:,kp],start=np.array(S_),dur=np.array(D_),svc=np.array(K_),err=er))
     return z,out,R[['route_id','route_short_name','route_long_name','route_color']],miss,np.mean([p[1] for p in P.values()]),len(P),np.percentile(js,[50,95,100]).round(1),np.mean([p[2] for p in P.values()])
 if __name__=='__main__':
     t=time.time(); O=[];RR=[]

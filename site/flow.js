@@ -114,8 +114,8 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
   const wading = (road, s) => { const S = road.wet.S; let a = 0, b = S.length; while (a < b) { const c = (a + b) >> 1; if (S[c] < s) a = c + 1; else b = c; } return a < S.length && S[a] - s < 5 || a > 0 && s - S[a - 1] < 5; };
   // plazas, open streets and bus lanes keep hours: site/streetlife.js says which blocks are shut now. Cars already on one drive off it, unless `clear`
   me.rule = clear => { if (me.life) for (const road of roads.values()) { me.life.rule(road); if (clear && road.shut) { road.lanes = road.lanes.map(A => A.filter(c => !barred(road, c.s, false))); road.dp = road.dp.filter(o => !barred(road, o.s, false)); } } };
-  me.flood = () => { let n = 0; for (const road of roads.values()) { soak(road); if (!road.wet) continue; n++; road.lanes = road.lanes.map(A => A.filter(c => !barred(road, c.s, false))); road.bikes = road.bikes.filter(c => !barred(road, c.s, true)); road.riders = road.riders.filter(c => !barred(road, c.s, true)); road.dp = road.dp.filter(o => !barred(road, o.s, false)); road.want = null; } return n; };
-  const make = (r, s, lane, v, bike, type = bike ? 2 : kindOf(r)) => { const taxi = !bike && rnd() < me.cab[r.boro === 1 ? 0 : 1]; if (taxi && type > 2 && type !== 3) type = 3; return { s, v, lane, lat: bike ? r.side : laneAt(r, lane), len: LONG[type], w: WIDE[type], type, paint: taxi && type !== 1 ? -1 : rnd() * colors | 0, k: rnd(), i: 0, m: 0, held: 0, turn: null, hide: false, l: 0, yaw: 0, done: -1, plan: null, exit: null, saw: null, eye: null, shy: -1, zt: -1, zg: 0, zv: 0, zb: 0, past: null, pull: null }; };
+  me.flood = () => { let n = 0; for (const road of roads.values()) { soak(road); if (!road.wet) continue; n++; road.lanes = road.lanes.map(A => A.filter(c => !barred(road, c.s, false))); road.bikes = road.bikes.filter(c => !barred(road, c.s, true)); road.riders = road.riders.filter(c => !barred(road, c.s, true)); road.dp = road.dp.filter(o => !barred(road, o.s, false)); road.wants.length = 0; } return n; };
+  const make = (r, s, lane, v, bike, type = bike ? 2 : kindOf(r)) => { const taxi = !bike && rnd() < me.cab[r.boro === 1 ? 0 : 1] + (me.hails ? cabs(r) : 0); if (taxi && type > 2 && type !== 3) type = 3; return { s, v, lane, lat: bike ? r.side : laneAt(r, lane), len: LONG[type], w: WIDE[type], type, paint: taxi && type !== 1 ? -1 : rnd() * colors | 0, k: rnd(), i: 0, m: 0, held: 0, turn: null, hide: false, l: 0, yaw: 0, done: -1, plan: null, exit: null, saw: null, eye: null, shy: -1, zt: -1, zg: 0, zv: 0, zb: 0, past: null, pull: null }; };
   const skip = (road, c) => { while (c.m < road.marks.length && c.s + c.len / 2 > road.marks[c.m].s - road.marks[c.m].back + 1) c.m++; c.l = 0; while (c.l < road.links.length && c.s > road.links[c.l].s) c.l++; };
   const drop = c => { if (c.plan) { if (c.plan.kept) c.plan.arm.road.need++; c.plan = null; } }; // give up a planned turn
   const bend = (r, s) => { if (!r.lim) return 99; const u = s - r.start, D = r.distances; let k = 1; while (k < D.length - 1 && D[k] < u) k++; return Math.min(r.lim[k], r.lim[k - 1]); };
@@ -165,13 +165,24 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
     if (!o.far) return true; const B = o.far.road, S = o.far.s, room = o.len / 2 + 9; if (B.dp.some(q => Math.abs(q.s - S) < 32 && q.busy > t)) return false; const eager = c.held > 9;
     for (const q of B.lanes[0] || []) { const d = S - q.s; if (d > -room - q.len / 2 && d < (eager ? room + q.len / 2 + 3 + q.v * 1.6 : room + 16 + q.v * 5)) return false; } return !(B.bus[0] || []).some(q => S - q.s > -room - 7 && S - q.s < 70);
   }
+  // ---- riders: an app car or a taxi stops for one. Each street's share of its zone's counted trips
+  me.hails = null; me.PATIENCE = 150; let keen = 1; // cabs gather where they're hailed: more of the cars are taxis there, by as much as it takes to answer the counted hails
+  const cabs = r => Math.min(.3, .009 * keen * (r.hail ??= me.hails.at(r))[1] * me.hails.now[1]); const hailing = (r, k) => (r.hail ??= me.hails.at(r))[k] * me.hails.now[k] * r.length / 1000;
+  function hail(road, r, cab) { for (let q = 0; q < 4; q++) { const s = r.start + rnd() * r.length; if (road.wants.some(o => Math.abs(o.s - s) < 14)) continue; const o = spot(road, r, s, cab ? 3 : 0); if (!o) continue; const pick = rnd() < .5; o.lat -= r.lanes > 1 ? .4 : .2; o.pass = o.lat - o.w / 2 - 1.35; o.hail = { cab: !!cab, pick, k: rnd(), stay: pick ? 24 + 46 * rnd() : 20 + 25 * rnd() }; return o; } return null; }
+  const suits = (c, o) => o.hail ? (c.type === 0 || c.type === 3) && c.paint < 0 === o.hail.cab : c.type === o.type && c.paint >= 0;
   function kerb(road, t, h) { // some leave, others pull up
     for (let i = 0; i < road.dp.length; i++) { const o = road.dp[i]; o.till -= h; if (o.till > 0) continue; const A = road.lanes[o.lane]; if (!A || !free(A, o.s, 16, o.len / 2 + 5)) continue; road.dp.splice(i--, 1); const c = { ...o, still: false, flash: false, v: 0, held: 0, turn: null, hide: false, m: 0, i: 0 }; skip(road, c); insert(A, c); }
-    for (const r of road.recs) if (r.dp && r.kind && r.kind < 3) { if (rnd() < r.dp * me.stop * r.length / 1000 / HOLD * h && !road.want) { const o = spot(road, r); if (o) road.want = { o, since: t }; } }
-    if (road.want && t - road.want.since > 240) road.want = null;
+    for (const r of road.recs) if (r.dp && r.kind && r.kind < 3) { if (rnd() < r.dp * me.stop * r.length / 1000 / HOLD * h && !road.wants.some(o => !o.hail)) { const o = spot(road, r); if (o) { o.since = t; road.wants.push(o); } } }
+    if (me.hails) for (const r of road.recs) if (r.kind && r.kind < 3) for (let k = 0; k < 2; k++) if (rnd() < hailing(r, k) / 3600 * h) { const o = hail(road, r, k); if (o) { o.since = t; road.wants.push(o); } }
+    for (let i = 0; i < road.wants.length; i++) { const o = road.wants[i]; if (t - o.since > (o.hail ? me.PATIENCE : 240) || t < o.since) road.wants.splice(i--, 1); }
   }
+  function settle(road, r) { // stops already under way when a street comes into view
+    if (me.hails && r.kind && r.kind < 3) for (let k = 0; k < 2; k++) for (let n = count(hailing(r, k) * 40 / 3600); n > 0; n--) { const o = hail(road, r, k); if (o) { o.type = k ? 3 : rnd() < .5 ? 0 : 3; o.len = LONG[o.type]; o.w = WIDE[o.type]; if (k) o.paint = -1; o.till = rnd() * o.hail.stay; road.dp.push(o); } }
+  }
+  me.open = H => { me.hails = H; for (const road of roads.values()) for (const r of road.recs) settle(road, r); };
   function fill(road, r, rate, bikeRate) {
     if (r.dp && r.kind < 3 && r.kind) { let n = r.dp * me.stop * r.length / 1000; n = Math.floor(n) + (rnd() < n % 1 ? 1 : 0); while (n-- > 0) { const o = spot(road, r); if (o) { o.till = rnd() * HOLD * 2; road.dp.push(o); } } }
+    settle(road, r);
     if (r.kind) for (let L = 0; L < r.lanes; L++) {
       if (forBus(r, L)) continue; const q = r.flow * spare(r) * rate / 3600, dens = Math.min(1 / 9, q / (r.v * (road.marks.length ? .62 : .9))); if (dens < 1e-6) continue;
       for (let s = r.start - Math.log(1 - rnd()) / dens; s < r.start + r.length; s += 9 - Math.log(1 - rnd()) / dens) { if (road.marks.some(m => Math.abs(m.s - s) < m.back + 4) || !free(road.lanes[L], s, 9, 9) || road.dp.some(o => Math.abs(o.s - s) < 14) || barred(road, s, false) || road.links.some(l => l.role === 3 ? l.s - s < 45 : l.role === 4 ? s - l.s < 25 : l.role < 7 && Math.abs(l.s - s) < 14)) continue; const c = make(r, s, L, r.v * (r.kind === 3 ? .85 : .5)); if (c.len > 8 && !free(road.lanes[L], s, 14, 14)) continue; skip(road, c); insert(road.lanes[L], c); }
@@ -185,9 +196,9 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
     for (const [k, R] of by) {
       R.sort((a, b) => a.start - b.start); let road = roads.get(k); const old = road ? new Set(road.recs) : new Set();
       if (road && road.recs.length === R.length && R.every(r => old.has(r))) continue;
-      if (!road) roads.set(k, road = { id: k, lanes: [], bikes: [], riders: [], bus: [], dp: [], rush: [], over: [], gone: [], next: [], drops: [], veils: [], marks: [], links: [], recs: [], tail: null, i: 0, want: null, need: 0, clock: 0 });
+      if (!road) roads.set(k, road = { id: k, lanes: [], bikes: [], riders: [], bus: [], dp: [], rush: [], over: [], gone: [], next: [], drops: [], veils: [], marks: [], links: [], recs: [], tail: null, i: 0, wants: [], need: 0, clock: 0 });
       road.recs = R; round(R); road.marks = R.flatMap(r => r.marks).sort((a, b) => a.s - b.s); road.links = R.flatMap(r => r.links).sort((a, b) => a.s - b.s); road.veils = R.flatMap(r => r.veils); road.tail = road.links.find(l => l.role === 3) || null; road.drops = []; for (let k = 1; k < R.length; k++) { const a = R[k - 1], b = R[k]; if (b.lanes >= a.lanes || !a.kind || !b.kind || b.start - a.start - a.length > 1) continue; let own = 0; for (const l of road.links) if (l.role === 6 && l.s < b.start + 5 && b.start - l.s < 110) own += l.own; if (a.lanes - own > b.lanes) road.drops.push({ s: b.start, n: b.lanes, hi: a.lanes - own }); } const n = Math.max(...R.map(r => r.lanes)); while (road.lanes.length < n) road.lanes.push([]);
-      for (const A of [...road.lanes, road.bikes, road.riders, road.rush]) for (const c of A) { c.i = 0; c.m = 0; c.past = null; skip(road, c); } road.want = null; road.busy = undefined; road.dp = road.dp.filter(o => { o.i = 0; o.far = undefined; return piece(road, o.s); });
+      for (const A of [...road.lanes, road.bikes, road.riders, road.rush]) for (const c of A) { c.i = 0; c.m = 0; c.past = null; skip(road, c); } road.wants.length = 0; road.busy = undefined; road.dp = road.dp.filter(o => { o.i = 0; o.far = undefined; return piece(road, o.s); });
       soak(road); me.life?.rule(road); for (const r of R) if (!old.has(r)) { fresh++; fill(road, r, rate, bikeRate); }
     }
     nodes.forEach(q => { q.arms.length = 0; q.signs = false; }); for (const road of roads.values()) for (const m of road.marks) { const q = node(m.node); q.arms.push({ road, m }); if (m.stop) q.signs = true; }
@@ -270,8 +281,9 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
         else if (d > 0 && d - half - 5 < gap) { gap = Math.max(d - half - 5, .1); lv = 0; c.held += h; }
       }
       if (!bike && road.yield && road.yield.till > t && !L) { const d = road.yield.s - c.s - c.len / 2; if (d > -1 && d < gap && c.v * c.v / 11 < d + 1) { gap = Math.max(d, .1); lv = 0; } }
-      if (!bike && road.want && road.want.o.lane === L && !c.turn) { const o = road.want.o, d = o.s - c.s; if (!c.pull && !road.want.c && c.type === o.type && c.paint >= 0 && d > 12 && d < 60) { c.pull = o; road.want.c = c; }
-        if (c.pull === o) { if (d < 18) ease = o.lat; const e = Math.max(d, .05); if (e < gap) { gap = e; lv = 0; } if (d < 1.2 && c.v < .4) { o.s = c.s; o.paint = c.paint; o.k = c.k; o.lat = c.lat; o.pass = o.lat - o.w / 2 - 1.35; o.till = HOLD * (.3 + 1.4 * rnd()); road.dp.push(o); road.want = null; A.splice(i--, 1); continue; } } } else if (c.pull) c.pull = null;
+      if (!bike && (road.wants.length || c.pull)) { if (c.pull && (c.turn || !road.wants.includes(c.pull) || c.pull.lane !== L || c.pull.s < c.s - 4)) { c.pull.c = null; c.pull = null; }
+        if (!c.pull && !c.turn && !c.plan && !c.trip) for (const o of road.wants) { const d = o.s - c.s; if (o.lane === L && (!o.c || o.c.pull !== o) && d > 12 && d < 60 && suits(c, o)) { c.pull = o; o.c = c; break; } }
+        if (c.pull) { const o = c.pull, d = o.s - c.s; if (d < 18) ease = o.lat; const e = Math.max(d + 1.1, .05); if (e < gap) { gap = e; lv = 0; } if (d < 1.4 && c.v < .5) { o.s = c.s; o.paint = c.paint; o.k = c.k; o.lat = c.lat; if (o.type !== c.type) { o.type = c.type; o.len = c.len; o.w = c.w; } o.pass = o.lat - o.w / 2 - 1.35; o.till = o.hail ? o.hail.stay : HOLD * (.3 + 1.4 * rnd()); if (o.hail) o.hail.path = null; o.c = null; road.dp.push(o); road.wants.splice(road.wants.indexOf(o), 1); A.splice(i--, 1); continue; } } }
       if (!bike) { // a siren behind, or coming the other way: pull over
         for (const e of road.rush) if (!e.turn) { const d = c.s - e.s; if (d < -9 || d > 26 + e.v * 3.5) continue; if (roomy(r)) { ease = laneAt(r, L) + aside(r, L, c.w); if (d < 14 + e.v * 2.6 && L < 2) want = Math.min(want, .9); push = false; } else { want *= 1.2; if (r.lanes > 1 && !L && d > 0) push = true; } break; }
         if (road.onc && road.onc.till > t && r.lanes === 1) { const d = road.onc.s - c.s; if (d > -9 && d < 75) { ease = laneAt(r, 0) + aside(r, 0, c.w); if (d < 48) want = Math.min(want, .9); } }
@@ -340,10 +352,11 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
     }
   }
   function tick(t, h, rate, bikeRate) {
+    if (me.hails) { let w = 0; for (const road of roads.values()) for (const o of road.wants) if (o.hail && o.hail.cab && !o.c && t - o.since > 25) w++; keen = Math.max(.4, Math.min(3, keen + (w ? .004 * Math.min(w, 5) : -.004) * h)); }
     if (me.urgent) dispatch(h);
     for (const road of roads.values()) { // a bus near a crossing gets the green: its own path comes from the MTA and won't wait for a simulated light
       for (let L = 0; L < road.bus.length; L++) for (const u of road.bus[L] || []) for (const m of road.marks) { const d = m.s - m.back - u.s - BUS / 2; if (d < 55 && u.s - BUS / 2 < m.s + m.back) { const q = nodes.get(m.node); if (q.preTill <= t || q.pre === m.g) { q.pre = m.g; q.preTill = t + 1.2; } break; } }
-      if (road.rush.length) rush(road, t, h); enter(road, t, h, rate, bikeRate); if (road.dp.length || road.want || me.stop && (road.busy ??= road.recs.some(r => r.dp))) kerb(road, t, h);
+      if (road.rush.length) rush(road, t, h); enter(road, t, h, rate, bikeRate); if (road.dp.length || road.wants.length || me.hails || me.stop && (road.busy ??= road.recs.some(r => r.dp))) kerb(road, t, h);
     }
     for (const j of joins.values()) if (j.ramp && j.main && j.ramp.l.role === 3 && !j.main.l.own) zip(j, t);
     for (const road of roads.values()) { road.next = []; for (const D of road.drops) taper(road, D, t); if (road.gone.length) road.gone = road.gone.filter(q => q.c.turn && q.c.turn.u < .5); for (let L = road.lanes.length - 1; L >= 0; L--) if (road.lanes[L].length) drive(road, L, road.lanes[L], t, h, false); if (road.bikes.length) drive(road, 0, road.bikes, t, h, true); if (road.riders.length) drive(road, 0, road.riders, t, h, true); road.over = road.next; } if (me.riders) me.riders.tick(t, h);

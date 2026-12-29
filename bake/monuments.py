@@ -1,8 +1,8 @@
 """Landmarks that no footprint with a height can describe, drawn from the 2017 laser scan's readings where it has them and from published dimensions where it doesn't:
 the Statue of Liberty, One World Trade Center, the Oculus, the arches at Washington Square and Grand Army Plaza, the Parachute Jump, the Wonder Wheel and the New York State
-Pavilion are measured; the Vessel, finished after the scan, is built from its published numbers. Sculpture, lattice and railings are simplified.
+Pavilion are measured; the Vessel, finished after the scan, is built from its published numbers. Barclays Center is in arena.py. Sculpture, lattice and railings are simplified.
 Writes work/shapes/monuments.pkl: building -> pieces, each a set of triangles with a paint number (0 = an ordinary building surface)."""
-import sys; sys.path.insert(0,'bake'); import os,glob,pickle,numpy as np,shapely as sh,solids as so,liberty,osmparts as op
+import sys; sys.path.insert(0,'bake'); import os,glob,pickle,numpy as np,shapely as sh,solids as so,liberty,arena,osmparts as op
 from dem_check import at
 FT=.3048; COPPER,GOLD,WHITE,MARBLE,RED,BRONZED,STONE,STEEL,PLANT,YELLOW,BRONZE,GLASS=range(1,13); Z3=np.array([0,0,1.])
 def load(ids):
@@ -188,4 +188,5 @@ if __name__=='__main__':
     O[613571]=dict(T=[(so.bar([21839.3,28923,11],[21839.3,28904.5,55.8],2.3,1.2),STEEL),(so.box((21839.3,28909.5),(1,0),2.2,2.2,41.5,44.2),GLASS)],info=dict(far=None),how='drawn')   # the Vessel's elevator climbs a slanted track, whose plan the city outlines
     T,info,S=lib(D,fp); print(438863,info,len(S)); O[438863]=dict(T=T,info=info,S=S)
     T,info,S=rose(D,fp); print(883043,info,len(S)); O[883043]=dict(T=T,info=info,S=S,how='laser')
+    T,info=arena.build(fp); print(318108,info); O[318108]=dict(T=T,info=info,how='laser')
     pickle.dump(O,open('work/shapes/monuments.pkl','wb'))

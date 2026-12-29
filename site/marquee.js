@@ -47,6 +47,11 @@ export function marquees({ R, U, cam, poke, small, today }) {
     layout(); const cv = document.createElement('canvas'); cv.width = W * k; cv.height = H * k; ctx = cv.getContext('2d'); ctx.scale(k, k); tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = 8; tex.minFilter = THREE.LinearMipmapLinearFilter; uniforms.uSay.value = tex;
     const P = [], N = [], T = [], F = [], Q = []; owner = [];
     V.forEach((v, i) => {
+      if (v[9]) { // a screen that curves around an opening
+        const [x, y, w, h] = slot[i], L = v[9], far = [0]; for (let j = 1; j < L.length; j++) far.push(far[j - 1] + Math.hypot(L[j][0] - L[j - 1][0], L[j][1] - L[j - 1][1])); const all = far[far.length - 1];
+        for (let j = 1; j < L.length; j++) { const A = L[j - 1], B = L[j], l = far[j] - far[j - 1], n = [-(B[1] - A[1]) / l, (B[0] - A[0]) / l, 0], at = [[all - far[j - 1], 0], [all - far[j], 0], [all - far[j], v[6]], [all - far[j - 1], v[6]]], p = [[...A, v[3]], [...B, v[3]], [...B, v[3] + v[6]], [...A, v[3] + v[6]]]; for (const q of [0, 1, 2, 0, 2, 3]) { P.push(p[q][0] - 24000, p[q][1] - 24000, p[q][2]); N.push(...n); T.push((x + w * at[q][0] / all) / W, 1 - (y + h - h * at[q][1] / v[6]) / H); Q.push(...at[q]); F.push(all, v[6], 4); } owner.push(i, i); }
+        return;
+      }
       const [x, y, w, h] = slot[i], c = Math.cos(v[4]), s = Math.sin(v[4]), X = v[1] - 24000, Y = v[2] - 24000, Z = v[3], b = v[8] === 'b', m = v[8] === 'm', a = b ? .5 : v[5], out = v[7], up = v[6], pt = (u, o, z) => [X - s * u + c * o, Y + c * u + s * o, Z + z];
       const quad = (A, B, C, E, n, wide, tall, kind, r) => { const uv = r ? r : [[0, 0], [0, 0], [0, 0], [0, 0]], at = [[0, 0], [wide, 0], [wide, tall], [0, tall]], p = [A, B, C, E]; for (const j of [0, 1, 2, 0, 2, 3]) { P.push(...p[j]); N.push(...n); T.push(...uv[j]); Q.push(...at[j]); F.push(wide, tall, kind); } owner.push(i, i); };
       const box = (x0, x1) => [[x0 / W, 1 - (y + h) / H], [x1 / W, 1 - (y + h) / H], [x1 / W, 1 - y / H], [x0 / W, 1 - y / H]], side = [[(x + w) / W, 1 - (y + h) / H], [(x + w) / W, 1 - y / H], [x / W, 1 - y / H], [x / W, 1 - (y + h) / H]], R_ = [-s, c, 0], L_ = [s, -c, 0], O = [c, s, 0], h2 = a / 2, tk = m ? 2 : 0;

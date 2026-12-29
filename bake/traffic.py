@@ -13,7 +13,7 @@ from rasterio.features import rasterize
 from scipy.spatial import cKDTree
 from planim import model, load
 from dem_check import at
-import bridges, bikelanes, curbs, stopsigns
+import bridges, bikelanes, curbs, stopsigns, flatbush
 
 OUT=Path('site/roads')
 OUT.mkdir(exist_ok=True)
@@ -700,7 +700,7 @@ if __name__=='__main__':
     lines,parts=sh.get_parts(geo[ok],return_index=True)
     d=d.iloc[parts].reset_index(drop=True)
     d['free']=carfree(d,lines)
-    ways,side,mapped=bikelanes.protected(d,lines); ways=bikeways(d,ways,side); buslanes(d,lines); d=section(d); L_=sh.length(lines)/1000; b_=(d.busA>0)|(d.busB>0); meta['buslanes']=dict(km=round(float(L_[b_].sum()),1),streets=int(b_.sum())); print(meta['buslanes']); on=ways.any(1); meta['bikelanes']=dict(km=round(float(L_[on].sum()),1),mapped=round(float(L_[on&mapped].sum()/L_[on].sum()),3),streets=int(on.sum()))
+    ways,side,mapped=bikelanes.protected(d,lines); ways=bikeways(d,ways,side); buslanes(d,lines); flatbush.lanes(d); d=section(d); flatbush.widths(d); L_=sh.length(lines)/1000; b_=(d.busA>0)|(d.busB>0); meta['buslanes']=dict(km=round(float(L_[b_].sum()),1),streets=int(b_.sum())); print(meta['buslanes']); on=ways.any(1); meta['bikelanes']=dict(km=round(float(L_[on].sum()),1),mapped=round(float(L_[on&mapped].sum()/L_[on].sum()),3),streets=int(on.sum()))
     meta['volumes']=flows(d,lines)
     meta['mix']=mix(); meta['stopped']=stopped(d,lines); d['under']=lowdecks(d,lines)
     extra=fixtures(lines)

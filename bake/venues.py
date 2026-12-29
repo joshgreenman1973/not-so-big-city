@@ -11,7 +11,7 @@ NO={k.split(' (')[0]:v for k,v in NO.items()}
 ST=dict(zip(NO,(45,49,52,44,45,45,44,50,47,49,45,51,44,44,45,48,45,47,48,46,45,43,44,46,45,45,41,52,42,47,46,44,47,44,43,54,42,48))); assert len(NO)==38
 BLD={'Hudson Theatre':424548,'Booth Theatre':1010665,'Shubert Theatre':751086,'Neil Simon Theatre':343040,'Radio City Music Hall':407805,'Apollo Theater':583829}; AT={'Palace Theatre':(-73.98428,40.75872)}
 SIDE={'Broadway Theatre':'east','Winter Garden Theatre':'west','Beacon Theatre':'west','Apollo Theater':'down','Radio City Music Hall':'west'}
-AR=[('msg','Madison Square Garden',434451,'west',24,8.5,9),('msg','Madison Square Garden',33136,'east',15,6,8),('barclays','Barclays Center',318108,(-.75,.66),20,6,9),('citi','Citi Field',867976,(-.65,-.75),20,7,13),('yankee','Yankee Stadium',659455,(-.78,-.62),20,7,13)]     # building, the way the sign faces, width, height, height above the ground
+AR=[('msg','Madison Square Garden',434451,'west',24,8.5,9),('msg','Madison Square Garden',33136,'east',15,6,8),('citi','Citi Field',867976,(-.65,-.75),20,7,13),('yankee','Yankee Stadium',659455,(-.78,-.62),20,7,13)]     # building, the way the sign faces, width, height, height above the ground
 def march(p,d,skip=()):
     "walk from a point toward the street: the last building wall passed before the curb"
     L=sh.LineString([p-0*d,p+d*140]); roads=[RB[k].intersection(L) for k in RT.query(L,'intersects')]; c=min((g.distance(sh.Point(p)) for g in roads if not g.is_empty),default=np.nan)
@@ -63,4 +63,5 @@ for n,c in C.items():
 for v,s,k,d,w,h,z0 in AR:
     d=DN[d] if isinstance(d,str) else np.array(d)/np.hypot(*d); t=np.array([-d[1],d[0]]); g=max(sh.get_parts(fp[k]),key=sh.area); X=sh.get_coordinates(sh.segmentize(sh.get_exterior_ring(g),1.)); c=np.array(g.centroid.coords[0]); Y=X[np.abs((X-c)@t)<w/2]; q=c+d*((Y-c)@d).max(); z=float(at(np.array([q[0]+d[0]*3]),np.array([q[1]+d[1]*3]))[0])
     V.append([s,round(float(q[0]),1),round(float(q[1]),1),round(z+z0,1),round(float(np.arctan2(d[1],d[0])),3),w,h,.6,v]); note.append((s,A.addr[k],q.round(),round(float(H.drawn[k]),1)))
+V+=json.load(open('work/shapes/arena.json'))     # Barclays Center's two screens, placed by arena.py
 json.dump(V,open('site/venues.json','w'),separators=(',',':')); print(*note,sep='\n'); print(len(V),'signs')

@@ -251,6 +251,11 @@ body:has(#evening[open])>:not(#c,#evening,script){visibility:hidden}
 
 
 #paint{z-index:1;pointer-events:none}
+/* once the map has been moved, the top box is the search field and one row of buttons; on a phone, the field alone */
+#more{position:absolute;right:0;top:0;width:44px;height:44px;display:grid;place-items:center}#more[hidden]{display:none}#more:hover{background:var(--hover)}
+#head.slim{padding:8px 16px 8px 8px}#head.slim h1{position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}#head.slim #find{width:auto;margin:0 28px 0 0}#head.slim #q{font-size:15px;padding-right:4px}#head.slim #more{top:7px;right:3px}#head.slim #when{display:none}#head.slim #drop{inset:calc(100% + 8px) -48px auto -8px;margin:0}#head.slim #actions{margin:6px 0 0 8px}
+@media(max-width:760px),(max-height:540px){#head.slim{padding:6px 8px 6px 6px}#head.slim #find{margin-right:40px}#head.slim #q{font-size:16px}#head.slim #drop{inset:calc(100% + 6px) -48px auto -6px}#head.slim #more{top:4px;right:2px}#head.slim #actions{display:none}}
+#names{position:fixed;inset:0;z-index:1;pointer-events:none}
 .painting #lab,.painting #ov{display:none}
 
 #paint.fade{animation:paintin .9s ease-out}@keyframes paintin{from{opacity:0}}
