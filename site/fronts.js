@@ -23,26 +23,46 @@ void main(){
     vec3 wood=big?vec3(.16,.17,.17):two?(r<.42?vec3(.36,.18,.09):r<.60?vec3(.24,.13,.08):r<.86?vec3(.075,.08,.085):r<.93?vec3(.12,.20,.17):vec3(.17,.23,.32)):r<.30?vec3(.18,.19,.20):r<.48?vec3(.34,.20,.12):r<.62?vec3(.10,.24,.20):r<.74?vec3(.46,.14,.11):r<.86?vec3(.80,.78,.73):vec3(.13,.17,.27);
     float h=vL.z, hw=vK.w*(two?.25:.5), x=two?abs(vL.x)-hw:vL.x;
     c=wood;
+    // The reveals under the lintel are in shadow even on a sunny facade.
+    float daylight=smoothstep(0.,.105,min(2.10-h,hw-abs(x)));
+    c*=.70+.30*daylight;
     if(detail>0.){
       // Recessed panels cut into each leaf. The two bevels catch light differently.
       float w=abs(x), mid=h>1.08?1.54:.53;
+      // Grain runs along the stiles, across the rails.
+      float grain=w>hw*.79 || abs(h-mid)<.34 ? x : h;
+      if(!big) c*=1.+.055*(1.-smoothstep(.003,.014,px))*sin(grain*394.+1.6*sin(h*6.+s)+sin(grain*62.));
       vec2 q=vec2(abs(w-hw*.44),abs(h-mid));
       vec2 edge=q-vec2(hw*.31,h>1.08?.39:.34);
       float d=max(edge.x,edge.y), shade=edge.x>edge.y?.76:sign(h-mid)*-.6;
       c*=1.+detail*(-.18*(1.-smoothstep(-.009,.009,d))+.36*shade*(1.-smoothstep(.007,.023,abs(d))));
+      float raised=smoothstep(-.043,-.024,d)*(1.-smoothstep(-.023,-.010,d));
+      c*=1.-.12*raised+.20*raised*shade;
       float pane=two&&!big?panel(vec2(x,h-1.52),vec2(hw*.58,.43)):big?panel(vec2(x,h-1.24),vec2(hw*.74,.70)):panel(vec2(x,h-1.56),vec2(hw*.69,.37));
-      if((two || (r>.35&&r<.7)) && pane<0.){
-        bool bar=!two && (abs(x)<.015 || abs(h-1.56)<.015);
-        if(!bar){ c=mix(c,vec3(.12,.16,.19)+.13*smoothstep(.7,2.,h),detail); gl=detail*.64; }
+      bool glazed=two || (r>.35&&r<.7);
+      if(glazed) c*=1.+.28*(1.-smoothstep(.0,.036,abs(pane-.025)))*sign(h-1.51);
+      if(glazed && pane<0.){
+        bool bar=(!two && (abs(x)<.015 || abs(h-1.56)<.015))
+          || (two && !big && r>.55 && (abs(x)<.012 || abs(abs(h-1.52)-.145)<.013))
+          || (big && abs(h-1.04)<.034);
+        if(!bar){ c=mix(c,vec3(.12,.16,.19)+.13*smoothstep(.7,2.,h),detail); gl=detail*.72*smoothstep(0.,.045,-pane); }
       }
       vec2 handle=vec2(x-(two?-1.:1.)*(hw-.087), h-1.02);
       float latch=big?panel(handle,vec2(.019,.23)):length(handle)-.039;
       float slot=panel(vec2(x,h-.99),vec2(.138,.027));
-      brass=1.-smoothstep(-px,px,two?latch:min(latch,slot));
+      // Backplate, deadbolt, kick plate and recessed mail slot.
+      float back=panel(handle,vec2(.042,big?.27:.096));
+      float lock=length(handle-vec2(0.,.146))-.026;
+      float foot=panel(vec2(x,h-.115),vec2(hw-.035,.069));
+      if(two && vL.x>0. && !big && r<.55) latch=min(latch,slot);
+      brass=1.-smoothstep(-px,px,min(min(big?latch:min(latch,lock),two?latch:slot),big||r>.68?foot:1.));
+      c=mix(c,vec3(.41,.31,.19),.83*(1.-smoothstep(-px,px,back)));
       if(!two && abs(h-.99)<.008 && abs(x)<.116) brass*=.18;
       brass*=detail;
+      if(two && vL.x>0. && !big && r<.55 && abs(h-.99)<.009 && abs(x)<.119) brass*=.12;
       c=mix(c,big?vec3(.73,.74,.72):vec3(.89,.68,.37),brass);
-      c*=.70+.30*smoothstep(0.,.055,min(min(h,2.10-h),hw-w));
+      if(!big) c+=vec3(.11,.083,.04)*brass*smoothstep(-.02,.016,handle.y);
+      c*=.70+.30*smoothstep(0.,.035,min(min(h,2.10-h),hw-w));
     }
   } else if(k<2.5&&k>1.5) c=s>50.?vec3(.55,.52,.45):vec3(.10,.105,.11);
   else if(k>2.5&&k<3.5){
@@ -58,11 +78,36 @@ void main(){
         ink=textureLod(uDigits,uv,max(0.,log2(px*48./w))).r*detail;
       }
     }
+    float rim=min(vK.w*.5-abs(vL.x),.205-abs(vL.z-2.355));
+    gl*=smoothstep(.022,.04,rim);
+    c=mix(vec3(.15,.125,.10),c,.12+gl);
     c=mix(c,vec3(.99,.87,.60),ink);
   } else if(k>4.5&&vK.y>1.5) c=r<.5?vec3(.82,.80,.75):stone;
   else if(k<.5) c*=n.z>.5?1.06:.94;
+  if(k>4.5 && detail>0.){
+    float h=vL.z, side=abs(vL.x)-.5*vK.w;
+    // Dressed stone jambs and the shadow line of the projecting cap.
+    float groove=min(abs(side-.041),abs(side-.158));
+    float flute=(1.-smoothstep(.004,.016+px,groove))*step(.011,side);
+    c*=1.-detail*(h<2.56?.31*flute+.17*(1.-smoothstep(.006,.022+px,abs(h-.26))):.28*(1.-smoothstep(.01,.064,abs(h-2.70))));
+    c*=.83+.17*smoothstep(.0,.16,h);
+    if(big && vL.x>0. && abs(side-.10)<.074 && abs(h-1.31)<.184){
+      // Lobby intercom, brushed metal with a speaker and a grid of call buttons.
+      vec2 u=vec2(side-.10,h-1.31);
+      c=vec3(.39,.40,.40);
+      if(u.y>.042) c*=.35+.65*smoothstep(.18,.33,length(fract(u*85.)-.5));
+      else if(abs(u.x)<.055 && u.y>-.153) c*=.1+.85*step(.14,fract(u.y*35.));
+    }
+  }
   c=wx(c,n,k<.5?1.:.4);
   vec3 L=lit(c,n,vW,uNight<.999?shadow(vW,n):1.);
+  if(gl>0. || brass>0.){
+    vec3 dir=reflect(-normalize(e),n);
+    float f=1.-abs(dot(n,normalize(e)));
+    float skyline=smoothstep(.015,.31,dir.z);
+    L+=(1.-ink)*gl*(.09+.47*f*f*f)*mix(uGnd*.42,uSky,skyline);
+    L+=brass*vec3(1.,.87,.64)*(.06+.32*smoothstep(.4,.9,fract(vL.z*19.)))*uSky;
+  }
   if(gl>.0) L+=vec3(1.,.72,.42)*uNight*gl*(fract(s*.37+vK.w)>.35?.55:.08)*(1.-ink);
   // Gilding glows a little at dusk, but a lit transom turns the number to a dark outline.
   float lamp=uNight*step(.35,fract(s*.37+vK.w));
@@ -85,6 +130,15 @@ const DOOR = mesh(q => {
   wall(-1, 0, 1, 0, 0, 2.1, .05, 1); wall(-1, 0, 1, 0, 2.14, 2.56, .05, 3); wall(-1, 0, 1, 0, 2.08, 2.16, .07, 5);
   for (const s of [-1, 1]) { wall(s, s < 0 ? -.2 : 0, s, s < 0 ? 0 : .2, 0, 2.56, .12, 5); q([[s, 0, 0, 0], [s, 0, .12, 0], [s, 0, .12, 2.56], [s, 0, 0, 2.56]], [0, 0, 5, 0], [1, 0, 0]); }
   wall(-1, -.26, 1, .26, 2.56, 2.8, .16, 5); q([[-1, -.3, 0, 2.8], [1, .3, 0, 2.8], [1, .3, .3, 2.8], [-1, -.3, .3, 2.8]], [0, 0, 5, 0], [0, 0, 1]); wall(-1, -.3, 1, .3, 2.72, 2.8, .3, 5);
+  // Close the ends and underside of the surround. These are visible walking
+  // parallel to the facade or looking up the steps from below.
+  const stone = [0,0,5,0];
+  for(const s of [-1,1]){
+    const end=(w,y0,y1,z0,z1)=>q([[s,s*w,y0,z0],[s,s*w,y1,z0],[s,s*w,y1,z1],[s,s*w,y0,z1]],stone,[s,0,0]);
+    end(.2,0,.12,0,2.56); end(.26,0,.16,2.56,2.72); end(.30,0,.30,2.72,2.8);
+  }
+  const under=(w,y0,y1,z)=>q([[-1,-w,y0,z],[1,w,y0,z],[1,w,y1,z],[-1,-w,y1,z]],stone,[0,0,-1]);
+  under(.26,.014,.16,2.56); under(.30,0,.30,2.72);
   const L = [0, 0, 0, 99]; q([[-1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 10, 0], [-1, 0, 10, 0]], [0, 0, 0, 99], [0, 0, 1]); // the landing, then its sides
   for (const s of [-1, 1]) { q([[s, 0, 0, 0], [s, 0, 10, 0], [s, 0, 10, 0], [s, 0, 0, 0]], [[0, 0, 0, 99], [0, 0, 0, 99], [0, 99, 0, 99], [0, 99, 0, 99]], [s, 0, 0]); q([[s, 0, 10, 0], [s, 0, 10, 0], [s, 0, 10, 0], [s, 0, 10, 0]], [[0, 0, 0, 99], [99, 98.9 * 0 + 50, 0, 99], [99, 99, 0, 99], [0, 99, 0, 99]], [s, 0, 0]); }
   for (let i = 0; i < 13; i++) { if (i) q([[-1, 0, 10, 0], [1, 0, 10, 0], [1, 0, 10, 0], [-1, 0, 10, 0]], [[i - 1, i, 0, i], [i - 1, i, 0, i], [i, i, 0, i], [i, i, 0, i]], [0, 0, 1]); q([[-1, 0, 10, 0], [1, 0, 10, 0], [1, 0, 10, 0], [-1, 0, 10, 0]], [[i, i, 0, i], [i, i, 0, i], [i, i + 1, 0, i], [i, i + 1, 0, i]], F); }
@@ -198,6 +252,21 @@ void main(){
   if(vK.x==7.) light+=lin(c)*uSky*.41;
   o=finish(light,vW);
 }`;
+// Building meshes start beneath the lowest point of the lot. Use the
+// recorded grade above that base for the windows, exactly as on the card.
+// The low byte stays unchanged (use + location), bits 8-18 carry grade in
+// twentieths of a metre. All fit exactly in the existing RGBA32F table.
+// The next bits select a near-view facade by building identification number.
+// Keep ordinary roofs, silhouettes, use classes and picks for these buildings.
+const specialFront = new Map([[1082908,1],[4536844,2],[2114490,3],[1015862,4]]);
+export function facadeTable(tab,{gr,bin}){
+  for(let i=0;i<bin.length;i++){
+    const o=i*8;
+    const grade=Math.max(0,Math.min(gr[i],2047,Math.floor((tab[o+6]-2.3)*20)));
+    tab[o+7]=(tab[o+7]&255)+grade*256+(specialFront.get(bin[i])||0)*524288;
+  }
+}
+
 export function windowUnits(t,small) {
   const attr=t.b.geometry.attributes, P=attr.aPos.array, N=attr.aNrm.array, W=attr.aWal.array;
   const tab=t.tab.image.data, A=[], B=[], C=[], D=[];
@@ -209,14 +278,18 @@ export function windowUnits(t,small) {
     if((use!==1 && use!==2) || year<1700 || year>1985 || P[i+15]!==id) continue;
     const m=tab[o+2], kind=m<16?m:(m-16)%60;
     if(m<16 ? m===7 || m===9 || m===15 : kind>=31 && kind<=38 || kind>=54) continue;
-    const floors=tab[o+5], H=tab[o+6], width=len*.05;
+    const grade=((tab[o+7]>>8)&2047)*.05;
+    const floors=tab[o+5], H=tab[o+6]-grade, width=len*.05;
     if(H<5 || H>67 || floors>20) continue;
     // Same grid as WALLGRID in shaders.js, including three-across row houses.
     const pitch=floors>.9?H/floors:0, fh0=pitch>2.3 && pitch<6.5?pitch:3.1;
     const row=width>3.6 && width<9 && H<18.5;
     const cols=row ? Math.round(width/1.9) : Math.max(1,Math.floor(width/2.9));
     const half=row ? Math.min(.31,Math.max(.20,.51*cols/width))*width/cols : width/cols*.22;
-    const bottom=(P[i+2]+32768)*.01, top=(Math.min(P[i+10],P[i+14])+32768)*.01, whole=Math.floor(floors+.25), each=top/Math.max(whole,1);
+    const limits=attr.aTB?.array;
+    const bottom=(limits?limits[i/2+1]*.02:(P[i+2]+32768)*.01)-grade;
+    const top=(limits?limits[i/2]*.02:(Math.min(P[i+10],P[i+14])+32768)*.01)-grade;
+    const whole=Math.floor(floors+.25), each=top/Math.max(whole,1);
     const rows=floors>.9 && H-top<6 && each>2.45 && each<6.5?whole:Math.max(1,Math.floor(top/fh0+.5)), fh=top/rows; if(fh<2.3) continue;
     const seed=Math.imul(t.info.bin[id],1597334677)^Math.imul(P[i],3812015801)^Math.imul(P[i+1],2654435761);
     for(let j=1;j<rows;j++){
@@ -229,7 +302,7 @@ export function windowUnits(t,small) {
         if(!ac && (j>6 || (h>>>24)>=(planted?139:row?17:9))) continue;
         const f=(k+.5)/cols;
         (ac?A:C).push((P[i]+f*(P[i+4]-P[i]))*.02,(P[i+1]+f*(P[i+5]-P[i+1]))*.02,
-          tab[o]+(j+.27)*fh+.015,half-.036);
+          tab[o]+grade+(j+.27)*fh+.015,half-.036);
         (ac?B:D).push(N[i],N[i+1],(h>>>8&255)/255,(h>>>16&255)/255);
       }
     }

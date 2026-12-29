@@ -39,24 +39,29 @@ export function shops({ U, R, inst }) {
   const wide = (f, s) => { let a = 0; for (const c of s) a += letter(f, c).adv; return a; };
   function build(D, t, ids) {
     const n = D.b.length, A = new Float32Array(n * 4), B = new Float32Array(n * 4), C = new Float32Array(n * 4), S = new Float32Array(n * 4), E = new Float32Array(n), list = [], L = [];
+    let count=0;
     for (let i = 0; i < n; i++) {
       const code = D.k[i], kind = KIND[code & 31], name = D.n[i], corner = !!(code & 64), shed = !!(code & 128), own = hash(D.b[i] + '|' + name + '|' + (name || corner ? '' : i)), style = name ? hash(name) : own, r = k => frac(own, k), c = k => frac(style, k), w = D.w[i] / 20, h = D.h[i] / 20, x = D.x[i] / 50 - 250, y = D.y[i] / 50 - 250, z = D.z[i] / 50, a = D.a[i] / 1000;
       const s = { i, kind, name, corner, store:true, x:t.x+x, y:t.y+y, a,w,h, bin: D.b[i], src: D.s[i], t: D.t[i], r, all: r(23) < (ALLDAY[kind] || 0), g: r(24) < (GATE[kind] || 0) ? kind === 'auto' || r(25) < .42 ? 1 : 2 : 0 }; list.push(s);
+      // Museum businesses have records, but no individual shopfront on
+      // the outside of the rotunda. Keep their hours in the building card.
+      if (s.bin===1046946) { s.i=-1; continue; }
+      const slot=s.i=count++;
       const awn = !shed && h > 2.95 && kind !== 'auto' && c(1) < (AWN[kind] || 0), group = kind === 'deli' || kind === 'produce' || kind === 'market' || kind === 'quick' ? 'deli' : kind === 'restaurant' || kind === 'cafe' || kind === 'bar' ? 'food' : 'rest', cloth = CLOTH[group][Math.floor(c(2) * CLOTH[group].length)], stripe = awn && group !== 'rest' && c(3) < (group === 'food' ? .28 : .18), pal = SIGN[kind] || PLAIN, [bg, fg] = pal[Math.floor(c(4) * pal.length)], barber = kind === 'salon' && /barber/i.test(name), light = (group === 'deli' || pal === LOUD || pal === COOL) && c(5) < .7;
       const blade = !shed && w > 3.4 && (barber || h * (awn ? 1 : .8) - (awn ? .14 : 0) > 3.1) && (barber || kind === 'pharmacy' && c(6) < .7 || group === 'food' && c(6) < .3) && !corner, door = w < 4.4 ? r(7) < .5 ? 0 : 2 : Math.floor(r(7) * 3), stand = !!(code & 32) && !corner && w > 3.6, band = awn ? .14 : clampN(h * .19, .42, .95), hs = h - band;
-      A.set([x, y, z, a], i * 4); B.set([w, h, hs, (awn ? 1 : 0) | (stripe ? 2 : 0) | (stand ? 4 : 0) | (blade ? 8 : 0) | (corner ? 1 : door) << 4 | (light ? 256 : 0)], i * 4); C.set([bg, cloth, code & 31, r(8)], i * 4); E[i] = ids.get(D.b[i]) ?? -99;
+      A.set([x, y, z, a], slot * 4); B.set([w, h, hs, (awn ? 1 : 0) | (stripe ? 2 : 0) | (stand ? 4 : 0) | (blade ? 8 : 0) | (corner ? 1 : door) << 4 | (light ? 256 : 0)], slot * 4); C.set([bg, cloth, code & 31, r(8)], slot * 4); E[slot] = ids.get(D.b[i]) ?? -99;
       // lettering
-      const put = (txt, f, em, Xc, Yc, lean, out, col, how, sh) => { const k = em / 50; let u = Xc - wide(f, txt) * k / 2; for (const ch of txt) { const g = letter(f, ch); if (g.w) L.push([x, y, z, a, g.x, g.y, g.w, CELL, u - 6 * k, Yc - 36.6 * k, k, lean, col, how, out, 0, i, sh]); u += g.adv * k; } };
+      const put = (txt, f, em, Xc, Yc, lean, out, col, how, sh) => { const k = em / 50; let u = Xc - wide(f, txt) * k / 2; for (const ch of txt) { const g = letter(f, ch); if (g.w) L.push([x, y, z, a, g.x, g.y, g.w, CELL, u - 6 * k, Yc - 36.6 * k, k, lean, col, how, out, 0, slot, sh]); u += g.adv * k; } };
       const faces = FACE[kind] || [1, 0, 4], f = faces[Math.floor(c(9) * faces.length)]; let txt = name || WORD[kind] || ''; if (txt && c(10) < (CASE[kind] ?? .4) && f !== 5) txt = txt.toUpperCase();
       if (txt) { const max = w * .9, room = awn ? Math.min(.85, h - 2.5) * 1.05 : band; let em = Math.min(room * (awn ? .62 : .74), .8); const fit = () => max / (wide(f, txt) / 50); while (fit() < .2 && txt.includes(' ')) txt = txt.slice(0, txt.lastIndexOf(' ')).replace(/[\s&,\-/]+$/, ''); em = Math.min(em, fit());
         if (em > .1) { if (awn) { const dr = Math.min(.85, h - 2.5), run = 1.07, th = Math.atan2(run, dr), mid = h - .04 - dr * .54; put(txt, f, em, 0, mid, th, 0, stripe ? 0x1c1a18 : fg === 0x1b1b1b || fg === 0x232323 || fg === 0x26211c ? 0xf6efdd : pal === DARK || pal === LOUD ? 0xf8f1df : 0xffffff, 0, 1); const q = L.length; for (let k = q - 1; k >= 0 && L[k][16] === i; k--) { const v = L[k][9]; L[k][14] = .08 + (h - .04 - v) * run / dr + .03; } } else put(txt, f, em, 0, hs + band / 2, 0, .225, fg, light ? 1 : c(11) < .4 ? 1 : 0, 1); } }
-      if (blade && !barber && kind !== 'pharmacy' && txt) { const ch = [...txt][0], Y0 = hs - .48, k = .62 / 50, g = letter(f, ch); if (g.w) for (const sd of [1, -1]) { const X0 = w * .5 - .45 + sd * .075, ca = Math.cos(a), sa = Math.sin(a), Z0 = .675; L.push([x + ca * X0 + sa * Z0, y + sa * X0 - ca * Z0, z, a + sd * Math.PI / 2, g.x, g.y, g.w, CELL, -(g.adv / 2 + 6) * k, Y0 - 36.6 * k, k, 0, fg, 1, 0, 0, i, 1]); } }
+      if (blade && !barber && kind !== 'pharmacy' && txt) { const ch = [...txt][0], Y0 = hs - .48, k = .62 / 50, g = letter(f, ch); if (g.w) for (const sd of [1, -1]) { const X0 = w * .5 - .45 + sd * .075, ca = Math.cos(a), sa = Math.sin(a), Z0 = .675; L.push([x + ca * X0 + sa * Z0, y + sa * X0 - ca * Z0, z, a + sd * Math.PI / 2, g.x, g.y, g.w, CELL, -(g.adv / 2 + 6) * k, Y0 - 36.6 * k, k, 0, fg, 1, 0, 0, slot, 1]); } }
       if (['deli', 'phones', 'salon', 'laundry', 'smoke', 'liquor', 'quick', 'home'].includes(kind) && !corner && w > 3.8 && r(12) < .5) { const xo = door === 0 ? w * .5 - 1.1 : -w * .5 + 1.1; if (door !== 1 || w > 5) put('OPEN', 0, .24, xo, 1.86, 0, .085, r(13) < .7 ? 0xff3b30 : 0x3fb4ff, 2, 2); }
       if (kind === 'vacant' && r(12) < .45 && w > 3) put('FOR RENT', 1, .3, w > 4.6 ? -w * .5 + 1.7 : 0, 1.5, 0, .085, 0xa82018, 0, 1);
     }
     const m = L.length, a = n => new Float32Array(m * n), gA = a(4), gB = a(4), gC = a(4), gF = a(4), gL = a(2), ref = new Int32Array(m), how = new Uint8Array(m); L.forEach((q, i) => { gA.set(q.slice(0, 4), i * 4); gB.set(q.slice(4, 8), i * 4); gC.set(q.slice(8, 12), i * 4); gF.set(q.slice(12, 16), i * 4); ref[i] = q[16]; how[i] = q[17]; });
     const I = (v, k) => new THREE.InstancedBufferAttribute(v, k), aD = I(S, 4), aL = I(gL, 2), at = { aA: I(A, 4), aB: I(B, 4), aC: I(C, 4), aD, aE: I(E, 1) };
-    const T = { list, front: inst(FRONT, at, n), glow: inst(FLAT, { aA: at.aA, aB: at.aB, aC: at.aC, aD }, n), sign: m ? inst(FLAT, { aA: I(gA, 4), aB: I(gB, 4), aC: I(gC, 4), aF: I(gF, 4), aL }, m) : null };
+    const T = { list, front: inst(FRONT, at, count), glow: inst(FLAT, { aA: at.aA, aB: at.aB, aC: at.aC, aD }, count), sign: m ? inst(FLAT, { aA: I(gA, 4), aB: I(gB, 4), aC: I(gC, 4), aF: I(gF, 4), aL }, m) : null };
     let previousLate;
     T.set = (min, d) => {
       const late = min > 990 || min < 150;
@@ -66,6 +71,7 @@ export function shops({ U, R, inst }) {
         if (s.open===o && late===previousLate) continue;
         changed = true;
         s.open = o;
+        if (s.i<0) continue;
         S[i] = o ? 1 : 0; S[i + 1] = s.kind === 'vacant' ? 0 : o ? 1 : late && s.r(26) < .45 ? .85 : 0; S[i + 2] = o ? 0 : s.kind === 'vacant' ? s.r(27) < .4 ? 1 : 0 : s.g; S[i + 3] = o ? 1 : s.kind === 'vacant' ? 0 : s.r(28) < .3 ? .16 : .02;
       }
       previousLate=late;

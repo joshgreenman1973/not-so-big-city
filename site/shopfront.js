@@ -74,7 +74,7 @@ void main(){
     vec3 fc=fr<.36?vec3(.60,.61,.62):fr<.62?vec3(.07,.07,.075):fr<.76?vec3(.22,.17,.12):fr<.86?vec3(.80,.79,.75):fr<.94?vec3(.07,.18,.13):sg*.8;
     float bay=(w-dw)/max(1.,floor((w-dw)/1.9+.4)), xx=x<dc?x:x-dw, fg=min(min(x,w-x)-.09,hs-y-.05); if(!inD) fg=min(fg,min(y-bk-.03,min(abs(fract(xx/bay+.5)-.5)*bay-.028,dx-dw*.5-.09))); else fg=min(fg,min(min(dw*.5-.085-dx,y-.13),dw>1.5?dx-.05:9.)); fg=min(fg,abs(y-tr)-.035); if(inD) fg=min(fg,abs(abs(y-1.02)-.0)-.022);
     float glass=edge(fg,max(px,.004)); if(k==19) glass=1.;
-    c=y<bk&&!inD&&k!=19?(fract(sd*29.)<.3?vec3(.10,.10,.11):fract(sd*29.)<.55?mix(vec3(.58,.56,.52),vec3(.44,.42,.39),step(.03,min(fract(x/.3),fract(y/.15)))*0.+.0):fract(sd*29.)<.8?sg*.55+.04:vec3(.33,.20,.14)):fc; c*=1.-.35*exp(-max(y,0.)*3.2)-.12*dirt; c*=.72+.28*edge(fg+.03,.02);
+    c=y<bk&&!inD&&k!=19?(fract(sd*29.)<.3?vec3(.10,.10,.11):fract(sd*29.)<.55?mix(vec3(.58,.56,.52),vec3(.44,.42,.39),1.-edge(min(abs(fract(x/.3+.5)-.5)*.3,abs(fract(y/.15+.5)-.5)*.15)-.005,px)):fract(sd*29.)<.8?sg*.55+.04:vec3(.33,.20,.14)):fc; c*=1.-.35*exp(-max(y,0.)*3.2)-.12*dirt; c*=.72+.28*edge(fg+.03,.02);
     L=lit(c,n,vW,s)+lin(c)*street(vW.xy,y)*.6*pooled(vW);
     vec3 d=vec3(dot(v.xy,vU),v.z,dot(v.xy,vec2(-vU.y,vU.x))); d.z=max(d.z,.02); float fc2=clamp(abs(dot(n,v)),0.,1.);
     if(glass>0.){ vec3 G; float refl=k==19?0.:.045+.75*pow(1.-fc2,4.5); vec3 day=uSky*.12+uSunCol*.05*s; bool vac=k==22;
@@ -84,6 +84,28 @@ void main(){
       if(vac){ float a=spot(vec2(floor(x/.9),sd*7.)); if(y<2.05+.3*a){ vec3 pc=mix(vec3(.60,.49,.35),vec3(.72,.70,.65),step(.5,fract(sd*11.)))*(.86+.2*a); pc*=1.-.12*step(.94,fract(x/.9)); G=lit(pc,n,vW,s)*.85+lin(pc)*street(vW.xy,y)*.4*pooled(vW); } }
       vec3 r=reflect(v,n); vec3 sk=lin(skyc(vec3(r.xy,max(r.z,.02))))*mix(.35,1.,smoothstep(-.05,.3,r.z)); if(r.z<.12) sk=mix(sk,uSky*.22+uSunCol*.05,.6); G=mix(G,sk,refl)+uSunCol*s*pow(max(dot(r,uSunDir),0.),900.)*3.;
       G*=mix(1.,smoothstep(0.,.14,min(hs-y,min(x,w-x)))*.45+.55,k==19?0.:1.); L=mix(L,G,glass); }
+    if(k!=19 && px<.09){
+      float near=1.-smoothstep(.025,.09,px);
+      // Gaskets and reflections on the extruded metal frame.
+      float rim=1.-edge(abs(fg+.009)-.008,px);
+      L*=1.-near*.54*rim;
+      L+=near*(1.-glass)*uSky*.054*(1.-edge(abs(fg+.025)-.006,px));
+      if(inD && y<min(tr,2.35)){
+        bool pair=dw>1.5;
+        float hx=pair?dx-.123:x-dc-(dp>1.5?-.35:.35);
+        float pull=max(abs(hx)-.019,abs(y-1.09)-.265);
+        float pad=max(abs(hx)-.032,abs(abs(y-1.09)-.216)-.03);
+        float plate=max(dx-dw*.5+.044,abs(y-.116)-.073);
+        float metal=1.-edge(min(min(pull,pad),plate),px);
+        vec3 chrome=lin(vec3(.62,.64,.65))*(uSky*.6+uGnd*.28+uSunCol*s*.22);
+        chrome*=.82+.35*smoothstep(-.016,.009,hx)*step(.22,y);
+        L=mix(L,chrome+uDusk*vec3(.08,.065,.04),near*metal);
+        // Door closer on the top rail and a small lock below the push bar.
+        float lock=length(vec2(hx,y-.733))-.025;
+        float closer=max(abs(dx-dw*.31)-.115,abs(y-min(tr-.078,2.2))-.035);
+        L*=1.-.69*near*(1.-edge(min(lock,closer),px));
+      }
+    }
     if(vD.z>.5&&y<hs){ float sl=fract(y/.075), k1=1.-smoothstep(.012,.05,px); vec3 g=mix(vec3(.55,.56,.57),fract(sd*71.)<.3?sg*.6+.1:vec3(.5,.51,.52),.6)*(1.-.22*dirt)*(1.-.25*exp(-max(y,0.)*2.)); if(vD.z<1.5){ g*=1.-k1*.35*smoothstep(.55,1.,sl)+k1*.12*smoothstep(.3,0.,sl); L=lit(g,n,vW,s)+lin(g)*street(vW.xy,y)*.6*pooled(vW); } else { float a=max(1.-edge(abs(fract(x/.12+.5*step(.5,fract(y/.16)))-.5)*.12-.006,.004+px*.5),1.-edge(abs(fract(y/.08)-.5)*.08-.006,.004+px*.5)); L=mix(L,lit(g*.8,n,vW,s)+lin(g)*street(vW.xy,y)*.5*pooled(vW),mix(a,.34,smoothstep(.02,.06,px))*.9); } if(x<.07||x>w-.07) L*=.6; }
   }
   if(abs(vId-uSel)<.5) L+=vec3(.20,.12,.01);

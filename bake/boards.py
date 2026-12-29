@@ -120,4 +120,8 @@ if __name__=='__main__':
         # a face along the road is read by drivers coming toward it, so a pole sign stands across the road's direction
         if not len(hid) and not deg: an+=np.pi/2
         B.append([round(p[0],1),round(p[1],1),round(base,1),round(float(an),3),round(min(w,20),1),round(h,1),(8 if not len(hid) else 1)|(2 if dig else 0)|(4 if dig or t.get('lit')=='yes' or big else 0),3,0,'',0])
+    # Roof surfaces vary underneath a single sign. Let each support run
+    # through the roof to the terrain so the visible portion always meets it.
+    for b in B:
+        if b[6] & 9: b.append(round(float(ground(*b[:2])),1))
     s=json.dumps(dict(asof='2024-01-03',b=B),ensure_ascii=False,separators=(',',':'),default=lambda v:round(float(v),2)); open('site/boards.json','w').write(s); print(n,'permits placed',len(B)-n,'mapped, already there or outside',gone,'left out',dict(lost),len(s)//1024,'KB'); P=np.array([b[:6] for b in B]); T=np.hypot(P[:,0]-23260,P[:,1]-29560)<620; print('Times Square',T.sum(),'area m2',round((P[T,4]*P[T,5]).sum()))

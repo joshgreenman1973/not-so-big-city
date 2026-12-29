@@ -16,7 +16,7 @@ void main(){
 uniform highp sampler2DArray uAds; uniform float uBeat; in vec3 vW,vN; in vec2 vP; flat in vec4 vF; flat in float vS; layout(location=0) out vec4 o;
 void main(){
   if(hid()) discard; vec3 n=normalize(vN); int k=int(vF.z+.5); bool dig=(k&2)>0,lamp=(k&4)>0,pole=(k&8)>0; vec3 c=vec3(.10,.105,.11); float self=0.;
-  if(vF.w>0.||(pole&&vF.w<0.)){
+  if(vS>0.&&(vF.w>0.||(pole&&vF.w<0.))){
     vec2 p=vP; if(vF.w<0.) p.x=1.-p.x; vec2 m=min(p,1.-p)*vF.xy;
     if(min(m.x,m.y)>.16){
       float set=vF.x/vF.y>1.45?0.:vF.x/vF.y>.7?1.:2., t=dig?uBeat/(7.+fract(vS*7.3)*5.)+vS*31.:vS*31., b=floor(t), w=smoothstep(0.,.09,fract(t)), h0=fract(sin(b*12.99+vS*78.2)*43758.5), h1=fract(sin((b-1.)*12.99+vS*78.2)*43758.5);
@@ -68,11 +68,20 @@ export function billboards({ R, U, cam, poke, small }) {
   function build() {
     const u = { ...uniforms, uAds: { value: art(small ? 192 : 320) }, uBeat: beat }, make = (geo, L, defines) => { const G = new THREE.InstancedBufferGeometry().copy(geo), a = new Float32Array(L.length * 4), b = new Float32Array(L.length * 4); L.forEach((r, i) => { a.set(r.slice(0, 4), i * 4); b.set(r.slice(4), i * 4); }); G.setAttribute('pose', new THREE.InstancedBufferAttribute(a, 4)); G.setAttribute('face', new THREE.InstancedBufferAttribute(b, 4)); G.instanceCount = L.length; const m = new THREE.Mesh(G, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vs, fragmentShader: fs, defines, uniforms: u })); m.frustumCulled = false; scene.add(m); return m; };
     const seed = (r, i) => (Math.sin(r[0] * 1.7 + r[2] * 3.1 + i) * 43758.5 % 1 + 1) % 1; mesh = make(new THREE.BoxGeometry(1, 1, .5).translate(0, .5, .1), rows.map((r, i) => [r[0] - 24000, r[1] - 24000, r[2], r[3], r[4], r[5], r[6], seed(r, i)]), {});
-    const L = []; for (const r of rows) if (r[6] & 9) for (const s of r[4] > 8 ? [-.3, .3] : [0]) { const dn = r[6] & 8 ? 9 : 2.4; L.push([r[0] - 24000 - Math.sin(r[3]) * s * r[4], r[1] - 24000 + Math.cos(r[3]) * s * r[4], r[2] - dn, r[3], r[6] & 8 ? .55 : .2, dn, 0, 0]); } legs = make(new THREE.BoxGeometry(1, 1, .5).translate(0, .5, .1), L, {});
+    // On a stepped roof two posts can meet the building at different
+    // heights. Continue behind the roof, which already occludes the legs.
+    const L = [];
+    for (const r of rows) if (r[6] & 9) {
+      const pole = r[6] & 8, dn = Math.max(pole ? 9 : 2.4, r[2] - (r[11] ?? r[2]) + 1);
+      for (const s of r[4] > 8 ? [-.3, .3] : [0]) {
+        L.push([r[0] - 24000 - Math.sin(r[3]) * s * r[4], r[1] - 24000 + Math.cos(r[3]) * s * r[4], r[2] - dn, r[3], pole ? .55 : .23, dn, 0, 0]);
+      }
+    }
+    legs = make(new THREE.BoxGeometry(1, 1, .5).translate(0, .5, .1), L, {});
   }
   me.draw = (d, depth, nf) => {
     me.seen = me.on && d < 5200 * (small ? .7 : 1); if (!me.seen) return;
-    if (!rows) { if (!asked) { asked = true; fetch('boards.json').then(r => r.json()).then(d => { rows = d.b; me.count = rows.length; poke(); }).catch(() => setTimeout(() => { asked = false; poke(); }, 15000)); } return; }
+    if (!rows) { if (!asked) { asked = true; fetch('boards.json?v=94fa91c8').then(r => r.json()).then(d => { rows = d.b; me.count = rows.length; poke(); }).catch(() => setTimeout(() => { asked = false; poke(); }, 15000)); } return; }
     if (!mesh) build(); beat.value = performance.now() / 1000 % 36000; uniforms.uD.value = depth; uniforms.uNF.value = nf; for (const m of [mesh, legs]) { m.material.uniforms.uD.value = depth; m.material.uniforms.uNF.value = nf; } R.render(scene, cam); me.drawn = rows.length;
   };
   // the nearest billboard under a tap

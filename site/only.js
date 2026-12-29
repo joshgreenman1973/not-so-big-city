@@ -1,5 +1,6 @@
 // Isolation uses the same 3D meshes, depth buffer and picks as the model.
 // The optional index follows the vertex/instance order in bake/only.py.
+import { mapPlaces } from './mapplaces.js';
 import * as THREE from './vendor/three.module.min.js';
 
 const $ = s => document.querySelector(s);
@@ -17,7 +18,44 @@ let index, records, loading, wanted = 0, change, restoring;
 const stories = tag => tag>>5 & 255, placeBits = tag => tag & 7 | (tag & 8192) >> 2; // a house of worship is bit 13 in the file and 2048 here
 const styles = new WeakMap(), hits = [], point = new THREE.Vector3();
 let marks;
-const labels = [];
+const civicBits = {s:1,l:2,h:4,w:2048};
+const nearBits = 1|2|4|32|64|128|256|512|2048|4096;
+let filtered=[], pending, version=0, tagByBin;
+function includes(p) {
+  if (p.civic) return !!(mask.value & civicBits[p.civic] & placeBits(tagByBin?.get(p.bin) || 0));
+  if (p.station) return only.trains || (only.stations && p.station.subway);
+  if (p.bin && mask.value&32) return stories(tagByBin?.get(p.bin) || 0)>cutoff.value;
+  return false;
+}
+function civicLabel(p) {
+  // Search stores heights in feet. The map uses metres.
+  const title=p.name.replace(/^The /,'').replace(/ (?:Branch )?Library$/i,' Library');
+  return {...p,k:'c',title,z:(p.h||0)*.3048,rank:8,ink:kinds.find(k=>k[0]===civicBits[p.civic])[2]};
+}
+async function collect(institutions) {
+  const flags=mask.value, out=[];
+  if (flags & 4096) for (const [x,y,name,year,acres] of index.cems) {
+    out.push({x,y,name,k:'cem',title:name+(year ? ', '+year : ''),meta:'Cemetery',z:0,rank:Math.sqrt(acres||0)*2,d:1300,t:55,az:20});
+  }
+  if (flags & (64|128|32)) {
+    for (const p of await mapPlaces().catch(()=>[])) {
+      if (p.k==='p' && flags&64 || p.k==='b' && flags&128) out.push(p);
+      if (p.k==='l' && includes(p)) out.push({...p,ink:'#a6c2ff'});
+    }
+  }
+  if (flags & (1|2|4|2048)) {
+    // The same branch can appear in multiple directories under spelling variants.
+    const seen=new Set();
+    for (const p of await institutions()) {
+      if (!p.civic || !includes(p)) continue;
+      const key=[p.bin,p.civic,p.match.replace(/\band\b/g,'').replace(/ +/g,' ')].join('|');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(civicLabel(p));
+    }
+  }
+  return out;
+}
 async function load() {
   const r = await fetch('only.bin?v=2c367b25');
   if (!r.ok) throw new Error('only.bin ' + r.status);
@@ -36,7 +74,7 @@ async function load() {
 }
 
 export const only = {
-  // Reuse four SVG paths at city scale, never a DOM element per building.
+  // Reuse a few SVG paths at city scale, never a DOM element per building.
   markers(camera, distance, width, height) {
     if (!index) return;
     hits.length=0;
@@ -74,23 +112,37 @@ export const only = {
     }
     for (const el of marks.children) el.setAttribute('d',paths[el.dataset.layer]);
   },
-  // Cemetery names, the largest first, once the view is close enough to read them
-  names(camera, distance, width, height, few) {
-    let k=0; const boxes=[];
-    if (index && mask.value & 4096 && distance<26000) {
-      for (const [x,y,name,year] of index.cems) {
-        if (k>=(few ? 9 : 24)) break;
-        point.set(x-24000,y-24000,8).project(camera);
-        if (Math.abs(point.x)>.96 || Math.abs(point.y)>.9 || Math.abs(point.z)>1) continue;
-        const text=name+(year ? ', '+year : ''), w=text.length*6.7+8, px=(point.x+1)*width/2-w/2, py=(1-point.y)*height/2;
-        if (px<4 || px+w>width-4 || boxes.some(b=>px<b[0]+b[2] && px+w>b[0] && Math.abs(py-b[1])<19)) continue;
-        boxes.push([px,py,w]);
-        let el=labels[k];
-        if (!el) { el=labels[k]=document.createElementNS('http://www.w3.org/2000/svg','text'); $('#lab').append(el); }
-        el.setAttribute('x',px.toFixed(1)); el.setAttribute('y',(py+4).toFixed(1)); el.textContent=text; el.style.display=''; k++;
+  // One filtered directory drives both map labels and keyboard search.
+  includes,
+  get places() { return filtered; },
+  refreshPlaces(institutions,changed) {
+    const id=++version;
+    filtered=[];
+    pending=null;
+    if (!only.on) return;
+    tagByBin ??= new Map(index.dots.map(([, , tag,bin])=>[bin,tag]));
+    pending=collect(institutions);
+    pending.then(list=>{
+      if (id!==version) return;
+      filtered=list;
+      changed();
+    }).catch(()=>{ if (id===version) pending=null; });
+  },
+  nearby(focus,stations) {
+    if (!(mask.value & nearBits)) return;
+    const from=focus();
+    return Promise.resolve(pending || filtered).then(rows=>{
+      const all=rows.slice();
+      if (only.stations) for (const s of stations()||[]) {
+        if (!only.trains && !s.subway) continue;
+        all.push({station:s,name:s.n,x:s.x,y:s.y,meta:'Station · '+s.r.replace(/_/g,' ')});
       }
-    }
-    for (; k<labels.length; k++) labels[k].style.display='none';
+      return all.map(p=>[Math.hypot(p.x-from.x,p.y-from.y),p])
+        .sort((a,b)=>a[0]-b[0]).slice(0,10).map(([d,p])=>{
+          const distance=d<160 ? Math.round(d/.3048/10)*10+' ft' : (d/1609.344).toFixed(1)+' mi';
+          return {...p,meta:distance+' · '+p.meta};
+        });
+    });
   },
   hit(x,y) {
     let best=null, d=12*12;
@@ -165,6 +217,7 @@ function refresh() {
   $('#onlyCount').textContent = active.length ? active.length+' selected' : 'Choose one or more';
   $('#onlyPanel').classList.toggle('active',!!wanted);
   $('#onlyViews').hidden = !wanted;
+  $('#onlyNear').hidden = !(wanted & nearBits);
   const number = $('#onlyNumber');
   number.hidden = !(wanted & 2111) || !index;
   if (!number.hidden) {

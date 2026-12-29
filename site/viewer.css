@@ -539,3 +539,14 @@ body:has(.pan.on) #card{display:none}
 #isolate[aria-expanded=true]{color:var(--sun)}
 #actions{justify-content:space-between;gap:4px}#actions button{white-space:nowrap;font-size:14px;gap:5px;padding:0 1px}#actions .icon{width:15px}
 @media(max-width:360px){#actions button{font-size:13px;gap:3px}#actions .icon{width:14px}}
+
+/* The place names are drawn over the scene, but drags still reach the map. */
+canvas#c.overName:not(:active){cursor:pointer}
+#onlyViews #onlyNear{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;background:#fff;color:var(--bg);min-height:42px}
+#onlyNear .icon{width:17px;height:17px}
+#onlyViews #onlyNear:hover{background:#e2e4df}
+.isolating #view:has(#onlyPanel[open]) .ck:has(#names1){display:flex}
+#head.slim #drop{right:-44px}
+@media(max-width:760px),(max-height:540px){
+  #head.slim #drop{right:-48px}
+}

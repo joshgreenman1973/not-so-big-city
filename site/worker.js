@@ -78,9 +78,23 @@ function buildings(g, S /* metres per xy unit */, far, shed, ox, oy) {
   const nr = g.get('nr'); if (!nr) return null;
   const n = nr.length, M = new Mesh(far ? 1 << 13 : 1 << 16), rn = g.get('rn'), rk = g.get('rk'), rz = g.get('rz'), v = g.get('v'), lo = g.get('lo'), rl = g.get('rl'), pp = g.get('pp'), base = g.get('base');
   const top = new Float32Array(n), foot = [], rim = [], K = 1 / S; let r = 0, o = 0, p = 0;
+  // The measured building grade can be well below the uphill sidewalk.
+  // Record the highest ground along this wall in its existing lower bound.
+  // Keep the actual vertices at the foundation, including on steep lots.
+  const groundGrid = !far && g.get('dem');
+  function streetHeight(x, y) {
+    const a = Math.min(124.999, Math.max(0, x * .005 + 62.5));
+    const b = Math.min(124.999, Math.max(0, y * .005 + 62.5));
+    const i = a | 0, j = b | 0, u = a-i, v = b-j, k = 126*j+i;
+    return (groundGrid[k]*(1-u)+groundGrid[k+1]*u)*(1-v)
+         + (groundGrid[k+126]*(1-u)+groundGrid[k+127]*u)*v;
+  }
   const wall = (id, ax, ay, bx, by, za, zb, l, sgn, s0 = 0, s1 = 1, full = 0) => { // za, zb, l in cm above base
     if (za <= l + 1 && zb <= l + 1) return; let dx = bx - ax, dy = by - ay; const len = Math.hypot(dx, dy); if (len < .5) return; const nx = dy / len * sgn, ny = -dx / len * sgn;
-    const F = Math.min(32000, (full || len) * S * 20), A = F * s0, B = F * s1, t = Math.max(1, Math.min(za, zb) / 2 | 0), u = l / 2 | 0; M.room(4, 6); const a = M.vert(ax, ay, l - 32768, id, nx, ny, 0, 1, A, F, t, u), b = M.vert(bx, by, l - 32768, id, nx, ny, 0, 1, B, F, t, u), c = M.vert(bx, by, Math.max(zb, l) - 32768, id, nx, ny, 0, 1, B, F, t, u), d = M.vert(ax, ay, Math.max(za, l) - 32768, id, nx, ny, 0, 1, A, F, t, u);
+    const F = Math.min(32000, (full || len) * S * 20), A = F * s0, B = F * s1, t = Math.max(1, Math.min(za, zb) / 2 | 0), u = groundGrid && l < 550 ? Math.max(l / 2, 2.5 * (Math.max(
+      streetHeight(ax,ay), streetHeight(bx,by), streetHeight((ax+bx)*.5,(ay+by)*.5)
+    ) - base[id])) | 0 : l / 2 | 0;
+    M.room(4, 6); const a = M.vert(ax, ay, l - 32768, id, nx, ny, 0, 1, A, F, t, u), b = M.vert(bx, by, l - 32768, id, nx, ny, 0, 1, B, F, t, u), c = M.vert(bx, by, Math.max(zb, l) - 32768, id, nx, ny, 0, 1, B, F, t, u), d = M.vert(ax, ay, Math.max(za, l) - 32768, id, nx, ny, 0, 1, A, F, t, u);
     if (sgn > 0) { M.tri(a, b, c); M.tri(a, c, d); } else { M.tri(b, a, d); M.tri(b, d, c); }
   };
   for (let b = 0; b < n; b++) {

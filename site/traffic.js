@@ -53,6 +53,11 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
   const fixtures = new Set(['head', 'walk', 'mast3', 'mast5', 'mast6', 'post', 'glow', 'dockbike', 'entry', 'entryup', 'lift', 'cartgrill', 'cartcoffee', 'cartdog', 'cartfruit', 'cartices', 'foodtruck', 'icetruck', 'cafeset', 'brolly', 'planter', 'roadcafe', 'gate', ...Object.keys(PARK), ...Object.values(FIX).map(t => t[0])]);
   for (const [type, max] of Object.entries(sizes)) batches[type] = batch(model(type), fixtures.has(type) ? fixed : material, Math.round(max * (type === 'dot' ? 1 : k)), scene);
   for (const t of DETAIL) batches[t + '+'] = batch(shape(t), material, small ? 70 : 150, scene);
+  // A bicycle and a tractor-trailer need different clearance at eye level.
+  // Cache the actual extent once per model, independent of instance count.
+  for (const b of Object.values(batches)) if (b.mesh.material===material) {
+    b.bounds=new THREE.Box3().setFromBufferAttribute(b.g.attributes.position).expandByScalar(.52);
+  }
   const fine = small ? 3600 : 12100, close = (t, d2, cab) => d2 > fine ? t : cab ? 'taxi+' : DETAIL.includes(t) ? t + '+' : t; // within 110 metres, or 60 on a phone
   const flat = (w, h, d) => { const b = new THREE.BoxGeometry(w, h, d), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', b.attributes.position); g.setIndex(b.index); return g; };
   // light falling on the ground and walls around each lamp; and the soft dark patch under each vehicle
@@ -136,6 +141,8 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
       to.push(a);
     }
   }
+  const obstacles=api.obstacles=new Map();
+  const radii={baskets:.66,racks:.61,hydrants:.49,links:.75,links5:.57,links5ad:.75,stops:.42,meters:.53,lamps:.48,guess:.48};
   function plan(f, positionsOnly) {
     const range = api.range(f);
     if (!range && !radius) return;
@@ -145,7 +152,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     if (!range) {
       // Leave street scale once, releasing the previous neighbourhood's
       // vehicle references and the cached screen-space tests with it.
-      F.reset(); D.reset(); D.keep([]);
+      F.reset(); D.reset(); D.keep([]); obstacles.clear();
       buses.clear();
       projected.length = projectedHeads.length = projectedWalks.length = projectedPoles.length = 0;
       if (U.uPool.value) { U.uPool.value = 0; poke(); }
@@ -171,12 +178,36 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
       near(S.heads || [], 7, (x, y, z, angle, id, j) => heads.push({ x, y, z, angle, ...sg(S.heads, j) })); near(S.walks || [], 9, (x, y, z, angle, id, j) => walks.push({ x, y, z, angle, ...sg(S.walks, j), flip: S.walks[j + 7], L: S.walks[j + 8] * .1 }));
       near(S.arms || [], 5, (x, y, z, angle, id, j) => poles.push({ x, y, z, angle, t: 'mast' + (S.arms[j + 4] / 10 | 0) })); near(S.posts || [], 4, (x, y, z, angle) => poles.push({ x, y, z, angle, t: 'post' }));
     }
+    signs.setSupports(poles);
+    // Give the pedestrian display a small spatial index of fixed obstacles.
+    // Do not move the actual paths, signal queues or traffic detectors.
+    obstacles.clear();
+    const reserve=(p,r)=>{
+      const cell=Math.floor(p.x/2)*32768+Math.floor(p.y/2);
+      const list=obstacles.get(cell);
+      p.clearance=r;
+      if(list) list.push(p); else obstacles.set(cell,[p]);
+    };
+    for(const p of poles) reserve(p,.49);
+    for(const p of points) {
+      const r=radii[p.field];
+      if(r) reserve(p,r);
+    }
   }
   const matrix = new THREE.Matrix4();
   function visible(x, y, z, r) { const m = matrix.elements; x -= C0; y -= C0; const w = m[3] * x + m[7] * y + m[11] * z + m[15]; return w > -r && Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]) < w + r * 5 && Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]) < w + r * 5; }
   function put(b, x, y, z, w, c0, c1, c2, c3) { if (b.n >= b.max) return; const i = b.n++ * 4, p = b.values[0].array; p[i] = x - C0; p[i + 1] = y - C0; p[i + 2] = z; p[i + 3] = w; if (b.values[1]) { const c = b.values[1].array; c[i] = c0; c[i + 1] = c1; c[i + 2] = c2; c[i + 3] = c3; } }
   const soft = (x, y, z, a, l, w) => put(shade, x, y, z, a, l, w, 0, 0);
-  const add = (type, x, y, z, a, color, pitch, on) => put(batches[type], x, y, z + .03, a, (color >> 16) / 255, (color >> 8 & 255) / 255, (color & 255) / 255, +on + clamp(pitch, -.2, .2));
+  function add(type,x,y,z,a,color,pitch,on) {
+    const batch=batches[type], bounds=batch.bounds;
+    if(bounds && Math.abs(ex-x)<9 && Math.abs(ey-y)<9 && ez>z-.15 && ez<z+4.5){
+      const c=Math.cos(a), s=Math.sin(a), dx=ex-x, dy=ey-y;
+      const u=dx*c+dy*s, v=dy*c-dx*s, h=ez-z-pitch*u;
+      const {min,max}=bounds;
+      if(u>=min.x && u<=max.x && v>=min.y && v<=max.y && h<=max.z+.08) return;
+    }
+    put(batch,x,y,z+.03,a,(color>>16)/255,(color>>8&255)/255,(color&255)/255,+on+clamp(pitch,-.2,.2));
+  }
   // ---- buses drive in the simulated traffic. Each is moved over to the right-hand lane, a little at a time.
   const buses = new Map(); let bn = 0;
   api.nudge = (id, x, y, z, h) => {
@@ -214,10 +245,10 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     if (positionsOnly) return;
     const dusk = U.uDusk.value, lit = dusk > .3;
     projectStreet();
-    signs.draw(ex, ey, ez, flags.fixtures, drawn); plates.draw(ex, ey, ez, flags.fixtures, drawn); stairs(ex, ey, ez, flags.fixtures, drawn, add); carts.draw(ex, ey, ez, flags.carts, f, { minute: seconds / 60, dow: api.dow ?? 1, month, day: api.day || 1, weather: api.weather?.(), wet: F.wet }, drawn, add, soft); courts.draw(ex, ey, ez, flags.parks, drawn, add, soft); life.draw(ex, ey, ez, flags.carts, { minute: seconds / 60, dow: api.dow ?? 1, month, day: api.day || 1, weather: api.weather?.(), wet: F.wet, seconds }, drawn, add, soft, carts.folk); api.more?.(ex, ey, ez, drawn, add);
+    signs.draw(ex, ey, ez, flags.fixtures, drawn, flags.signals); plates.draw(ex, ey, ez, flags.fixtures, drawn); stairs(ex, ey, ez, flags.fixtures, drawn, add); carts.draw(ex, ey, ez, flags.carts, f, { minute: seconds / 60, dow: api.dow ?? 1, month, day: api.day || 1, weather: api.weather?.(), wet: F.wet }, drawn, add, soft); courts.draw(ex, ey, ez, flags.parks, drawn, add, soft); life.draw(ex, ey, ez, flags.carts, { minute: seconds / 60, dow: api.dow ?? 1, month, day: api.day || 1, weather: api.weather?.(), wet: F.wet, seconds }, drawn, add, soft, carts.folk); api.more?.(ex, ey, ez, drawn, add);
     for (const a of projected) {
       const { x, y, z, angle, id, d2 } = a;
-      if (a.parked) { if (!flags.parked || d2 < 12 || carts.taken(x, y) || life.taken(x, y) || api.future?.curb(a, d2, F)) continue; count.parked++; const u = random(id + 9), kind = own.find(q => u < q[0])?.[1] || 'car'; add(d2 > 55225 && kind !== 'van' ? 'dot' : close(kind, d2), x, y, z, angle, kind === 'van' && random(id + 3) < .6 ? 0xe9eae7 : colors[random(id) * colors.length | 0], 0, false); if (d2 < 25600) put(shade, x, y, z + .05, angle, kind === 'moto' ? 2.4 : kind === 'van' || kind === 'pickup' ? 6.2 : 5.1, kind === 'moto' ? 1.1 : 2.4, 0, 0); continue; }
+      if (a.parked) { if (!flags.parked || carts.taken(x, y) || life.taken(x, y) || api.future?.curb(a, d2, F)) continue; count.parked++; const u = random(id + 9), kind = own.find(q => u < q[0])?.[1] || 'car'; add(d2 > 55225 && kind !== 'van' ? 'dot' : close(kind, d2), x, y, z, angle, kind === 'van' && random(id + 3) < .6 ? 0xe9eae7 : colors[random(id) * colors.length | 0], 0, false); if (d2 < 25600) put(shade, x, y, z + .05, angle, kind === 'moto' ? 2.4 : kind === 'van' || kind === 'pickup' ? 6.2 : 5.1, kind === 'moto' ? 1.1 : 2.4, 0, 0); continue; }
       const T = FIX[a.field], lamp = T[0] === 'lamp'; if (!flags[T[1]] || d2 > (lamp && lit ? 810000 : T[2] ** 2)) continue; count.fixtures++;
       if (lamp) { const r = random(id), on = dusk > .32 + r * .22 && !isDark(a), warm = .25 + .5 * random(id + 5); // each has its own light sensor
         if (d2 < T[2] ** 2) { put(batches.lamp, x, y, z, angle, warm, 0, 0, on ? 1 : 0); drawn.push(a); } else if (on) put(batches.glow, x, y, z, angle, warm, 0, 0, 1); if (on && d2 < (small ? 19600 : 44100)) put(pool, x + Math.cos(angle) * 2.5, y + Math.sin(angle) * 2.5, z + 8.8, warm); continue; }

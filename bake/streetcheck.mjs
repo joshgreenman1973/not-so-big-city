@@ -1,7 +1,7 @@
 // node bake/streetcheck.mjs — no city files, browser or network required.
 import assert from 'node:assert/strict';
 import { treeBatch } from '../site/trees.js';
-import { windowUnits } from '../site/fronts.js';
+import { facadeTable, windowUnits } from '../site/fronts.js';
 
 // Walk past the same trees in both directions. A draw's instance number
 // changes whenever a neighbour crosses a detail threshold.
@@ -74,3 +74,31 @@ for(const small of [true,false]) {
   assert.equal(boxes.nearby(90,-4,1,310),false);
 }
 console.log('Tree identity, window placement, seasonal visibility and distance checks passed.');
+
+// A 12 m mesh with a 2 m foundation has four 2.5 m stories. Every
+// hanging fixture should now meet the sill of its corresponding floor.
+const hill=street(2,1910), table=hill.tab.image.data;
+facadeTable(table,{bin:hill.info.bin,gr:hill.info.bin.map(()=>40)});
+assert.equal(table[7]&255,32);
+for(const batch of windowUnits(hill,false)){
+  assert.ok(batch.nearby(90,-4,1,175));
+  const pos=batch.attributes.aA.array;
+  for(let i=0;i<batch.instanceCount;i++){
+    const floor=(pos[i*4+2]-2-.015)/2.5-.27;
+    assert.ok(Math.abs(floor-Math.round(floor))<.001 && floor>.99 && floor<3.01);
+  }
+}
+console.log('Foundation offset and sill heights verified.');
+
+// A facade code can share the existing float texel without changing
+// building uses, the mixed-use bit or the grade.
+const codes=new Float32Array(5*8);
+for(let i=0;i<5;i++){ codes[i*8+6]=130; codes[i*8+7]=235; }
+facadeTable(codes,{gr:[7,119,2047,2080,0],bin:[1082908,4536844,2114490,1015862,1]});
+for(let i=0;i<5;i++){
+  const packed=codes[i*8+7];
+  assert.equal(packed&255,235);
+  assert.equal(packed>>8&2047,[7,119,2047,2047,0][i]);
+  assert.equal(packed>>19,(i+1)%5);
+}
+console.log('Venue and tower facade codes verified.');

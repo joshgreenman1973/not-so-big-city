@@ -44,7 +44,7 @@ export function alternate([address,x,y,bin,h,lot,building]) {
   const match=normalize(name+' '+borough), plain=/^\d+-\d/.test(address) ? match.replace(' ','') : '';
   return {name,x,y,bin,h,meta,match,plain,title:normalize(name),alias};
 }
-export function search({places, stations, work, format, visit, focus, vessels}) {
+export function search({places, stations, work, format, visit, focus, vessels, mapMatches, nearby}) {
   const stores=new Map();
   async function storefronts(value) {
     const query=businessName(value), word=query.split(' ').find(w=>w.length>=3);
@@ -68,6 +68,16 @@ export function search({places, stations, work, format, visit, focus, vessels}) 
       .slice(0,5);
   }
   const form = document.querySelector('#find'), q = form.querySelector('input');
+  const drop=form.querySelector('#drop');
+  // Phone keyboards often shrink only the visual viewport, leaving dvh unchanged.
+  function fitResults() {
+    const vv=window.visualViewport;
+    if (!vv || !form.classList.contains('on')) return;
+    const room=Math.floor(vv.offsetTop+vv.height-drop.getBoundingClientRect().top-8);
+    drop.style.maxHeight=Math.min(510,Math.max(0,room))+'px';
+  }
+  window.visualViewport?.addEventListener('resize',fitResults);
+  window.visualViewport?.addEventListener('scroll',fitResults);
   const results = form.querySelector('#res'), feedback = form.querySelector('#feedback');
   let hits = [], current = -1, generation = 0, submitted = -1, timer, remote;
   const cache = new Map();
@@ -85,7 +95,7 @@ export function search({places, stations, work, format, visit, focus, vessels}) 
   // schools, houses of worship, arts venues, libraries, colleges and hospitals; fetched the first time a name is typed
   let named;
   const institutions=()=>named??=work({t:'json',url:'search/places.bin'}).then(rows=>rows.map(([name,k,d,x,y,bin,h,address])=>({
-    name,x,y,bin,h,match:normalize(name),meta:[kindOf(k,d),address&&format(address),boroughs[Math.floor(bin/1e6)]].filter(Boolean).join(' · ')
+    name,x,y,bin,h,civic:k,match:normalize(name),meta:[kindOf(k,d),address&&format(address),boroughs[Math.floor(bin/1e6)]].filter(Boolean).join(' · ')
   }))).catch(e=>{named=null;throw e;});
   function highlight(index) {
     results.querySelector('[aria-selected=true]')?.setAttribute('aria-selected','false');
@@ -120,9 +130,27 @@ export function search({places, stations, work, format, visit, focus, vessels}) 
   async function find() {
     cancel(); current=-1;
     const id=generation, value=q.value.trim(), term=normalize(value);
-    form.classList.add('on'); q.setAttribute('aria-expanded','true');
-    form.querySelector('#drop').scrollTop=0;
-    if(!term) return draw([['Explore the city',places.filter(p=>!p.secret)]]);
+    if (!form.classList.contains('on')) {
+      form.classList.add('on');
+      q.setAttribute('aria-expanded','true');
+      fitResults();
+    }
+    drop.scrollTop=0;
+    if(!term) {
+      const explore=['Explore the city',places.filter(p=>!p.secret)];
+      const request=nearby?.();
+      if (!request) return draw([explore]);
+      draw([],'Looking near the center of the map…');
+      try {
+        const list=await request;
+        if(id!==generation) return;
+        if (!list.length) return draw([], 'No named places found in the selected layers.');
+        return draw([['Named places · straight-line distance from map center',list],explore]);
+      } catch {
+        if(id===generation) draw([explore],'Nearby places couldn’t load.');
+        return;
+      }
+    }
     const matches = items => items.filter(x => x.match.includes(term)).sort((a,b)=>(b.match===term)-(a.match===term)||a.match.indexOf(term)-b.match.indexOf(term));
     const local=matches(places).slice(0,5);
     const stops=(stations()||[]).map(s=>({name:s.n,meta:s.r.replace(/_/g,' '),station:s,match:normalize(s.n)}));
@@ -131,6 +159,7 @@ export function search({places, stations, work, format, visit, focus, vessels}) 
     const groups=[['Places',local],['Stations',train]];
     if(term.length<2) return draw(groups);
     draw(groups,'Searching…');
+    const mapped=mapMatches ? mapMatches(term,focus(),local).catch(()=>[]) : [];
     let failed=false;
     const school=schoolQuery(term);
     const shops=storefronts(value).catch(()=>[]), inst=/[a-z]{2}|^[ij]?ps? ?\d/.test(term)&&term.length>2?institutions().then(r=>r.filter(x=>x.match.includes(term)||school?.(x.match,x.bin))).catch(()=>[]):[];
@@ -149,11 +178,13 @@ export function search({places, stations, work, format, visit, focus, vessels}) 
       extra.sort((a,b)=>(b.title===term)-(a.title===term)||a.name.length-b.name.length);
       groups.splice(2,0,['Other addresses',extra.slice(0,5)]);
     }
-    let businesses=await shops, civic=await inst;
+    let businesses=await shops, civic=await inst, areas=await mapped;
     if(id!==generation) return;
     const near=focus(), dist=r=>(r.x-near.x)**2+(r.y-near.y)**2, rank=r=>r.match===term?0:r.match.startsWith(term)?1:2, known=groups.flatMap(g=>g[1]);
     civic=civic.filter(r=>!known.some(h=>h.bin&&h.bin===r.bin&&(h.match.startsWith(r.match)||r.match===normalize(h.name)))).sort((a,b)=>rank(a)-rank(b)||dist(a)-dist(b)).slice(0,5);
     businesses=businesses.filter(s=>!civic.some(r=>r.bin===s.bin&&businessName(r.name)===s.match));
+    areas=areas.filter(p=>!known.some(q=>q.bin && q.bin===p.bin && normalize(q.name)===p.match));
+    if (areas.length) groups.push(['On the map',areas]);
     groups.splice(number?2:1,0,['Schools, worship, culture and health',civic],['Storefronts',businesses]);
     if(ships.length) groups.splice(ships[0].rank===0?1:groups.length,0,['Ships in the recording',ships]);
     if(train.some(x=>x.match.startsWith(term))) { const i=groups.findIndex(g=>g[0]==='Stations'); groups.splice(1,0,groups.splice(i,1)[0]); }
@@ -164,11 +195,13 @@ export function search({places, stations, work, format, visit, focus, vessels}) 
     const priority=([group,rows])=>{
       if(!rows.length) return 3;
       const name=normalize(rows[0].name);
+      if(group==='On the map' && rows[0].terms.includes(term)) return -1;
       if(name===term) return 0;
+      if(group==='On the map' && rows[0].terms.some(n=>n.startsWith(term))) return 1;
       if(!number && group==='Buildings' && name.startsWith(term+' ')) return 1;
       return 2;
     };
-    if(!number || extra[0]?.title===term) groups.sort((a,b)=>priority(a)-priority(b));
+    if(!number || extra[0]?.title===term || areas[0]?.terms.includes(term)) groups.sort((a,b)=>priority(a)-priority(b));
     if(id!==generation) return;
     draw(groups);
     if(id!==generation) return;
@@ -207,5 +240,5 @@ export function search({places, stations, work, format, visit, focus, vessels}) 
   results.onmousedown=e=>e.preventDefault();
   form.onfocusout=e=>{if(!form.contains(e.relatedTarget))close();};
   document.addEventListener('pointerdown',e=>{if(!form.contains(e.target))close();});
-  return {close,clear(){close();q.value='';}};
+  return {close,institutions,clear(){close();q.value='';}};
 }

@@ -46,6 +46,23 @@ for n,lon,lat,r in(('Hudson River',-74.016,40.745,94),('Hudson River',-73.972,40
     p=model(np.array([[lon,lat]]))[0]; out.append([n,round(float(p[0])),round(float(p[1])),0,'w',r])
 for n,lon,lat in(('Manhattan',-73.9685,40.7795),('Brooklyn',-73.951,40.650),('Queens',-73.817,40.7185),('The Bronx',-73.868,40.848),('Staten Island',-74.151,40.580)):
     p=model(np.array([[lon,lat]]))[0]; out.append([n,round(float(p[0])),round(float(p[1])),0,'B',200])
+# Let search distinguish places that share a name. Link a landmark to a
+# building only when its name and location agree with the building index.
+import gzip
+def simple(s):
+    return re.sub(r'[^a-z0-9]','',s.lower().removeprefix('the '))
+titles={}
+for name,x,y,bin_,h,_ in json.load(gzip.open('site/search/names.bin')):
+    if bin_ and bin_%1000000: titles.setdefault(simple(name),[]).append((x,y,bin_,h))
+for geom in B.values(): sh.prepare(geom)
+for o in out:
+    n,x,y,z,k,r=o
+    if k in 'Bwb': continue
+    district=next((b for b,geom in B.items() if sh.contains_xy(geom,x,y)), '')
+    o.append(district)
+    if k=='l':
+        nearby=[q for q in titles.get(simple(n),[]) if (q[0]-x)**2+(q[1]-y)**2<150**2]
+        if len(nearby)==1: o.append(nearby[0])
 out.sort(key=lambda o:-o[5]); json.dump(out,open('site/labels.json','w'),separators=(',',':'),ensure_ascii=False)
 import collections; print(collections.Counter(o[4] for o in out))
 for k in 'hlpbi': print(k,'; '.join(f'{o[0]} {o[3] if k=="l" else ""}' for o in out if o[4]==k)[:2300])

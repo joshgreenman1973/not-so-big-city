@@ -24,6 +24,20 @@ export function kit() {
     if (arch) K.add(new THREE.CircleGeometry(r * 1.2, 14, side > 0 ? Math.PI : 0, Math.PI).rotateX(side > 0 ? -Math.PI / 2 : Math.PI / 2), x, arch * side, r * .9, 24);
     disc(r * .68, .002, spokes ? 13 : rim); for (let i = 0; i < spokes; i++) { const a = i * 2 * Math.PI / spokes + .3, g = new THREE.BoxGeometry(r * .62, .02, r * .17); g.translate(r * .33, 0, 0); g.rotateY(a); K.add(g, x, o + side * .012, r, rim); } disc(r * .17, .026, rim, 8);
   };
+  // A narrow top band, state-color footer and seven strokes. Deliberately
+  // no real registration numbers. Part of the existing close-up mesh.
+  K.plate = (x,y,z) => {
+    const f=Math.sign(x);
+    const stripe=(a,b,w,h,p)=> {
+      const X=x+f*.011, Y=y+f*a;
+      K.face([[X,Y-f*w/2,z+b-h/2],[X,Y+f*w/2,z+b-h/2],
+              [X,Y+f*w/2,z+b+h/2],[X,Y-f*w/2,z+b+h/2]],p);
+    };
+    K.box(x,y,z,.014,.31,.155,30);
+    stripe(0,.059,.122,.013,18);
+    stripe(0,-.063,.298,.017,26);
+    for(let j=-3;j<=3;j++) stripe(.038*j,-.002,j===0?.012:.022,j===0?.019:.069,18);
+  };
   K.rod = (a, b, r, p, n = 5) => { const s = new THREE.Vector3(...a), e = new THREE.Vector3(...b), g = new THREE.CylinderGeometry(r, r, s.distanceTo(e), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), e.clone().sub(s).normalize())); K.add(g, ...s.lerp(e, .5).toArray(), p); };
   K.letters = (s, mid, z, h, y, p) => { const u = h / 7, W = s.length * 6 * u - u; for (const d of [1, -1]) { let x = mid + d * W / 2; for (const c of s) { if (FONT[c]) FONT[c].split(' ').forEach((row, r) => { for (let i = 0; i < 5; i++) if (row[i] === '1') { let k = i; while (row[k + 1] === '1') k++; const a = x - d * i * u, b = x - d * (k + 1) * u, t = z + h - r * u, q = d > 0 ? [[a, y, t - u], [b, y, t - u], [b, y, t], [a, y, t]] : [[a, -y, t - u], [b, -y, t - u], [b, -y, t], [a, -y, t]]; K.face(q, p); i = k; } }); x -= d * 6 * u; } } };
   K.tri = (a, b, c, n, p) => { V.push(...a, ...b, ...c); N.push(...n, ...n, ...n); P.push(p, p, p); };
@@ -38,9 +52,11 @@ function car(K, { W, body, cabin, roof, wheels, r, pillars = [], glass = 1, ligh
   const S = cabin.map(([x, h, k]) => { const y = w * k, b = belt(x) - .03, t = belt(x) + h, f = Math.min(1, h / roof); return { x, o: [[0, b], [y, b], [y * .985, b + .05 * f], [y * (1 - .17 * f), t - .07 * f], [y * (1 - .27 * f), t - .012 * f], [y * .4, t + .02 * f], [0, t + .025 * f]] }; });
   const n = S.length - 1; K.loft(S, (i, j) => { const x = (S[i].x + S[i + 1].x) / 2, slopes = i === 0 || i === n - 1; if (j === 2) return pillars.some(p => Math.abs(p - x) < .06) ? 0 : glass; if (j > 3) return slopes ? glass : 0; return 0; }, { caps: [-1, -1], crease: 30 });
   for (const x of wheels) for (const s of [-1, 1]) K.tyre(x, s * (w - .115), r, .22, { arch: w + .004 });
+  K.pair(-1.04,w*.995,belt(-1)-.16,.165,.027,.031,5);
+  K.pair(0,w*.968,body[3][2]+.076,1.86,.038,.08,13);
   const f = body[body.length - 1], b = body[0], fx = f[0], bx = b[0];
   for (const s of [-1, 1]) { K.box(fx - .115, s * w * .7, light, .24, .33, .085, 3); K.box(fx + .005, s * w * .5, f[2] + .1, .04, .3, .1, 24); K.box(bx + .07, s * w * .76, tail, .2, .3, .15, 4); K.box(cabin[n][0] - .42, s * (w + .07), belt(.6) + .1, .13, .2, .14, 0); for (const p of pillars) K.box(p - .02, s * w * .998, .66, .012, .012, .56, 2); K.box((pillars[0] ?? 0) + .22, s * (w * .992 + .012), belt(0) - .16, .17, .025, .03, 5); }
-  K.box(fx + .004, 0, light - .02, .05, W * .42, .12, 24); K.box(fx + .015, 0, f[2] + .09, .05, W * .5, .13, 24); K.box(fx + .045, 0, f[2] + .1, .012, .31, .155, 30); K.box(bx - .012, 0, tail - .06, .015, .31, .155, 30); K.box(bx + .02, 0, b[2] + .03, .09, W * .7, .1, 24); if (rack) K.pair(-.55, w * .66, rack, 1.9, .04, .05, 24);
+  K.box(fx + .004, 0, light - .02, .05, W * .42, .12, 24); K.box(fx + .015, 0, f[2] + .09, .05, W * .5, .13, 24); K.plate(fx+.045,0,f[2]+.1); K.plate(bx-.012,0,tail-.06); K.box(bx + .02, 0, b[2] + .03, .09, W * .7, .1, 24); if (rack) K.pair(-.55, w * .66, rack, 1.9, .04, .05, 24);
 }
 const sedan = { W: 1.84, roof: .47, r: .335, light: .66, tail: .87, wheels: [-1.42, 1.42], pillars: [-.28], body: [[-2.4, .78, .4, .9], [-2.33, .9, .3, .99], [-2.05, .97, .24, 1.02], [-1, 1, .2, .97], [.8, 1, .2, .93], [1.35, .99, .2, .885], [1.95, .95, .22, .78], [2.24, .86, .27, .69], [2.36, .7, .34, .6]], cabin: [[-1.86, .02, .8], [-1.05, .455, .9], [-.31, .485, .91], [-.24, .485, .91], [.18, .47, .9], [1.1, .01, .84]] };
 const suv = { W: 1.9, roof: .6, r: .37, light: .86, tail: 1.02, wheels: [-1.42, 1.44], pillars: [-.32, -1.28], rack: 1.735, body: [[-2.34, .84, .46, 1.02], [-2.28, .94, .36, 1.1], [-1.9, .99, .3, 1.12], [-1, 1, .27, 1.1], [.8, 1, .27, 1.07], [1.3, .99, .27, 1.05], [1.95, .96, .29, .97], [2.24, .89, .34, .87], [2.36, .74, .42, .74]], cabin: [[-2.26, .03, .86], [-1.86, .56, .9], [-1.31, .6, .91], [-1.24, .6, .91], [-.35, .62, .915], [-.28, .62, .915], [.3, .6, .91], [1.14, .02, .85]] };
@@ -59,7 +75,7 @@ export function shape(type) {
       const w = 1.02, o = (k, a, b, r = .16) => [[0, a], [w * k * .92, a], [w * k, a + .1], [w * k, (a + b) / 2], [w * k * .96, b - r], [w * k * .86, b - .03], [0, b + .02]];
       K.loft([[-2.96, .97, .5, 2.42], [-2.9, 1, .42, 2.5], [1.0, 1, .34, 2.52], [1.42, .985, .34, 2.4], [2.18, .96, .34, 1.32], [2.72, .92, .38, 1.12], [2.9, .8, .46, .92]].map(([x, k, a, b]) => ({ x, o: o(k, a, b) })), (i, j) => j < 1 ? 13 : i === 3 && j > 3 ? 1 : 0);
       for (const x of [-1.9, 1.95]) for (const s of [-1, 1]) K.tyre(x, s * .9, .36, .24, { arch: w + .006, spokes: 0 }); K.face([[1.42, 1.03, 1.45], [.55, 1.03, 1.45], [.55, 1.03, 2.12], [1.02, 1.03, 2.12]], 1, true); K.pair(1.55, 1.1, 1.55, .12, .2, .3, 24); K.pair(-.6, 1.024, 1.2, .012, .012, 1.5, 2); K.pair(.46, 1.024, 1.3, .012, .012, 1.6, 2);
-      for (const s of [-1, 1]) { K.box(2.8, s * .74, .92, .2, .34, .22, 3); K.box(-2.97, s * .93, 1.35, .04, .12, .52, 4); K.box(-2.965, s * .42, 1.98, .015, .7, .56, 1); } K.box(2.9, 0, .8, .05, 1, .2, 24); K.box(-2.97, 0, 1.4, .02, .012, 1.8, 2); K.box(2.93, 0, .56, .03, .31, .155, 30); K.box(-2.975, .3, .84, .015, .31, .155, 30); K.box(-2.98, 0, .5, .12, 1.9, .14, 24); break;
+      for (const s of [-1, 1]) { K.box(2.8, s * .74, .92, .2, .34, .22, 3); K.box(-2.97, s * .93, 1.35, .04, .12, .52, 4); K.box(-2.965, s * .42, 1.98, .015, .7, .56, 1); } K.box(2.9, 0, .8, .05, 1, .2, 24); K.box(-2.97, 0, 1.4, .02, .012, 1.8, 2); K.plate(2.93,0,.56); K.plate(-2.975,.3,.84); K.box(-2.98, 0, .5, .12, 1.9, .14, 24); break;
     }
     case 'bus': { // a standard 40-foot bus in the MTA's blue and gold
       const w = 1.295, H = 3.12, o = (k, a, b, f = 0) => [[0, a], [w * k, a], [w * k, 1.28], [w * k, 1.36], [w * k * .985, b - .42], [w * k * .93, b - .1], [w * k * .74, b], [0, b + .03]];

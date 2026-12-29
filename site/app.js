@@ -16,6 +16,7 @@ import { boogie } from './boogie.js';
 import { icon } from './start.js';
 import { nyNow, daysIn, crossing, utcOffset } from './time.js';
 import { search, normalize, PJ } from './search.js';
+import { mapMatches } from './mapplaces.js';
 import { labels } from './labels.js';
 import { liveBuses } from './live.js';
 import { liveRail } from './liverail.js';
@@ -54,7 +55,7 @@ const man = await (await get('manifest.json')).json();
 // ---------- workers
 const W = [...Array(clamp((navigator.hardwareConcurrency || 4) - 2, 2, small ? 2 : 5))].map(() => {
   const w = { n: 0, up: false, tries: 0 }, start = () => { // a worker whose code didn't arrive is started again with its jobs
-    const k = w.k = new Worker('./worker.js', { type: 'module' });
+    const k = w.k = new Worker('./worker.js?v=21a8d3eb', { type: 'module' });
     k.onmessage = e => { if (e.data.up) { w.up = true; return; } const j = jobs.get(e.data.id); if (!j) return; jobs.delete(e.data.id); w.n--; e.data.e ? j.no(new Error(e.data.e)) : j.ok(e.data.r); };
     k.onerror = () => { if (w.up) return; k.terminate(); const mine = [...jobs.values()].filter(j => j.w === w); if (++w.tries > 5) { for (const j of mine) { jobs.delete(j.m.id); w.n--; j.no(new Error('worker')); } w.n = 1e6; return; } setTimeout(() => { start(); for (const j of [...jobs.values()].filter(j => j.w === w)) w.k.postMessage(j.m); }, 200 * 2 ** w.tries); };
   }; start(); return w;
@@ -283,7 +284,7 @@ async function loadTile(k) {
   try {
     const r = await work({ t: 'near', url: `t/${k}.bin` }); if (near.get(k) !== t) return; const cx = t.x, cy = t.y, base = { uFade: 0, uS: .02, uDeck: 0, uPickTile: i * 96 + j }; t.set = []; const A = (kind, g, set, z0, z1, r_) => { const s = { ...base, ...set }; t.set.push(s); const m = add(kind, g, cx, cy, s, z0, z1, r_ || 262); t.m.push(m); return m; };
     t.dem = r.dem; t.info = r.info; t.hi = r.hi; const lo = (r.t ? r.t.lo : 0) - 4;
-    if (r.b) { t.tab = tabTex(r.b.tab, r.b.tabh); t.b = A('near', geom(r.b), { uTab: t.tab, uSel: -9, uCut: SHUT }, lo, r.hi, 330); t.b.userData.only = k; }
+    if (r.b) { FR.facadeTable(r.b.tab,r.info); t.tab = tabTex(r.b.tab, r.b.tabh); t.b = A('near', geom(r.b), { uTab: t.tab, uSel: -9, uCut: SHUT }, lo, r.hi, 330); t.b.userData.only = k; }
     if (r.t) { const g = geom(r.t); if (!r.t.idx) g.setIndex(G125); const m = A('land', g, {}, lo, r.t.hi + 1); if (!r.t.idx) t.land = m; }
     if (r.s) A('near', geom(r.s), { uDeck: 1, uTab: null, uSel: -9, uCut: SHUT }, lo, r.hi);
     if (k === '70-56') { const g = await globe().catch(() => null); if (near.get(k) !== t) return; if (g) { r.hi = t.hi = Math.max(r.hi, 53); A('near', g, { uDeck: 1, uTab: null, uSel: -9, uCut: SHUT }, lo, r.hi); } }
@@ -547,7 +548,7 @@ const past = () => U.uYr.value < 2500;
 // ---------- a hidden opening: the city as the Panorama in the Queens Museum
 let film = null; const QM = 4458851;
 // place names over the map, away from the introduction, walking, the subway view, the two abstract views and the past
-const names_ = labels({ R, U, cam, groundZ, poke, small: small || touch, streets: (x, y, r) => sign.around(x, y, r), on: () => $('#names1').checked && $('#intro').hidden && !st.walk && !film?.on && !mv.xOn && mv.x < .5 && !data() && !painted() && U.uYr.value > 2500 });
+const names_ = labels({ R, cam, groundZ, only, reserved:()=>LB, small: small || touch, streets: (x, y, r) => sign.around(x, y, r), on: () => $('#names1').checked && $('#intro').hidden && !st.walk && !film?.on && !mv.xOn && mv.x < .5 && !data() && !painted() && U.uYr.value > 2500 });
 // a square picture of the city from where the camera is, wide enough to take in everything within r room metres (1:1,200) of its middle
 function shot(n, r) {
   const c = cam.clone(false); c.layers.set(0); let th = 0; for (const x of [-r, r]) for (const y of [-r, r]) { const p = v3(x * 1200, y * 1200, 0).applyMatrix4(cam.matrixWorldInverse); th = Math.max(th, Math.abs(p.x / p.z), Math.abs(p.y / p.z)); } c.fov = Math.atan(th) * 2 / RAD; c.aspect = 1; c.updateProjectionMatrix();
@@ -570,7 +571,7 @@ async function backOut(from = 0, open) {
     wake: () => { if (had) { [mv.showBus, mv.showSub, air.on] = had; had = null; } if (wx && wx !== 'clear') { sky.hold = true; setWeather(wx); } wx = ''; }, roof: () => { if (sky.hold) { sky.hold = false; poke(); } } }); __m.film = film; } } catch { return notify('That view couldn’t load.'); }
   leaveTools(); finder.clear(); if (mv.xOn) $('#bSub').click(); tool.year(0); setMode(0); await film.run(typeof from === 'number' ? from : 0, open);
 }
-const sign = signs({ U, poke });
+const sign = signs({ U, poke, streetsReady: () => { if (!only.on && st.d<1500) names_.shift(); } });
 const tool = tools({ R, U, st, scene, objs, Lw, pass, lodBoxes, applyCam, groundZ, setWalk: (a, b) => setWalk(a, b), select: (...a) => select(...a), notify, hashSoon: () => hashSoon(), closeMenus: () => closeMenus(), poke, esc: s => esc(s), ft: m => ft(m), hm: m => hm(m), sunOn: (d, m) => sun(m, d), YEAR: () => YEAR, clock: { today: () => st.now }, canvas, small, go: h => go(h), film: () => backOut(), leave: () => { leaveTools(); if (mv.xOn) $('#bSub').click(); }, show: dt => show(dt), redraw: () => { shDirty = [2, 2]; }, pastMode: on => { U.uShed.value = on ? 0 : +$('#shedOn').checked; if (vsel) select(null); } });
 function streetNote() { $('#wildNote').textContent = fauna.on ? fauna.note(focus()) : ''; const f = focus(), r = folk.on ? folk.range(f) : 0, n = r ? folk.sim.expect() : 0, k = n < 100 ? Math.round(n) : n < 1000 ? Math.round(n / 10) * 10 : Math.round(n / 100) * 100; $('#walkNote').textContent = !r ? 'Zoom in to see people on the sidewalks.' : `About ${k.toLocaleString()} people are on foot around here at this hour, by an estimate built on MIT’s model.`; { const D = roads.delivery, n = D.info && D.on && roads.range(f) ? Math.round(D.want) : 0; $('#riderNote').textContent = n > 1 ? `About ${n < 20 ? n : Math.round(n / 10) * 10} delivery riders are out near here, going by the city’s count of app orders.` : ''; } $('#sirenNote').textContent = !roads.sim.urgent || !roads.range(f) ? '' : roads.sirens ? `${roads.sirens} emergency ${roads.sirens === 1 ? 'vehicle is' : 'vehicles are'} on an urgent call nearby.` : 'No emergency vehicles are on an urgent call nearby.'; }
 setInterval(() => { if (!$('#traffic').hidden && !document.hidden) streetNote(); }, 1000);
@@ -599,6 +600,9 @@ function tick(el) { // the clock
   if (st.now) { const n = nyNow(); YEAR = n.year; st.day = n.day; st.min = n.min; } else if (st.rate) { st.min += el * st.rate / 60; while (st.min >= 1440) { st.min -= 1440; if (++st.day > daysIn(YEAR)) { st.day = 1; YEAR++; } } }
   const gap = Math.max(st.mode || U.uDusk.value <= 0 || !st.walk && st.d > 2500 ? 1 : st.sun.alt < -2.2 * RAD ? .1 : .25, st.rate / 60 * .45); /* after dark and close in, look often, so lights don't all change on the minute */ if (st.ld !== st.day || Math.abs(st.min - st.lm) >= gap) { light(); poke(); } if (Math.floor(st.min) !== st.shown) sunUI(1);
 }
+function drawNames(t,dt,rendered) {
+  names_.draw({ ...focus(),d:st.d,az:st.az,tilt:st.tilt },rt.depthTexture,NF.value,W_,H_,t,dt,rendered);
+}
 function frame(t) {
   requestAnimationFrame(frame); const el = Math.min(1.5, (t - tPrev) / 1000), dt = Math.min(.05, el); tPrev = t; pace(el); tick(el); wet.tick(el); if (!evening) tool.tick(el); sign.tick(t, el, st.walk ? { x: st.ex, y: st.ey, d: 0 } : focus(), st.walk && st.pz == null && !mv.xOn, st.az); if (!evening && st.fol && (st.rate || st.now)) ride(el); aheadRide(); if (film?.on) film.step(el); else if (!evening) move(dt, t);
   fadeOn = !!film?.open;
@@ -614,7 +618,12 @@ function frame(t) {
   }
   if (fading) { maskT.needsUpdate = true; poke(); }
   const pps = 11 * (st.now ? 1 : st.rate) * U.uPx.value / Math.max(60, focus().d), gap = clamp(420 / Math.max(pps, .01), small ? 30 : 0, 320), wetSky = !only.on && sky.falling() && !mv.xOn, go = wetSky && t - lastMv >= (small ? 30 : 15) || (mv.ready || roads.ready || air.ready) && ((st.rate || st.now) && t - lastMv >= gap || mv.ready && mv.x !== (mv.xOn ? 1 : 0));
-  if (!dirty) { if (go && (!only.on || only.trains || only.buses)) { lastMv = t; show(dt); } return; } dirty = false; applyCam(); if (painted() && !st.walk && !film?.on && stats.frames) { lastMv = t; show(dt); updateCameraUI(); return; } if (t - lastPlan > 180) {
+  if (!dirty) {
+    if (go && (!only.on || only.trains || only.buses)) { lastMv=t; show(dt); }
+    if (names_.pending) drawNames(t,dt,false);
+    return;
+  }
+  dirty = false; applyCam(); if (painted() && !st.walk && !film?.on && stats.frames) { lastMv = t; show(dt); names_.clear(); updateCameraUI(); return; } if (t - lastPlan > 180) {
     clearTimeout(planTimer); planTimer = 0;
     lastPlan = t; plan(); farPlan(); bridges();
   } else if (!planTimer) {
@@ -639,7 +648,7 @@ function frame(t) {
   } else R.render(scene, cam); stats.tri = R.info.render.triangles; stats.calls = R.info.render.calls; city_.show(false); fM.uniforms.uAo.value = blocky() ? 0 : AO1; fM.uniforms.uHue.value = blocky() ? 1 : 0;
   NF.value.set(cam.near, cam.far); sz2.value.set(ao.width, ao.height);
   if (fM.uniforms.uAo.value) { const th = Math.tan(cam.fov * RAD / 2); aoM.uniforms.uProj.value.set(th * cam.aspect, th, 0, 0); aoM.uniforms.uFull.value.set(rt.width, rt.height); aoM.uniforms.uR.value = st.walk ? .09 : .03; quad.material = aoM; R.setRenderTarget(ao); R.render(qS, gCam); }
-  tvOld = true; stats.frames++; lastMv = t; show(dt); label(); names(); updateCameraUI();
+  tvOld = true; stats.frames++; lastMv = t; show(dt); label(); names(); updateCameraUI(); drawNames(t,dt,true);
 }
 // Televisions flicker in the finished picture. Which spots do is worked out once the camera stops; while it moves they glow steadily.
 let tvs = null, tvOld = true;
@@ -673,7 +682,6 @@ function show(dt) { if (painted() && !st.walk && !film?.on && stats.frames) { //
   if (!past && !mv.xOn && mv.x < .5 && !data()) fleet_.draw(rt.depthTexture, NF.value);
   if (mv.ready && !past) { mv.draw(rt.depthTexture, NF.value, W_, H_, dt); if (!evening && vsel && !vsel.v.air && !vsel.v.ship) vtick(); if (mv.x > 0 && mv.x < 1) names(); }
   if (!evening && vsel?.v.ship) vtick();
-  names_.draw({ ...focus(), d: st.d, az: st.az, tilt: st.tilt }, rt.depthTexture, NF.value, W_, H_, performance.now(), dt);
   if (!mv.xOn && mv.x < .5) { const f = focus(), r = roads.ready ? roads.range(f) : 0; wet.draw(f, r, rt.depthTexture, NF.value); if (wet.version !== wetSeen) { wetSeen = wet.version; const on = !!wet.id; roads.flood(on ? wet.over : null); folk.flood(on ? wet.over : null); fauna.flood(on ? wet.over : null); mv.wet = on ? wet.over : null; mv.sea = wet.now?.sea ? wet.level : null; lift.uLift = wet.now?.sea ? wet.level(18200, 22000) : mv.tide; nowUI(); poke(); } } if (!mv.xOn && mv.x < .5) { if (!past) { air.draw(st.min * 60, rt.depthTexture, NF.value, vsel?.v.air); if (!evening && vsel?.v.air) vtick(); } if (soon) ahead.draw(focus(), st.min * 60, dow(0), rt.depthTexture, NF.value, W_, H_, st.mode === 6); if (!data()) sky.draw(st.walk ? 45 : st.d, rt.depthTexture, NF.value); } stats.shows = (stats.shows || 0) + 1;
 }
 const bench = n => { const q = window.requestAnimationFrame, b = new Uint8Array(4), g = R.getContext(), T = []; window.requestAnimationFrame = () => 0; for (let i = 0; i < n * 2; i++) { const t = performance.now(); if (i < n) dirty = true; else { dirty = false; lastMv = 0; } if (i < n) frame(t); else show(.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); T.push(performance.now() - t); } window.requestAnimationFrame = q; const md = a => a.sort((x, y) => x - y)[a.length >> 1]; return { full: +md(T.slice(0, n)).toFixed(1), moving: +md(T.slice(n)).toFixed(1), size: [canvas.width, canvas.height] }; };
@@ -778,6 +786,13 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 function tap(x, y) {
+  if (!meas && !painted()) {
+    const spot=names_.hit(x,y);
+    if (spot) {
+      lastTap=null;
+      return visit(spot);
+    }
+  }
   const now = performance.now(), dbl = lastTap && now - lastTap.now < 330 && Math.hypot(x-lastTap.x,y-lastTap.y)<20; lastTap = dbl ? null : {x,y,now}; const h = painted() ? null : pick(x, y); if (!meas) { const l = !painted() && LB.find(b => x > b[0] && x < b[2] && y > b[1] - 5 && y < b[3] + 5); if (l) return l[4].pen ? pcard(l[4]) : scard(l[4]); const v = mv.hit(x, y, W_, H_, h ? Math.hypot(h.x - C0 - cam.position.x, h.y - C0 - cam.position.y, h.z - cam.position.z) : 1e9); if (v) return vcard(v); if (painted()) return select(null); if (only.on) {
     const dot=only.hit(x,y);
     if (dot) {
@@ -1267,7 +1282,7 @@ let STA = null, LB = []; const labS = $('#lab'), pool = [];
 function stations() { if (STA || !mv.sub) return STA; STA = []; const subway = new Set(mv.sub.h.stations); for (const x of [...mv.sub.h.stations, ...(mv.rail ? mv.rail.h.stations : [])]) { const m = STA.find(q => q.n === x[0] && Math.hypot(q.x - x[1], q.y - x[2]) < 260); if (m) { m.r += ' ' + x[6]; m.all.push(x); } else STA.push({ subway: subway.has(x), n: x[0], x: x[1], y: x[2], z: x[3], r: x[6], all: [x] }); } for (const s of STA) s.r = [...new Set(s.r.split(' '))].join(' '); return STA; }
 function names() {
   LB = [];
-  only.markers(cam,st.d,W_,H_); only.names(cam,st.d,W_,H_,small);
+  only.markers(cam,st.d,W_,H_);
   const on = (only.stations || mv.xOn && mv.x > .4 && st.d < 26000) && stations();
   if (only.stations && on) {
     let d = '';
@@ -1405,7 +1420,7 @@ function leaveTools() {
   if(st.walk) setWalk(false);
 }
 function visit(hit) {
-  if (!hit.d || hit.zoo || hit.film || hit.store || hit.ship) only.clear();
+  if ((!hit.d || hit.zoo || hit.film || hit.store || hit.ship) && !only.includes(hit)) only.clear();
   if (hit.film) return backOut();
   leaveTools();
   if (hit.ship) {
@@ -1425,6 +1440,12 @@ function visit(hit) {
     if (mv.xOn) $('#bSub').click();
     if (st.mode) setMode(0);
     shopOn=$('#shopOn').checked=true;
+    // The two museum listings share the Fifth Avenue entrance.
+    if (hit.bin===1046946) {
+      setWalk(true,{x:25466,y:32188,exact:true});
+      st.az=119; st.look=12;
+      hashSoon(); poke(); return;
+    }
     // A little room either side of the facade, with the sign above eye level.
     const fov=W_<H_?72:58;
     const d=clamp(hit.w*.59*H_/(W_*Math.tan(fov*RAD/2)),4.5,W_<H_?10:8);
@@ -1434,7 +1455,7 @@ function visit(hit) {
     hashSoon(); poke();
   } else if (hit.station) {
     const s=hit.station;
-    if (!mv.xOn) $('#bSub').click();
+    if (!mv.xOn && !only.stations) $('#bSub').click();
     flyTo({x:s.x,y:s.y,d:750,az:0,tilt:55,then:()=>scard(s)});
   } else if (hit.d) {
     if (hit.zoo) { if (past()) $('#yrx').click(); if (mv.xOn) $('#bSub').click(); if (st.mode) setMode(0); $('#wild').checked = true; }
@@ -1442,7 +1463,7 @@ function visit(hit) {
     flyTo({x:v.x,y:v.y,d:v.d,az:v.az,tilt:v.t});
   } else {
     if (st.mode===7) setMode(0);
-    const point=hit.coords ? PJ(...hit.coords) : {x:hit.x,y:hit.y};
+    const point=hit.coords ? PJ(...hit.coords) : hit.coordsXY || {x:hit.x,y:hit.y};
     const d=clamp((hit.h||0)*1.39,310,2400);
     flyTo({...point,d,tilt:38,then:()=>{
       if(hit.bin) {pendBin=hit.bin;pendAt=point;trySelectBin();}
@@ -1462,7 +1483,7 @@ places.splice(3,0,
   {name:'The Unisphere',meta:'Flushing Meadows Corona Park',match:'unisphere flushing meadows corona park worlds world’s fair globe queens',x:35115,y:28116,d:250,az:293,t:19},
   {name:'One World Trade Center',meta:'Manhattan',match:'one world trade center 1 world trade center freedom tower wtc',x:20909,y:24397,h:1408,bin:1088469},
   {name:'Prospect Park',meta:'Brooklyn',match:'prospect park brooklyn',...PJ(-73.968,40.66),d:1530,az:11,t:42});
-const finder = search({places,stations,work,focus,vessels:term=>fleet_.find(term,st.min*60,hm),format:s=>ord(tc(s)),visit});
+const finder = search({places,stations,work,focus,mapMatches,nearby:()=>only.nearby(focus,stations),vessels:term=>fleet_.find(term,st.min*60,hm),format:s=>ord(tc(s)),visit});
 $('#q').addEventListener('focus',()=>{closeMenus();keys.clear();});
 for(const [button, panel] of Object.entries(menus)) {
   $(panel+' .x').onclick=()=>{closeMenus();$('#'+button).focus();};
@@ -1681,6 +1702,11 @@ function arrive() {
   if(a.length<2 || !a.every(Number.isFinite)) return {}; const {x,y}=PJ(a[0],a[1]), z=clamp(a[2]||16,11,19); if(x<0||x>48000||y<-1200||y>47500) return {};
   return {x,y,d:clamp(59300/2**z*innerHeight*1.9,260,40000),az:20,tilt:42};
 }
+$('#onlyNear').onclick = () => {
+  closeMenus();
+  finder.clear();
+  $('#q').focus({preventScroll:true});
+};
 $('#onlyCity').onclick = () => {
   leaveTools();
   flyTo({x:24000,y:W_<H_ ? 30900 : 21000,d:92000,az:0,tilt:90});
@@ -1703,6 +1729,8 @@ setupOnly((error,restoring) => {
   mv.vis.length=0;
   if (!restoring) select(null);
   document.body.classList.toggle('isolating',only.on);
+  names_.clear();
+  only.refreshPlaces(finder.institutions,names_.shift);
   shDirty=[2,2]; splitUI(); hashSoon(); poke();
 });
 for (const button of document.querySelectorAll('#modes button,#bSub,#bWalk,#cb,#home,#yrGo,#bFuture,#bWater,#bTraffic,#streetDemo,#wNow,#stops,#shortcuts')) {

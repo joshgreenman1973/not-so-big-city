@@ -155,18 +155,35 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
         for (let a=cell-65536; a<=cell+65536; a+=65536) for (let b=a-1; b<=a+1; b++) {
           for (let q=grid.get(b); q; q=q.nextInCell) {
             let dx = x-q.x-q.ox-q.dx, dy = y-q.y-q.oy-q.dy;
-            if (dx*dx+dy*dy >= .36 || Math.abs(p.z-q.z) > .8) continue;
+            const clearance=p.wait && q.wait ? .70 : .60;
+            if (dx*dx+dy*dy >= clearance*clearance || Math.abs(p.z-q.z) > .8) continue;
             // While passing, favour the right, instead of pushing each other backwards.
             if (p.go && q.go && Math.cos(p.h-q.h)<-.5) {
               dx += .24*Math.sin(p.h); dy -= .24*Math.cos(p.h);
             }
             let d = Math.hypot(dx,dy);
             if (d < .001) { dx = .01; d = .01; }
-            const k = Math.max(0,.60-d)*.49/d;
+            const k = Math.max(0,clearance-d)*.49/d;
             p.dx += dx*k; p.dy += dy*k; q.dx -= dx*k; q.dy -= dy*k;
           }
         }
         p.nextInCell = grid.get(cell); grid.set(cell,p);
+      }
+      for (const p of local) {
+        const x=p.x+p.ox+p.dx, y=p.y+p.oy+p.dy;
+        const cell=Math.floor(x/2)*32768+Math.floor(y/2);
+        for(let i=cell-32768;i<=cell+32768;i+=32768) for(let j=i-1;j<=i+1;j++) {
+          const obstacles=roads.obstacles.get(j);
+          if(!obstacles) continue;
+          for(const q of obstacles){
+            const dx=x-q.x, dy=y-q.y, d2=dx*dx+dy*dy;
+            if(d2>=q.clearance*q.clearance || Math.abs(p.z-q.z)>1.2) continue;
+            const d=Math.sqrt(d2);
+            if(d<.001) { p.dx+=q.clearance; continue; }
+            const amount=(q.clearance-d)*.94/d;
+            p.dx+=dx*amount; p.dy+=dy*amount;
+          }
+        }
       }
       for (const p of local) if (p.pram || p.dog) {
         const l = p.dog ? .5 * (p.ds || -1) : 0, X = p.x+p.ox+p.dx+.9*Math.cos(p.h)-l*Math.sin(p.h), Y = p.y+p.oy+p.dy+.9*Math.sin(p.h)+l*Math.cos(p.h), cell = Math.floor(X)*65536 + Math.floor(Y);
@@ -179,7 +196,7 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
     for (const p of local) {
       p.nextInCell = null;
       const d2 = p.dx*p.dx+p.dy*p.dy;
-      if (d2 > .25) { const k=.5/Math.sqrt(d2); p.dx*=k; p.dy*=k; }
+      if (d2 > .49) { const k=.7/Math.sqrt(d2); p.dx*=k; p.dy*=k; }
       if (d2 > .001 && blocked(p.x+p.ox+p.dx,p.y+p.oy+p.dy)) p.dx = p.dy = 0;
       p.ox += p.dx; p.oy += p.dy;
     }

@@ -112,6 +112,13 @@ function paint(ctx, type, label, scale) {
 export function curbs({ scene, under, stripe, work, poke, uniforms, small }) {
   const tiles=new Map(), stops=new Set(), picked=[], labels=new Map(), scale=small ? .5 : 1;
   let index, boards, posts, canvas, texture, previous='', dirty=true;
+  // Use the existing signal support when the estimated sign post would
+  // run into it. Match once when the nearby street tiles change.
+  let supports=[];
+  function setSupports(poles){
+    supports=poles;
+    dirty=true;
+  }
   const batch=(g,defines)=>{
     const geometry=new THREE.InstancedBufferGeometry().copy(g);
     const attrs=['pose','face'].map(name=>{
@@ -140,7 +147,7 @@ export function curbs({ scene, under, stripe, work, poke, uniforms, small }) {
     boards=batch(new THREE.PlaneGeometry(1,1),{});
     posts=batch(new THREE.CylinderGeometry(.034,.045,1,7).rotateX(Math.PI/2).translate(0,0,.5),{POST:1});
   }
-  function rebuild(x,y,z,enabled) {
+  function rebuild(x,y,z,enabled,signals) {
     picked.length=0; stops.clear();
     if(!enabled) { boards?.finish(0); posts?.finish(0); return; }
     const near=[];
@@ -151,6 +158,7 @@ export function curbs({ scene, under, stripe, work, poke, uniforms, small }) {
       }
     }
     near.sort((a,b)=>a.d-b.d);
+    const postsHere=signals ? supports.filter(p=>Math.abs(p.x-x)<160 && Math.abs(p.y-y)<160) : [];
     if(!boards && !near.length) return;
     if(!boards) init();
     let i=0,j=0;
@@ -175,7 +183,9 @@ export function curbs({ scene, under, stripe, work, poke, uniforms, small }) {
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
     for(const {type,r} of near) {
       if(i>126) break;
-      const x=r[0]*.1,y=r[1]*.1,z=r[2]*.1,a=r[3]*.001;
+      let x=r[0]*.1,y=r[1]*.1,z=r[2]*.1;
+      const a=r[3]*.001;
+      let support=null, base=-.18, low=3.12;
       const board=(s,angle,dz,w,h,pad=0)=>{
         const key=type+s;
         if(!labels.has(key)){
@@ -190,12 +200,25 @@ export function curbs({ scene, under, stripe, work, poke, uniforms, small }) {
       };
       let info, tall, width;
       if(type==='s') {
+        let best=1.55**2;
+        for(const p of postsHere){
+          const d=(p.x-x)**2+(p.y-y)**2;
+          if(d<best && Math.abs(p.z-z)<1){ support=p; best=d; }
+        }
+        if(support){
+          ({x,y,z}=support);
+          // Mount above a short three-lens head or above the walk box
+          // and below the arm of a tall signal mast.
+          const shortPost=support.t==='post';
+          low=shortPost?4.48:3.39;
+          base=shortPost?4.08:Infinity;
+        }
         const plate=(s,angle,dz)=>{
           const label=short(s), w=Math.min(2.38,Math.max(1.22,.17*label.length+.28));
-          board(label,angle,dz,w,.39,.047); return w;
+          board(label,angle,dz,w,.39,support && support.t !== 'post' ? .12 : .047); return w;
         };
-        width=Math.max(plate(r[4],a,3.12),plate(r[6],r[5]*.001,3.54))*.52;
-        tall=3.76;
+        width=Math.max(plate(r[4],a,low),plate(r[6],r[5]*.001,low+.42))*.52;
+        tall=low+.64;
         info=[r[4]+' & '+r[6],'The names are from the city’s street file. Which corner has the pole is an estimate.'];
       } else if(type==='b') {
         stops.add(r[0]*1000000+r[1]);
@@ -207,8 +230,8 @@ export function curbs({ scene, under, stripe, work, poke, uniforms, small }) {
         r[4].slice(0,2).forEach((s,k)=>board(s,a,2.65-.64*k,.51,.61,.048));
         info=['Parking sign','From the city’s sign inventory, simplified. Its spot is approximate, and the arrows are left out. Check the posted signs before you park.',{rules:r[4]}];
       }
-      if(type!=='b') posts.put(j++,x,y,z-.18,0,0,tall+.18);
-      picked.push({x,y,z,tall,width,info,plate:type==='s'?2.86:type==='b'?2.32:1.66});
+      if(type!=='b' && base<tall) posts.put(j++,x,y,z+base,0,0,tall-base);
+      picked.push({x,y,z,tall,width,info,plate:type==='s'?low-.26:type==='b'?2.32:1.66});
     }
     boards.finish(i); posts.finish(j);
   }
@@ -221,7 +244,7 @@ export function curbs({ scene, under, stripe, work, poke, uniforms, small }) {
     for(const [k,t] of tiles) drop(k,t);
     previous=''; rebuild(0,0,0,false);
   }
-  function draw(x,y,z,enabled,drawn){
+  function draw(x,y,z,enabled,drawn,signals){
     if(z>580) return clear();
     if(!index){
       index=new Set();
@@ -229,7 +252,7 @@ export function curbs({ scene, under, stripe, work, poke, uniforms, small }) {
         index=new Set(d.tiles); dirty=true; poke();
       }).catch(()=>{ setTimeout(()=>{ index=null; poke(); },15000); });
     }
-    const key=[Math.round(x/10),Math.round(y/10),Math.round(z/10),enabled].join();
+    const key=[Math.round(x/10),Math.round(y/10),Math.round(z/10),enabled,signals].join();
     if(dirty || key!==previous){
       dirty=false; previous=key;
       const want=new Set();
@@ -251,9 +274,9 @@ export function curbs({ scene, under, stripe, work, poke, uniforms, small }) {
         });
       }
       for(const [k,t] of tiles) if(!want.has(k)) drop(k,t);
-      rebuild(x,y,z,enabled);
+      rebuild(x,y,z,enabled,signals);
     }
     drawn.push(...picked);
   }
-  return {draw,clear,hasStop:(x,y)=>stops.has(Math.round(x*10)*1000000+Math.round(y*10))};
+  return {draw,clear,setSupports,hasStop:(x,y)=>stops.has(Math.round(x*10)*1000000+Math.round(y*10))};
 }

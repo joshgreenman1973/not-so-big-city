@@ -1,5 +1,5 @@
 // One address on a page: sun at the front through the year, mapped flooding, people. bake/address.py works out the sun and the floods ahead of time.
-import { CL, ft, tc, esc, ord, kindOf, placeRows, designated } from './names.js';
+import { CL, ft, placeName, tc, esc, ord, kindOf, placeRows, designated } from './names.js';
 import { normalize, schoolQuery, cityAddresses, alternate, PJ } from './search.js';
 import { utcOffset, daysIn, nyNow } from './time.js';
 const $ = s => document.querySelector(s), BORO = ['', 'Manhattan', 'the Bronx', 'Brooklyn', 'Queens', 'Staten Island'], RAD = Math.PI / 180, now = nyNow(), YEAR = now.year, DAYS = daysIn(YEAR);
@@ -152,7 +152,7 @@ function index(key) {
       const place=key==='places', named=place||key==='names';
       const [label,x,y,bin,,address]=place?[row[0],...row.slice(3)]:row;
       const borough=BORO[Math.floor(bin/1e6)]?.replace(/^the /,'') || '';
-      const name=named ? label : ord(tc(label));
+      const name=named ? placeName(label) : ord(tc(label));
       const meta=[place && kindOf(row[1],row[2]),named && address && ord(tc(address)),borough].filter(Boolean).join(' · ');
       return {name,x,y,bin,meta,match:normalize(name+' '+borough),title:normalize(name)};
     })).catch(err=>{ cache.delete(key); throw err; });
