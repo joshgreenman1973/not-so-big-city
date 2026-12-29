@@ -472,11 +472,38 @@ void main(){
   if(vId>-.5&&abs(vId-uSel)<.5) L=L*.45+vec3(.56,.32,.025);
   o=finish(L,vW);
 }`;
+// the lit tops of the Empire State Building, above the 72nd floor, and the Chrysler Building. site/spires.js sets the colors for the night
+const CROWN = `uniform vec4 uEsb; uniform vec3 uEsbC[4]; uniform float uChr;
+vec3 crowns(vec3 n,float h){
+  vec2 e=vW.xy-vec2(-766.8,4331.8);
+  if(uEsb.x>0.&&h>266.&&dot(e,e)<1700.){
+    int c=int(uEsb.y+.5), pat=int(uEsb.z+.5), mast=int(uEsb.w+.5), z=h<290.?0:h<319.?1:h<381.?2:3; vec3 k;
+    float base=z==0?266.:z==1?290.:z==2?319.:381., f=(h-base)/(z==0?24.:z==1?29.:62.), band=mod(floor((h-266.)/5.6),2.);
+    if(pat==1){ k=c<3||z==0?(band<.5?uEsbC[0]:uEsbC[1]):z==1||c<4?uEsbC[2]:uEsbC[3]; }
+    else k=c<2?uEsbC[0]:c==2?uEsbC[z<1?0:1]:c==3?uEsbC[min(z,2)]:uEsbC[z];
+    float g=1.;
+    if(pat==2){ vec2 q=vec2(dot(vW.xy,vec2(-n.y,n.x))/2.4,h/3.2); vec3 r=rnd(ivec3(floor(q),7)); g=mix(.35+1.5*step(.62,r.x),.92,smoothstep(.3,.8,max(fwidth(q.x),fwidth(q.y)))); if(c==4) k=uEsbC[int(r.y*3.99)]; }
+    if(h>319.&&mast==1) k=h>362.?mix(vec3(1.,.55,.10),vec3(1.,.20,.02),smoothstep(362.,392.,h)):vec3(1.,.93,.80);
+    if(h>319.&&mast==2){ float s=fract(h/15.+atan(e.y,e.x)/6.2832); k=mix(vec3(.02,.62,.10),vec3(1.,.05,.03),smoothstep(.30,.24,s)); }
+    float side=.62+.38*abs(dot(n.xy,vec2(.8746,-.4848))), row=mix(.72+.28*smoothstep(.2,.45,abs(fract(h/3.7)-.5)),.88,smoothstep(.2,.6,fwidth(h)/3.7));
+    return k*uEsb.x*g*(n.z>.55?.30:side*row*mix(1.5,.62,clamp(f,0.,1.)));
+  }
+  e=vW.xy-vec2(103.8,4685.4);
+  if(uChr>0.&&h>228.&&dot(e,e)<420.&&n.z<.8){
+    // triangular windows in seven nested arches on each face
+    vec2 A=vec2(.8746,-.4848), B=vec2(.4848,.8746); float a=abs(dot(n.xy,A))>abs(dot(n.xy,B))?dot(e,B):dot(e,A), w=max(fwidth(h),fwidth(a)), soft=smoothstep(.25,1.1,w);
+    for(int i=0;i<7;i++){ float k=float(i), R=10.6-k*1.42, H=236.+k*5.6; vec2 p=vec2(a,(h-H)*.86); float r=length(p); if(p.y<0.) r=abs(p.x);
+      if(r<R){ float t=(R-r)/1.75; if(t>1.) return vec3(0.); float s=p.y<0.?h/2.1:atan(p.y,p.x)*R/2.1, d=abs(fract(s)-.5)*2., on=smoothstep(t+.12+w*.4,t-.06-w*.4,d)*step(.04,t); return vec3(1.,.84,.58)*uChr*mix(on*2.1,.85,soft); } }
+  }
+  return vec3(0.);
+}
+`;
 export const solidFS = far => COMMON + LIGHT + NIGHT + GRAIN + `
 ${far ? '' : 'flat in vec2 vTB;'} in vec3 vW,vN,vC; in vec4 vF; in vec2 vP; flat in float vId, vFade, vUse, vMt, vAge, vLot; flat in int vKey; uniform vec3 uUses[7];
 #define KEY (vKey&16777215)
  ${far?'':TRIM+FACADE}
  uniform float uFade, uFloors, uDeck; ${far ? '' : 'uniform vec2 uCut;'} layout(location=0) out vec4 o;
+${CROWN}
 void main(){
   ${far ? `if(ign(gl_FragCoord.xy)<vFade) discard;` : `if(ign(gl_FragCoord.xy)>=uFade) discard;`}
   #ifdef ONLY
@@ -529,6 +556,7 @@ void main(){
         bool on=uDusk>0.&&lamp(cc,key,vUse,q.y); L=mix(L,fur*(uSky*.75+uSunCol*.3*s+(on?vec3(.22,.17,.11):vec3(.03)*uDusk)),k.x*.94); L+=k.x*k.y*vec3(.55,.75,.22)*mix(.18,.55,uNight); } } }`} } } }
   ${far ? '' : 'if(vF.w>5.5) L+=vec3(1.,.86,.6)*1.6*uDusk;'}
   if(FLAT&&vUse>-.5) L+=lin(c)*vec3(1.,.86,.62)*uNight*chance(vUse)*(n.z>.55?1.15:.8); // at night, brighter where more windows would be lit
+  if(!DATA&&uDeck<.5&&uDusk+uChr>0.) L+=crowns(n,vF.x);
   if(DATA && vUse>=0.) L=mix(L,lin(c),.49);
   ${far ? '' : 'if(!FLAT&&vId>-.5&&abs(vId-uSel)<.5) L+=vec3(.48,.25,.015);'}
   o=finish(L,vW);

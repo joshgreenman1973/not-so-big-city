@@ -1,5 +1,6 @@
 """What's on tonight, for the venue signs -> site/tonight.json. Runs every day in .github/workflows/tonight.yml; standard library only.
 Broadway shows with their opening and closing dates, and home games, come from Wikipedia (CC BY-SA 4.0). Barclays Center's other events come from its public events page.
+The Empire State Building's colors come from its own light calendar: only each night's color name and hours are kept.
 Madison Square Garden's and the Apollo's own sites don't allow automated collection, so their concerts are missing."""
 import json,re,html,time,datetime,urllib.parse,subprocess,sys
 OUT='site/tonight.json'; TODAY=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-5))).date(); MO={m:i+1 for i,m in enumerate('January February March April May June July August September October November December'.split())}; DATE=r'('+'|'.join(MO)+r') (\d{1,2})'
@@ -57,6 +58,32 @@ def barclays():
         if mo: y=u.year+(1 if mo==1 and u.month==12 else -1 if mo==12 and u.month==1 else 0); O.append(('barclays',f'{y}-{mo:02d}-{int(D[2]):02d}',plain(h[1])[:60]))
     if not O: raise RuntimeError('no Barclays events read')
     print('Barclays page',len(O)); return O
+def hours(t):
+    "when a display runs, on a clock that goes from 12 at noon to 36 at the next noon; None if it belongs to the night before"
+    t=t.replace('\u2013','-'); H=lambda h,m,p: int(h)%12+(int(m) if m else 0)/60+(12 if p=='p' else 24)
+    if re.search(r'midnight (?:to|-) sunrise',t,re.I): return (24,31,-1)
+    if re.search(r'sunset (?:to|-) sunrise',t,re.I): return (12,31,0)
+    m=re.search(r'sunset (?:to|-) (\d+)(?::(\d\d))? ([ap])\.m',t,re.I)
+    if m: return (12,H(*m.groups()),0)
+    m=re.search(r'(\d+)(?::(\d\d))?(?: ([ap])\.m\.)? ?(?:to|-) ?(\d+)(?::(\d\d))? ([ap])\.m',t,re.I)
+    if m: return (H(m[1],m[2],m[3] or m[6]),H(m[4],m[5],m[6]),0)
+    return (12,26,0)     # sunset to 2 a.m., the building's usual hours
+def lights(old):
+    "the Empire State Building's colors by the date each evening began"
+    first=TODAY.replace(day=1); months=[]; d=first if old else (first-datetime.timedelta(days=330)).replace(day=1)
+    while d<=first+datetime.timedelta(days=62): months.append(d); d=(d+datetime.timedelta(days=32)).replace(day=1)
+    O={k:[tuple(e) for e in v] for k,v in old.items()}; n=0
+    for mo in months:
+        s=get(f'https://www.esbnyc.com/about/tower-lights/calendar/{mo:%Y%m}'); N={}
+        for b in s.split('<article class="lse"')[1:]:
+            a=re.search(r'data-date=([\d-]{10})',b); c=re.search(r'class="name">([^<]*)',b); w=re.search(r'field_description">([\s\S]*?)</div>',b)
+            if not(a and c): continue
+            x,y,k=hours(html.unescape(re.sub(r'<[^>]+>',' ',w[1])) if w else ''); t=str(datetime.date.fromisoformat(a[1])+datetime.timedelta(days=k)); N.setdefault(t,[]).append((plain(c[1])[:90],round(x,3),round(y,3))); n+=1
+        for t,v in N.items(): O[t]=sorted(set(v if t[:7]==f'{mo:%Y-%m}' else O.get(t,[])+v))
+        if N:
+            for t in [t for t in O if t[:7]==f'{mo:%Y-%m}' and t not in N and int(t[8:])<28]: del O[t]
+    if not n: raise RuntimeError('no tower lights read')
+    lo=str(TODAY.replace(month=1,day=1)-datetime.timedelta(days=40)); O={k:O[k] for k in sorted(O) if k>=lo}; print('tower lights',n,len(O)); return O
 def main():
     Y=TODAY.year; s=Y if TODAY.month>=8 else Y-1; W=lambda n:[(f'{s}–{(s+1)%100:02d} {n}',s,s+1)]; S=lambda n:[(f'{Y} {n}',Y,Y),(f'{Y+1} {n}',Y+1,Y+1)] if TODAY.month>9 else [(f'{Y} {n}',Y,Y)]; old={}; bad=[]
     try: old=json.load(open(OUT))
@@ -73,10 +100,12 @@ def main():
     g={(v,d) for v,d,_ in G}; G+=[b for b in B if (b[0],b[1]) not in g]
     try: shows=broadway(); asof=str(TODAY)
     except Exception as e: bad.append(f'Broadway: {e}'); shows=old.get('shows',{}); asof=old.get('asof')
+    try: esb=lights(old.get('lights',{}))
+    except Exception as e: bad.append(f'Empire State: {e}'); esb=old.get('lights',{})
     lo=str(TODAY-datetime.timedelta(days=2)); games={}
     for v,d,t in sorted(set(G)):
         if d>=lo: games.setdefault(v,[]).append([d,t])
     if not shows or sum(map(len,games.values()))<10: raise SystemExit('too little read; keeping the old file. '+'; '.join(bad))
-    json.dump(dict(asof=asof,shows=shows,games=games),open(OUT,'w'),ensure_ascii=False,separators=(',',':')); print(len(shows),'shows',{k:len(v) for k,v in games.items()}); print(*[(k,v[:2]) for k,v in games.items()],sep='\n')
+    json.dump(dict(asof=asof,shows=shows,games=games,lights=esb),open(OUT,'w'),ensure_ascii=False,separators=(',',':')); print(len(shows),'shows',{k:len(v) for k,v in games.items()}); print(*[(k,v[:2]) for k,v in games.items()],sep='\n')
     if bad: print('NOT REFRESHED:',*bad,sep='\n  '); sys.exit(1)
 if __name__=='__main__': main()

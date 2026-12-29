@@ -52,7 +52,10 @@ vec3 towerGlass(int k,vec3 n,float sh) {
     vec2 a=vec2(dot(p,axis),dot(p,crossAxis));
     u=atan(a.y,a.x)*((k==67?56.:120.)*1.52/6.283185307);
   }
-  if(k==69 || k==70 || k==71 || k==72) u=vP.x;
+  // Walls drawn from scan triangles carry no width of their own, so
+  // measure along the wall from a fixed point instead.
+  float along=vP.y>0.?vP.x:dot(vW.xy,normalize(vec2(-n.y,n.x)));
+  if(k==69 || k==70 || k==71 || k==72) u=along;
   bool work=k==66||k==68||k==71||k==72;
   float useKind=work?3.:2.;
   vec3 panel=vec3(.29,.34,.37), metal=vec3(.19,.22,.23);
@@ -63,7 +66,7 @@ vec3 towerGlass(int k,vec3 n,float sh) {
     float pitch=vF.y/max(vF.z,1.);
     fh=pitch>=2.55&&pitch<=5.5 ? pitch : vUse==3.?4.:3.2;
     bay=vP.y>1.?vP.y/max(1.,floor(vP.y/1.56+.5)):1.56;
-    u=vP.x; strip=vUse==3.?.38:.5;
+    u=along; strip=vUse==3.?.38:.5;
     panel=vC*.80; useKind=clamp(vUse,2.,4.);
   }
   if(k==60){ fh=4.08; bay=1.47; strip=.43; panel=vec3(.25,.28,.30); }
