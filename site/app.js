@@ -54,7 +54,7 @@ const hex = h => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3(
 
 // a dropped download is tried again, up to four times
 async function get(u, n = 0) { try { const r = await fetch(u); if (r.status >= 500) throw new Error(r.status + ' ' + u); return r; } catch (e) { if (n > 3) throw e; await new Promise(q => setTimeout(q, 250 * 2 ** n)); return get(u, n + 1); } }
-const man = await (await get('manifest.json?v=a8f2aad0')).json();
+const man = await (await get('manifest.json?v=ba8d4368')).json();
 // ---------- workers
 const W = [...Array(clamp((navigator.hardwareConcurrency || 4) - 2, 2, small ? 2 : 5))].map(() => {
   const w = { n: 0, up: false, tries: 0 }, start = () => { // a worker whose code didn't arrive is started again with its jobs
@@ -432,7 +432,7 @@ let cityReady = 0, shown = false, drawn = false;
 // The opening picture fades once the blocks around the view are in and a frame has been drawn.
 function reveal() { shown = true; if (!drawn) return; const p = $('#still'); if (p && !p.classList.contains('off')) { poke(); setTimeout(() => p.classList.add('off'), 250); setTimeout(() => p.remove(), 1300); } }
 async function loadCity() {
-  const res = await get('city0.bin?v=b4098ca5'); if (!res.ok || !res.body) throw new Error('city0'); const f = focus(), size = man.blocks.reduce((n, b) => Math.max(n, b[2] + b[3]), 0), buf = new Uint8Array(size), rd = res.body.getReader(), jobs = [];
+  const res = await get('city0.bin?v=70dff3bb'); if (!res.ok || !res.body) throw new Error('city0'); const f = focus(), size = man.blocks.reduce((n, b) => Math.max(n, b[2] + b[3]), 0), buf = new Uint8Array(size), rd = res.body.getReader(), jobs = [];
   // The blocks are stored nearest the opening view first and drawn as they arrive.
   const away = b => Math.hypot(b[0] * 2000 + 1000 - f.x, b[1] * 2000 + 1000 - f.y), near_ = man.blocks.filter(b => away(b) < 5500).length; let have = 0, next = 0, got = 0;
   const one = async ([i, j, o, n, sb, z0, z1]) => {

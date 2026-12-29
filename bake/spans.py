@@ -222,7 +222,7 @@ def gwb():
         for a in (-1,1): u=sorted((a*13,a*27)); E(box(u[0],-6,u[1],6.5),12,STONE2)
     o.both(tower); o.cables(.46,18.3,.06,foot=0); o.truss((-16.2,16.2),-9,-.9,9.15,M,.42,.26,A=o.A); o.slab(-o.A,o.A,-15,15,-8.4,-7.8,M,20); o.slab(-130,130,-16,16,-.8,-.3,M,20); return o   # the last piece closes a hole where the two states' surveys meet
 ALL=[brooklyn,manhattan,williamsburg,verrazzano,whitestone,throgs,rfk,gwb]
-def clean(O):   # take out laser points that solid parts replace
+def clean(O,O2,drop):   # take out laser points that solid parts replace
     from reshape import read
     if not os.path.isdir('work/br_points'): shutil.copytree('site/br','work/br_points')
     m=json.load(open('site/manifest.json')); new=[]; cut=0
@@ -233,6 +233,9 @@ def clean(O):   # take out laser points that solid parts replace
             s=(p-o.m)@o.c; y=(p-o.m)@o.n; near=(abs(s)<o.A+4)&(abs(y)<(26 if o.key!='gwb' else 30))
             if not near.any(): continue
             h=np.full(len(p),1e9); h[near]=z[near]-o.deck(s[near]); tower=abs(abs(s)-o.L)<(15 if o.key!='verrazzano' else 17); keep&=~(near&((h>-11)|(tower&(z>-5))|(abs(s)<o.L-30)))
+        k_=b[6] if b[6][:2]=='nj' else ''.join(x for x in b[6] if x.isdigit())
+        for o in O2:
+            if k_ in o.ks: keep&=~drop(o,np.c_[p,z])
         cut+=(~keep).sum()
         if b[6].endswith('c') and b[6][:-1].isdigit(): keep[:]=False
         f=f'site/br/{b[6]}.bin'
@@ -243,14 +246,16 @@ def clean(O):   # take out laser points that solid parts replace
         K=tiles.Pack(); K.add('v',v[keep],3); K.add('q',q[keep],1); K.out(f); b=list(b); b[5]=int(keep.sum()); b[4]=int(z[keep].max())+2; new.append(b)
     print('laser points replaced',int(cut),'files left',len(new)); return new
 if __name__=='__main__':
+    from trusses import ALL2,drop   # the truss, arch, cable-stayed, lift and swing bridges
     O=[]; J={}; L=[]
-    for f in ALL:
-        o=f(); O.append(o); tops=[round(float(o.main(C,o.L)[0]),1) for C in o.cab]; print(o.name,'typical miss',np.round(o.miss,2),'low',[round(float(C['low']),1) for C in o.cab],'tower',tops,'triangles',len(o.T),'bars',len(o.B))
+    for f in ALL+ALL2:
+        o=f(); O.append(o)
+        if f in ALL: tops=[round(float(o.main(C,o.L)[0]),1) for C in o.cab]; print(o.name,'typical miss',np.round(o.miss,2),'low',[round(float(C['low']),1) for C in o.cab],'tower',tops,'triangles',len(o.T),'bars',len(o.B))
         P=np.array([[*a,*b,*c] for a,b,c,_ in o.T]); m=np.array([t[3] for t in o.T],np.uint8); B=np.array(o.B); ctr=np.round(o.m); P=P.reshape(-1,3)-[*ctr,0]; B[:,:2]-=ctr; B[:,3:5]-=ctr
         r=np.random.default_rng(3); h=np.where(B[:,8]==2,r.random(len(B)),0); d=struct.pack('<4I',len(m),len(B),0,0)+P.astype('<f4').tobytes()+B[:,:7].astype('<f4').tobytes()+np.c_[B[:,7],B[:,8],np.round(h*255)].astype(np.uint8).tobytes()+m.tobytes()
-        z=gzip.compress(d,9,mtime=0); rad=int(max(np.hypot(*P[:,:2].T).max(),np.hypot(B[:,0],B[:,1]).max()))+3; J[o.key]=dict(name=o.name,miss=[round(x,2) for x in o.miss],bars=len(B),triangles=len(m)); o.z_=z; L.append([o.name,int(ctr[0]),int(ctr[1]),rad,int(max(P[:,2].max(),B[:,5].max()))+2,o.key,len(z)])
+        z=gzip.compress(d,9,mtime=0); rad=int(max(np.hypot(*P[:,:2].T).max(),np.hypot(B[:,0],B[:,1]).max()))+3; J[o.key]=dict(name=o.name,miss=[round(x,2) for x in o.miss],bars=len(B),triangles=len(m),seen=getattr(o,'seen',0),asked=getattr(o,'asked',0)); o.z_=z; L.append([o.name,int(ctr[0]),int(ctr[1]),rad,int(max(P[:,2].max(),B[:,5].max()))+2,o.key,len(z)])
     print(L)
     if '--fit' in sys.argv: sys.exit()
-    new=clean(O)
+    new=clean(O[:len(ALL)],O[len(ALL):],drop)
     for o in O: open(f'site/br/span-{o.key}.bin','wb').write(o.z_)
     m=json.load(open('site/manifest.json')); m['bridges']=new; m['spans']=[l[:6] for l in L]; json.dump(m,open('site/manifest.json','w'),separators=(',',':')); json.dump(J,open('work/spans.json','w'),indent=1)
