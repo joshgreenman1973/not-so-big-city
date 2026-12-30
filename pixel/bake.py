@@ -1,5 +1,5 @@
 """A few blocks of one neighborhood, turned to run square with their own street grid -> pixel/<place>.json. Run pixel/pack.py to include the result in the standalone page.
-Usage: bake.py slope|midtown|village|jackson|coney"""
+Usage: bake.py PLACE, where PLACE is a name in places.json"""
 import os,sys,json,gzip,pickle,glob; sys.path.insert(0,'bake')
 import numpy as np,pandas as pd,shapely as sh
 from collections import defaultdict

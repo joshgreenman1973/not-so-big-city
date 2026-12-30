@@ -263,7 +263,9 @@ function inspectDetail(X,Y){
 // These four cats belong to the illustration. A tap earns a tiny heart.
 const kitten={
   slope:[181,152,0,'Penny'],midtown:[86.6,151.9,2,'Metro'],
-  village:[197.7,163,1,'Pepper'],jackson:[192.6,139.1,0,'Mango']
+  village:[197.7,163,1,'Pepper'],jackson:[192.6,139.1,0,'Mango'],
+  times:[176.5,352,1,'Broadway'],flatiron:[236,170,0,'Wedge'],harlem:[190,161.5,2,'Ella'],chinatown:[193,176,1,'Dumpling'],
+  williamsburg:[193,120,2,'Vinyl'],belmont:[210.5,52,0,'Cannoli'],flushing:[212,126,1,'Lychee'],stgeorge:[219,132,2,'Ferry']
 }[D.id];
 let heart=-5;
 function cat(g,cx,cy,dyn){

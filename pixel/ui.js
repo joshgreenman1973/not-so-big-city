@@ -22,8 +22,10 @@ function lookUp(){
   if(seaside)return seaside.look();
   let offset=14;
   if(el&&!(st.view%2))offset+=Math.max(0,39-Math.abs(me.y-el.y)*.85);
+  const look={flatiron:[216,172,2,120],stgeorge:[217,140,3,110],times:[186,346,0,130],harlem:[179,158,0,40]}[D.id];
+  if(look&&st.view===look[2])offset+=Math.max(0,look[3]-1.6*Math.hypot(me.x-look[0],me.y-look[1]));
   if(D.id==='midtown'&&st.view===0)offset+=Math.max(0,51-Math.hypot(me.x-100,me.y-150));
-  return Math.min(offset,VH*.18)
+  return Math.min(offset,VH*(look?.3:.18))
 }
 function center(){[st.cx,st.cy]=T(me.x,me.y);st.cy-=lookUp()}
 function locate(){st.follow=1;center();me.mark=st.t+3;say('')}
@@ -173,16 +175,17 @@ function frame(t){
   requestAnimationFrame(frame)
 }
 function switchPlace(key){
-  if(key===D.id||!Object.hasOwn(PLACES,key)||!$('#load').hidden)return;
-  KEEP={year:st.year,day:st.day,season:st.season,wet:st.wet,precip:st.precip,intensity:st.intensity,min:st.min,run:st.run,view:st.view,zoom:st.zoom,top:st.top,streetZoom:st.streetZoom};
-  const params=new URLSearchParams({place:key,season:st.season,hour:(st.min/60).toFixed(3),view:st.view,zoom:st.zoom});
+  const failed=$('#load button');
+  if(!Object.hasOwn(PLACES,key)||!$('#load').hidden&&!failed)return;
+  if(key===D.id&&!failed)return;
+  KEEP={year:st.year,day:st.day,season:st.season,wet:st.wet,precip:st.precip,intensity:st.intensity,min:st.min,run:st.run,zoom:st.zoom,top:st.top,streetZoom:st.streetZoom};
+  const params=new URLSearchParams({place:key,season:st.season,hour:(st.min/60).toFixed(3),zoom:st.zoom});
   if(st.wet){params.set('wet','1');params.set('strength',st.intensity);params.set('precip',snowing()?'snow':'rain')}
   if(st.day)params.set('day',st.day);
   params.set('year',st.year);
   if(!st.run)params.set('stop','1');if(st.top)params.set('top','1');
   history.replaceState(null,'','#'+params);
-  $('#load').hidden=false;
-  setTimeout(()=>play(key),40)
+  visit(key)
 }
 const crest=$('#crest').getContext('2d');
 for(const [x,w,h] of [[0,4,5],[5,4,9],[10,5,12],[16,3,6],[20,3,8]]){
@@ -192,7 +195,7 @@ for(const [x,w,h] of [[0,4,5],[5,4,9],[10,5,12],[16,3,6],[20,3,8]]){
 R(crest,12,0,1,4,'#fff2cb');R(crest,11,2,3,1,'#fff2cb');
 addEventListener('resize',fitView,SIG);
 const z=innerWidth<700?2:innerWidth>1800?4:3;
-st.zoom=Math.round(num('zoom',1,6,KEEP.zoom||z-((D.id==='midtown'||el||D.id==='village')&&z>2?1:0)));
+st.zoom=Math.round(num('zoom',1,6,KEEP.zoom||z-((['midtown','village','times','flatiron','stgeorge'].includes(D.id)||el)&&z>2?1:0)));
 $('#pier').hidden=!seaside;
 if(seaside){
   const picker=$('#rides');
@@ -213,9 +216,6 @@ window.__p={builds:()=>builds,LIGHTS,lanes,st,me,cars,folk,ft,D,T,items:()=>item
 const run=st.run;st.run=0;for(let i=0;i<60;i++)step(.05);st.run=run;
 center();clock();$('#load').hidden=true;
 $('#place').value=D.id;$('#place').onchange=e=>switchPlace(e.target.value);
-for(const b of document.querySelectorAll('#go button')){
-  b.setAttribute('aria-pressed',b.dataset.p===D.id);b.onclick=()=>switchPlace(b.dataset.p)
-}
 say('');seaside?.focusRide();
 if(!seaside&&(!Q.has('stop')||Q.has('tip'))&&RUN===1){
   say(matchMedia('(pointer:coarse)').matches?'Tap to walk. Drag to look around.':'Walk with the arrow keys',

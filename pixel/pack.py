@@ -1,6 +1,6 @@
-"""Build the self-contained pixel city, including its maps and original font."""
+"""Build the pixel city. The site loads one neighborhood at a time; the copy in outputs/ carries them all."""
 from pathlib import Path
-import base64, gzip, json
+import base64, gzip, hashlib, json
 
 src = Path('pixel')
 def read(name):
@@ -22,13 +22,21 @@ html = read('index.html')
 parts = dict(FONT=base64.b64encode((src/'dots.ttf').read_bytes()).decode(),
              ART=read('art.js'), TOWER=read('tower.js'), GAME=read('game.js'),
              RIDES=Path('site/coney.js').read_text().replace('export function','function')+'const MIDWAY=(()=>{'+Path('site/midway.js').read_text().replace('export ','')+';return {COASTERS,RIDES,KARTS,GOLF,STANDS,FRONTS,smooth,course,motor,rideGuide,visitors}})();\n'+read('midway.js'),
-             CONEY=read('coney.js'), TOP=read('top.js'), DETAILS=read('details.js'), WALK=read('walk.js'), UI=read('ui.js'),
-             DATA=json.dumps(data, separators=(',',':'), ensure_ascii=False).replace('</','<\\/'))
+             CONEY=read('coney.js'), TOP=read('top.js'), DETAILS=read('details.js'), LOCAL=read('local.js'), WALK=read('walk.js'), UI=read('ui.js'),
+             )
+dump = lambda d: json.dumps(d, separators=(',',':'), ensure_ascii=False)
+full = dump(data).replace('</','<\\/')
+site = Path('site/16-bit'); site.mkdir(parents=True, exist_ok=True)
+index = {}
+for key, d in data.items():
+    body = dump(d); (site/(key+'.json')).write_text(body, encoding='utf-8')
+    index[key] = dict(name=d['name'], borough=d['borough'], v=hashlib.sha1(body.encode()).hexdigest()[:8])
 for k,v in parts.items():
     assert html.count('@'+k+'@') == 1
     html = html.replace('@'+k+'@', v)
-for out in ('outputs/not-so-big-city-16-bit.html','site/16-bit/index.html'):
-    p=Path(out)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(html,encoding='utf-8')
-print(len(data), 'neighborhoods,', len(html.encode())//1024, 'KB')
+assert html.count('@DATA@') == 1
+Path('outputs').mkdir(exist_ok=True)
+Path('outputs/not-so-big-city-16-bit.html').write_text(html.replace('@DATA@', full), encoding='utf-8')
+page = html.replace('@DATA@', dump(index))
+(site/'index.html').write_text(page, encoding='utf-8')
+print(len(data), 'neighborhoods, page', len(page.encode())//1024, 'KB, largest map', max(f.stat().st_size for f in site.glob('*.json'))//1024, 'KB')

@@ -21,13 +21,11 @@ a,.plain{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
 a:hover,.plain:hover{color:white}
 .plain{background:none;border:none;box-shadow:none;padding:0;min-height:32px;font-size:inherit}
 #head{left:var(--left);top:var(--above);padding:8px 10px 10px}
-.title,#go,#more,#tools,#clock,#bar,.pair{display:flex;align-items:center;gap:6px}
+.title,#more,#tools,#clock,#bar,.pair{display:flex;align-items:center;gap:6px}
 h1{font-size:18px;margin:0 auto 0 0;font-weight:400}
 .title{gap:12px}
 #more{gap:14px;font-size:15px}
-#go{margin-top:5px}
-#go button[aria-pressed=true],#place{background:var(--gold);color:var(--ink);border-color:#fff0a0;box-shadow:inset 0 -3px #e39b39}
-#place{display:none}
+#place{background:var(--gold);color:var(--ink);border-color:#fff0a0;box-shadow:inset 0 -3px #e39b39}
 #head canvas{image-rendering:pixelated;width:46px;height:30px}
 #bar{left:50%;transform:translateX(-50%);bottom:var(--bottom);width:max-content;gap:10px}
 #bar button{min-width:38px}
@@ -57,7 +55,7 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margi
   :root{--gap:9px}#bar,.pair,#clock,#tools{gap:5px}#bar{padding:7px}
   button,select{font-size:15px;line-height:18px;padding:5px 8px}
   #head{padding:5px 7px}#head canvas{width:38px;height:25px}
-  #go,h1,#credit{display:none}#place{display:block;max-width:44vw}
+  h1,#credit{display:none}#place{display:block;max-width:44vw}
   #more,.title{gap:10px}#time{font-size:15px;min-width:82px}
 }
 @media(max-width:940px),(max-height:560px){
@@ -81,7 +79,7 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margi
 @media(max-width:400px){#pier button{padding:3px 1px;font-size:14px}#pier{gap:3px}}
 @media(min-width:810px) {
   #head:has(#pier:not([hidden])){display:flex;align-items:center;gap:12px;padding:6px 8px 7px}
-  #head:has(#pier:not([hidden])) :is(h1,#go,#credit){display:none}
+  #head:has(#pier:not([hidden])) :is(h1,#credit){display:none}
   #head:has(#pier:not([hidden])) #place{display:block}
   #pier{margin:0}#pier button{min-height:40px;padding:5px 10px}
 }
@@ -106,7 +104,6 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margi
     <select id="place" aria-label="Neighborhood"></select>
     <nav id="more"><a id="back" href="../">Back to 3D</a><button id="about" class="plain" aria-haspopup="dialog">About</button><a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></nav>
   </div>
-  <div id="go" role="group" aria-label="Neighborhood"></div>
   <nav id="pier" hidden aria-label="Jump to a Coney Island landmark">
     <button data-spot="wheel">Wheel</button><button data-spot="cyclone">Cyclone</button>
     <select id="rides" aria-label="Visit another Coney Island ride"><option value="">Rides</option></select>
@@ -118,7 +115,7 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margi
   <p>Tap the ground to walk. Drag to look around. Pinch to zoom. Use the crosshair to find yourself again. Tap buildings, trees, bus stops and subway entrances for details.</p>
   <p>Walk with the arrow keys or WASD. Hold Shift to run. Press C to center the view, T to turn, V to change views or H to hide the controls. Escape cancels a walk.</p>
   <b>What is real here</b><p>Streets, building outlines, shop names, trees, bus stops and signs come from the 3D city. Street view compresses tall towers. Overhead view keeps the scale and moves shadows with the sun.</p>
-  <p>People, traffic, train movements, animals and rooms are invented, as are most details of windows and roofs. The Coney Island rides and crowds are animated illustrations. The clock changes daylight. Life on the street continues when you pause it.</p>
+  <p>People, traffic, train movements, animals and rooms are invented, as are most details of windows and roofs. So are the pictures on Times Square’s signs, the murals, the sidewalk stands, the lanterns and the strings of flags. The Coney Island rides and crowds are animated illustrations. The clock changes daylight. Life on the street continues when you pause it.</p>
   <p>Map data comes in part from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. <a id="how" href="../method.html">How the city was made</a></p><button id="shut" autofocus>Close</button>
 </dialog>
 <div id="card" class="box" hidden><div role="status"><b></b><span></span></div><a id="model" hidden>See in 3D</a><button class="plain" id="dismiss" aria-label="Dismiss">x</button></div>
@@ -140,9 +137,25 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margi
 const PLACES=@DATA@;
 let RUN=0,KEEP={},FIRST=1,AC;
 const $=s=>document.querySelector(s),home=location.protocol==='file:'?'https://joshgreenman1973.github.io/not-so-big-city/':new URL('../',location.href).href;
-for(const [id,place] of Object.entries(PLACES)){
-  const b=document.createElement('button');b.dataset.p=id;b.textContent=place.name;$('#go').append(b);
-  $('#place').add(new Option(place.name,id));
+for(const borough of ['Manhattan','Brooklyn','Queens','The Bronx','Staten Island']){
+  const group=document.createElement('optgroup');group.label=borough;
+  for(const [id,place] of Object.entries(PLACES).sort((a,b)=>a[1].name.localeCompare(b[1].name)))
+    if(place.borough===borough)group.append(new Option(place.name,id));
+  $('#place').append(group)
+}
+// Only the neighborhood you're in is downloaded.
+async function visit(id){
+  const load=$('#load');load.hidden=false;load.textContent='Drawing the blocks';
+  try{
+    if(!PLACES[id].b){
+      const r=await fetch(id+'.json?v='+PLACES[id].v);if(!r.ok)throw 0;
+      Object.assign(PLACES[id],await r.json())
+    }
+  }catch{
+    const again=document.createElement('button');again.textContent='Try again';again.onclick=()=>visit(id);
+    load.textContent='That neighborhood did not load. ';load.append(again);return
+  }
+  setTimeout(()=>play(id),40)
 }
 $('#about').onclick=()=>$('#facts').showModal();
 $('#shut').onclick=()=>$('#facts').close();
@@ -161,5 +174,5 @@ function play(PL){
 @GAME@
 }
 const initial=new URLSearchParams(location.hash.slice(1)).get('place');
-play(Object.hasOwn(PLACES,initial)?initial:'slope');
+visit(Object.hasOwn(PLACES,initial)?initial:'slope');
 </script></body></html>

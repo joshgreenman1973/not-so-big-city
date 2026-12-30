@@ -9,7 +9,8 @@ const file=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const page=file('../site/16-bit/index.html');
 const code=page.split('<script>')[1].split('</script>')[0];
 new Script(code);
-const maps=JSON.parse(code.split('const PLACES=')[1].split(';\n')[0]);
+const index=JSON.parse(code.split('const PLACES=')[1].split(';\n')[0]);
+const maps=Object.fromEntries(Object.keys(index).map(id=>[id,JSON.parse(file('../site/16-bit/'+id+'.json'))]));
 const places=JSON.parse(file('places.json'));
 assert.deepEqual(Object.keys(maps),Object.keys(places));
 const section=(a,b)=>{
@@ -17,7 +18,7 @@ const section=(a,b)=>{
   assert(i>=0&&j>i);
   return code.slice(i,j)
 };
-for(const f of ['art','tower','walk','ui','details','top','coney','midway'])assert(code.includes(file(f+'.js')),f+' needs repacking');
+for(const f of ['art','tower','local','walk','ui','details','top','coney','midway'])assert(code.includes(file(f+'.js')),f+' needs repacking');
 const engine=[
   section('const span=','const fillP='),
   section('const GCT=','const wallOf='),
