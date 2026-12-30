@@ -241,5 +241,57 @@ def peristyle(s,C,z1,bay,r,deep=5.,z0=0.):
         l=np.hypot(*(b-a)); n=int(round(l/bay))
         for i in range(n): x,y=a+(b-a)*i/n; s.spin(x,y,[(r*.55,z0-1.5),(r*.62,z0+2),(r,z1*.55),(r*.7,z1-3.8),(r*2.2,z1-2.6)],p,8,np.pi/8)
 def geffen(s): peristyle(s,[.88,.86,.81],23.,7.2,.75)
+def edges(P,small=3.):
+    "straight runs of an outline, each with the building on its left"
+    X=np.asarray(sh.geometry.polygon.orient(sh.simplify(P,.3)).exterior.coords); return [(a,b,np.hypot(*(b-a))) for a,b in zip(X,X[1:]) if np.hypot(*(b-a))>small]
+def ogee(t,w,z0,z1): h=min(w*1.05,(z1-z0)*.45); return sh.Polygon([(t-w/2,z0),(t+w/2,z0),(t+w/2,z1-h),(t+w*.36,z1-h*.55),(t+w*.12,z1-h*.25),(t,z1),(t-w*.12,z1-h*.25),(t-w*.36,z1-h*.55),(t-w/2,z1-h)])
+def plaza47(s):     # Rosario Candela, 1928: brown brick with gold terra cotta, Venetian Gothic
+    s.color=C=[.45,.33,.27]; Y=[.80,.68,.42]; y=s.trim=s.plain(Y); p=s.plain(C); k=s.wall(C,[.42,.30,.25],3.,(.40,.52),2,3.06,.7); f=s.wall([.66,.52,.36],None,1.9,(.62,.56),2,3.06,.7); G=s.g
+    X=np.asarray(sh.geometry.polygon.orient(sh.simplify(G,.3)).exterior.coords); tip=np.array((18.7,-13.85)); s.mass(G,48.6,lambda n:f if n[0]>.55 and n[1]<-.3 else k); s.mass((-14.2,-11,9,8),52.8,k,48.5); s.mass((-14.2,-11,-8.6,-4.6),62.4,p,52.7); s.cornice((-14.2,-11,-8.6,-4.6),62.8,.4,.6,y)
+    for z,o,h in ((10.2,.32,.6),(13.4,.38,.7),(42.6,.3,.45),(48.9,.75,.8)): s.cornice(G,z,o,h,y)
+    s.parapet(G,48.9,1.,.3,y); st=[(a,b,l) for a,b,l in edges(G,1.8) if (a+b)[0]/2>-19 and ((a+b)[1]/2<-14 or (b-a)@np.array((-.8,.6))>.9*l)]
+    for a,b,l in st:
+        n=int(round(l/1.05))
+        for i in range(n+1): t=l*i/n; s.slab(a,b,sh.box(max(0,t-.16),47.2,min(l,t+.16),48.3),y,.42)      # little brackets under the cornice
+        s.slab(a,b,sh.box(0,46.9,l,47.2),y,.2)
+    F=max((q for q in edges(G,1.5) if (q[0]+q[1])[0]/2>17.5),key=lambda q:(q[0]+q[1])[0],default=None)
+    if F is not None:
+        a,b,l=F
+        for j in range(31): h=1.55; w=.42 if j%2 else .62; s.slab(a,b,sh.union_all([sh.box(0,j*h+.6,w,(j+1)*h+.6),sh.box(l-w,j*h+.6,l,(j+1)*h+.6)]),y,.14)      # toothed corner stones
+        s.slab(a,b,ogee(l/2,min(l*.72,1.9),5.4,10.),y,.2); s.slab(a,b,ogee(l/2,min(l*.5,1.25),5.7,9.2),DARK,.1,.16)
+    def gothic(a,b,l,t,w,z0,z1,n=1,balc=False):
+        for i in range(n):
+            c=t+(i-(n-1)/2)*(w+.55); s.slab(a,b,ogee(c,w+.75,z0-.35,z1+.85),y,.2); s.slab(a,b,ogee(c,w,z0,z1),DARK,.1,.14); s.slab(a,b,sh.box(c-.05,z0,c+.05,z1-.3),y,.1,.2); s.slab(a,b,sh.box(c-w/2,(z0+z1)/2,c+w/2,(z0+z1)/2+.12),y,.1,.2)
+        W=n*(w+.55)+.5
+        if balc: s.slab(a,b,sh.box(t-W/2,z0-1.1,t+W/2,z0-.75),y,1.05); [s.slab(a,b,sh.box(t-W/2+W*j/(4*n)-.07,z0-.8,t-W/2+W*j/(4*n)+.07,z0+.25),y,.14,.88) for j in range(4*n+1)]; s.slab(a,b,sh.box(t-W/2,z0+.2,t+W/2,z0+.36),y,.2,.86); [s.slab(a,b,sh.Polygon([(t+q-.14,z0-1.1),(t+q+.14,z0-1.1),(t+q+.1,z0-2.),(t+q-.1,z0-2.)]),y,.7) for q in (-W/2+.3,W/2-.3)]
+    for a,b,l in st:
+        if l<6: continue
+        south=(a+b)[1]/2<-14; m=(2 if l<14 else 4)
+        for j in range(m):
+            t=l*(j+.5)/m; gothic(a,b,l,t,1.25,6.,9.2)
+            if south and j in (0,2) or not south and j==m//2: gothic(a,b,l,t,1.3,15.4,19.,2 if south else 3,True)
+        t=l/2; gothic(a,b,l,t,1.3,36.4,39.8,3 if l>9 else 1,True)
+        for z in (24.6,30.7): gothic(a,b,l,l*.2,1.2,z,z+2.2); gothic(a,b,l,l*.8,1.2,z,z+2.2)
+    a,b,l=max(st,key=lambda q:q[2]); s.slab(a,b,ogee(l*.62,3.4,-.5,5.4),y,.7); s.slab(a,b,ogee(l*.62,2.1,-.5,4.2),BRONZE,.1,.66)
+    s.box(-11.4,-7.8,6.4,7.2,62.4,63.,p)
+def flatiron(s):    # Daniel H. Burnham, 1902: limestone below, glazed terra cotta above
+    s.color=C=[.75,.70,.61]; p=s.plain(C); hi=s.trim=s.plain([.82,.78,.70]); N=sh.box(-40,-20,26.6,20); G=(s.g&N).buffer(-1.15).buffer(-1.6).buffer(1.6,quad_segs=3); O=sh.simplify((s.g&N).buffer(-.2),.2); s.mass(s.g-N.buffer(-.6),4.8,s.wall([.42,.44,.42],[.32,.36,.36],1.9,(.86,.84),1,4.6,.2,brick=False),clip=False)
+    base=s.wall(C,[.70,.65,.56],2.75,(.50,.62),2,4.2,.6,band=[.66,.61,.53],every=1,brick=False); mid=s.wall([.73,.67,.57],[.68,.62,.52],2.05,(.50,.60),2,3.86,1.1,brick=False); top=s.wall(C,C,2.75,(.44,.7),1,3.9,.4,brick=False)
+    s.mass(G,17.6,base,clip=False); s.mass(G,69,mid,17.5,clip=False); s.mass(G,82,p,68.9,clip=False)
+    for z,o,h in ((5.2,.5,.6),(12.6,.3,.45),(17.8,.75,.9),(22.2,.4,.5),(64.6,.45,.6),(69.2,.75,1.)): s.cornice(G,z,o,h,hi)
+    for z in np.arange(1.1,17,1.05): s.cornice(G,z,.07,.62,p)      # cut stone courses
+    for a,b,l in edges(G,1.2):
+        n=max(1,int(round(l/2.75))); w=l/n
+        for i in range(n):
+            t=w*(i+.5); s.slab(a,b,s.arch(t,w*.56,70.4,78.6),DARK,.1); s.slab(a,b,s.arch(t,w*.56+.5,70.2,78.9)-s.arch(t,w*.56,70.2,78.6),hi,.3); s.slab(a,b,sh.box(t-w*.28,74.,t+w*.28,74.7),hi,.22); s.slab(a,b,sh.box(t-.06,70.4,t+.06,78.4),hi,.16)
+            s.slab(a,b,sh.box(t-w*.2,79.6,t+w*.2,81.),DARK,.1)
+        for i in range(n+1): t=min(max(w*i,.25),l-.25); s.slab(a,b,sh.box(t-.24,69.4,t+.24,79.),hi,.5); s.slab(a,b,sh.Polygon([(t-.3,82.6),(t+.3,82.6),(t+.24,80.9),(t-.24,80.9)]),hi,1.15)
+        if l>18:      # three shallow bays roll out of each long side
+            for q in (.24,.5,.76):
+                W=5.6; s.put(np.zeros((0,3,3)),p); d=(b-a)/l; m=np.array([d[1],-d[0]]); c=a+d*l*q; B=sh.Polygon([tuple(c-d*W/2-m*.3),tuple(c+d*W/2-m*.3),tuple(c+d*W*.36+m*.85),tuple(c-d*W*.36+m*.85)]); s.mass(B,64.2,mid,23.,clip=False); s.solid(B.buffer(.2,join_style=2),22.4,23.1,hi); s.solid(B.buffer(.2,join_style=2),63.9,64.5,hi)
+    s.solid(O.buffer(.1),82.6,83.7,hi); s.solid(O.buffer(.75,join_style=2),83.6,84.5,hi); s.solid(O.buffer(.35,join_style=2),84.4,85.1,hi); s.parapet(O,85.,1.9,.4,hi)
+    X=O.exterior
+    for t in np.arange(0,X.length,2.9): c=np.asarray(X.interpolate(t).coords[0]); s.box(*c,.7,.7,84.9,87.5,hi)
+    I=G.buffer(-2.6,join_style=2); s.mass(I,91.6,top,84.,clip=False); s.cornice(I,91.8,.4,.5,hi); s.box(-18,2,6,4,91.6,94.2,p); s.box(-8,-6,4,3,91.6,93.6,STEEL); s.pole(20,-9,91.6,9)
 S={'brooklyn':(3029667,brooklyn),'nypl':(1034194,nypl),'met':(1083810,met),'grandcentral':(1035381,grandcentral),'cityhall':(1079147,cityhall),'federalhall':(1001020,federalhall),'nyse':(1078981,nyse),'customhouse':(1000042,customhouse),'metopera':(1081022,metopera),'dakota':(1028637,dakota),'plaza':(1035253,plaza),'stjohn':(1082706,stjohn),'riverside':(1081792,riverside),
- 'lowlibrary':(1084472,lowlibrary),'farley':(1084820,farley),'cloisters':(1064383,cloisters),'newmuseum':(1005709,newmuseum),'whitney':(1089239,whitney),'carnegie':(1023449,carnegie),'borohall':(3000256,borohall),'library':(3029665,library),'tweed':(1079146,tweed),'surrogate':(1001670,surrogate),'jefferson':(1082668,jefferson),'radiocity':(1083862,radiocity),'naturalhistory':(1083846,naturalhistory),'geffen':(1081023,geffen)}
+ 'lowlibrary':(1084472,lowlibrary),'farley':(1084820,farley),'cloisters':(1064383,cloisters),'newmuseum':(1005709,newmuseum),'whitney':(1089239,whitney),'carnegie':(1023449,carnegie),'borohall':(3000256,borohall),'library':(3029665,library),'tweed':(1079146,tweed),'surrogate':(1001670,surrogate),'jefferson':(1082668,jefferson),'radiocity':(1083862,radiocity),'naturalhistory':(1083846,naturalhistory),'geffen':(1081023,geffen),'plaza47':(3024627,plaza47),'flatiron':(1016278,flatiron)}

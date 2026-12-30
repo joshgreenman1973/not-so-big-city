@@ -63,7 +63,7 @@ const hex = h => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3(
 
 // a dropped download is tried again, up to four times
 async function get(u, n = 0) { try { const r = await fetch(u); if (r.status >= 500) throw new Error(r.status + ' ' + u); return r; } catch (e) { if (n > 3) throw e; await new Promise(q => setTimeout(q, 250 * 2 ** n)); return get(u, n + 1); } }
-const man = await (await get('manifest.json?v=7b49e104')).json();
+const man = await (await get('manifest.json?v=68e8cad3')).json();
 // ---------- workers
 const W = [...Array(clamp((navigator.hardwareConcurrency || 4) - 2, 2, small ? 2 : 5))].map(() => {
   const w = { n: 0, up: false, tries: 0 }, start = () => { // a worker whose code didn't arrive is started again with its jobs
@@ -443,7 +443,7 @@ let cityReady = 0, shown = false, drawn = false;
 // The opening picture fades once the blocks around the view are in and a frame has been drawn.
 function reveal() { shown = true; if (!drawn) return; const p = $('#still'); if (p && !p.classList.contains('off')) { poke(); setTimeout(() => p.classList.add('off'), 250); setTimeout(() => p.remove(), 1300); } }
 async function loadCity() {
-  const res = await get('city0.bin?v=27c17271'); if (!res.ok || !res.body) throw new Error('city0'); const f = focus(), size = man.blocks.reduce((n, b) => Math.max(n, b[2] + b[3]), 0), buf = new Uint8Array(size), rd = res.body.getReader(), jobs = [];
+  const res = await get('city0.bin?v=6e9b6135'); if (!res.ok || !res.body) throw new Error('city0'); const f = focus(), size = man.blocks.reduce((n, b) => Math.max(n, b[2] + b[3]), 0), buf = new Uint8Array(size), rd = res.body.getReader(), jobs = [];
   // The blocks are stored nearest the opening view first and drawn as they arrive.
   const away = b => Math.hypot(b[0] * 2000 + 1000 - f.x, b[1] * 2000 + 1000 - f.y), near_ = man.blocks.filter(b => away(b) < 5500).length; let have = 0, next = 0, got = 0;
   const one = async ([i, j, o, n, sb, z0, z1]) => {
@@ -613,7 +613,7 @@ function shot(n, r) {
 const setFade = (t, v) => { if (!t?.state) return; t.fade = v; for (const s of t.set) s.uFade = v; maskA[t.j * 96 + t.i] = v * 255; maskT.needsUpdate = true; touched(t); };
 async function backOut(from = 0, open) {
   only.clear();
-  try { if (!film) { let had = null, wx = '', wash = ''; const { panorama } = await import('./panorama.js'); film = panorama({ R, U, st, scene, cam, near, have, groundZ, small: small || touch, shot, flyTo, shut: SHUT, applyCam, poke, notify, start, redraw: () => { shDirty = [2, 2]; }, done: () => hashSoon(), fade: setFade,
+  try { if (!film) { let had = null, wx = '', wash = ''; const { panorama } = await import('./panorama.js'); film = panorama({ R, U, st, scene, cam, near, have, groundZ, small: small || touch, shot, flyTo, shut: SHUT, applyCam, poke, notify, start, redraw: () => { shDirty = [2, 2]; }, done: () => hashSoon(), menu: introOpen, fade: setFade,
     // the little city holds still under museum lights: no weather, no floods, no trains. All of it comes back outside
     quiet: on => { if (on) { if (st.mode) setMode(0); had = [mv.showBus, mv.showSub, air.on]; wx = sky.id; wash = wet.want; mv.showBus = mv.showSub = air.on = false; if (wx !== 'clear') setWeather('clear'); if (wash) wet.set('').catch(() => {}); } else { film.wake(); film.roof(); if (wash) { wet.set(wash).then(waterUI).catch(() => {}); wash = ''; } } },
     wake: () => { if (had) { [mv.showBus, mv.showSub, air.on] = had; had = null; } if (wx && wx !== 'clear') { sky.hold = true; setWeather(wx); } wx = ''; }, roof: () => { if (sky.hold) { sky.hold = false; poke(); } } }); __m.film = film; } } catch { return notify('That view couldn’t load.'); }
@@ -1871,13 +1871,15 @@ function go(hash) {
 }
 addEventListener('hashchange',()=>go(location.hash));
 // ---------- a first visit: a line about the model and a few things to try
-if ($('#intro') && !$('#intro').hidden) {
+{
   const box=$('#intro'), done=()=>{ box.hidden=true; };
   box.querySelector('.x').onclick=done;
-  for(const e of ['pointerdown','wheel']) $('#c').addEventListener(e,done,{once:true,passive:true});
+  for(const e of ['pointerdown','wheel']) $('#c').addEventListener(e,done,{passive:true});
   addEventListener('keydown',e=>{ if(e.target===$('#c')||e.key==='Escape') done(); });
   $('#find').addEventListener('focusin',done); $('#bar').addEventListener('click',done); $('#actions').addEventListener('click',done);
 }
+// the hidden opening ends on the whole city with the same menu a first visit gets
+function introOpen() { closeMenus(); slim(false); select(); $('#intro').hidden = false; $('#bar').scrollTop = 0; names_.shift(); poke(); }
 const train=()=>mv.vis.filter(v=>v.s?.kind===1 && v.z-groundZ(v.x,v.y)>4).map(v=>[Math.hypot(v.x-30600,v.y-28100),v]).filter(q=>q[0]<2600).sort((a,b)=>a[0]-b[0])[0]?.[1]; // along the 7 line in Queens
 for(const source of [$('#intro'),$('#shortcuts')]) {
   source.onclick=async e=>{

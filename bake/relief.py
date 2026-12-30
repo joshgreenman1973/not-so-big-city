@@ -216,7 +216,7 @@ def bleed(L,Z,inside,cell,near,top):
             N=near[m&edge]; N=N[N>0]
             if len(N)>3 and (abs(np.median(N)-h[k-1])<max(8.,.2*(h[k-1]-low)) or np.median(N)>9000 and h[k-1]>top+15): out|=m
     return out
-def build(p,P,ground,tanks=(),cell=None,tol=.3,amin=5.,cap=900,jump=1.,near=(),top=1e9,steps=None):
+def build(p,P,ground,tanks=(),cell=None,tol=.3,amin=5.,cap=900,jump=1.,near=(),top=1e9,steps=None,hard=False):
     """p: x,y,z,first (meters). P: outline. ground: height of the lowest wall foot.
     -> triangles (n,3,3) with true heights, and the list of surfaces (polygon, middle height, lowest neighbor)"""
     P=sh.make_valid(P); th=facing(P); O=np.asarray(P.centroid.coords[0]); c,s=np.cos(th),np.sin(th); Q=np.array([[c,-s],[s,c]]); q=(p[:,:2]-O)@Q; R=turned(P,lambda a:(a-O)@Q)
@@ -258,6 +258,7 @@ def build(p,P,ground,tanks=(),cell=None,tol=.3,amin=5.,cap=900,jump=1.,near=(),t
             elif (r<.8).mean()>.9 and np.hypot(*pl[:2])<3 and bent>.45*np.quantile(r,.8): kind=1
             else: kind=2
             if steps and kind and JM[m_].mean()>.2 and np.quantile(fl,.7)<1.6: kind=0      # a small heap is drawn level
+            if hard and kind==2: kind=0      # calm.py's last resort: every piece that is neither level nor a plain slope is drawn level
         for g_ in sh.get_parts(gi):
             if g_.geom_type=='Polygon' and g_.area>.4: S.append(dict(g=g_,k=k,kind=kind,lv=lv,pl=pl,xyz=(x,y,zz),rough=rough_))
     if not S: return None

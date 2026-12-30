@@ -136,6 +136,12 @@ class Hand:
         if side in 'sn': Y=np.c_[a,(p-o-d) if side=='s' else (p+o+d),z]; flip=side=='n'
         else: Y=np.c_[(p-o-d) if side=='w' else (p+o+d),a,z]; flip=side=='w'
         Y=Y.reshape(-1,3,3); s.put(Y[:,::-1] if flip else Y,k)
+    def slab(s,a,b,P,k,thick=.2,out=0.):
+        "an upright shape (meters along the line from a to b, height) on a wall that runs any way; the wall faces right of the line"
+        a,b=np.asarray(a,float),np.asarray(b,float); d=(b-a)/np.hypot(*(b-a)); m=np.array([d[1],-d[0]])
+        for g in sh.get_parts(P):
+            if g.geom_type!='Polygon' or g.area<.004: continue
+            T=so.prism(sh.geometry.polygon.orient(g),0,thick,True).reshape(-1,3); s.put(np.c_[a+T[:,:1]*d+(out+T[:,2:])*m,T[:,1]],k)
     def arch(s,t,w,z0,z1,point=False):
         if point: h=min(w*.95,(z1-z0)*.5); a=np.linspace(0,np.pi/2,6); R=[(t+w/2*np.cos(b),z1-h+h*np.sin(b)**.8) for b in a]; L=[(t-w/2*np.sin(b),z1-h+h*np.cos(b)**.8) for b in a[1:]]; return sh.Polygon([(t-w/2,z0),(t+w/2,z0),*R,*L])
         a=np.linspace(0,np.pi,11); return sh.Polygon([(t-w/2,z0),(t+w/2,z0),*[(t+w/2*np.cos(b),z1-w/2+w/2*np.sin(b)) for b in a]])
