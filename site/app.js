@@ -45,6 +45,7 @@ import { YEAR_OF, SPECIES } from './seasons.js';
 import { water, wetUniforms, TINT, SENSOR } from './water.js';
 import { only, setupOnly } from './only.js';
 import { graveAt, graveNear, graveCard } from './graves.js';
+import { busriders } from './busriders.js';
 import { movers } from './move.js';
 
 const $ = s => document.querySelector(s), C0 = 24000, RAD = Math.PI / 180, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
@@ -319,7 +320,7 @@ async function loadTile(k) {
     if (r.t) { const g = geom(r.t); if (!r.t.idx) g.setIndex(G125); const m = A('land', g, {}, lo, r.t.hi + 1); if (!r.t.idx) t.land = m; }
     if (r.s) A('near', geom(r.s), { uDeck: 1, uTab: null, uSel: -9, uCut: SHUT }, lo, r.hi);
     if (k === '70-56') { const g = await globe().catch(() => null); if (near.get(k) !== t) return; if (g) { r.hi = t.hi = Math.max(r.hi, 53); A('near', g, { uDeck: 1, uTab: null, uSel: -9, uCut: SHUT }, lo, r.hi); } }
-    if (r.tr) t.tree=treeBatch(r.tr,(kind,mesh,attrs,n)=>
+    if (r.tr) t.trp = r.tr, t.tree=treeBatch(r.tr,(kind,mesh,attrs,n)=>
       A(kind,inst(mesh,attrs,n),{},lo,r.hi),trees,small||touch);
     if (r.p && r.p.length) { const n = r.p.length / 4, k3 = new Float32Array(n); if (r.pr) k3.set(r.pr); t.fix = A('fix', inst(boxGeo, { aA: iattr(r.p, 4), aR: iattr(k3, 1) }, n), {}, lo, r.hi); }
     if (r.g) { const g = new THREE.BufferGeometry(); g.setAttribute('aPos', attr(r.g.pos, 2)); g.setAttribute('aCls', attr(r.g.cls, 4)); g.setIndex(attr(r.g.idx, 1)); t.g = []; const paint = (g, M, o, f) => { const m = new THREE.Mesh(g, M); m.frustumCulled = false; m.renderOrder = o; m.cx = cx; m.cy = cy; m.onBeforeRender = () => { M.uniforms.uOff.value.set(cx, cy); f?.(M.uniforms); M.uniformsNeedUpdate = true; }; gScene.add(m); t.g.push(m); };
@@ -564,6 +565,7 @@ function size() {
 let planTimer, lastPlan = 0, tPrev = 0, lastMv = 0; const mv = movers({ R, U, work, cam, small }), dayType = k => { const d = dow(k); return d === 0 ? 2 : d === 6 ? 1 : 0; };
 // the feed is large, so it stops when nobody has touched the page for a while, and on phones it runs only close in
 let seenAt = performance.now(); for (const q of ['pointerdown', 'wheel', 'keydown']) addEventListener(q, () => { seenAt = performance.now(); }, { passive: true, capture: true });
+mv.riders = busriders({ blocked: (x, y) => occ(x, y), ground: (x, y) => groundZ(x, y), poke: () => poke(), small });
 const live = mv.live = liveBuses({ mv, PJ: (a, b) => PJ(a, b), groundZ, small, wanted: () => st.now && (only.on ? only.buses : mv.showBus) && !mv.xOn && performance.now() - seenAt < (small ? 180000 : 900000) && !(small && (st.d > 6000 || navigator.connection?.saveData)), changed: () => { busNote(); if (vsel && !vsel.v.live && vsel.v.s?.kind === 0 && live.good()) select(null); poke(); } });
 const lr = mv.rt = liveRail({ mv, small, wanted: () => st.now && (only.on ? only.trains : mv.showSub || mv.xOn) && performance.now() - seenAt < (small ? 180000 : 900000) && !(small && (st.d > 9000 && !mv.xOn || navigator.connection?.saveData)), changed: () => { railNote(); if (vsel && (vsel.v.rt ? !lr.trains.has(vsel.v.rt.id) : vsel.v.s && vsel.v.q >= 0 && lr.covers(vsel.v.s, vsel.v.s.pr[vsel.v.p]))) select(null); poke(); } });
 function railNote() { const all = lr.good('sub') && lr.good('lirr') && lr.good('mnr'); $('#railNote').textContent = lr.state === 'live' && lr.good() ? `${all ? 'Subway, Long Island Rail Road and Metro-North trains' : 'Most subway and commuter trains'} are where the MTA’s live arrival times put them. Updated at ${hm(nyNow(new Date(lr.at * 1000)).min)} Other trains and ferries follow published schedules.` : lr.state === 'loading' ? 'Getting live train times from the MTA.' : lr.state === 'failed' ? 'Live train times aren’t coming through, so trains and ferries follow published schedules.' : 'Trains and ferries follow published schedules.' + (st.now ? '' : ' Set the clock to now for live trains.'); }
@@ -579,7 +581,12 @@ const coast=beaches({R,U,cam,groundZ,poke,small});
 const rides=attractions({R,U,cam,near}),midway_=midway({R,U,cam,near,groundZ,small:small||touch});
 const spruce_ = spruce({ R, U, cam }), today_ = () => { const d = new Date(YEAR, 0, st.day); return [d.getMonth(), d.getDate()]; }; spires_ = spires({ R, U, cam, poke }); spires_.changed = light;
 const signs_ = marquees({ R, U, cam, poke, small: small || touch, today: () => { const d = new Date(Date.UTC(YEAR, 0, st.day)); return d.toISOString().slice(0, 10); } });
-const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge;
+const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge; roads.boarders=near=>mv.riders.list(near);
+// the soil beds under nearby street trees, for walkers to go around: the same sizes and places the ground shader gives them (pitVS). [x, y, z, along the street, away from it, half length, half depth]
+roads.skirt = q => { for (const b of roads.beds(q.x, q.y, true)) { const X = q.x - b[0], Y = q.y - b[1], end = Math.abs(X * b[3] + Y * b[4]) - b[7], v = X * b[5] + Y * b[6], to = b[8] + .34; if (end > 1.5 || v >= to || v < -b[8] - .1) continue; const k = (to - v) * Math.min(1, (1.5 - end) / 1.1); q.x += b[5] * k; q.y += b[6] * k; } };
+{ let bx = 1e9, by = 1e9, bn = -1, bw = null, beds = []; roads.beds = (x, y, kept) => { if (kept) return beds; const W = U.uWay.value, C = U.uWayC.value; if (Math.hypot(x - bx, y - by) < 12 && bn === near.size && bw === C.x + C.y * 7 + stats.tiles) return beds; bx = x; by = y; bn = near.size; bw = C.x + C.y * 7 + stats.tiles; beds = []; if (!C.w) return beds; const q = W.image.data, fr = v => v - Math.floor(v);
+  for (const t of near.values()) { if (!t.trp || Math.abs(t.i * 500 + 250 - x) > 340 || Math.abs(t.j * 500 + 250 - y) > 340) continue; const P = t.trp.p, Q = t.trp.q; for (let i = 0; i < P.length; i += 4) { const tx = P[i] + t.x, ty = P[i + 1] + t.y; if (Math.abs(tx - x) > 90 || Math.abs(ty - y) > 90 || (Q[i + 1] & 3) === 2 && Q[i + 2] > 254) continue; const c = Math.floor(((tx - C0 - C.x) / C.z + .5) * 256), d = Math.floor(((ty - C0 - C.y) / C.z + .5) * 256); if (c < 0 || d < 0 || c > 255 || d > 255) continue; const n = (d * 256 + c) * 4, a = q[n]; if (a < -9) continue;
+    const ux = Math.cos(a), uy = Math.sin(a), g = (tx - C0 - q[n + 1]) * -uy + (ty - C0 - q[n + 2]) * ux < 0 ? -1 : 1, vx = -uy * g, vy = ux * g, r = fr(Q[i + 3] / 255 * 57.3), L = r < .25 ? 1.5 : r < .6 ? 1.9 : r < .85 ? 2.4 : 3.1, D = r < .4 ? 1.2 : 1.5, m = D / 2 - .32; beds.push([tx + vx * m, ty + vy * m, P[i + 2], ux, uy, vx, vy, L / 2, D / 2]); } } return beds; }; }
 const shop = shops({ U, R, inst }); kinds.sign.color.uniforms.uGlyph = U.uGlyph; shop.ready.then(() => poke()).catch(() => { $('#shopOn').disabled = true; });
 const folk = people({ R, U, work, cam, poke, small: small || touch, roads, blocked: (x, y) => occ(x, y), on: () => $('#walkers').checked && !mv.xOn && !mv.x && U.uYr.value > 2500, weather: () => sky.id, wet: () => sky.amt }); roads.sim.walkers = folk.sim.busy; roads.occ = (x, y) => occ(x, y); roads.weather = () => sky.id;
 const parks_ = gardens({ add, inst, trees, treeBatch, small: small || touch, poke, dirty: () => { shDirty = [2, 2]; } }); roads.more = parks_.draw;

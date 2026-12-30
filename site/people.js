@@ -195,10 +195,15 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
         }
       }
     }
+    // Around a tree bed on the side away from the street, easing over from a step and a half before it. Only where there's room between the bed and the wall
+    const beds = roads.beds?.(x, y) || []; if (beds.length) { const B = spacing.g ||= new Map(); if (spacing.b !== beds) { spacing.b = beds; B.clear(); for (const b of beds) { const i = Math.floor(b[0]/4), j = Math.floor(b[1]/4); for (let a=i-1; a<=i+1; a++) for (let c=j-1; c<=j+1; c++) { const k = a*65536+c, l = B.get(k); if (l) l.push(b); else B.set(k,[b]); } } }
+      for (const p of local) { const X = p.x+p.ox+p.dx, Y = p.y+p.oy+p.dy; for (const b of B.get(Math.floor(X/4)*65536+Math.floor(Y/4)) || []) {
+        const ex = X-b[0], ey = Y-b[1], a = Math.abs(ex*b[3]+ey*b[4]), v = ex*b[5]+ey*b[6], to = b[8]+(p.pram ? .5 : .34), end = a-b[7]; if (Math.abs(p.z-b[2]) > 1.5 || v >= to || v < -b[8]-.3 || end > 1.5) continue;
+        const k = (to-v)*Math.min(1,(1.5-end)/1.1); if (blocked(X+b[5]*(k+.25),Y+b[6]*(k+.25))) continue; p.dx += b[5]*k; p.dy += b[6]*k; p.bed = 1; } } }
     for (const p of local) {
       p.nextInCell = null;
       const d2 = p.dx*p.dx+p.dy*p.dy;
-      const most = p.shy ? 1.1 : .7; p.shy = 0; if (d2 > most*most) { const k=most/Math.sqrt(d2); p.dx*=k; p.dy*=k; }
+      const most = p.bed ? 2.2 : p.shy ? 1.1 : .7; p.shy = p.bed = 0; if (d2 > most*most) { const k=most/Math.sqrt(d2); p.dx*=k; p.dy*=k; }
       if (d2 > .001 && blocked(p.x+p.ox+p.dx,p.y+p.oy+p.dy)) p.dx = p.dy = 0;
       p.ox += p.dx; p.oy += p.dy;
     }
@@ -210,7 +215,7 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
     roads.soft.length = 0; me.on = me.ready && on(); if (!me.on) { if (sim.time !== null) { sim.clear(); last = ''; } return; }
     const W = [...mix(weekend, seconds), fest]; if (fest !== me.fest) { me.fest = fest; last = ''; } plan(f, W); if (!R0) { if (sim.time !== null) sim.clear(); return; }
     let d = sim.time === null ? 1e9 : seconds - sim.time; if (d < -43200) d += 86400; if (d < 0 || d > 90) { sim.clear(); stale = true; } const changed = stale; if (stale) { sim.time ??= seconds; sim.load(list, W); stale = false; }
-    sim.cars = roads.moving; sim.held = roads.sim.held; if (d > 0 && d <= 90) sim.step(seconds, d, W); else if (sim.time === null) sim.time = seconds;
+    sim.cars = roads.moving; sim.held = roads.sim.heldWalk; if (d > 0 && d <= 90) sim.step(seconds, d, W); else if (sim.time === null) sim.time = seconds;
     if (d > 0 || changed) spacing(d > 0 ? d : 1);
   };
   me.draw = (month, tex, near) => {

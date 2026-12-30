@@ -42,7 +42,7 @@ export function walkers({ seed = 11 } = {}) {
   me.expect = () => { let t = 0; for (const g of me.segs) t += g.w * time(g) / 3600; return t; };
   // may someone step off the curb? A lit crossing needs the light, with time to finish. An unlit one needs a gap.
   function may(g, c, t) {
-    const T = g.L / c.v; if (g.sig) { const [node, q, p, flip] = g.sig, a = q / 10 | 0, held = me.held?.(node, t); if (held !== undefined && held >= 0) return flip ? held !== a : held === a; const [s, left] = walk(a, q % 10, p, flip, g.L, t); return s === 2 || s === 1 && left > T * .85; }
+    const T = g.L / c.v; if (g.sig) { const [node, q, p, flip] = g.sig, a = q / 10 | 0, held = me.held?.(node, t, a, q % 10, p, flip) ?? -1; if (held >= 0) return held > 0; const [s, left] = walk(a, q % 10, p, flip, g.L, t); return s === 2 || s === 1 && left > T * .85; }
     const mx = g.x, my = g.y; for (const u of me.cars) { const rx = mx - u.x, ry = my - u.y, C = Math.cos(u.h), S = Math.sin(u.h), ahead = rx * C + ry * S; if (ahead > -3 && ahead < u.v * T + 5 && Math.abs(ry * C - rx * S) < g.L / 2 + 1) return false; } return true;
   }
   const next = (c, n) => { const o = me.nodes.get(n); let t = 0; for (const g of o) if (g !== c.g) t += g.w; if (t <= 0) return null; let u = rnd() * t; for (const g of o) if (g !== c.g && (u -= g.w) <= 0) return g; return null; };

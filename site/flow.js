@@ -83,8 +83,17 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
     for (let k = 0; k < 3; k++) if (rnd() < me.urgent[k] * me.km2 / Math.max(40, 1.25 * Math.sqrt(me.km2 / 3.1416) * 1000 / 9) * h) { const q = pickRoad(R => { const r = R.recs[0]; return r.kind && r.kind < 4 && !barred(R, r.start + 3, false) && (roomy(r) || free(R.lanes[0], r.start + 3, 6, 14)) ? r : null; }); if (q) me.send(q[0], q[1], siren(k)); }
   }
   // while a bus or a siren is being let through, which street has the green at this crossing; -1 when the light is on its usual plan
-  me.held = (id, t) => { const q = nodes.get(id); return q && me.time !== null && q.preTill > t ? q.pre : -1; };
-  const node = id => { let q = nodes.get(id); if (!q) nodes.set(id, q = { pre: -1, preTill: -1, g: -1, till: -1, since: 0, wait: -1, arms: [] }); return q; };
+  // A bus can hold a green. The light still changes the ordinary way: 3 seconds of yellow, 2 of all red, then the bus's green, and the same on the way back.
+  // Returns 2 green, 1 yellow, 0 red for street g, or -1 when no bus has a hand in it.
+  const YEL = 3, ALL = 5; const show = (q, g, n, off, t) => {
+    const a = t - q.preFrom, z = t - q.preTill; if (!(a >= 0) || !(z < ALL)) return -1; const was = light(g, n, off, q.preFrom);
+    if (z < 0) { if (g === q.pre) return was === 2 || a >= ALL ? 2 : 0; return was && a < YEL ? 1 : 0; }
+    if (g === q.pre) return a - z < ALL && was !== 2 ? 0 : light(g, n, off, t) === 2 ? 2 : z < YEL ? 1 : 0; return was && a < YEL ? 1 : 0; };
+  me.show = (q, m, t) => { const k = show(q, m.g, m.n, m.off, t); return k < 0 ? light(m.g, m.n, m.off, t) : k; };
+  // and what people at a crosswalk see then: 1 walk, 0 don't, -1 when no bus has a hand in it. `flip` means they cross street g.
+  me.heldWalk = (id, t, g, n, off, flip) => { const q = nodes.get(id); if (!q || me.time === null) return -1; const k = show(q, g, n, off, t); return k < 0 ? -1 : (flip ? k === 0 && q.pre !== g && t < q.preTill && t - q.preFrom >= ALL : k === 2 && t < q.preTill) ? 1 : 0; };
+  me.held = (id, t, g, n, off) => { const q = nodes.get(id); return q && me.time !== null ? show(q, g, n, off, t) : -1; };
+  const node = id => { let q = nodes.get(id); if (!q) nodes.set(id, q = { pre: -1, preTill: -1e9, preFrom: 1e9, g: -1, till: -1, since: 0, wait: -1, arms: [] }); return q; };
   // bus lanes: 1 the right lane, 2 the two right lanes, 3 the left lane. Only buses drive in them; cars cross them to turn.
   const forBus = (r, L) => !r.busl ? false : r.busl === 3 ? L === 0 : L >= r.lanes - r.busl, own = (r, L) => !forBus(r, L) ? L : r.busl === 3 ? 1 : Math.max(0, r.lanes - r.busl - 1), spare = r => !r.busl ? 1 : r.lanes / Math.max(1, r.lanes - (r.busl === 2 ? 2 : 1));
   const laneAt = (r, lane) => r.first + r.w * Math.min(lane, r.lanes - 1);
@@ -157,7 +166,9 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
   // ---- double parking: a place beside the parked cars, clear of corners, with a way around it
   function spot(road, r, s = r.start + rnd() * r.length, type = TYPE[draw(me.mix.stopped, 'van')]) {
     const len = LONG[type], w = WIDE[type], edge = r.side + .38, one = r.lanes === 1; if (road.marks.some(m => Math.abs(m.s - s) < m.back + 9 + len / 2) || road.dp.some(o => Math.abs(o.s - s) < 26) || barred(road, s, false)) return null;
-    const o = { s, v: 0, lane: r.lanes - 1, lat: Math.min(edge - w / 2 - .08, laneAt(r, 9) + 1.1), len, w, type, paint: rnd() * colors | 0, k: rnd(), i: 0, still: true, till: HOLD, r }; o.pass = o.lat - w / 2 - 1.35; if (one && r.first < 0 && r.w < 3) return null; return o;
+    const o = { s, v: 0, lane: r.lanes - 1, lat: Math.min(edge - w / 2 - .08, laneAt(r, 9) + 1.1), len, w, type, paint: rnd() * colors | 0, k: rnd(), i: 0, still: true, till: HOLD, r }; o.pass = o.lat - w / 2 - 1.35; if (one && r.first < 0 && r.w < 3) return null;
+    if (me.life?.dining) for (let u = -len / 2 - 1; u <= len / 2 + 1.1; u += 2) for (const v of [o.lat, o.lat + w / 2]) { const p = pose(road, s + u, v, 0); if (p && me.life.dining(p.x, p.y, .5)) return null; } // nobody pulls over into outdoor dining
+    return o;
   }
   // may a car swing out around a stopped vehicle? On a two-way street that means a gap in oncoming traffic.
   function clear(road, o, c, t) {
@@ -209,7 +220,7 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
   function through(road, m, q, h) { for (const w of q.arms) { if (w.road === road || w.m.stop || w.m.end === 1 || w.m.g === m.g) continue; for (const A of w.road.lanes) for (const o of A) { const D = w.m.s - o.s; if (D > -w.m.back - o.len / 2 && D < w.m.back + 2 + o.v * h && (o.v > .8 || D < w.m.back - 1) && !o.turn) return true; } } return false; }
   function may(m, q, t, dl, c, road, bike) {
     if (q.sirTill > t) { if (q.sir !== m.g) return dl < -.5; if (q.narrow) return true; } // a siren is coming through: cross streets hold, and on a tight street cars ahead of it clear out
-    if (m.off >= 0) return q.preTill > t ? q.pre === m.g : isGreen(m.g, m.n, m.off, t);
+    if (m.off >= 0) return me.show(q, m, t) === 2;
     if (m.stop && !bike) { // a stop sign: come to rest at the line, look, then go when nobody with the right of way is near
       if (c.halt !== m) { if (dl < 3.2 && c.v < .35) { c.halt = m; c.rest = t; } if (dl > -.5) return false; }
       else if (dl > 0 && (t - c.rest < .8 + c.k || through(road, m, q, t - c.rest > 25 ? 2.4 : 4.4))) return false;
@@ -355,7 +366,7 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
     if (me.hails) { let w = 0; for (const road of roads.values()) for (const o of road.wants) if (o.hail && o.hail.cab && !o.c && t - o.since > 25) w++; keen = Math.max(.4, Math.min(3, keen + (w ? .004 * Math.min(w, 5) : -.004) * h)); }
     if (me.urgent) dispatch(h);
     for (const road of roads.values()) { // a bus near a crossing gets the green: its own path comes from the MTA and won't wait for a simulated light
-      for (let L = 0; L < road.bus.length; L++) for (const u of road.bus[L] || []) for (const m of road.marks) { const d = m.s - m.back - u.s - BUS / 2; if (d < 55 && u.s - BUS / 2 < m.s + m.back) { const q = nodes.get(m.node); if (q.preTill <= t || q.pre === m.g) { q.pre = m.g; q.preTill = t + 1.2; } break; } }
+      for (let L = 0; L < road.bus.length; L++) for (const u of road.bus[L] || []) for (const m of road.marks) { const d = m.s - m.back - u.s - BUS / 2; if (d < 55 && u.s - BUS / 2 < m.s + m.back) { const q = nodes.get(m.node); if (m.off >= 0 ? u.v > .6 && (q.preTill + ALL <= t || q.preTill > t + 60 || q.pre === m.g) : q.preTill <= t || q.pre === m.g) { if (q.pre !== m.g || q.preTill + ALL <= t || q.preTill > t + 60) q.preFrom = t; q.pre = m.g; q.preTill = t + 1.2; } break; } }
       if (road.rush.length) rush(road, t, h); enter(road, t, h, rate, bikeRate); if (road.dp.length || road.wants.length || me.hails || me.stop && (road.busy ??= road.recs.some(r => r.dp))) kerb(road, t, h);
     }
     for (const j of joins.values()) if (j.ramp && j.main && j.ramp.l.role === 3 && !j.main.l.own) zip(j, t);

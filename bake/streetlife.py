@@ -37,11 +37,15 @@ print('open streets',len(O),'km',round(sum(np.hypot(*np.diff(np.array(o['p']).re
 # licensed cafes: roadway ones in the parking lane, sidewalk ones against the building
 D=[d for d in csv.DictReader(open('raw/places/dining.csv')) if d['license_status']=='Issued' and d['latitude'] and d['license_expiration_date'][:10]>=datetime.date.today().isoformat() and d['borough']]
 XY=M([(d['longitude'],d['latitude']) for d in D]); i_=door(XY,k=30,far=55); C_=[]; lost=collections.Counter(); seen=set(); W=sh.STRtree(G)
+SPOT=json.load(open('bake/diningspots.json')) # bake/dining.py: places against the surveyed curb
 for d,p,i in zip(D,XY,i_):
     road=d['license_type']=='Roadway'; name=(d['assumed_name_s'] or '').split(',')[0].strip()
     if i<0: lost['no street']+=1; continue
     sg=1 if (p-C[i])@RT[i]>0 else -1; q=stop(CH[i],S[i],i,sg); u=D_=np.array([DX[i],DY[i]]); n=RT[i]*sg
-    if road:
+    if road and (sp:=SPOT.get(f'{round(p[0])},{round(p[1])}')) is not None:
+        if not sp: lost['no room at the curb']+=1; continue
+        v=np.array(sp[:2]); k=1; n=np.array([np.cos(sp[2]),np.sin(sp[2])])
+    elif road:
         if not q: lost['corner']+=1; continue
         o=C[i]+u*(q[0]-S[i]); c=curb[park.query_ball_point(o+n*(abs(SIDE[i])+1.5),14)]; la=(c-o)@n if len(c) else np.zeros(0); la=la[la>1]
         m=np.median(la) if len(la) else abs(q[1])-1.6 if sg>0 else abs(q[1])-1.3
