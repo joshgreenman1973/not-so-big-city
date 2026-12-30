@@ -156,7 +156,7 @@ if(D.id==='bedstuy'){
 if(D.id==='astoria'){
   let n=0;for(const s of D.shops){const k=KIND[s[5]];if(['market','deli','produce','cafe'].includes(k)&&n++%2===0){const x=s[0]+DX[s[2]]*1.1,y=s[1]+DY[s[2]]*1.1;if(!STALLS.some(q=>Math.hypot(q[0]-x,q[1]-y)<7)&&gnd(x+DX[s[2]]*2.4,y+DY[s[2]]*2.4)===2)STALLS.push([x,y,s[2],k==='cafe'?'bread':'produce'])}}
   for(const y of [20,42,64,100,122,186,206,226])STRINGS.push([203,y,221,y,'azure',6.4]);
-  mark('Athens Square','A park with Greek columns and statues, finished in 1996.',boxAt(222,250,298,300),1,()=>[262,265.5,269].map(x=>make([bx(x-.9,281-.9,x+.9,281.9,0,.5,'#f8f4ec','#d8d2c4'),bx(x-.6,280.4,x+.6,281.6,.5,6,'#f8f4ec','#e4ded0'),bx(x-1,280,x+1,282,6,6.6,'#fffcf4','#e4ded0')])).concat([make([bx(261,280,270,282,6.6,7.5,'#fffcf4','#e4ded0')],0,{kb:.1})]))
+  mark('Athens Square','A park with Greek columns and statues.',boxAt(222,250,298,300),1,()=>[262,265.5,269].map(x=>make([bx(x-.9,281-.9,x+.9,281.9,0,.5,'#f8f4ec','#d8d2c4'),bx(x-.6,280.4,x+.6,281.6,.5,6,'#f8f4ec','#e4ded0'),bx(x-1,280,x+1,282,6,6.6,'#fffcf4','#e4ded0')])).concat([make([bx(261,280,270,282,6.6,7.5,'#fffcf4','#e4ded0')],0,{kb:.1})]))
 }
 if(D.id==='stadium'){
   const pts=skip(2114490),h=[300,335],u0=-50*Math.PI/180,U=a=>[Math.cos(u0+a),Math.sin(u0+a)],q=(a,r)=>[h[0]+U(a)[0]*r,h[1]+U(a)[1]*r];
