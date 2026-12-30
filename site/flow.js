@@ -24,7 +24,8 @@ export const walk = (g, n, p, flip, L, t) => {
 export const holdFor = (g, n, p, flip) => { const { C, X, w } = plan(p, n), W = w[g]; if (!W) return 19; const on = X ? 28 : flip ? C - (W[1] - W[0]) - 10 : W[1] - W[0]; return (C - on * .6) ** 2 / (2 * C); };
 // vehicle types: 0 sedan, 1 box truck, 2 bike, 3 SUV, 4 van, 5 pickup, 6 tractor-trailer, 7 motorcycle, 8 school bus,
 // 9 ambulance, 10 fire engine, 11 ladder truck, 12 police car, 13 delivery e-bike, 14 delivery moped
-export const LONG = [4.5, 7.6, 1.8, 4.75, 5.9, 5.6, 15.4, 2.1, 10.6, 6.7, 9.5, 12.5, 5.05, 1.85, 1.9], WIDE = [1.8, 2.3, .5, 1.92, 2.05, 1.98, 2.5, .8, 2.45, 2.34, 2.46, 2.46, 1.98, .7, .75];
+// 15 snowplow
+export const LONG = [4.5, 7.6, 1.8, 4.75, 5.9, 5.6, 15.4, 2.1, 10.6, 6.7, 9.5, 12.5, 5.05, 1.85, 1.9, 8.9], WIDE = [1.8, 2.3, .5, 1.92, 2.05, 1.98, 2.5, .8, 2.45, 2.34, 2.46, 2.46, 1.98, .7, .75, 2.75];
 const BUS = 12.2, HOLD = 720; // a double-parked vehicle stays 12 minutes on average
 
 // the fastest comfortable speed at each point of a highway or ramp, from how sharply it bends
@@ -36,7 +37,7 @@ export function unpack(block) {
     for (let i = 3; i < p.length; i += 3) distances.push(length += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2]));
     const start = a[1] * .1;
     for (let i = 0; i < n; i++) { const q = a.slice(13 + i * 6, 19 + i * 6); if (q[5] === 8) { veils.push({ s: start + q[0] * .1, e: start + q[0] * .1 + q[4] * .1 }); continue; } if (q[5] > 2) { links.push({ s: start + q[0] * .1, id: q[1], right: q[3] >= 10, own: q[3] % 10, x: q[4], role: q[5] }); continue; } marks.push({ s: start + q[0] * .1, node: q[1], back: q[2] * .1, g: q[3] / 10 | 0, n: q[3] % 10, off: q[4], stop: q[4] === -2, end: q[5] }); }
-    return { chain: a[0], start, kind: a[2], lanes: a[3], first: a[4] / 100, w: a[5] / 100, flow: a[6], truck: a[7] % 10000 / 1000, middle: a[7] >= 10000, bike: a[8] % 10, lane: (a[8] / 10 | 0) % 10, busl: a[8] / 100 | 0, red: a[8] / 100 | 0, side: a[9] / 100, boro: a[10] % 10, dp: Math.floor(a[10] / 10) / 100, v: a[11] / 10, marks, links, veils, lim: a[2] === 3 ? bends(p, distances) : null, points: p, distances, length, x: p[0], y: p[1] };
+    return { chain: a[0], start, kind: a[2], lanes: a[3], first: a[4] / 100, w: a[5] / 100, flow: a[6], truck: a[7] % 10000 / 1000, middle: (a[7] / 10000 | 0) % 10 > 0, plow: a[7] / 100000 | 0, bike: a[8] % 10, lane: (a[8] / 10 | 0) % 10, busl: a[8] / 100 | 0, red: a[8] / 100 | 0, side: a[9] / 100, boro: a[10] % 10, dp: Math.floor(a[10] / 10) / 100, v: a[11] / 10, marks, links, veils, lim: a[2] === 3 ? bends(p, distances) : null, points: p, distances, length, x: p[0], y: p[1] };
   });
   return block;
 }
@@ -44,7 +45,7 @@ export function unpack(block) {
 // The line a turning vehicle follows. The front wheels steer: straight on to the corner, around an arc, then along the new street. The back
 // wheels are towed behind, so they cut inside the front ones, more so the longer the vehicle. A and B are where its middle starts and ends up.
 // Long vehicles go a little past the corner first. Speed is held to what a comfortable sideways pull allows on that arc.
-const GRIP = [2.2, 1.3, 1.8, 2, 1.7, 1.9, .9, 2.2, 1.1, 1.8, 1.4, 1.2, 2.2, 1.8, 1.8]; // metres a second squared
+const GRIP = [2.2, 1.3, 1.8, 2, 1.7, 1.9, .9, 2.2, 1.1, 1.8, 1.4, 1.2, 2.2, 1.8, 1.8, 1.2]; // metres a second squared
 // Where a parked car or a pole is in the way, the driver tries tighter and wider lines and takes the one that clears it.
 export function steer(A, B, len, type, v, hit) {
   const T = trace(A, B, len, type, v, 0, 0); if (!hit || type === 6) return T; const w = (WIDE[type] || 1.8) / 2, bad = T => { let n = 0; for (let i = 2; i < T.n - 1; i += 2) { const x = T.P[i * 4], y = T.P[i * 4 + 1], C = Math.cos(T.P[i * 4 + 2]), S = Math.sin(T.P[i * 4 + 2]); for (const l of [-.48, -.24, 0, .24, .48]) for (const s of [-w, w]) if (hit(x + C * l * len - S * s, y + S * l * len + C * s)) n++; } return n; };
@@ -72,7 +73,9 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
   let rs = seed; const rnd = () => { rs = Math.imul(rs ^ rs >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; let t = rs ^ rs >>> 13; t = Math.imul(t, 0x297a2d39); return ((t ^ t >>> 16) >>> 0) / 4294967296; };
   const roads = new Map(), nodes = new Map(), me = { roads, nodes, cab, list: [], time: null, n: 0, budget: 0, hidden: 0, ran: 0, stop: 0, school: 0, mix: { own: { suv: .643, sedan: .275, pickup: .03, van: .023, motorcycle: .029 }, stopped: { suv: .289, sedan: .194, pickup: .017, van: .245, truck: .255 }, van: .04, school: .009, heavy: .255 } };
   const draw = (o, r) => { let u = rnd(); for (const [k, v] of Object.entries(o)) if ((u -= v) < 0) return k; return r; }, TYPE = { suv: 3, sedan: 0, pickup: 5, van: 4, motorcycle: 7, truck: 1 };
-  function kindOf(r) { const x = me.mix; if (rnd() < r.truck) return r.kind > 1 && rnd() < x.heavy ? 6 : 1; if (rnd() < x.school * me.school && r.w > 2.6) return 8; if (rnd() < x.van) return 4; return TYPE[draw(x.own, 'sedan')]; }
+  // While snow is falling: about 3 or 4 plows a square kilometre, which is what a few thousand trucks citywide comes to, most of them on critical streets
+  const PLOWS = [0, 1 / 6000, 1 / 15000, 1 / 20000, 1 / 15000];
+  function kindOf(r) { const x = me.mix; if (me.snow && r.plow && rnd() < Math.min(.6, PLOWS[r.plow] * 3600 * r.v / Math.max(2, r.flow * r.lanes * (me.level ?? 1)))) return 15; if (rnd() < r.truck) return r.kind > 1 && rnd() < x.heavy ? 6 : 1; if (rnd() < x.school * me.school && r.w > 2.6) return 8; if (rnd() < x.van) return 4; return TYPE[draw(x.own, 'sedan')]; }
   // ---- ambulances, fire trucks and police cars on urgent calls. me.urgent is how many are under way per square km here and now, me.onscene how many are
   // standing where they were called. They take the middle of the street or the gap between lanes, slow for red lights and go through. Everyone else pulls over.
   me.urgent = me.onscene = null; me.km2 = 0; me.calls = 0;
@@ -88,9 +91,12 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
   }
   me.send = (road, r, type) => { const c = urgentCar(r, r.start + 2, type); skip(road, c); road.rush.push(c); return c; };
   function turnRush(road, c, arm) { const B = arm.road, m = arm.m; if (B === road) return false; const s = m.s + m.back + 1, r = piece(B, s); if (!r || !r.kind || r.kind === 4 || barred(B, s, false) || !roomy(r) && !free(B.lanes[0], s, 9, c.len + 4)) return false; const a = pose(road, c.s, c.lat, c.i); if (!a) return false; const x0 = a.x, y0 = a.y, z0 = a.z, h0 = a.h, b = pose(B, s, 0); if (!b) return false; const d = Math.atan2(Math.sin(b.h - h0), Math.cos(b.h - h0)); if (Math.abs(d) > 2.5) return false; const far = Math.hypot(b.x - x0, b.y - y0); c.s = s; c.lat = gapLat(r, c.w); c.i = 0; c.m = 0; { const e = pose(B, s, c.lat, 0); c.turn = steer({ x: x0, y: y0, z: z0, h: h0 }, e, c.len, c.type, Math.max(3, c.v), me.solid); } c.v = c.turn.v; c.past = null; c.park = null; skip(B, c); B.rush.push(c); return true; }
+  // someone turning waits for a street sweeper about to be in the way, for a few seconds at most
+  const HV = { x: 0, y: 0, h: 0 }; me.brooms = [];
+  const held = (c, h) => { if (!me.brooms.length) return false; const T = c.turn, L = T.P[T.n * 4 - 1] || 1; if (T.wait > 9) return false; for (const d of [2.5, 4.5]) { onTurn({ P: T.P, n: T.n, u: T.u + d / L }, HV); for (const r of me.brooms) { const x = HV.x - r.x, y = HV.y - r.y, C = Math.cos(r.h), S = Math.sin(r.h); if (Math.abs(x * C + y * S) < 4.1 && Math.abs(y * C - x * S) < 2.5) { T.wait = (T.wait || 0) + h; return true; } } } return false; };
   function rush(road, t, h) {
     const A = road.rush, M = road.marks; for (let i = 0; i < A.length; i++) {
-      const c = A[i]; if (c.done === t) continue; c.done = t; if (c.turn) { c.v = roll(c.turn, h); if (c.turn.u < 1) continue; c.turn = null; }
+      const c = A[i]; if (c.done === t) continue; c.done = t; if (c.turn) { c.v = held(c, h) ? 0 : roll(c.turn, h); if (c.turn.u < 1) continue; c.turn = null; }
       const r = piece(road, c.s, c.i); if (!r || barred(road, c.s, false)) { A.splice(i--, 1); continue; } c.i = road.i; const open = roomy(r); let want = Math.min(17, r.v * 1.35 + 1.5), gap = 1e3, lv = 0, goal = gapLat(r, c.w);
       const ahead = o => { if (o === c || o.turn) return; const d = o.s - c.s, half = (o.len + c.len) / 2; if (d < half * .5 || d > 70 || Math.abs(o.lat - c.lat) > (o.w + c.w) / 2 - .08) return; const g = d - half - .4; if (g < gap) { gap = Math.max(.05, g); lv = o.v; } };
       for (const o of road.dp) { const d = o.s - c.s, half = (o.len + c.len) / 2; if (d > -half - 2 && d < half + 22 && !open) goal = Math.min(goal, o.pass - (c.w - 1.9) / 2); ahead(o); } for (let L = 0; L < road.lanes.length; L++) for (const o of road.lanes[L]) ahead(o); for (const o of A) ahead(o);
@@ -164,7 +170,7 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
     for (const road of R) if (road.wet?.B.some(v => v & 4)) { road.lanes = road.lanes.map(A => A.filter(c => !barred(road, c.s, false))); road.bikes = road.bikes.filter(c => !barred(road, c.s, true)); road.riders = road.riders.filter(c => !barred(road, c.s, true)); road.dp = road.dp.filter(o => !barred(road, o.s, false)); }
   }
   me.flood = () => { let n = 0; for (const road of roads.values()) soak(road); strand(); for (const road of roads.values()) { if (!road.wet) continue; n++; road.lanes = road.lanes.map(A => A.filter(c => !barred(road, c.s, false))); road.bikes = road.bikes.filter(c => !barred(road, c.s, true)); road.riders = road.riders.filter(c => !barred(road, c.s, true)); road.dp = road.dp.filter(o => !barred(road, o.s, false)); road.wants.length = 0; } return n; };
-  const make = (r, s, lane, v, bike, type = bike ? 2 : kindOf(r)) => { const taxi = !bike && rnd() < me.cab[r.boro === 1 ? 0 : 1] + (me.hails ? cabs(r) : 0); if (taxi && type > 2 && type !== 3) type = 3; return { s, v, lane, lat: bike ? r.side : laneAt(r, lane), len: LONG[type], w: WIDE[type], type, paint: taxi && type !== 1 ? -1 : rnd() * colors | 0, k: rnd(), i: 0, m: 0, held: 0, turn: null, hide: false, l: 0, yaw: 0, done: -1, plan: null, exit: null, saw: null, eye: null, shy: -1, zt: -1, zg: 0, zv: 0, zb: 0, past: null, pull: null }; };
+  const make = (r, s, lane, v, bike, type = bike ? 2 : kindOf(r)) => { const taxi = !bike && type !== 15 && rnd() < me.cab[r.boro === 1 ? 0 : 1] + (me.hails ? cabs(r) : 0); if (taxi && type > 2 && type !== 3) type = 3; return { s, v, lane, lat: bike ? r.side : laneAt(r, lane), len: LONG[type], w: WIDE[type], type, paint: taxi && type !== 1 ? -1 : rnd() * colors | 0, k: rnd(), i: 0, m: 0, held: 0, turn: null, hide: false, l: 0, yaw: 0, done: -1, plan: null, exit: null, saw: null, eye: null, shy: -1, zt: -1, zg: 0, zv: 0, zb: 0, past: null, pull: null }; };
   const skip = (road, c) => { while (c.m < road.marks.length && c.s + c.len / 2 > road.marks[c.m].s - road.marks[c.m].back + 1) c.m++; c.l = 0; while (c.l < road.links.length && c.s > road.links[c.l].s) c.l++; };
   const drop = c => { if (c.plan) { if (c.plan.kept) c.plan.arm.road.need++; c.plan = null; } }; // give up a planned turn
   const bend = (r, s) => { if (!r.lim) return 99; const u = s - r.start, D = r.distances; let k = 1; while (k < D.length - 1 && D[k] < u) k++; return Math.min(r.lim[k], r.lim[k - 1]); };
@@ -309,9 +315,9 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
     const M = road.marks, bus = bike ? null : road.bus[L];
     for (let i = 0; i < A.length; i++) {
       const c = A[i]; if (c.done === t) continue; c.done = t;
-      if (c.turn) { c.v = roll(c.turn, h); if (c.turn.u < 1) continue; c.turn = null; }
+      if (c.turn) { c.v = held(c, h) ? 0 : roll(c.turn, h); if (c.turn.u < 1) continue; c.turn = null; }
       const r = piece(road, c.s, c.i); if (!r) { drop(c); A.splice(i--, 1); continue; } c.i = road.i; const fast = r.kind === 3 && !bike;
-      let gap = 1e3, lv = 0; if (i) { const o = A[i - 1]; gap = o.s - o.len / 2 - c.s - c.len / 2; lv = o.v; } const heavy = c.type === 1 || c.type === 6 || c.type === 8; let want = bike ? c.trip ? c.fast : 4 + c.k : r.v * (.86 + .28 * c.k) * (fast ? (heavy ? .9 : 1) * (1.05 - .05 * L) : 1), push = false; if (fast) want = Math.min(want, bend(r, c.s), bend(r, c.s + c.v * 1.5 + 6) + 2);
+      let gap = 1e3, lv = 0; if (i) { const o = A[i - 1]; gap = o.s - o.len / 2 - c.s - c.len / 2; lv = o.v; } const heavy = c.type === 1 || c.type === 6 || c.type === 8 || c.type === 15; let want = bike ? c.trip ? c.fast : 4 + c.k : r.v * (.86 + .28 * c.k) * (fast ? (heavy ? .9 : 1) * (1.05 - .05 * L) : 1), push = false; if (c.type === 15) want = Math.min(want, fast ? 13 : 6.7); if (fast) want = Math.min(want, bend(r, c.s), bend(r, c.s + c.v * 1.5 + 6) + 2);
       if (!bike && road.links.length) { let P = null;
         if (road.tail && !i && road.tail.s - c.s < 130) { const j = road.tail.j?.main; if (j) { const n = piece(j.road, j.l.s)?.lanes || 1, keep = j.l.own || 1; P = past(c, road.tail.s - c.s, j.road.lanes[Math.max(0, Math.min(n - 1, j.l.right ? n - keep + L : L))], j.l.s, 1e3); if (P.gap < gap) { gap = P.gap; lv = P.v; } } }
         for (let q = c.l; q < road.links.length; q++) { const l = road.links[q], near = l.s - c.s; if (near > 130) break; if (l.role === 7 && near >= 0 && L + l.own * l.x >= 0) { P = past(c, near, road.lanes[L + l.own * l.x], l.s, 1e3); if (P.gap < gap) { gap = P.gap; lv = P.v; } } if (l.role !== 6 || near < 0 || !l.j?.ramp) continue; const n = piece(road, l.s, c.i)?.lanes || r.lanes, keep = l.own || 1; road.i = c.i; if (l.right ? L < n - keep : L >= keep) continue;
@@ -378,7 +384,7 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
         }
         if (dl < -1) { if (last && bike) { A.splice(i--, 1); if (c.trip) me.lose(c); continue; } c.m++; }
       }
-      const s0 = bike ? 1.2 : 1.9, T = bike ? .8 : 1.15, a = bike ? 1 : c.type === 6 ? .7 : c.type === 1 || c.type === 8 ? 1 : 1.7, dv = c.v - lv, ss = s0 + Math.max(0, c.v * T + c.v * dv / (2 * Math.sqrt(a * 2.4))), brake = 2 * Math.sqrt(a * 2.4); let acc = a * (1 - (c.v / want) ** 4 - (gap > 0 ? (ss / Math.max(gap, .3)) ** 2 : 9)); if (fast && gap > 6) acc = Math.max(acc, -4.5);
+      const s0 = bike ? 1.2 : 1.9, T = bike ? .8 : 1.15, a = bike ? 1 : c.type === 6 ? .7 : c.type === 15 || c.type === 1 || c.type === 8 ? 1 : 1.7, dv = c.v - lv, ss = s0 + Math.max(0, c.v * T + c.v * dv / (2 * Math.sqrt(a * 2.4))), brake = 2 * Math.sqrt(a * 2.4); let acc = a * (1 - (c.v / want) ** 4 - (gap > 0 ? (ss / Math.max(gap, .3)) ** 2 : 9)); if (fast && gap > 6) acc = Math.max(acc, -4.5);
       if (c.zt === t && !bike) { if (c.zb < -6 && c.zg < gap) gap = Math.max(c.zg, .1); const g = Math.max(c.zg, .3), sz = s0 + Math.max(0, c.v * T * .8 + c.v * (c.v - c.zv) / brake); acc = Math.min(acc, Math.max(c.zb, a * (1 - (c.v / want) ** 4 - (sz / g) ** 2))); }
       const v = Math.max(0, c.v + Math.max(-7, acc) * h), move = Math.min((v + c.v) / 2 * h, Math.max(0, gap - .4)); c.v = move < (v + c.v) / 2 * h - 1e-6 ? move / h : v; c.s += move;
       if (!bike && road.links.length) { // off a ramp, onto one, or past a lane that starts or ends
@@ -418,7 +424,7 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
   me.jump = (t, rate, bikeRate, warm = 40) => { for (let i = warm; i > 0; i--) tick(t - i * .8, .8, rate, bikeRate); me.time = t; };
   me.reset = () => { me.list = []; me.grid = null; roads.clear(); nodes.clear(); joins.clear(); me.time = null; };
   // bring everything up to t. Returns false when the clock leapt and the streets should be filled afresh.
-  me.step = (t, rate, bikeRate) => {
+  me.step = (t, rate, bikeRate) => { me.level = rate;
     if (me.time === null) { me.time = t; return true; } let d = t - me.time; if (d < -43200) d += 86400; if (d < 0 || d > 45) return false; if (!d) return true;
     const n = Math.min(9, Math.max(1, Math.ceil(d / .45))), h = Math.min(.5, d / n), t0 = me.budget ? performance.now() : 0; for (let i = 1; i <= n; i++) { tick(t - (n - i) * d / n, h, rate, bikeRate); me.ran++; if (me.budget && performance.now() - t0 > me.budget) break; } me.time = t; return true; // with the clock running fast, traffic moves as far as there's time to work out
   };
