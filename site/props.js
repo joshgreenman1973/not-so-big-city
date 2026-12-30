@@ -41,7 +41,7 @@ export function model(type) {
       if (type === 'moped') { rod([-.22, 0, .92], [-.1, 0, 1.42], .175, 13); for (const s of [-1, 1]) { rod([-.1, s * .2, 1.36], [.12, s * .29, 1.12], .06, 13); rod([.12, s * .29, 1.12], [.37, s * .29, 1.09], .052, 13); rod([-.18, s * .12, .9], [.2, s * .16, .82], .09, 2); rod([.2, s * .16, .82], [.2, s * .15, .38], .07, 2); } add(new THREE.SphereGeometry(.16, 9, 7), -.04, 0, 1.6, 24); box(.09, 0, 1.6, .06, .2, .09, 23); }
       break;
     }
-    case 'dot': box(0, 0, .77, 4.45, 1.82, 1.34); break;
+    case 'dot': case 'dotsuv': case 'dotpickup': { const tall = type !== 'dot', L = type === 'dotpickup' ? 5.5 : 4.65, w = tall ? 1.86 : 1.78, belt = tall ? 1.08 : .95, top = tall ? 1.7 : 1.42, x = type === 'dot' ? -.3 : type === 'dotsuv' ? -.55 : .2, l = type === 'dot' ? 2.3 : type === 'dotsuv' ? 2.9 : 1.9; box(0, 0, (belt + .3) / 2, L, w, belt - .3); box(x, 0, (belt + top - .08) / 2, l, w * .84, top - .08 - belt, 1); box(x, 0, top - .04, l * .8, w * .78, .08); break; }
     case 'hydrant': // black barrel, silver cap
       post(0, 0, 0, .06, .19, .19, 0, 10); post(0, 0, .06, .56, .115, .115, 0, 10); post(0, 0, .5, .57, .17, .17, 0, 10); post(0, 0, .57, .72, .15, .075, 5, 10); post(0, 0, .72, .79, .035, .035, 5, 5);
       rod([0, -.2, .4], [0, .2, .4], .06, 5, 8); rod([.08, 0, .37], [.21, 0, .37], .085, 5, 8); break;

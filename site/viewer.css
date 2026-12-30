@@ -64,6 +64,7 @@ h2{font-size:20px}
 #bar{bottom:var(--bottom);display:flex;align-items:center;z-index:4;white-space:nowrap}
 #bar button{display:flex;align-items:center;justify-content:center;height:48px;padding:0 17px;font-size:15px;font-weight:700}
 #bar button:is([aria-pressed=true],[aria-expanded=true]){background:#fff;color:var(--bg)}
+#bWater.lit:not([aria-expanded=true]){background:#19cfff;color:var(--bg)}
 #bar .divider{height:48px;width:1px;background:var(--line)}
 #bSun span{display:flex;gap:9px;align-items:baseline;font-variant-numeric:tabular-nums}
 #date{font-size:15px;font-weight:400}
@@ -318,9 +319,11 @@ body:has(#intro:not([hidden])) #when{display:none}@media(max-height:540px){body:
 #future i.k1,#future i.k2{display:inline-block;width:11px;height:11px;background:#ff6b1a;vertical-align:-1px}#future i.k2{background:#ffcc8c}
 
 #ahBoth{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--above);z-index:4;background:#ff6b1a;color:#111311;font-size:14px;font-weight:700;padding:11px 15px;white-space:nowrap}
-#ahBoth[hidden],#split[hidden]{display:none}
+#dry{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--above);z-index:4;background:#19cfff;color:#111311;font-size:14px;font-weight:700;padding:11px 15px;white-space:nowrap}
+#ahBoth:not([hidden])~#dry{bottom:calc(var(--above) + 50px)}
+#ahBoth[hidden],#split[hidden],#dry[hidden]{display:none}
 #ahBoth[aria-pressed=true]{background:var(--bg);color:#fff}
-body:has(.pan.on,#card:not([hidden]),#key:not([hidden]),#wh:not([hidden]),#ruler:not([hidden])) #ahBoth,body:has(#intro:not([hidden])) :is(#ahBoth,#split){display:none}
+body:has(.pan.on,#card:not([hidden]),#key:not([hidden]),#wh:not([hidden]),#ruler:not([hidden])) :is(#ahBoth,#dry),body:has(#intro:not([hidden])) :is(#ahBoth,#split,#dry){display:none}
 #split{position:fixed;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff;z-index:3;pointer-events:none}
 #split b{position:absolute;bottom:calc(var(--above) + 62px);background:var(--bg);color:#fff;font-size:13px;line-height:1;padding:7px 9px;white-space:nowrap;right:9px}
 #split b+b{right:auto;left:9px;background:#ff6b1a;color:#111311}
@@ -531,7 +534,7 @@ body:has(.pan.on) #card{display:none}
   #q::placeholder{font-size:min(16px,4.4vw)}
   body:has(#onlyBar:not([hidden])) #when{display:none}
   .isolating #lab g path{stroke-width:3.1px}
-  body:has(#ahBoth:not([hidden])) #scale{visibility:hidden}
+  body:has(:is(#ahBoth,#dry):not([hidden])) #scale{visibility:hidden}
 }
 @media(max-width:355px),(max-height:650px){
   #intro p{font-size:12px}

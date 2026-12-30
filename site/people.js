@@ -32,7 +32,7 @@ function figure(near) {
     for (const s of [-1, 1]) form(s < 0 ? 11 : 12, s * .09, [[0,.08,.07],[.89,.14,.12]], 4);
     form(0, 0, [[.81,.18,.31],[1.38,.18,.36],[1.49,.11,.16,.03]], 4);
     form(20, 0, [[1.47,.12,.11,.05],[1.73,.13,.12,.04]], 4);
-    for (const s of [-1, 1]) form(s < 0 ? 103 : 104, s * .214, [[.76,.035,.035],[1.105,.05,.05],[1.4,.06,.06]], 4); // drawn only when the arm is holding something
+    for (const s of [-1, 1]) form(s < 0 ? 103 : 104, s * .214, [[.76,.035,.035],[1.105,.05,.05],[1.4,.06,.06]], 4), s < 0 && form(123, -.214, [[.73,.014,.04,.045],[.88,.014,.04,.045]], 4); // drawn only when the arm is holding something
   } else {
     for (const s of [-1, 1]) {
       const leg = s < 0 ? 1 : 2, arm = leg + 2, y = s * .09, a = s * .214;
@@ -42,6 +42,7 @@ function figure(near) {
       form(80 + leg, y, [[.002,.149,.062,.052],[.032,.155,.064,.053]]);
       form(50 + arm, a, [[.831,.035,.033],[1.01,.051,.048],[1.105,.048,.048],[1.345,.067,.065],[1.416,.036,.045]]);
       form(arm, a, [[1.185,.065,.063],[1.36,.078,.066],[1.422,.035,.042]]);
+      if (s < 0) form(120 + arm, a, [[.735,.012,.038,.045],[.875,.012,.038,.045]], 4); // a phone
       form(20 + arm, a, [[.711,.028,.022],[.782,.049,.033],[.843,.033,.03]]);
       form(70, s * .122, [[1.115,.028,.021,.101],[1.33,.024,.023,.122],[1.46,.096,.021,.038]], 4);
     }
@@ -136,15 +137,29 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
   // neighbourhoods only. Never move the traffic simulation's crossing points
   // or change its measured flows. Shadows get the same offsets as shoes.
   const grid = new Map(), local = [];
+  // What someone walking sees coming. Tree beds and sidewalk tables are noticed 7 meters off and passed on a long, shallow line; posts and hydrants 4 meters off.
+  const soft_ = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); }, W2 = [0,0], B = new Map(); let bedsAt = null, tablesAt = null;
+  function strips(x, y) {
+    const beds = roads.beds?.(x, y) || [], tables = roads.tables?.(x, y) || []; if (beds === bedsAt && tables === tablesAt) return; bedsAt = beds; tablesAt = tables; B.clear();
+    for (const b of [...beds, ...tables]) { const o = { x: b[0], y: b[1], z: b[2], ux: b[3], uy: b[4], vx: b[5], vy: b[6], L: b[7], D: b[8], to: 0 }, free = m => ![-1, 0, 1].some(k => blocked(o.x+o.ux*o.L*k+o.vx*m, o.y+o.uy*o.L*k+o.vy*m)); o.to = free(o.D+.65) ? .38 : free(o.D+.4) ? .2 : -1; const i = Math.floor(o.x/8), j = Math.floor(o.y/8); for (let a=i-1; a<=i+1; a++) for (let c=j-1; c<=j+1; c++) { const k = a*65536+c, l = B.get(k); if (l) l.push(o); else B.set(k,[o]); } }
+  }
+  function ahead(p, cx, cy) {
+    const x = p.x+cx, y = p.y+cy, ux = p.ux ?? Math.cos(p.h), uy = p.uy ?? Math.sin(p.h); let most = 0, sx = 0, sy = 0;
+    for (const b of B.get(Math.floor(x/8)*65536+Math.floor(y/8)) || []) { if (b.to < 0 || Math.abs(p.z-b.z) > 1.5) continue; const ex = x-b.x, ey = y-b.y, v = ex*b.vx+ey*b.vy, to = b.D+b.to+(p.pram ? .16 : 0); if (v >= to || v < -b.D-.3) continue; const end = Math.abs(ex*b.ux+ey*b.uy)-b.L, far = Math.abs(ux*b.ux+uy*b.uy) > .8 ? 7 : 1.6; if (end > far) continue; const k = (to-v)*soft_((far-end)/(far-.4)); if (k > most) { most = k; sx = b.vx*k; sy = b.vy*k; } }
+    if (!p.wait) { const X = x+sx, Y = y+sy; let best = 0, m = 0, seen = null; for (let s=0; s<=4; s+=2) { const i = Math.floor((X+ux*s)/2), j = Math.floor((Y+uy*s)/2); for (let a=i-1; a<=i+1; a++) for (let c=j-1; c<=j+1; c++) for (const q of roads.obstacles.get(a*32768+c) || []) {
+        const dx = q.x-X, dy = q.y-Y, a_ = dx*ux+dy*uy; if (a_ > 4.2 || a_ < -1.4 || Math.abs(p.z-q.z) > 1.2) continue; const l = dy*ux-dx*uy, r = q.clearance+.06; if (Math.abs(l) >= r) continue; const k = soft_(a_ > 0 ? (4.2-a_)/3.4 : (1.4+a_)/1.2); let d = l > 0 ? l-r : l+r; if (d*(sy*ux-sx*uy) < -.02) d = d > 0 ? d-2*r : d+2*r; if (blocked(X-uy*d*1.4, Y+ux*d*1.4)) d = d > 0 ? d-2*r : d+2*r; if (Math.abs(d*k) > best) { best = Math.abs(d*k); m = d*k; } } } sx -= uy*m; sy += ux*m; }
+    W2[0] = cx+sx; W2[1] = cy+sy; return W2;
+  }
   function spacing(dt) {
     grid.clear(); local.length = 0;
-    const x = C0 + cam.position.x, y = C0 + cam.position.y;
-    for (const p of sim.all) {
-      if ((p.x-x)**2 + (p.y-y)**2 + (p.z-cam.position.z)**2 > 3600) { if (p.dx || p.dy) { p.ox -= p.dx; p.oy -= p.dy; p.dx = p.dy = 0; } continue; }
+    const x = C0 + cam.position.x, y = C0 + cam.position.y; strips(x, y);
+    for (const p of sim.folks) {
+      if ((p.x-x)**2 + (p.y-y)**2 + (p.z-cam.position.z)**2 > 3600) { if (p.own) { p.own = false; p.rx = null; p.dx = p.dy = 0; } continue; }
       const q = roads.carts.around(p.x, p.y);
       const f = dt <= 0 ? 0 : Math.min(1, dt * 7);
-      p.ox = ((p.ox || 0) - (p.dx || 0)) * (1-f) + (q ? q[0] : 0) * f;
-      p.oy = ((p.oy || 0) - (p.dy || 0)) * (1-f) + (q ? q[1] : 0) * f;
+      const w = ahead(p, q ? q[0] : 0, q ? q[1] : 0); p.px = p.ox || 0; p.py = p.oy || 0; p.first = !p.own; p.own = true;
+      p.ox = p.first ? w[0] : (p.px - (p.dx || 0)) * (1-f) + w[0] * f;
+      p.oy = p.first ? w[1] : (p.py - (p.dy || 0)) * (1-f) + w[1] * f;
       p.dx = (p.dx || 0) * (1-f*.4); p.dy = (p.dy || 0) * (1-f*.4);
       local.push(p);
     }
@@ -195,23 +210,29 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
         }
       }
     }
-    // Around a tree bed on the side away from the street, easing over from a step and a half before it. Only where there's room between the bed and the wall
-    const beds = roads.beds?.(x, y) || []; if (beds.length) { const B = spacing.g ||= new Map(); if (spacing.b !== beds) { spacing.b = beds; B.clear(); for (const b of beds) { const i = Math.floor(b[0]/4), j = Math.floor(b[1]/4); for (let a=i-1; a<=i+1; a++) for (let c=j-1; c<=j+1; c++) { const k = a*65536+c, l = B.get(k); if (l) l.push(b); else B.set(k,[b]); } } }
-      for (const p of local) { const X = p.x+p.ox+p.dx, Y = p.y+p.oy+p.dy; for (const b of B.get(Math.floor(X/4)*65536+Math.floor(Y/4)) || []) {
-        const ex = X-b[0], ey = Y-b[1], a = Math.abs(ex*b[3]+ey*b[4]), v = ex*b[5]+ey*b[6], to = b[8]+(p.pram ? .5 : .34), end = a-b[7]; if (Math.abs(p.z-b[2]) > 1.5 || v >= to || v < -b[8]-.3 || end > 1.5) continue;
-        const k = (to-v)*Math.min(1,(1.5-end)/1.1); if (blocked(X+b[5]*(k+.25),Y+b[6]*(k+.25))) continue; p.dx += b[5]*k; p.dy += b[6]*k; p.bed = 1; } } }
     for (const p of local) {
       p.nextInCell = null;
-      const d2 = p.dx*p.dx+p.dy*p.dy;
-      const most = p.bed ? 2.2 : p.shy ? 1.1 : .7; p.shy = p.bed = 0; if (d2 > most*most) { const k=most/Math.sqrt(d2); p.dx*=k; p.dy*=k; }
-      if (d2 > .001 && blocked(p.x+p.ox+p.dx,p.y+p.oy+p.dy)) p.dx = p.dy = 0;
-      p.ox += p.dx; p.oy += p.dy;
+      const d2 = p.dx*p.dx+p.dy*p.dy, most = p.shy ? 1.1 : .7; p.shy = 0; if (d2 > most*most) { const k=most/Math.sqrt(d2); p.dx*=k; p.dy*=k; }
+      const bx = p.ox, by = p.oy, ux = p.ux ?? Math.cos(p.h), uy = p.uy ?? Math.sin(p.h); let X = p.ox+p.dx, Y = p.oy+p.dy;
+      if (!p.first) { // nobody slides: drift sideways at under half of walking pace, and never fast enough backward to undo a step
+        const ex = X-p.px, ey = Y-p.py, side = (p.wait ? .55 : .42*p.v)*dt, on = (p.wait ? .55 : .3*p.v)*dt, a = Math.max(-on, Math.min(on, ex*ux+ey*uy)), c = Math.max(-side, Math.min(side, ey*ux-ex*uy)); X = p.px+a*ux-c*uy; Y = p.py+a*uy+c*ux; }
+      if (blocked(p.x+X,p.y+Y) && !blocked(p.x,p.y)) { const k = p.first || blocked(p.x+p.px,p.y+p.py) ? 0 : 1; X = p.px*k; Y = p.py*k; }
+      { // whatever else happened, nobody ends up standing in a tree bed, a table or a post
+        const x = p.x+X, y = p.y+Y; let sx = 0, sy = 0; for (const b of B.get(Math.floor(x/8)*65536+Math.floor(y/8)) || []) { if (Math.abs(p.z-b.z) > 1.5) continue; const ex = x-b.x, ey = y-b.y, u = ex*b.ux+ey*b.uy, v = ex*b.vx+ey*b.vy, a = b.L+.2-Math.abs(u), c = b.D+.2-v, e = b.D+.2+v; if (a <= 0 || c <= 0 || e <= 0) continue; const W = [[a, b.ux*Math.sign(u||1), b.uy*Math.sign(u||1)], [c, b.vx, b.vy], [e, -b.vx, -b.vy]].sort((m, n) => m[0]+(m[1]*ux+m[2]*uy < -.5 ? 1.2 : 0)-n[0]-(n[1]*ux+n[2]*uy < -.5 ? 1.2 : 0)).find(w => !blocked(x+w[1]*(w[0]+.1), y+w[2]*(w[0]+.1))); if (W) { sx = W[1]*W[0]; sy = W[2]*W[0]; break; } }
+        if (!sx && !sy) for (let i = Math.floor(x/2)-1, a = i; a < i+3; a++) for (let j = Math.floor(y/2)-1, c = j; c < j+3; c++) for (const q of roads.obstacles.get(a*32768+c) || []) { const ex = x-q.x, ey = y-q.y, d = Math.hypot(ex, ey) || .01, r = q.clearance-.08; if (d < r && Math.abs(p.z-q.z) < 1.2) { sx = ex/d*(r-d); sy = ey/d*(r-d); } }
+        const m = Math.hypot(sx, sy); if (m) { const k = p.first ? 1 : Math.min(1, 1.5*dt/m); if (!p.first && p.rx != null && Math.hypot(p.rx-x, p.ry-y) < .5 && Math.hypot(p.rx-p.x, p.ry-p.y) < 3) { X = p.rx-p.x; Y = p.ry-p.y; } /* no farther in: step around from where they are */ X += sx*k; Y += sy*k; if (p.wait && p.wx != null) { p.wx += sx*k; p.wy += sy*k; } } }
+      p.ox = X; p.oy = Y; p.dx = X-bx; p.dy = Y-by;
+      // the body turns toward where it's going, and the feet cover the ground it covers
+      const x1 = p.x+X, y1 = p.y+Y; if (p.rx == null || dt <= 0) { if (p.rx == null) p.h = Math.atan2(uy, ux); } else { const mx = x1-p.rx, my = y1-p.ry, m = Math.hypot(mx,my), turn = (to, k) => { const d = Math.atan2(Math.sin(to-p.h), Math.cos(to-p.h)); p.h += d*Math.min(1,dt*k); }; if (m < 6*dt+.3) { p.go = m > (p.wait ? .35 : .2)*p.v*dt ? 1 : 0; if (p.go) { p.ph += m*4.3; turn(Math.atan2(my,mx), 7); } else if (p.wait) turn(Math.atan2(uy,ux), 3); } } p.rx = x1; p.ry = y1;
     }
     grid.clear(); local.length = 0;
   }
   // move everyone up to the clock. Runs before the traffic is drawn, so shadows underfoot go down with the cars'.
+  // Out together: about a third of people at the start of a workday, half through the day and up to two thirds in the evening and on weekends. More with small children where more live and while they're up
+  sim.mixer = (x, y) => { const h = me.hour, off = me.weekend, s = h < 6 ? .35 : h < 10 ? off ? .5 : .32 : h < 17 ? off ? .64 : .48 : h < 23 ? .62 : .5, up = h < 7 || h > 21 ? .02 : h > 19.5 ? .1 : !off && h > 9 && h < 14.5 ? .14 : .26; return [s, near_ ? up * clamp(local_('kids', x, y) / .022, .35, 1.8) : up]; };
+  sim.room = (x, y, z) => { if (blocked(x, y)) return false; for (const b of B.get(Math.floor(x/8)*65536+Math.floor(y/8)) || []) if (Math.abs(b.z-z) < 1.5 && Math.abs((x-b.x)*b.ux+(y-b.y)*b.uy) < b.L+.3 && Math.abs((x-b.x)*b.vx+(y-b.y)*b.vy) < b.D+.2) return false; return true; };
   me.hour = 12; me.move = (f, seconds, weekend, fest = 0) => {
-    me.hour = seconds / 3600;
+    const was = Math.floor(me.hour); me.hour = seconds / 3600; me.weekend = !!weekend; if (was !== Math.floor(me.hour)) for (const g of sim.segs) g.mix = null;
     roads.soft.length = 0; me.on = me.ready && on(); if (!me.on) { if (sim.time !== null) { sim.clear(); last = ''; } return; }
     const W = [...mix(weekend, seconds), fest]; if (fest !== me.fest) { me.fest = fest; last = ''; } plan(f, W); if (!R0) { if (sim.time !== null) sim.clear(); return; }
     let d = sim.time === null ? 1e9 : seconds - sim.time; if (d < -43200) d += 86400; if (d < 0 || d > 90) { sim.clear(); stale = true; } const changed = stale; if (stale) { sim.time ??= seconds; sim.load(list, W); stale = false; }
@@ -220,14 +241,16 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
   };
   me.draw = (month, tex, near) => {
     if (!me.on || !R0) return; M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); for (const b of all) b.n = 0; const ex = cam.position.x + C0, ey = cam.position.y + C0, ez = cam.position.z, T = COATS[month < 2 || month > 10 ? 0 : month > 4 && month < 9 ? 2 : 1], warm = month > 4 && month < 9, w = weather(), share = w === 'rain' ? .2 + .65 * Math.min(1, wet() * 1.25) : w === 'snow' ? .16 : 0, hr = me.hour, out = (hr < 6 ? .02 : hr < 8 ? .02 + .49 * (hr - 6) : hr < 18.5 ? 1 : hr < 21.5 ? 1 - .32 * (hr - 18.5) : .04) * (share ? .45 : 1), walkies = (hr < 5 ? .5 : hr < 6 ? .5 + 1.1 * (hr - 5) : hr < 9 ? 1.6 : hr < 10 ? 1.6 - .8 * (hr - 9) : hr < 16 ? .8 : hr < 18 ? .8 + .3 * (hr - 16) : hr < 23 ? 1.4 : 1.4 - .9 * (hr - 23)) * (share ? .6 : 1);
-    for (const c of roads.carts.folk.length || roads.fares.length ? sim.all.concat(roads.carts.folk, roads.fares) : sim.all) {
-      const d2 = (c.x - ex) ** 2 + (c.y - ey) ** 2 + (c.z - ez) ** 2; if (d2 < .8 || !seen(c.x, c.y, c.z + 1) || !c.still && blocked(c.x, c.y)) continue; if (!c.still && me.bot?.(c, d2)) continue; if (d2 >= 3600 && d2 < 40000 && !c.still) { const q = roads.carts.around(c.x, c.y), k = .12; c.ox = (c.ox || 0) + ((q ? q[0] : 0) - (c.ox || 0)) * k; c.oy = (c.oy || 0) + ((q ? q[1] : 0) - (c.oy || 0)) * k; } const k = c.k * 9973, a = k % 1, b = k * 7.31 % 1, e = k * 3.77 % 1, g = k * 11.9 % 1, child = b < .07, tall = child ? .62 + .3 * e : .92 + .15 * e;
+    for (const c of roads.carts.folk.length || roads.fares.length ? sim.folks.concat(roads.carts.folk, roads.fares) : sim.folks) {
+      const d2 = (c.x - ex) ** 2 + (c.y - ey) ** 2 + (c.z - ez) ** 2; if (d2 < .8 || !seen(c.x, c.y, c.z + 1) || !c.still && blocked(c.x, c.y)) continue; if (!c.still && !c.lead && !c.with && me.bot?.(c, d2)) continue; if (d2 >= 3600 && d2 < 40000 && !c.still) { const q = roads.carts.around(c.x, c.y), k = .12; c.ox = (c.ox || 0) + ((q ? q[0] : 0) - (c.ox || 0)) * k; c.oy = (c.oy || 0) + ((q ? q[1] : 0) - (c.oy || 0)) * k; } const k = c.k * 9973, a = k % 1, b = k * 7.31 % 1, e = k * 3.77 % 1, g = k * 11.9 % 1, child = !!c.kid, tall = child ? .5 + .2 * e : b < .05 ? .84 + .08 * e : .92 + .15 * e;
       // who has a stroller or a dog is settled out of view, so nobody's vanishes as the hour changes
-      if (near_ && !c.still && (c.pr === undefined || d2 > 90000)) { if (c.pr === undefined) { c.pr = k * 5.13 % 1 / Math.max(1e-6, local_('kids', c.x, c.y)); c.dr = k * 6.37 % 1 / Math.max(1e-6, local_('dogs', c.x, c.y)); } c.pram = !child && c.pr < out; c.dog = !child && !c.pram && c.dr < walkies; }
+      if (near_ && !c.still && !c.lead && (c.pr === undefined || d2 > 90000)) { if (c.pr === undefined) { c.pr = k * 5.13 % 1 / Math.max(1e-6, local_('kids', c.x, c.y)); c.dr = k * 6.37 % 1 / Math.max(1e-6, local_('dogs', c.x, c.y)); } c.pram = !child && c.pr < out; c.dog = !child && !c.pram && c.dr < walkies; }
       const pram = c.pram && d2 < 62500, pup = c.dog && d2 < 62500, held = !pram && share && g * 1.7 % 1 < share && !child && d2 < 62500 && !c.still;
       const skin = Math.floor(a * 6), hair = g > .9 ? 4 : g > .84 ? 5 : Math.min(3, Math.floor(g * 5)), legs = warm && e < .38 ? 7 : Math.floor(e * 7), bare = warm && b > .25 ? 1 : 0;
       const style = Math.floor(k * 5.71 % 1 * 4), bag = k * 2.17 % 1 < (child ? .58 : .23), cap = style !== 2 && k * 8.93 % 1 < (pram && share ? .9 : .18);
-      const outfit = style * 1024 + bag * 4096 + cap * 8192 + Math.floor(k * 7.97 % 1 * 9) * 16384 + (held ? 262144 : 0) + (pram ? 524288 : 0) + (pup ? 1048576 : 0), tone = legs + skin * 8 + hair * 64 + bare * 512 + outfit, step = c.go ? c.ph % 6.2832 : -1;
+      // Eyes on a phone: more of those standing at a light than of those walking, fewer of those with company
+      const alone = !c.with && !c.lead, p = k * 3.31 % 1, free = !child && !pup && !pram && d2 < 62500 && !c.still, hand = d2 < 62500 && (child ? c.slot === 1 && c.aside && !c.lead.pram : !pram && c.with?.[0].kid && c.with[0].aside), phone = free && p < (alone ? c.wait ? .4 : .18 : c.with?.[0].kid ? .03 : c.wait ? .16 : .06), call = free && !phone && alone && p > .96;
+      const outfit = style * 1024 + bag * 4096 + cap * 8192 + Math.floor(k * 7.97 % 1 * 9) * 16384 + (held ? 262144 : 0) + (pram ? 524288 : 0) + (pup ? 1048576 : 0) + (phone ? 2097152 : 0) + (call ? 4194304 : 0) + (hand ? 8388608 : 0), tone = legs + skin * 8 + hair * 64 + bare * 512 + outfit, step = c.go ? c.ph % 6.2832 : -1;
       put(d2 < (small ? 900 : 3600) ? close : far, c, T[Math.floor(b * T.length)], tone, step, tall);
       if (held) put(cover, c, [0x15171b, 0x15171b, 0x20304a, 0x5b1f28, 0xb7bdc2, 0x2f5d50, 0xc9a23a][Math.floor(a * 7)], tone, step, tall);
       if (pram) put(prams, c, [0x1b1d21, 0x24282e, 0x2b3a52, 0x55595c, 0x7d2b30, 0x3f5a4c, 0x8c7a5c][Math.floor(e * 7)], (Math.floor(b * 5) + 1) % 7 + skin * 8 + 4 * 16384 + (share ? 262144 : 0), -1, tall);
@@ -238,7 +261,7 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
     }
     depth.value = tex; nf.value = near; me.drawn = close.n + far.n; for (const b of all) { b.mesh.visible = b.n > 0; if (!b.n) continue; b.g.instanceCount = b.n; for (const q of b.a) { q.clearUpdateRanges(); q.addUpdateRange(0, b.n * 4); q.needsUpdate = true; } } R.render(scene, cam);
   };
-  me.shadows = () => { if (!me.on || !R0) return; const ex = cam.position.x + C0, ey = cam.position.y + C0, ez = cam.position.z; for (const c of sim.all) if ((c.x - ex) ** 2 + (c.y - ey) ** 2 + (c.z - ez) ** 2 < 4900) roads.soft.push(c); for (const c of roads.carts.folk) roads.soft.push(c); };
+  me.shadows = () => { if (!me.on || !R0) return; const ex = cam.position.x + C0, ey = cam.position.y + C0, ez = cam.position.z; for (const c of sim.folks) if ((c.x - ex) ** 2 + (c.y - ey) ** 2 + (c.z - ez) ** 2 < 4900) roads.soft.push(c); for (const c of roads.carts.folk) roads.soft.push(c); };
   // people an hour passing the nearest walkway, at this hour
   // the closest spot on a sidewalk (or a path, a little farther off counting as equal) within r meters. Reads its own map square, so it works with walkers switched off
   me.spot = async (x, y, r, ok) => { if (!me.ready) return null; const sq = new Set(); for (const a of [-r, r]) for (const b of [-r, r]) { const q = Math.floor((x + a) / 500) + '-' + Math.floor((y + b) / 500); if (tiles.has(q)) sq.add(q); } let best = null, bd = r;

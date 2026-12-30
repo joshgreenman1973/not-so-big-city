@@ -2,11 +2,11 @@
 // x points forward, y to the left, z up. Part codes are the colours listed in streetFS.
 import * as THREE from './vendor/three.module.min.js';
 const FONT = { S: '01111 10000 10000 01110 00001 00001 11110', T: '11111 00100 00100 00100 00100 00100 00100', A: '01110 10001 10001 11111 10001 10001 10001', E: '11111 10000 10000 11110 10000 10000 11111', N: '10001 11001 10101 10101 10011 10001 10001', I: '01110 00100 00100 00100 00100 00100 01110', L: '10000 10000 10000 10000 10000 10000 11111', D: '11110 10001 10001 10001 10001 10001 11110', F: '11111 10000 10000 11110 10000 10000 10000', R: '11110 10001 10001 11110 10100 10010 10001', Y: '10001 10001 01010 00100 00100 00100 00100', C: '01110 10001 10000 10000 10000 10001 01110' };
-export function kit() {
+export function kit(lite) {
   const V = [], N = [], P = [], K = {};
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   K.add = (geo, x, y, z, p) => { geo.translate(x, y, z); const g = geo.index ? geo.toNonIndexed() : geo; for (const v of g.attributes.position.array) V.push(v); for (const v of g.attributes.normal.array) N.push(v); for (let i = 0; i < g.attributes.normal.count; i++) P.push(p); };
-  K.box = (x, y, z, l, w, h, p = 0, ry = 0) => { const g = new THREE.BoxGeometry(l, w, h); if (ry) g.rotateY(ry); K.add(g, x, y, z, p); };
+  K.box = (x, y, z, l, w, h, p = 0, ry = 0) => { if (lite && p !== 3 && p !== 4 && p !== 31 && Math.max(l, w, h) < .8 && ![14, 15, 16].includes(p)) return; const g = new THREE.BoxGeometry(l, w, h); if (ry) g.rotateY(ry); K.add(g, x, y, z, p); };
   K.pair = (x, y, z, l, w, h, p = 0, ry = 0) => { K.box(x, y, z, l, w, h, p, ry); K.box(x, -y, z, l, w, h, p, ry); };
   K.face = (q, p, both) => { // flat four-cornered panel, counter-clockwise seen from outside; both adds its mirror image
     const n = unit(cross(sub(q[1], q[0]), sub(q[2], q[0]))); for (const i of [0, 1, 2, 0, 2, 3]) { V.push(...q[i]); N.push(...n); P.push(p); } if (both) K.face(q.map(a => [a[0], -a[1], a[2]]).reverse(), p); };
@@ -20,6 +20,7 @@ export function kit() {
     for (const t of T) for (const v of t.v) { const n = [0, 0, 0]; for (const o of at.get(key(v))) if (o.u[0] * t.u[0] + o.u[1] * t.u[1] + o.u[2] * t.u[2] > cos) { n[0] += o.n[0]; n[1] += o.n[1]; n[2] += o.n[2]; } V.push(...v); N.push(...unit(n)); P.push(t.p); }
   };
   K.tyre = (x, y, r, w, { arch = 0, side = Math.sign(y), spokes = 5, rim = 20 } = {}) => {
+    if (lite) { K.add(new THREE.CylinderGeometry(r * 1.06, r * 1.06, w + .06, 9, 1, true), x, y, r, 2); const o = y + side * (w / 2 + .034); for (const [rr, d, p] of [[r * 1.06, 0, 2], [r * .66, .006, rim]]) K.add(new THREE.CircleGeometry(rr, 9).rotateX(side > 0 ? -Math.PI / 2 : Math.PI / 2), x, o + side * d, r, p); return; }
     K.add(new THREE.CylinderGeometry(r, r, w, 18), x, y, r, 2); const o = y + side * (w / 2 + .006), disc = (rr, d, p, n = 14) => K.add(new THREE.CircleGeometry(rr, n).rotateX(side > 0 ? -Math.PI / 2 : Math.PI / 2), x, o + side * d, r, p);
     if (arch) K.add(new THREE.CircleGeometry(r * 1.2, 14, side > 0 ? Math.PI : 0, Math.PI).rotateX(side > 0 ? -Math.PI / 2 : Math.PI / 2), x, arch * side, r * .9, 24);
     disc(r * .68, .002, spokes ? 13 : rim); for (let i = 0; i < spokes; i++) { const a = i * 2 * Math.PI / spokes + .3, g = new THREE.BoxGeometry(r * .62, .02, r * .17); g.translate(r * .33, 0, 0); g.rotateY(a); K.add(g, x, o + side * .012, r, rim); } disc(r * .17, .026, rim, 8);
@@ -27,6 +28,7 @@ export function kit() {
   // A narrow top band, state-color footer and seven strokes. Deliberately
   // no real registration numbers. Part of the existing close-up mesh.
   K.plate = (x,y,z) => {
+    if (lite) return;
     const f=Math.sign(x);
     const stripe=(a,b,w,h,p)=> {
       const X=x+f*.011, Y=y+f*a;
@@ -38,7 +40,7 @@ export function kit() {
     stripe(0,-.063,.298,.017,26);
     for(let j=-3;j<=3;j++) stripe(.038*j,-.002,j===0?.012:.022,j===0?.019:.069,18);
   };
-  K.rod = (a, b, r, p, n = 5) => { const s = new THREE.Vector3(...a), e = new THREE.Vector3(...b), g = new THREE.CylinderGeometry(r, r, s.distanceTo(e), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), e.clone().sub(s).normalize())); K.add(g, ...s.lerp(e, .5).toArray(), p); };
+  K.rod = (a, b, r, p, n = 5) => { if (lite) return; const s = new THREE.Vector3(...a), e = new THREE.Vector3(...b), g = new THREE.CylinderGeometry(r, r, s.distanceTo(e), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), e.clone().sub(s).normalize())); K.add(g, ...s.lerp(e, .5).toArray(), p); };
   K.letters = (s, mid, z, h, y, p) => { const u = h / 7, W = s.length * 6 * u - u; for (const d of [1, -1]) { let x = mid + d * W / 2; for (const c of s) { if (FONT[c]) FONT[c].split(' ').forEach((row, r) => { for (let i = 0; i < 5; i++) if (row[i] === '1') { let k = i; while (row[k + 1] === '1') k++; const a = x - d * i * u, b = x - d * (k + 1) * u, t = z + h - r * u, q = d > 0 ? [[a, y, t - u], [b, y, t - u], [b, y, t], [a, y, t]] : [[a, -y, t - u], [b, -y, t - u], [b, -y, t], [a, -y, t]]; K.face(q, p); i = k; } }); x -= d * 6 * u; } } };
   K.tri = (a, b, c, n, p) => { V.push(...a, ...b, ...c); N.push(...n, ...n, ...n); P.push(p, p, p); };
   K.raw = (v, n, p, dy) => { for (let i = 0; i < v.length; i++) V.push(v[i] + (i % 3 === 1 ? dy : 0)); for (const q of n) N.push(q); for (const q of p) P.push(q); };
@@ -61,8 +63,8 @@ function car(K, { W, body, cabin, roof, wheels, r, pillars = [], glass = 1, ligh
 const sedan = { W: 1.84, roof: .47, r: .335, light: .66, tail: .87, wheels: [-1.42, 1.42], pillars: [-.28], body: [[-2.4, .78, .4, .9], [-2.33, .9, .3, .99], [-2.05, .97, .24, 1.02], [-1, 1, .2, .97], [.8, 1, .2, .93], [1.35, .99, .2, .885], [1.95, .95, .22, .78], [2.24, .86, .27, .69], [2.36, .7, .34, .6]], cabin: [[-1.86, .02, .8], [-1.05, .455, .9], [-.31, .485, .91], [-.24, .485, .91], [.18, .47, .9], [1.1, .01, .84]] };
 const suv = { W: 1.9, roof: .6, r: .37, light: .86, tail: 1.02, wheels: [-1.42, 1.44], pillars: [-.32, -1.28], rack: 1.735, body: [[-2.34, .84, .46, 1.02], [-2.28, .94, .36, 1.1], [-1.9, .99, .3, 1.12], [-1, 1, .27, 1.1], [.8, 1, .27, 1.07], [1.3, .99, .27, 1.05], [1.95, .96, .29, .97], [2.24, .89, .34, .87], [2.36, .74, .42, .74]], cabin: [[-2.26, .03, .86], [-1.86, .56, .9], [-1.31, .6, .91], [-1.24, .6, .91], [-.35, .62, .915], [-.28, .62, .915], [.3, .6, .91], [1.14, .02, .85]] };
 export const DETAIL = ['car', 'suv', 'van', 'pickup', 'taxi', 'police'];
-export function shape(type) {
-  const K = kit();
+export function shape(type, lite) {
+  const K = kit(lite);
   switch (type) {
     case 'car': car(K, sedan); break;
     case 'suv': car(K, suv); break;

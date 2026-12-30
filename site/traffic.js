@@ -49,16 +49,16 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
   const uSheet = { value: sheet() }, fixed = raw({ defines: { FIXTURE: 1 }, uniforms: { ...uniforms, uSheet }, vertexShader: streetVS, fragmentShader: streetFS });
   const material = raw({ vertexShader: streetVS, fragmentShader: streetFS }), batches = {}, k = small ? .6 : 1;
   function batch(g, m, max, into, names = ['pose', 'paint']) { const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; const values = names.map(name => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; }); into.add(mesh); return { g, mesh, values, max, n: 0 }; }
-  const sizes = { ebike: 300, ebikeP: 220, moped: 80, mopedP: 60, car: 1800, suv: 2600, van: 700, pickup: 420, truck: 600, tractor: 160, trailer: 160, school: 160, moto: 260, ambulance: 60, engine: 60, ladder: 60, police: 60, cycle: 550, dot: 9000, dockbike: 700, glow: 3500, head: 760, walk: 760, mast3: 170, mast5: 260, mast6: 160, post: 260, entry: 90, entryup: 60, lift: 24, cartgrill: 90, cartcoffee: 50, cartdog: 40, cartfruit: 60, cartices: 40, foodtruck: 24, icetruck: 16, cafeset: 700, brolly: 420, planter: 500, roadcafe: 50, roadcafe2: 20, gate: 260, ...PARK }; for (const [shape, , , , max] of Object.values(FIX)) if (max) sizes[shape] = max;
+  const sizes = { ebike: 300, ebikeP: 220, moped: 80, mopedP: 60, car: 1800, suv: 2600, van: 700, pickup: 420, truck: 600, tractor: 160, trailer: 160, school: 160, moto: 260, ambulance: 60, engine: 60, ladder: 60, police: 60, cycle: 550, dot: 4500, dotsuv: 7500, dotpickup: 1500, taxi: 1400, dockbike: 700, glow: 3500, head: 760, walk: 760, mast3: 170, mast5: 260, mast6: 160, post: 260, entry: 90, entryup: 60, lift: 24, cartgrill: 90, cartcoffee: 50, cartdog: 40, cartfruit: 60, cartices: 40, foodtruck: 24, icetruck: 16, cafeset: 700, brolly: 420, planter: 500, roadcafe: 50, roadcafe2: 20, gate: 260, ...PARK }; for (const [shape, , , , max] of Object.values(FIX)) if (max) sizes[shape] = max;
   const fixtures = new Set(['head', 'walk', 'mast3', 'mast5', 'mast6', 'post', 'glow', 'dockbike', 'entry', 'entryup', 'lift', 'cartgrill', 'cartcoffee', 'cartdog', 'cartfruit', 'cartices', 'foodtruck', 'icetruck', 'cafeset', 'brolly', 'planter', 'roadcafe', 'roadcafe2', 'gate', ...Object.keys(PARK), ...Object.values(FIX).map(t => t[0])]);
-  for (const [type, max] of Object.entries(sizes)) batches[type] = batch(model(type), fixtures.has(type) ? fixed : material, Math.round(max * (type === 'dot' ? 1 : k)), scene);
+  for (const [type, max] of Object.entries(sizes)) batches[type] = batch(DETAIL.includes(type) ? shape(type, true) : model(type), fixtures.has(type) ? fixed : material, Math.round(max * (type.startsWith('dot') ? 1 : k)), scene); // from farther off, the same bodies with the small parts left out
   for (const t of DETAIL) batches[t + '+'] = batch(shape(t), material, small ? 70 : 150, scene);
   // A bicycle and a tractor-trailer need different clearance at eye level.
   // Cache the actual extent once per model, independent of instance count.
   for (const b of Object.values(batches)) if (b.mesh.material===material) {
     b.bounds=new THREE.Box3().setFromBufferAttribute(b.g.attributes.position).expandByScalar(.52);
   }
-  const fine = small ? 3600 : 12100, close = (t, d2, cab) => d2 > fine ? t : cab ? 'taxi+' : DETAIL.includes(t) ? t + '+' : t; // within 110 metres, or 60 on a phone
+  const fine = small ? 3600 : 12100, DOT = { car: 'dot', suv: 'dotsuv', taxi: 'dotsuv', pickup: 'dotpickup' }, close = (t, d2, cab) => d2 > fine ? cab ? 'taxi' : t : cab ? 'taxi+' : DETAIL.includes(t) ? t + '+' : t; // within 110 metres, or 60 on a phone
   const flat = (w, h, d) => { const b = new THREE.BoxGeometry(w, h, d), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', b.attributes.position); g.setIndex(b.index); return g; };
   // light falling on the ground and walls around each lamp; and the soft dark patch under each vehicle
   const pool = batch(flat(2, 2, 2), raw({ vertexShader: poolVS, fragmentShader: poolFS, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), small ? 60 : 170, under, ['pose']);
@@ -81,7 +81,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
       for (let L = 1; L < r.lanes && !mid; L++) { const edge = r.red && (r.red === 3 ? L === 1 : L === r.lanes - r.red); for (const [a, b] of runs(joint)) line(r, left + L * r.w, edge ? 0 : 1, a, b, edge ? .1 : .07); }
       if (r.red) for (let L = 0; L < r.lanes; L++) if (r.red === 3 ? !L : L >= r.lanes - r.red) for (const [a, b] of runs(joint)) { const y = r.first + L * r.w; line(r, y, 8, a, b, mid ? 1.62 : r.w / 2 - .12); for (let s = a + 7; s < b - 9; s += 55) line(r, y, 9, s, s + 6.9, Math.min(1.25, r.w * .4), s); }
       if (fast) { for (const [a, b] of runs([...joint, ...mouth(true)])) line(r, right + .12, 0, a, b); for (const [a, b] of runs([...joint, ...mouth(false)])) line(r, left - .12, 2, a, b); }
-      else if (both && (r.lanes > 1 || r.kind > 1)) for (const [a, b] of runs([])) line(r, .13, 2, a, b, .055);
+      else if (both && (r.lanes > 1 || r.kind > 1 || r.middle)) for (const [a, b] of runs([])) line(r, .13, 2, a, b, .055);
       for (const m of r.marks) if ((m.n > 1 || m.off >= 0) && m.s - m.back > r.start + 1 && m.s - m.back < end) { const s = m.s - m.back + .4, D = r.distances, p = r.points, u = s - r.start; let k = 1; while (k < D.length - 1 && D[k] <= u) k++; const j = k * 3, L = D[k] - D[k - 1] || 1, f = Math.min(1, (u - D[k - 1]) / L), dx = (p[j] - p[j - 3]) / L, dy = (p[j + 1] - p[j - 2]) / L, x = p[j - 3] + (p[j] - p[j - 3]) * f, y = p[j - 2] + (p[j + 1] - p[j - 2]) * f, z = p[j - 1] + (p[j + 2] - p[j - 1]) * f, i = point(x + dy * left, y - dx * left, z, dx, dy, 0, 0, .17); point(x + dy * right, y - dx * right, z, dx, dy, 0, 0, .17); I.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
     }
     data.bollards = []; for (const r of data.paths) if (r.kind && r.bike === 2) {
@@ -141,7 +141,9 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
       to.push(a);
     }
   }
-  const obstacles=api.obstacles=new Map();
+  const obstacles=api.obstacles=new Map(), parkedAt=new Map();
+  // is there a parked car, a pole or street dining at this point? Turning drivers steer clear of them
+  F.solid = (x, y) => { for (let i = Math.floor(x / 6) - 1, a = i; a < i + 3; a++) for (let j = Math.floor(y / 6) - 1, b = j; b < j + 3; b++) for (const p of parkedAt.get(a * 32768 + b) || []) { const dx = x - p.x, dy = y - p.y, c = Math.cos(p.angle), s = Math.sin(p.angle); if (Math.abs(dx * c + dy * s) < 2.4 && Math.abs(dy * c - dx * s) < 1) return true; } for (let i = Math.floor(x / 2) - 1, a = i; a < i + 3; a++) for (let j = Math.floor(y / 2) - 1, b = j; b < j + 3; b++) for (const p of obstacles.get(a * 32768 + b) || []) if ((p.x - x) ** 2 + (p.y - y) ** 2 < .12) return true; return !!F.life?.dining?.(x, y, .1); };
   const radii={baskets:.66,racks:.61,hydrants:.49,links:.75,links5:.57,links5ad:.75,stops:.42,meters:.53,lamps:.48,guess:.48};
   function plan(f, positionsOnly) {
     const range = api.range(f);
@@ -178,7 +180,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
       near(S.heads || [], 7, (x, y, z, angle, id, j) => heads.push({ x, y, z, angle, ...sg(S.heads, j) })); near(S.walks || [], 9, (x, y, z, angle, id, j) => walks.push({ x, y, z, angle, ...sg(S.walks, j), flip: S.walks[j + 7], L: S.walks[j + 8] * .1 }));
       near(S.arms || [], 5, (x, y, z, angle, id, j) => poles.push({ x, y, z, angle, t: 'mast' + (S.arms[j + 4] / 10 | 0) })); near(S.posts || [], 4, (x, y, z, angle) => poles.push({ x, y, z, angle, t: 'post' }));
     }
-    signs.setSupports(poles);
+    signs.setSupports(poles); parkedAt.clear(); for (const p of points) if (p.parked) { const k = Math.floor(p.x / 6) * 32768 + Math.floor(p.y / 6), l = parkedAt.get(k); if (l) l.push(p); else parkedAt.set(k, [p]); }
     // Give the pedestrian display a small spatial index of fixed obstacles.
     // Do not move the actual paths, signal queues or traffic detectors.
     obstacles.clear();
@@ -199,6 +201,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
   function put(b, x, y, z, w, c0, c1, c2, c3) { if (b.n >= b.max) return; const i = b.n++ * 4, p = b.values[0].array; p[i] = x - C0; p[i + 1] = y - C0; p[i + 2] = z; p[i + 3] = w; if (b.values[1]) { const c = b.values[1].array; c[i] = c0; c[i + 1] = c1; c[i + 2] = c2; c[i + 3] = c3; } }
   const soft = (x, y, z, a, l, w) => put(shade, x, y, z, a, l, w, 0, 0);
   function add(type,x,y,z,a,color,pitch,on) {
+    if (type.endsWith('+') && batches[type].n >= batches[type].max) type = type.slice(0, -1); // more cars close by than there's room to draw in detail
     const batch=batches[type], bounds=batch.bounds;
     if(bounds && Math.abs(ex-x)<9 && Math.abs(ey-y)<9 && ez>z-.15 && ez<z+4.5){
       const c=Math.cos(a), s=Math.sin(a), dx=ex-x, dy=ey-y;
@@ -239,7 +242,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
         if (!(type === 2 ? flags.cycles : type === 1 || type === 6 || type === 4 || type === 8 ? flags.trucks : flags.cars) || (type === 2 || type === 7) && d2 > 302500 || !visible(x, y, z, 6)) return; if (api.future?.car(v, d2, add)) { count.vehicles++; if (d2 < 48400) put(shade, x, y, z + .05, h, 5.2, 2.5, slope, 0); return; } count.vehicles++; if (c.still) count.stopped = (count.stopped || 0) + 1;
         const far = d2 > 230400, on = c.still && (seconds * 1.4 + c.k) % 1 < .5 ? 2 : true, tint = type === 2 ? [0xe16d30, 0x3d6d8a, 0x8b8f45, 0x35393f][c.k * 4 | 0] : type === 8 ? 0xf2a50c : c.paint < 0 ? 0xffb317 : type === 4 && c.k < .68 || type === 1 && c.k < .5 ? 0xe9eae7 : colors[c.paint];
         if (type === 6) { const C = Math.cos(h), S = Math.sin(h), hx = x + C * 3.2, hy = y + S * 3.2, t = v.th; add('tractor', x + C * 4.75, y + S * 4.75, z + slope * 4.75, h, tint, slope, on); add('trailer', hx - Math.cos(t) * 5, hy - Math.sin(t) * 5, z - slope * 1.8, t, tint, slope, on); if (d2 < 48400) { put(shade, x + C * 4.75, y + S * 4.75, z + slope * 4.75 + .05, h, 6.4, 3, slope, 0); put(shade, hx - Math.cos(t) * 5, hy - Math.sin(t) * 5, z - slope * 1.8 + .05, t, 12.8, 3.1, slope, 0); } return; }
-        add(far && (type === 0 || type === 3 || type === 5) ? 'dot' : close(NAMES[type], d2, c.paint < 0), x, y, z, h, tint, slope, on); if (d2 < 48400 && type !== 2) put(shade, x, y, z + .05, h, LONG[type] + .5, WIDE[type] + .55, slope, 0);
+        add(far && (type === 0 || type === 3 || type === 5) ? DOT[c.paint < 0 ? 'taxi' : NAMES[type]] : close(NAMES[type], d2, c.paint < 0), x, y, z, h, tint, slope, on); if (d2 < 48400 && type !== 2) put(shade, x, y, z + .05, h, LONG[type] + .5, WIDE[type] + .55, slope, 0);
       });
     }
     if (positionsOnly) return;
@@ -248,7 +251,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     signs.draw(ex, ey, ez, flags.fixtures, drawn, flags.signals); plates.draw(ex, ey, ez, flags.fixtures, drawn); stairs(ex, ey, ez, flags.fixtures, drawn, add); carts.draw(ex, ey, ez, flags.carts, f, { minute: seconds / 60, dow: api.dow ?? 1, month, day: api.day || 1, weather: api.weather?.(), wet: F.wet }, drawn, add, soft); courts.draw(ex, ey, ez, flags.parks, drawn, add, soft); life.draw(ex, ey, ez, flags.carts, { minute: seconds / 60, dow: api.dow ?? 1, month, day: api.day || 1, weather: api.weather?.(), wet: F.wet, seconds }, drawn, add, soft, carts.folk); api.more?.(ex, ey, ez, drawn, add);
     for (const a of projected) {
       const { x, y, z, angle, id, d2 } = a;
-      if (a.parked) { if (!flags.parked || carts.taken(x, y) || life.taken(x, y) || api.future?.curb(a, d2, F)) continue; count.parked++; const u = random(id + 9), kind = own.find(q => u < q[0])?.[1] || 'car'; add(d2 > 55225 && kind !== 'van' ? 'dot' : close(kind, d2), x, y, z, angle, kind === 'van' && random(id + 3) < .6 ? 0xe9eae7 : colors[random(id) * colors.length | 0], 0, false); if (d2 < 25600) put(shade, x, y, z + .05, angle, kind === 'moto' ? 2.4 : kind === 'van' || kind === 'pickup' ? 6.2 : 5.1, kind === 'moto' ? 1.1 : 2.4, 0, 0); continue; }
+      if (a.parked) { if (!flags.parked || carts.taken(x, y) || life.taken(x, y) || api.future?.curb(a, d2, F)) continue; count.parked++; const u = random(id + 9), kind = own.find(q => u < q[0])?.[1] || 'car'; add(d2 > 120000 && kind !== 'van' ? DOT[kind] || 'dot' : close(kind, d2), x, y, z, angle, kind === 'van' && random(id + 3) < .6 ? 0xe9eae7 : colors[random(id) * colors.length | 0], 0, false); if (d2 < 25600) put(shade, x, y, z + .05, angle, kind === 'moto' ? 2.4 : kind === 'van' || kind === 'pickup' ? 6.2 : 5.1, kind === 'moto' ? 1.1 : 2.4, 0, 0); continue; }
       const T = FIX[a.field], lamp = T[0] === 'lamp'; if (!flags[T[1]] || d2 > (lamp && lit ? 810000 : T[2] ** 2)) continue; count.fixtures++;
       if (lamp) { const r = random(id), on = dusk > .32 + r * .22 && !isDark(a), warm = .25 + .5 * random(id + 5); // each has its own light sensor
         if (d2 < T[2] ** 2) { put(batches.lamp, x, y, z, angle, warm, 0, 0, on ? 1 : 0); drawn.push(a); } else if (on) put(batches.glow, x, y, z, angle, warm, 0, 0, 1); if (on && d2 < (small ? 19600 : 44100)) put(pool, x + Math.cos(angle) * 2.5, y + Math.sin(angle) * 2.5, z + 8.8, warm); continue; }

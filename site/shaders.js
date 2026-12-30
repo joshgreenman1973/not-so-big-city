@@ -1341,8 +1341,8 @@ void bend(inout vec3 q,inout vec3 n,float pivot,float angle){
 void main(){
   int key=int(part+.5), m=key%10, tone=key/10, w=int(look.y+.5);
   int legs=w%8, skin=(w/8)%8, hair=(w/64)%8, style=(w/1024)%4;
-  bool bare=(w&512)!=0, bag=(w&4096)!=0, cap=(w&8192)!=0, held=(w&262144)!=0, push=(w&524288)!=0, lead=(w&1048576)!=0; // held: an umbrella in the left hand. push: both hands on a stroller. lead: a leash in the right
-  if((tone==7&&!bag)||(tone==9&&!cap)||(tone==6&&legs!=7)||(tone==10&&!push&&!(held&&m==4)&&!(lead&&m==3))||(tone==11&&!held)){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  bool bare=(w&512)!=0, bag=(w&4096)!=0, cap=(w&8192)!=0, held=(w&262144)!=0, push=(w&524288)!=0, lead=(w&1048576)!=0, phone=(w&2097152)!=0, call=(w&4194304)!=0, hand=(w&8388608)!=0, kid=look.w<.75; // phone: looking down at one. call: one held to the ear. hand: a child's hand, in the grown-up's left and the child's right. held: an umbrella in the left hand. push: both hands on a stroller. lead: a leash in the right
+  if((tone==7&&!bag)||(tone==9&&!cap)||(tone==6&&legs!=7)||(tone==10&&!push&&!(held&&m==4)&&!((lead||phone||call)&&m==3)&&!(hand&&(kid?m==3:m==4)))||(tone==11&&!held)||(tone==12&&!phone&&!call)){ gl_Position=vec4(2.,2.,2.,1.); return; }
   vFace=vec4(position,tone==2&&m==0?float((w/32)%6):-1.);
   vec3 q=position,n=normal;
   float phase=max(look.z,0.), a=sin(phase), side=m==1||m==4?1.:-1.;
@@ -1359,6 +1359,12 @@ void main(){
     if(tone==4||tone==8) bend(q,n,.08,-stride+.16*lift);
     if(q.z<.47) bend(q,n,.47,-.80*lift);
     bend(q,n,.88,stride+.40*lift);
+  } else if(m==3&&(phone||call)){
+    float in_=smoothstep(1.105,.80,q.z); q.y+=in_*(phone?.13:.05);
+    if(q.z<1.105) bend(q,n,1.105,phone?1.75:2.45);
+    bend(q,n,1.36,phone?.22:.62);
+  } else if(hand&&m==(kid?3:4)){
+    float t=kid?-1.12:.13, c=cos(t), s=sin(t); vec2 o=vec2(m==3?-.2:.2,1.36); vec2 r=q.yz-o; q.yz=o+vec2(c*r.x-s*r.y,s*r.x+c*r.y); n.yz=vec2(c*n.y-s*n.z,s*n.y+c*n.z);
   } else if(m==3&&lead){
     if(q.z<1.105) bend(q,n,1.105,.75);
     bend(q,n,1.36,.10);
@@ -1370,6 +1376,8 @@ void main(){
     if(q.z<1.105) bend(q,n,1.105,.23+.14*a*side);
     bend(q,n,1.36,.31*a*side-.075);
   }
+  if(phone&&m==0&&(tone==2||tone==3||tone==9)&&q.z>1.44) bend(q,n,1.47,-.5);
+  if(kid&&m==0&&(tone==2||tone==3||tone==9)&&q.z>1.42) q=vec3(.03,0.,1.44)+(q-vec3(.03,0.,1.44))*1.32; // small children have bigger heads for their size
   q.z-=.063*a*a;
   q*=look.w;
   float c=cos(pose.w),s=sin(pose.w); mat2 turn=mat2(c,s,-s,c); vW=pose.xyz+vec3(turn*q.xy,q.z); vN=vec3(turn*n.xy,n.z);
@@ -1377,7 +1385,7 @@ void main(){
   vec3 pack=style==2?vec3(.35,.23,.15):style==0?vec3(.115,.16,.21):vec3(.106,.10,.102);
   vC=tone==0?coat:tone==1?(legs==7?SKIN[skin]:LEGS[legs]):tone==2?SKIN[skin]:tone==3?HAIR[hair]:
      tone==4?(style==1?vec3(.74,.72,.67):vec3(.115,.108,.11)):tone==5?(bare?SKIN[skin]:coat*.93):
-     tone==6?LEGS[2]:tone==7?pack:tone==8?vec3(.55,.54,.51):tone==10?coat*.93:tone==11?vec3(.66,.71,.74):mix(pack,coat,.21);
+     tone==6?LEGS[2]:tone==7?pack:tone==8?vec3(.55,.54,.51):tone==10?coat*.93:tone==11?vec3(.66,.71,.74):tone==12?vec3(.09,.10,.12):mix(pack,coat,.21);
   gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
 }`;
 // A dog on a leash, placed from the feet of the person walking it. look: coat, packed choices, gait, scale
