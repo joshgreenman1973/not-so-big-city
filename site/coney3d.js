@@ -194,17 +194,24 @@ export function movingBoxes(R,U,cam,max,geometry=new THREE.BoxGeometry(1,1,1),sh
   });
   const mesh=new THREE.InstancedMesh(geometry,material,max);
   mesh.frustumCulled=false;scene.add(mesh);
-  const M=new THREE.Matrix4();
-  const beam=(a,b,w,h,c,light=0)=>{
+  // Write straight into the instance buffer. Thousands of beams and
+  // seats move each frame and most of them are horizontal boxes.
+  const put=(x,y,z,dx,dy,dz,u,v,s,tilt,w,h,c,light)=>{
     if(mesh.count>=max)return;
-    const [u,v,z]=basis(a,b,w,h);
-    M.fromArray([...u,0,...v,0,...z,0,(a[0]+b[0])/2-24000,(a[1]+b[1])/2-24000,(a[2]+b[2])/2,1]);
-    palette.setXYZW(mesh.count,(c>>16)/255,(c>>8&255)/255,(c&255)/255,light);
-    mesh.setMatrixAt(mesh.count++,M)
+    const n=mesh.count++,i=16*n,m=mesh.instanceMatrix.array;
+    m[i]=dx;m[i+1]=dy;m[i+2]=dz;
+    m[i+4]=-v*w;m[i+5]=u*w;m[i+6]=0;
+    m[i+8]=-u*tilt*h;m[i+9]=-v*tilt*h;m[i+10]=s*h;
+    m[i+12]=x-24000;m[i+13]=y-24000;m[i+14]=z;m[i+15]=1;
+    palette.setXYZW(n,(c>>16)/255,(c>>8&255)/255,(c&255)/255,light)
   };
-  const box=([x,y,z],l,w,h,c,angle=0,light=0)=>{
-    const ax=Math.cos(angle)*l/2,ay=Math.sin(angle)*l/2;
-    beam([x-ax,y-ay,z],[x+ax,y+ay,z],w,h,c,light)
+  const beam=(a,b,w,h,c,light=0)=>{
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],r=Math.hypot(dx,dy),l=Math.hypot(r,dz)||1;
+    put(a[0]+dx/2,a[1]+dy/2,a[2]+dz/2,dx,dy,dz,r?dx/r:1,r?dy/r:0,r/l,dz/l,w,h,c,light)
+  };
+  const box=(p,l,w,h,c,angle=0,light=0)=>{
+    const u=Math.cos(angle),v=Math.sin(angle);
+    put(p[0],p[1],p[2],l*u,l*v,0,u,v,1,0,w,h,c,light)
   };
   return {box,beam,begin(){mesh.count=0},size(n){if(n!==undefined)mesh.count=n;return mesh.count},draw(depth,nf,update=true){
     if(!mesh.count)return;

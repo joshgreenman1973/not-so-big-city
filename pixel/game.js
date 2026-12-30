@@ -30,8 +30,8 @@ if(D.coast){
     for(let j=0;j<(y-1.6)*RES;j++)SOLID[j*GW+i]=1;
     for(let j=244*RES;j<440*RES;j++){
       const x=i/RES,v=j/RES;
-      if((Math.abs(x-270)<21&&Math.abs(v-324+.24*(x-270))<6.5)||
-        (v>296&&v<440&&Math.abs(x-400-.24*(v-367))<(v<320||v>408?14:10)))SOLID[j*GW+i]=1;
+      if((Math.abs(x-346)<21&&Math.abs(v-324+.24*(x-346))<6.5)||
+        (v>296&&v<440&&Math.abs(x-476-.24*(v-367))<(v<320||v>408?14:10)))SOLID[j*GW+i]=1;
       if(GR[j*GW+i]===0)GR[j*GW+i]=6
     }
   }

@@ -86,6 +86,19 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margi
   #pier{margin:0}#pier button{min-height:40px;padding:5px 10px}
 }
 @media(min-width:941px) and (max-width:1130px){#credit{display:none}}
+#rides{min-height:32px;width:84px;color:var(--gold);font-size:16px;padding:3px}
+@media(min-width:810px){#rides{min-height:40px}#pier button{padding-inline:6px}}
+@media(max-width:879px){#head:has(#pier:not([hidden])) canvas{display:none}}
+@media(max-width:475px){#pier button,#rides{font-size:14px;padding:2px 1px}#rides{width:65px}#pier{gap:3px}}
+@media(max-width:370px){#pier button,#rides{font-size:12px}#rides{width:55px}#pier{gap:2px}}
+@media(min-width:731px) and (max-width:1249px){
+  #head:has(#pier:not([hidden])) ~ #card{top:auto;bottom:calc(var(--bottom) + 84px);max-width:345px}
+}
+@media(min-width:810px) and (max-width:930px){
+  #head:has(#pier:not([hidden])){gap:6px}
+  #head:has(#pier:not([hidden])) canvas{display:none}
+  #pier button{font-size:15px;padding-inline:4px}
+}
 </style></head><body>
 <canvas id="view" role="img" aria-label="Pixel-art New York. Tap the street or use the arrow keys to walk. Drag to look around."></canvas>
 <header id="head" class="box">
@@ -96,6 +109,7 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margi
   <div id="go" role="group" aria-label="Neighborhood"></div>
   <nav id="pier" hidden aria-label="Jump to a Coney Island landmark">
     <button data-spot="wheel">Wheel</button><button data-spot="cyclone">Cyclone</button>
+    <select id="rides" aria-label="Visit another Coney Island ride"><option value="">Rides</option></select>
     <button data-spot="boardwalk">Boardwalk</button><button data-spot="beach">Beach</button>
   </nav>
 </header>

@@ -10,6 +10,10 @@ function in3D(b){
   const wet=st.wet?(snowing()?'n':'')+(st.intensity<.42?'i':st.intensity>.8?'m':snowing()?'':'r'):'';
   const ride=b.bin===3347224||b.bin===3326898;
   const angle=ride?(b.bin===3347224?354:90):Math.round((360-D.ang+90*st.view)%360);
+  if(b.guide){
+    const v=b.guide,scale=Math.max(1,Math.min(1.85,innerHeight/innerWidth));
+    return home+'#'+[Math.round(v.x),Math.round(v.y),Math.round(v.d*scale),v.az,v.t,0,day,st.min|0,'f'+wet,st.year,1].join(',')
+  }
   return home+'#'+[x,y,d,angle,ride?22:39,0,day,st.min|0,'f'+wet,st.year,ride?1:0,...(ride?[]:[b.bin,x,y])].join(',')
 }
 // Frame the elevated train and the person below it at the same time.
@@ -87,8 +91,8 @@ function say(a,b='',building=null,tip=false){
   clearTimeout(hintTimer);
   $('#card').hidden=!a;$('#card').classList.toggle('tip',tip);
   $('#card b').textContent=a;$('#card span').textContent=b;
-  $('#model').hidden=!building?.bin;
-  if(building?.bin){
+  $('#model').hidden=!building?.bin&&!building?.guide;
+  if(building?.bin||building?.guide){
     $('#model').href=in3D(building);
     $('#model').onclick=()=>{$('#model').href=in3D(building)};
   }else $('#model').onclick=null;
@@ -191,6 +195,15 @@ const z=innerWidth<700?2:innerWidth>1800?4:3;
 st.zoom=Math.round(num('zoom',1,6,KEEP.zoom||z-((D.id==='midtown'||el||D.id==='village')&&z>2?1:0)));
 $('#pier').hidden=!seaside;
 if(seaside){
+  const picker=$('#rides');
+  picker.length=1;
+  for(const [label,entries] of [['Coasters and flume',seaside.guide.filter(r=>r.ride.pts)],['Midway',seaside.guide.filter(r=>!r.ride.pts)]]){
+    const group=document.createElement('optgroup');group.label=label;
+    entries.sort((a,b)=>a.name.localeCompare(b.name));
+    for(const r of entries)group.append(new Option(r.name,r.id));
+    picker.append(group)
+  }
+  picker.onchange=()=>{if(picker.value)seaside.jump(picker.value);picker.selectedIndex=0;picker.blur()};
   if(!Q.has('at'))seaside.jump(Q.get('spot')||'wheel',true);
   for(const b of document.querySelectorAll('#pier button'))b.onclick=()=>seaside.jump(b.dataset.spot)
 }
@@ -203,7 +216,7 @@ $('#place').value=D.id;$('#place').onchange=e=>switchPlace(e.target.value);
 for(const b of document.querySelectorAll('#go button')){
   b.setAttribute('aria-pressed',b.dataset.p===D.id);b.onclick=()=>switchPlace(b.dataset.p)
 }
-say('');
+say('');seaside?.focusRide();
 if(!seaside&&(!Q.has('stop')||Q.has('tip'))&&RUN===1){
   say(matchMedia('(pointer:coarse)').matches?'Tap to walk. Drag to look around.':'Walk with the arrow keys',
     'Drag to explore. Tap a building, tree or subway entrance for a closer look.',null,true)

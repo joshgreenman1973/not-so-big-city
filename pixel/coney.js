@@ -3,30 +3,53 @@
 const seaside=D.coast?shoreScene():null;
 function shoreScene(){
   const ride=coneyRides(),tau=Math.PI*2,cos=Math.cos,sin=Math.sin;
-  const local=([x,y,z])=>[250+.990268*(x-23775)+.139173*(y-8910),270+.990268*(y-8910)-.139173*(x-23775),z];
-  const wc=local(ride.axle).slice(0,2),cc=[400,367],shore=x=>{
+  const local=([x,y,z])=>[WW/2+D.offset+.990268*(x-23775)+.139173*(y-8910),270+.990268*(y-8910)-.139173*(x-23775),z];
+  const wc=local(ride.axle).slice(0,2),cc=[476,367],shore=x=>{
     const i=Math.min(WW/2-1,Math.max(0,x/2|0));
     return D.coast[i]+(D.coast[i+1]-D.coast[i])*(x/2-i)
   };
-  const spots={wheel:[...D.start,0],cyclone:[425,368,1],boardwalk:[251,232,0],beach:[262,shore(262)+7,2]};
+  const spots={wheel:[...D.start,0],cyclone:[501,368,1],boardwalk:[327,232,0],beach:[338,shore(338)+7,2]};
   const navy='#242448',red='#ec353a',cream='#fff4cd',gold='#ffbb31',teal='#168894',metal='#435476',ice='#bce2ef';
   const colors=[red,'#167ddb',gold,teal,'#dc4580','#fc6b32'];
+  const guide=MIDWAY.rideGuide.filter(r=>{
+    const [x,y]=local([r.x,r.y]);return x>0&&x<WW&&y>0&&y<HH
+  });
+  let destination;
+  function focusRide(){
+    if(!destination)return;
+    const r=destination,[x,y]=local([r.x,r.y]),[u,v]=T(x,y);
+    st.follow=0;st.cx=u;st.cy=v-(st.top?0:r.ride.h*3.1);
+    say(r.name,(r.ride.note||'Coney Island midway')+shut(),{guide:r,c0:[x,y]},true)
+  }
   function jump(key,initial=false){
+    destination=guide.find(r=>r.id===key);
+    if(destination){
+      const r=destination,[x,y]=local([r.x,r.y]),v=r.side?1:0;
+      // Start on an open path near the ride so walking takes over naturally.
+      find:for(let i=2;i<50;i++)for(let j=0;j<24;j++){
+        const a=j*tau/24,X=x+i*sin(a),Y=y-i*cos(a);
+        if(free(X,Y)&&!park.busy(X,Y)){spots[key]=[X,Y,v];break find}
+      }
+    }
     if(!Object.hasOwn(spots,key))key='wheel';
     const [x,y,v]=spots[key];
     cancelWalk();me.x=x;me.y=y;me.dir=(v+1)%4;st.follow=1;
     if(!initial||!Q.has('view'))st.view=v;
     if(!initial||!Q.has('zoom'))st.zoom=key==='cyclone'?1:key==='wheel'?(innerWidth>=810&&innerHeight>=850?2:1):innerWidth<690?1:2;
+    if(destination&&(!initial||!Q.has('zoom'))){
+      const {width:w,length:l,ride:r,side}=destination;
+      st.zoom=Math.max(1,Math.min(3,Math.floor(Math.min(innerWidth/(8*(side?l:w)+68),Math.max(250,innerHeight-166)/(7*(side?w:l)+r.h*6.3+46)))))
+    }
     if(initial)return;
     const p=new URLSearchParams(location.hash.slice(1));p.set('spot',key);
     for(const k of ['at','zoom','view'])p.delete(k);
     history.replaceState(null,'','#'+p);
-    fitView();redo(true);say('');me.mark=st.t+1.6
+    fitView();redo(true);say('');me.mark=st.t+1.6;focusRide()
   }
   function look(){
     const d=Math.hypot(me.x-wc[0],me.y-wc[1]);
     if(d<45)return Math.min(VH*.39,14+151*Math.min(1,(45-d)/24));
-    if(Math.abs(me.x-400)<49&&Math.abs(me.y-367)<85)return Math.min(206,VH*.32);
+    if(Math.abs(me.x-cc[0])<49&&Math.abs(me.y-367)<85)return Math.min(206,VH*.32);
     return 14
   }
   const stroke=(g,[x,y],[u,v],w,c)=>{
@@ -48,7 +71,7 @@ function shoreScene(){
     // Brick paving on the midway, an apron below the wheel and the
     // ground the trestles stand on. Keep mapped streets intact.
     if(Math.max(ay,by)>245&&Math.min(ay,by)<433){
-      for(let y=246;y<415;y+=.75)for(let x=Math.max(218,l);x<Math.min(370,r);x+=1.5){
+      for(let y=246;y<415;y+=.75)for(let x=Math.max(294,l);x<Math.min(446,r);x+=1.5){
         const X=x+(Math.round(y/.75)%2)*.75;
         if(y<333&&gnd(X,y)===6&&gnd(X+1.44,y)===6)box(X,y,X+1.44,y+.68,pick(['#b29282','#be9f87','#c0a38e','#ae9284'],N2(X*4,y*4)))
       }
@@ -58,7 +81,7 @@ function shoreScene(){
         const a=j*tau/32;
         disc(g,x+140*cos(a),y+140*sin(a),2,navy)
       }
-      fillP(g,[[371,300],[394,295],[431,433],[403,440]].map(p=>T(...p)),'#9b8879');
+      fillP(g,[[447,300],[470,295],[507,433],[479,440]].map(p=>T(...p)),'#9b8879');
     }
     park.ground(g,(x0,y0,x1,y1)=>Math.max(ax,bx)>x0-9&&Math.min(ax,bx)<x1+9&&Math.max(ay,by)>y0-9&&Math.min(ay,by)<y1+9);
     if(Math.min(ay,by)>249)return;
@@ -267,8 +290,8 @@ function shoreScene(){
     surf(g,cx,cy,t);
     // Umbrellas, striped towels and a swim close to shore. Leave the
     // beach empty in the off-season, with walkers up on the boards.
-    if(sunny)for(let i=0;i<376;i++){
-      const x=3+N2(i,136)*494,y=shore(x),k=N2(i,88);
+    if(sunny)for(let i=0;i<WW*.75;i++){
+      const x=3+N2(i,136)*(WW-6),y=shore(x),k=N2(i,88);
       if(k<.18){
         if(h<10||h>=18)continue;
         drawAt(x,y-3-8*N2(i,77),9,9,(a,b)=>{
@@ -360,11 +383,11 @@ function shoreScene(){
     const [x,y]=TI(X,Y),[a,b]=T(...wc);
     if(st.top?Math.hypot(x-wc[0],(y-wc[1]+.24*(x-wc[0]))*3)<22:Math.hypot((X-a)/(st.view%2?64:172),(Y-b+146)/148)<1)
       return say("Deno's Wonder Wheel","Sixteen of the 24 cars slide along curved tracks. The other eight stay on the rim."+shut(),{bin:3347224,h:43,c0:wc}),true;
-    if((y>295&&y<443&&Math.abs(x-400-.24*(y-367))<14)||rails?.key===st.view+4*!!st.top&&rails.pts.some(([a,b])=>Math.abs(X-a)<10&&Math.abs(Y+6-b)<15))
+    if((y>295&&y<443&&Math.abs(x-cc[0]-.24*(y-367))<14)||rails?.key===st.view+4*!!st.top&&rails.pts.some(([a,b])=>Math.abs(X-a)<10&&Math.abs(Y+6-b)<15))
       return say('The Cyclone','The first plunge is about 90 feet, according to the city’s landmark report.'+shut(),{bin:3326898,h:55,c0:cc}),true;
     if(y>250&&park.inspect(X,Y))return true;
     if(y<shore(x)-1.6)return say('Atlantic Ocean','Walk along the edge of the surf or head back up to the boardwalk.'),true;
     return false
   }
-  return {draw,ground,look,jump,inspect}
+  return {draw,ground,look,jump,inspect,focusRide,guide}
 }

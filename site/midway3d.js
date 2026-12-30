@@ -3,7 +3,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { movingBoxes } from './coney3d.js';
 import { ridesOpen } from './coney.js';
-import { COASTERS, RIDES, KARTS, GOLF, STANDS, FRONTS, smooth, lettering, visitors } from './midway.js';
+import { COASTERS, RIDES, KARTS, GOLF, STANDS, FRONTS, smooth, course, motor, lettering, visitors } from './midway.js';
 
 const TAU=Math.PI*2,cos=Math.cos,sin=Math.sin,CREAM=0xf5eedd,IRON=0x3b4148,PALE=0xd9d3c6;
 const seed=(k,n)=>{let a=Math.imul(k,374761393)+Math.imul(n,668265263)|0;a=Math.imul(a^a>>>13,1274126177);return ((a^a>>>16)>>>0)/4294967296};
@@ -12,7 +12,7 @@ const add=(p,a,s,b,t)=>p.map((v,i)=>v+a[i]*s+(b?b[i]*t:0));
 const shade=(c,k)=>[16,8,0].reduce((o,s)=>o|Math.max(0,Math.min(255,Math.round((c>>s&255)*k)))<<s,0);
 // Track frames: the sideways direction carries on through a loop, so the rails turn over with it
 const tracks=COASTERS.map(m=>{
-  const s=smooth(m.pts,1.9),n=s.p.length;let side=null;
+  const s=course(m,1.9),n=s.p.length;let side=null;
   s.f=s.p.map((p,i)=>{
     const t=unit(add(s.p[(i+1)%n],s.p[(i+n-1)%n],-1));let l=cross(t,[0,0,1]);
     if(Math.hypot(...l)<.3&&side)l=side;else l=unit(l);
@@ -26,14 +26,15 @@ const ribbons=KARTS.map(k=>smooth(k,3));
 
 export function midway({R,U,cam,near,groundZ,small}){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let still,cones,discs,live,tops,heads,parts=[],built='',clock=0,then=0,crowd=null;
+  let still,cones,discs,live,tops,heads,motion,parts=[],built='',clock=0,then=0,crowd=null;
   const make=()=>{
-    still=movingBoxes(R,U,cam,small?9000:17000);
+    still=movingBoxes(R,U,cam,17000);
     cones=movingBoxes(R,U,cam,120,new THREE.CylinderGeometry(.055,.52,1,24).rotateX(Math.PI/2));
     discs=movingBoxes(R,U,cam,240,new THREE.CylinderGeometry(.5,.5,1,28).rotateX(Math.PI/2));
     live=movingBoxes(R,U,cam,3600);
     tops=movingBoxes(R,U,cam,140,new THREE.CylinderGeometry(.5,.5,1,14).rotateX(Math.PI/2));
-    heads=movingBoxes(R,U,cam,700,new THREE.SphereGeometry(.5,8,6))
+    crowd=visitors();
+    heads=movingBoxes(R,U,cam,3*crowd.length,new THREE.SphereGeometry(.5,8,6))
   };
   function place(open){
     parts=[];cones.begin();discs.begin();
@@ -191,7 +192,8 @@ export function midway({R,U,cam,near,groundZ,small}){
     }
     parts.sort((a,b)=>b[0]-a[0]);
     still.begin();for(const [,...q] of parts)still.beam(...q);
-    still.total=still.size();still.big=parts.findIndex(q=>q[0]<1.5);if(still.big<0)still.big=still.total
+    still.total=still.size();still.big=parts.findIndex(q=>q[0]<1.5);if(still.big<0)still.big=still.total;
+    parts.length=0
   }
   const colors=[0xd84a42,0x3b7fb8,0xf0b93a,0x3f9b84,0xe88aa6,0xf4efe4,0x4d5570,0xe57a38],skins=[0xda9764,0x7d4a31,0xf0c096,0xb47b4e];
   function seat(p,a,c,k,open){ // a rider's shirt and head
@@ -203,12 +205,12 @@ export function midway({R,U,cam,near,groundZ,small}){
     const G=groundZ,fine=d<360,glow=open?1:0,lamp=.16*glow,beam=(a,b,w,h,c,l=lamp)=>live.beam(a,b,w,h,c,l),box=(p,l,w,h,c,a=0,g=lamp)=>live.box(p,l,w,h,c,a,g);
     tracks.forEach((m,i)=>{
       if(d>1100&&m.h<18)return;
-      const s=m.s,z=G(...m.at),n=s.p.length;
-      for(let e=0;e<(m.spin||m.flume?3:1);e++){
+      const s=m.s,z=G(...m.at);
+      for(let e=0;e<s.trains;e++){
         // slow over the top and quick at the bottom, from the height at the head of the train
-        const S=s.len,u=open?t*m.v*.62+e*S/3:4+e*7;
+        const u=s.lead(t,e,open);
         for(let j=0;j<m.cars;j++){
-          const v=u-j*2.05,a=s.at(v-.85),b=s.at(v+.85),f=s.f[Math.min(n-1,Math.max(0,Math.round((v%S+S)%S/S*n)%n))],o=m.hang?-1.15:.5,A=add(a,f[1],o),B=add(b,f[1],o);A[2]+=z;B[2]+=z;
+          const v=u-j*2.05,a=s.at(v-.85),b=s.at(v+.85),f=s.f[s.index(v)],o=m.hang?-1.15:.5,A=add(a,f[1],o),B=add(b,f[1],o);A[2]+=z;B[2]+=z;
           if(m.spin){const c=add(A,B,1).map(q=>q/2);tops.box([c[0],c[1],c[2]+.2],2,2,.7,m.car);if(fine)for(let q=0;q<4;q++){const w=t*1.7*(e-1.4)+q*TAU/4;seat([c[0]+.55*cos(w),c[1]+.55*sin(w),c[2]+.3],w,0,i*9+q+e,open)}continue}
           beam(A,B,1.25,m.flume?.8:.62,j%2&&m.cars>4?shade(m.car,1.25):m.car,.05);
           if(m.hang)beam(add(A,B,1).map(q=>q/2),add(add(A,f[1],1.05),add(B,f[1],1.05),1).map(q=>q/2),.2,.2,IRON);
@@ -267,7 +269,7 @@ export function midway({R,U,cam,near,groundZ,small}){
         const q=open?.86*sin(t*.85):0,s=q*r.r,p=[x+s*.087,y+s*.996,z+2+13.4*Math.abs(q)**2.6];
         tops.box(p,6.4,6.4,.7,A,0,.12*glow);for(let j=0;j<12;j++){const a=w*2+j*TAU/12,e=[p[0]+2.8*cos(a),p[1]+2.8*sin(a),p[2]+.6];box(e,.8,.35,.5,B,a,.1*glow);if(fine)seat(e,a,0,j,open)}
       }else if(k==='boost'){
-        const q=open?t*.8*(.65+.35*sin(t*.07)):0,L=r.r;
+        const q=open?motor(t):0,L=r.r;
         for(const s of [-1,1]){const e=[x+s*L*cos(q),y-2,z+h+s*L*sin(q)];beam([x,y-2,z+h],e,.8,.95,A,.08*glow);for(let j=1;j<6;j++)box([x+s*L*j/6*cos(q),y-2.6,z+h+s*L*j/6*sin(q)],.3,.3,.3,0xffe28c,0,glow);box([e[0],e[1]-1,e[2]],2.2,1.6,1.1,B,0);if(fine&&open)for(const u of [-.6,.6]){box([e[0]+u,e[1]-1,e[2]+.7],.42,.4,.5,colors[u>0?1:0]);box([e[0]+u,e[1]-1,e[2]+1.1],.24,.24,.25,skins[u>0?2:1])}}
       }else if(k==='sling'){
         const f=t%16,q=open?f<2?0:Math.max(0,Math.exp(-(f-2)*.17)*(1-cos((f-2)*1.9))*.62):0,p=[x,y,z+1.6+q*h*.82];
@@ -280,7 +282,6 @@ export function midway({R,U,cam,near,groundZ,small}){
       box(p,1.9,1.1,.34,colors[i%8],q);box([p[0]-.4*cos(q),p[1]-.4*sin(q),p[2]+.3],.5,.7,.5,IRON,q);if(open)seat([p[0]-.1*cos(q),p[1]-.1*sin(q),p[2]],q,0,i+j,open)
     }});
     if(open&&fine&&!wet&&min>=660&&min<1380){
-      crowd??=visitors();
       const full=(day>=152&&day<=248?1:.55)*(min<780||min>1260?.6:1),n=crowd.length*full*(small?.6:1);
       for(const c of crowd){
         if(seed(c.k,31)*crowd.length>n)continue;
@@ -290,7 +291,7 @@ export function midway({R,U,cam,near,groundZ,small}){
       }
     }
   }
-  const draw=(depth,nf,run,day,min,wet)=>{
+  const draw=(depth,nf,run,day,min,wet,walkers=true)=>{
     draw.on=false;
     const d=Math.hypot(cam.position.x+280,cam.position.y+15040,cam.position.z);
     if(d>(small?1500:2400))return;
@@ -303,18 +304,33 @@ export function midway({R,U,cam,near,groundZ,small}){
     const now=performance.now();
     if(run&&open&&!reduced.matches&&then)clock+=Math.min(.25,(now-then)/1000);
     then=now;
-    move(clock,open,d,day,min,wet);
-    still.size(d<520?still.total:Math.min(still.total,still.big));
-    still.draw(depth,nf,fresh);discs.draw(depth,nf,fresh);cones.draw(depth,nf,fresh);live.draw(depth,nf);tops.draw(depth,nf);heads.draw(depth,nf);
+    const state=[clock,open,d<360,d<620,d>620,d>1100,day,Math.floor(min),wet,walkers].join('/');
+    const animate=fresh||state!==motion;
+    if(animate){move(clock,open,d,day,min,wet||!walkers);motion=state}
+    still.size(d<(small?370:520)?still.total:Math.min(still.total,still.big));
+    still.draw(depth,nf,fresh);discs.draw(depth,nf,fresh);cones.draw(depth,nf,fresh);live.draw(depth,nf,animate);tops.draw(depth,nf,animate);heads.draw(depth,nf,animate);
     draw.on=true
   };
   // The ride under a tap: a ray against an upright cylinder around each one
   draw.pick=(o,v)=>{
     if(!draw.on)return;
     let best,near_=1e9;
-    const test=(x,y,r,h,q)=>{const z=groundZ(x,y),X=x-24000,Y=y-24000,a=v.x*v.x+v.y*v.y,b=(o.x-X)*v.x+(o.y-Y)*v.y,c=(o.x-X)**2+(o.y-Y)**2-r*r,D=b*b-a*c;if(D<0)return;const t=Math.max(0,(-b-Math.sqrt(D))/a),e=(-b+Math.sqrt(D))/a;let u=t;const z1=o.z+v.z*t;if(z1>z+h){if(v.z>=0)return;u=(z+h-o.z)/v.z;if(u>e)return}else if(z1<z)return;if(u<near_){near_=u;best=q}};
+    const test=(x,y,r,h,q,base=0)=>{
+      const X=o.x+24000-x,Y=o.y+24000-y,a=v.x*v.x+v.y*v.y,b=X*v.x+Y*v.y,c=X*X+Y*Y-r*r;
+      const D=b*b-a*c;
+      if(D<0||(a<1e-12&&c>0))return;
+      let lo=a<1e-12?0:Math.max(0,(-b-Math.sqrt(D))/a),hi=a<1e-12?Infinity:(-b+Math.sqrt(D))/a;
+      if(hi<lo||lo>=near_)return;
+      const z=groundZ(x,y)-o.z;
+      if(Math.abs(v.z)<1e-8){if(z+base>0||z+h<0)return}
+      else{
+        const a=(z+base)/v.z,b=(z+h)/v.z;
+        lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b))
+      }
+      if(lo<=hi&&lo<near_){near_=lo;best=q}
+    };
     for(const r of RIDES)if(r.n)test(r.x,r.y,(r.k==='boost'||r.k==='sling'||r.k==='half')?5:Math.min(r.r,r.ry??99)+.5,r.h,r);
-    for(const m of tracks)for(let i=0;i<m.s.p.length;i+=2){const p=m.s.p[i];test(p[0],p[1],1.7,p[2]+1.2,m)}
+    for(const m of tracks)for(let i=0;i<m.s.p.length;i+=2){const p=m.s.p[i];test(p[0],p[1],1.9,p[2]+1.8,m,Math.max(0,p[2]-2))}
     return best&&{...best,t:near_}
   };
   return draw

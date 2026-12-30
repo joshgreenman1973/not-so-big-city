@@ -36,8 +36,55 @@ export function smooth(p,step=1.25){
     for(let k=0;k<m;k++){const t=k/m;o.push(B.map((v,j)=>v+.5*t*((C[j]-A[j])+t*((2*A[j]-5*v+4*C[j]-D[j])+t*(3*(v-C[j])+D[j]-A[j])))))}
   }
   let s=0;const d=o.map((q,i)=>{const r=s,e=o[(i+1)%o.length];s+=Math.hypot(q[0]-e[0],q[1]-e[1],q[2]-e[2]);return r});
-  return {p:o,d,len:s,at(v){v=(v%s+s)%s;let l=0,r=o.length;while(l+1<r){const k=l+r>>1;if(d[k]<=v)l=k;else r=k}const q=o[l],e=o[(l+1)%o.length],f=(v-d[l])/((d[l+1]??s)-d[l]||1);return q.map((x,j)=>x+(e[j]-x)*f)}}
+  // Keep the geometry and its sampler in the same coordinates. The pixel
+  // city rotates and translates p after the distance table is built.
+  function index(v){
+    let l=0,r=d.length;
+    while(l+1<r){const k=(l+r)>>1;if(d[k]<=v)l=k;else r=k}
+    return l
+  }
+  return {p:o,d,len:s,index(v){return index((v%s+s)%s)},at(v){
+    v=(v%s+s)%s;
+    const l=index(v),q=this.p[l],e=this.p[(l+1)%this.p.length],f=(v-d[l])/((d[l+1]??s)-d[l]||1);
+    return q.map((x,j)=>x+(e[j]-x)*f)
+  }}
 }
+
+// Integrate travel time once. The chain lift ends at the first big crest.
+// After that potential energy becomes speed. Ease back into the loading
+// platform and keep the cars of a train a fixed distance apart on the rail.
+export function course(m,step){
+  const s=smooth(m.pts,step),{p,d,len}=s,n=p.length;
+  const peak=Math.max(...p.map(q=>q[2]));
+  const lift=m.n!=='Steeplechase'&&m.h>=10;
+  const crest=p.findIndex(q=>q[2]>.96*peak);
+  const speed=p.map((q,i)=>{
+    const gain=Math.sqrt(19.62*Math.max(0,peak-q[2]));
+    const fall=m.flume?Math.min(11,2+gain*.62):Math.min(1.98*m.v,Math.hypot(m.v*.38,gain));
+    if(lift&&i<crest)return Math.max(1.9,m.v*.28);
+    const brakes=Math.min(1,(len-d[i])/Math.min(28,len*.17));
+    return 1.95+(fall-1.95)*brakes
+  });
+  const times=[0];
+  for(let i=0;i<n;i++){
+    const ds=(d[i+1]??len)-d[i];
+    times.push(times[i]+2*ds/(speed[i]+speed[(i+1)%n]))
+  }
+  const period=times[n];
+  s.trains=m.spin||m.flume?3:1;
+  s.lead=(t,j,open)=>{
+    if(!open)return 4+j*7;
+    const v=(t+period*j/s.trains)%period;
+    let l=0,r=n;
+    while(l+1<r){const i=(l+r)>>1;if(times[i]<=v)l=i;else r=i}
+    return d[l]+((d[l+1]??len)-d[l])*(v-times[l])/(times[l+1]-times[l]||1)
+  };
+  return s
+}
+
+// Integrate the changing motor speed. Multiplying the instantaneous
+// speed by elapsed time makes the arm run away after a few minutes.
+export const motor=t=>.52*t+4*(1-Math.cos(.07*t));
 const R=(k,n,p,r,h,col,more={})=>({k,n,x:p[0],y:p[1],r,h,c:col,...more});
 const RED=0xd8393a,BLUE=0x2f7fc4,GOLD=0xf2b632,WHITE=0xf4efe2,TEAL=0x2a9a96,PINK=0xdb5c8c,ORANGE=0xec7b33,GREEN=0x4fa257,PURPLE=0x7a59a8;
 // k: chairs on chains, planes on arms, cups on a floor, canopy with seats, ship, tower, sling, boost, track of small cars
@@ -140,3 +187,18 @@ export function visitors(){
     }
     return o
 }
+
+// A shared camera target and URL name for each ride, including the long
+// north–south tracks whose loading platform is far from the big hill.
+export const rideGuide=[...COASTERS,...RIDES].filter(r=>r.n).map(r=>{
+  const id=r.n.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,'-');
+  let x=r.x,y=r.y,width=2*(r.deck??r.r),length=2*(r.ry??r.r);
+  if(r.pts){
+    const X=r.pts.map(p=>p[0]),Y=r.pts.map(p=>p[1]);
+    width=Math.max(...X)-Math.min(...X);length=Math.max(...Y)-Math.min(...Y);
+    x=Math.min(...X)+width/2;y=Math.min(...Y)+length/2
+  }
+  const side=!!r.pts&&length>width*1.45;
+  const d=Math.round(Math.max(48,r.h*3.45,Math.max(length,width)*1.38));
+  return {id,name:r.n,x,y,d,az:side?90:352,t:r.pts?31:34,side,width,length,ride:r}
+});

@@ -1,11 +1,11 @@
 // The parks around the Wheel and the Cyclone, from the same list of rides,
 // tracks and stands as the 3D model. Each kind of ride has its own drawing.
 function parkScene({local,stroke,sign,drawAt,stall,open,shut,walker}){
-  const {COASTERS,RIDES,KARTS,GOLF,STANDS,FRONTS,smooth,visitors}=MIDWAY,TAU=Math.PI*2,cos=Math.cos,sin=Math.sin;
+  const {COASTERS,RIDES,KARTS,GOLF,STANDS,FRONTS,smooth,course,motor,visitors}=MIDWAY,TAU=Math.PI*2,cos=Math.cos,sin=Math.sin;
   const navy='#242448',cream='#fff4cd',gold='#ffbb31',metal='#435476',hex=c=>'#'+c.toString(16).padStart(6,'0'),skin=['#efa06c','#8a4f35','#ffcf9e','#bb7550'],shirt=['#ec353a','#167ddb','#ffbb31','#168894','#dc4580','#fc6b32'];
   const inside=(x,y)=>x>1&&x<WW-1&&y>1&&y<HH-1,put=q=>{const [x,y]=local([q.x,q.y,0]);return {...q,x,y}};
   const rides=RIDES.map(put).filter(r=>inside(r.x,r.y)),stands=STANDS.map(put).filter(r=>inside(r.x,r.y));
-  const tracks=COASTERS.map(m=>{const s=smooth(m.pts,1.1);s.p=s.p.map(local);const X=s.p.map(p=>p[0]),Y=s.p.map(p=>p[1]);return {...m,s,x:(Math.min(...X)+Math.max(...X))/2,y:Math.min(...Y),x0:Math.min(...X),x1:Math.max(...X),y1:Math.max(...Y)}}).filter(m=>m.x0>0);
+  const tracks=COASTERS.map(m=>{const s=course(m,1.1);s.p=s.p.map(local);const X=s.p.map(p=>p[0]),Y=s.p.map(p=>p[1]);return {...m,s,x:(Math.min(...X)+Math.max(...X))/2,y:Math.min(...Y),x0:Math.min(...X),x1:Math.max(...X),y1:Math.max(...Y)}}).filter(m=>m.x0>0);
   const karts=KARTS.map(k=>{const s=smooth(k,1.5);s.p=s.p.map(local);return s});
   const guests=visitors().map(p=>{const [x,y]=local([p.x,p.y,0]);return {...p,x,y,q:p.q-.1396}}).filter(p=>inside(p.x,p.y));
   const at=(x,y,z=0)=>{const [u,v]=T(x,y);return [Math.round(u),Math.round(v-(st.top?0:z*6.3))]};
@@ -29,7 +29,7 @@ function parkScene({local,stroke,sign,drawAt,stall,open,shut,walker}){
   const car=(g,x,y,w,h,c)=>{R(g,x-w/2-1,y-h/2-1,w+2,h+2,navy);R(g,x-w/2,y-h/2,w,h,c);R(g,x-w/2,y-h/2,w,2,tone(c,.34));R(g,x-w/2,y+h/2-2,w,2,tone(c,-.3))};
   function ground(g,near){
     const O=p=>T(p[0],p[1]);
-    if(near(170,330,330,470)||near(20,250,240,480)){
+    if(near(0,240,406,480)){
       for(const s of karts){
         const p=s.p.map(O),n=p.length;
         for(let i=0;i<n;i++)stroke(g,p[i],p[(i+1)%n],60,'#4c4a62');for(let i=0;i<n;i++)stroke(g,p[i],p[(i+1)%n],54,'#77758a');
@@ -112,7 +112,7 @@ function parkScene({local,stroke,sign,drawAt,stall,open,shut,walker}){
       if(open())for(let j=0;j<4;j++){const a=P(-5+((t*.8+j*3)%10),Y_[j],j%2?4:8);head(g,a[0],a[1]-2,j+30)}
     }else if(r.k==='boost'){
       if(!st.top)for(const e of [-1,1]){const a=P(3.2*e,-1,0),b=P(0,0,h);stroke(g,a,b,11,navy);stroke(g,a,b,7,B)}
-      const q=open()?t*.8*(.65+.35*sin(t*.07)):0,flat=st.view&1,e=[1,-1].map(s=>{const u=s*r.r*cos(q),z=h+s*r.r*sin(q);return flat?P(0,u,z):P(u,0,z)});
+      const q=open()?motor(t):0,flat=st.view&1,e=[1,-1].map(s=>{const u=s*r.r*cos(q),z=h+s*r.r*sin(q);return flat?P(0,u,z):P(u,0,z)});
       stroke(g,e[0],e[1],13,navy);stroke(g,e[0],e[1],9,A);for(let j=1;j<12;j++){const a=e[0][0]+(e[1][0]-e[0][0])*j/12|0,b=e[0][1]+(e[1][1]-e[0][1])*j/12|0;R(g,a-1,b-1,3,3,cream);if(lit&&((j+(t*8|0))%3))lamp(g,a,b,14)}
       const m=P(0,0,h);disc(g,...m,14,navy);disc(g,...m,12,gold);e.forEach((s,j)=>{car(g,s[0],s[1],30,17,B);head(g,s[0]-7,s[1]-4,j*2+3);head(g,s[0]+7,s[1]-4,j*2+4)})
     }else if(r.k==='sling'){
@@ -135,7 +135,23 @@ function parkScene({local,stroke,sign,drawAt,stall,open,shut,walker}){
       const paint=()=>{
         const k=track(m);if(k.x-cx>VW||k.y-cy>VH||k.x+k.c.width<cx||k.y+k.c.height<cy)return;g.drawImage(k.c,k.x-cx,k.y-cy);
         if(lit)for(let i=0;i<m.s.p.length;i+=9){const [x,y]=at(...m.s.p[i]),u=x-cx,v=y-cy;if(u>-9&&v>-9&&u<VW+9&&v<VH+9&&((i/9+(run*5|0))%4))lamp(g,u,v,9,'#ffe098')}
-        for(let e=0;e<(m.spin?3:1);e++){const L=[];for(let j=m.cars;j--;){const v=(open()?t*m.v*.62+e*m.s.len/3:4+e*7)-j*2.05,p=m.s.at(v),q=at(...p);L.push([q[0]-cx,q[1]-cy-(st.top?0:m.hang?-9:8),j])}for(const [x,y,j] of L){car(g,x,y,m.spin?18:15,m.spin?14:11,hex(m.car));if(j===0&&!m.spin)R(g,x-3,y-2,6,3,cream);head(g,x-(m.spin?4:0),y-5,j*3+m.n.length+e);if(m.spin)head(g,x+4,y-4,j+e+4)}}
+        for(let e=0;e<m.s.trains;e++){
+          const u=m.s.lead(t,e,open());
+          for(let j=m.cars;j--;){
+            const v=u-j*2.05,[a,b]=at(...m.s.at(v)),[A,B]=at(...m.s.at(v+.7));
+            const x=a-cx,y=b-cy-(st.top?0:m.hang?-9:8);
+            if(x< -22||x>VW+22||y< -22||y>VH+22)continue;
+            let angle=Math.atan2(B-b,A-a);
+            if(m.spin)angle=open()?t*1.7*(e-1.4):0;
+            else if(A<a)angle+=Math.PI;
+            g.save();g.translate(x,y);g.rotate(angle);
+            car(g,0,0,m.spin?18:15,m.spin?14:11,hex(m.car));
+            if(j===0&&!m.spin)R(g,-3,-2,6,3,cream);
+            head(g,m.spin?-4:0,-5,j*3+m.n.length+e);
+            if(m.spin)head(g,4,-4,j+e+4);
+            g.restore()
+          }
+        }
       };
       if(dynPush)dynPush(b,paint);else paint()
     }
@@ -143,7 +159,7 @@ function parkScene({local,stroke,sign,drawAt,stall,open,shut,walker}){
     stands.forEach((s,i)=>{if(s.s&&s.l*s.d<90)stall(s.x,s.y,s.s,i,hex(s.c));else drawAt(s.x,s.y,140,190,(a,b)=>shed(g,a,b,s,i,lit))});
     FRONTS.forEach(([p,q,s,c],i)=>{const a=local([...p,0]),b=local([...q,0]);if(a[0]>0&&b[0]<WW){const w=Math.round((b[0]-a[0])*3.9);let n=s.replace('’',"'").toUpperCase();if(tw(n)+4>w)n=n.split(' ')[0];stall((a[0]+b[0])/2,Math.min(a[1],b[1],246.5)-.4,n,i,hex(c),w)}});
     karts.forEach((s,k)=>{for(let i=0;i<9;i++){const p=s.at((open()?t*(5.4+.5*N2(i,k)):0)+i*s.len/9);drawAt(p[0],p[1],20,24,(a,b)=>{car(g,a,b-3,16,10,shirt[(i+k)%6]);for(const u of [-8,5])R(g,a+u,b+1,4,4,navy);head(g,a,b-6,i+k*4)})}});
-    if(open()&&!st.wet)for(const p of guests){
+    if(open()&&!st.wet&&st.min>=660&&st.min<1380)for(const p of guests){
       if(N2(p.k,31)>crowd)continue;
       const L=p.l/1.05,f=((t+p.k*3)%(2*L))/L,b=p.still?0:f<1?f:2-f,q=p.q+(f<1?0:Math.PI),d=((Math.round(q/(TAU/4))%4)+4)%4;
       walker(p.x+cos(p.q)*p.l*b,p.y+sin(p.q)*p.l*b,p.k,d)
@@ -155,7 +171,9 @@ function parkScene({local,stroke,sign,drawAt,stall,open,shut,walker}){
     const x=X,y=Y;let best=null,d=1e9;
     for(const r of rides){if(!r.n)continue;const [a,b]=at(r.x,r.y),e=(r.k==='boost'||r.k==='sling'||r.k==='half'?5:r.r)*8,h=st.top?0:r.h*6.3;if(Math.abs(x-a)<e&&y>b-h-e*.6&&y<b+e){const q=Math.abs(x-a)+Math.max(0,b-h-y)+(h>120?30:0);if(q<d){d=q;best=r}}}
     if(!best)for(const m of tracks){const k=memo.get(['c',m.n,st.view,!!st.top].join());if(k&&m.s.p.some(p=>{const [a,b]=at(...p);return Math.abs(a-x)<9&&Math.abs(b-y)<10})){best=m;break}}
-    if(!best)return false;say(best.n,note(best));return true
+    if(!best)return false;
+    const guide=MIDWAY.rideGuide.find(r=>r.name===best.n);
+    say(best.n,note(best),{guide,c0:[best.x,best.y]});return true
   }
   return {ground,draw,inspect,busy:(x,y)=>rides.some(r=>!['boost','sling','half'].includes(r.k)&&Math.hypot((x-r.x)/((r.deck??r.r)+1.5),(y-r.y)/((r.deck??r.ry??r.r)+1.5))<1)||stands.some(s=>Math.abs(x-s.x)<s.l/2+1&&Math.abs(y-s.y)<s.d/2+1),push(f){dynPush=f}}
 }

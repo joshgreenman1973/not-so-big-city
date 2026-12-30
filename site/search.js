@@ -170,7 +170,7 @@ export function search({places, stations, work, format, visit, focus, vessels, m
       const rows=await shard(number ? Number(number[1])%100 : 'names');
       if(id!==generation) return;
       const found=(number ? rows.filter(x=>x.match.startsWith(term)) : matches(rows));
-      const seen=new Set();
+      const seen=new Set(local.filter(p=>p.seaside&&p.bin).map(p=>p.bin));
       const list=found.filter(x=>!seen.has(x.bin)&&seen.add(x.bin)).slice(0,6);
       groups.splice(1,0,[number?'Tax lot addresses':'Buildings',list]);
     } catch { failed=true; }

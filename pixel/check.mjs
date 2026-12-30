@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext, Script } from 'node:vm';
 import assert from 'node:assert/strict';
+import {COASTERS, KARTS, rideGuide, course, smooth, motor} from '../site/midway.js';
 
 const file=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const page=file('../site/16-bit/index.html');
@@ -16,7 +17,7 @@ const section=(a,b)=>{
   assert(i>=0&&j>i);
   return code.slice(i,j)
 };
-for(const f of ['art','tower','walk','ui','details','top'])assert(code.includes(file(f+'.js')),f+' needs repacking');
+for(const f of ['art','tower','walk','ui','details','top','coney','midway'])assert(code.includes(file(f+'.js')),f+' needs repacking');
 const engine=[
   section('const span=','const fillP='),
   section('const GCT=','const wallOf='),
@@ -29,6 +30,30 @@ const engine=[
   file('walk.js'),
   '({free,me,route,walk,solid})'
 ].join('\n');
+assert.equal(new Set(rideGuide.map(r=>r.id)).size,rideGuide.length);
+assert(code.includes(file('../site/midway.js').replaceAll('export ','')));
+const coney=maps.coney;
+for(const r of [...COASTERS,...KARTS.map(pts=>({pts}))]){
+  const s=r.v?course(r,1.1):smooth(r.pts);
+  const [a,b]=coney.grid,angle=coney.ang*Math.PI/180;
+  s.p=s.p.map(([x,y,z])=>[
+    coney.W/2+coney.offset+Math.cos(angle)*(x-a)+Math.sin(angle)*(y-b),
+    coney.H/2+Math.cos(angle)*(y-b)-Math.sin(angle)*(x-a),z]);
+  for(let i=0;i<s.p.length;i++){
+    const v=s.d[i],p=s.at(v);
+    assert(Math.hypot(...p.map((u,j)=>u-s.p[i][j]))<.001,'vehicle left local track');
+    assert(p[0]>=0&&p[0]<=coney.W&&p[1]>=0&&p[1]<=coney.H,'track outside map');
+  }
+  if(r.v){
+    assert.equal(s.lead(0,0,false),s.lead(60,0,false));
+    assert(s.lead(1,0,true)>0);
+    for(let i=1;i<=1200;i++){
+      const v=s.lead(i/10,0,true),p=s.lead((i-1)/10,0,true);
+      assert((v-p+s.len)%s.len<3,'implausible speed or discontinuity');
+    }
+  }
+}
+assert(Math.abs(motor(3600.1)-motor(3600))<.09);
 let count=0;
 for(const [id,d] of Object.entries(maps)){
   const source=JSON.parse(file(id+'.json'));

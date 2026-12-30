@@ -3,5 +3,5 @@
   "midtown": {"name":"Midtown",         "grid":[24030,28716,440,320,-29.5],              "start":[92,149.5],   "people":330},
   "village": {"name":"The Village",     "grid":[21842,26690,400,300,11],                 "start":[201,161.5], "people":230},
   "jackson": {"name":"Jackson Heights", "grid":[31822,28249,400,300,8.5],                "start":[196,140],   "people":260, "elevated":"709"},
-  "coney":   {"name":"Coney Island",    "grid":[23775,8910,500,540,8],                "start":[270,315],   "people":155}
+  "coney":   {"name":"Coney Island",    "grid":[23775,8910,576,540,8], "offset":38,   "start":[346,315],   "people":155}
 }

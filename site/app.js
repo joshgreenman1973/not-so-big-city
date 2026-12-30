@@ -10,6 +10,7 @@ import { spires, ESB } from './spires.js';
 import { beaches } from './beaches.js';
 import { rebuildRide, attractions } from './coney3d.js';
 import { ridesOpen } from './coney.js';
+import { rideGuide } from './midway.js';
 import { midway } from './midway3d.js';
 import { festive, treeUp, spruce } from './holiday.js';
 import { traffic } from './traffic.js';
@@ -719,7 +720,10 @@ function show(dt) { if (painted() && !st.walk && !film?.on && stats.frames) { //
   if (!past && !mv.xOn && mv.x<.5) { folk.move(focus(), st.min * 60, dayType(0) > 0, festive(...today_(), st.min * 60)); folk.shadows(); fauna.move(focus(), st.sun.alt, new Date(YEAR,0,st.day).getMonth(), st.day, st.min); }
   if (!past && !mv.xOn && mv.x<.5 && !data()) { boards_.draw(st.walk ? 0 : st.d, rt.depthTexture, NF.value); signs_.draw(st.walk ? 0 : st.d, rt.depthTexture, NF.value); } else boards_.seen = signs_.seen = false; if (!past && !mv.xOn && mv.x < .5 && !data() && !painted()) spires_.draw(rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) roads.dow=dow(0), roads.day=st.day, roads.draw(focus(),st.min*60,dayType(0),new Date(YEAR,0,st.day).getMonth(),rt.depthTexture,NF.value);
-  if (!past && !mv.xOn && mv.x<.5 && !data()) rides(rt.depthTexture,NF.value,st.now||st.rate,st.day), midway_(rt.depthTexture,NF.value,st.now||st.rate,st.day,st.min,sky.falling()); else midway_.on=false;
+  if (!past && !mv.xOn && mv.x<.5 && !data()) {
+    rides(rt.depthTexture,NF.value,st.now||st.rate,st.day);
+    midway_(rt.depthTexture,NF.value,st.now||st.rate,st.day,st.min,sky.falling(),$('#walkers').checked);
+  } else midway_.on=false;
   if (!past && !mv.xOn && mv.x<.5 && !data() && treeUp(...today_())) spruce_.draw(st.min / 60, rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) folk.draw(new Date(YEAR,0,st.day).getMonth(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) fauna.draw(focus(), rt.depthTexture, NF.value);
@@ -862,10 +866,15 @@ function showGrave(g) { select(null); graveCard(g,$('#card'),esc,()=>select(null
 // A tap on one of Coney Island's rides. Only when nothing nearer was hit.
 function rideCard(r) {
   select(null);
-  const open=ridesOpen(st.day),card=$('#card');
+  const open=ridesOpen(st.day),card=$('#card'),entry=rideGuide.find(o=>o.name===r.n);
   card.innerHTML='<button class="x" aria-label="Close">Close</button><h2>'+esc(r.n)+'</h2><p class="sub">Coney Island ride</p>'+(r.note?'<p>'+esc(r.note)+'</p>':'')+
     (open?'':'<dl><dt>Season</dt><dd>Closed for the season. The model runs the rides from late March to late October</dd></dl>')+
     '<p class="how">Placed from the city’s 2024 aerial photo and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Its details, colors and motion are approximate.</p>';
+  if(entry){
+    const link=document.createElement('a');
+    link.textContent='See this ride in 16 bits';link.href=pixelURL('coney',entry.id);
+    card.append(link)
+  }
   card.hidden=false; card.scrollTop=0; $('#card .x').onclick=()=>select(null);
 }
 function land(h) {
@@ -1534,7 +1543,7 @@ function visit(hit) {
     }
     if (hit.zoo) { if (past()) $('#yrx').click(); if (mv.xOn) $('#bSub').click(); if (st.mode) setMode(0); $('#wild').checked = true; }
     const v = hit.warm && st.day > 95 && st.day < 300 ? hit.warm : hit;
-    flyTo({x:v.x,y:v.y,d:v.seaside&&W_<H_?v.d*Math.min(1.85,H_/W_):v.d,az:v.az,tilt:v.t,then:hit.k==='cem' ? ()=>graveNear(hit.x,hit.y).then(g=>g && showGrave(g)).catch(()=>{}) : undefined});
+    flyTo({x:v.x,y:v.y,d:v.seaside&&W_<H_?v.d*Math.min(1.85,H_/W_):v.d,az:v.az,tilt:v.t,then:hit.ride?()=>rideCard(hit.ride):hit.k==='cem' ? ()=>graveNear(hit.x,hit.y).then(g=>g && showGrave(g)).catch(()=>{}) : undefined});
   } else {
     if (st.mode===7) setMode(0);
     const point=hit.coords ? PJ(...hit.coords) : hit.coordsXY || {x:hit.x,y:hit.y};
@@ -1547,9 +1556,9 @@ function visit(hit) {
 // Each zoo opens on animals that are outdoors all year. In the warm months the Bronx Zoo opens on the giraffes.
 places.push(...[['Bronx Zoo','Bronx',32347,39480,72,335,46],['Central Park Zoo','Manhattan',24407,30488,62,30,46],['Queens Zoo','Queens',34795,28004,72,20,46],['Prospect Park Zoo','Brooklyn',24987,19130,70,20,46],['New York Aquarium','Brooklyn',24160,8960,66,350,46],['Staten Island Zoo','Staten Island',12189,14606,58,20,46]].map(([name,meta,x,y,d,az,t],i)=>({name,meta,match:normalize(name+' '+meta+' animals'),x,y,d,az,t,zoo:1,secret:i>0,...(i?{}:{warm:{x:32153,y:39352,d:110,az:20,t:48}})})));
 setTimeout(() => pools().then(L => { for (const [n, , a, r] of L) if (!/Wading|Diving/.test(n)) { const X = r[0].filter((_, i) => !(i % 2)), Y = r[0].filter((_, i) => i % 2), m = v => (Math.min(...v) + Math.max(...v)) / 20; places.push({ name: n, meta: 'Outdoor pool', match: normalize(n + ' swimming outdoor'), x: m(X), y: m(Y), d: a > 900 ? 230 : 120, az: 20, t: 50, secret: 1 }); } }), 6000);
-for(const [name,terms,x,y,d,az,t,meta] of [
-  ['Coney Island Cyclone','cyclone roller coaster luna park',23910,9027,219,90,19,'Brooklyn'],
-  ["Deno’s Wonder Wheel",'wonder wheel coney island ferris wheel',23788,8966,174,354,17,'Brooklyn'],
+for(const [name,terms,x,y,d,az,t,meta,bin] of [
+  ['Coney Island Cyclone','cyclone roller coaster luna park the cyclone',23910,9027,219,90,19,'Brooklyn',3326898],
+  ["Deno’s Wonder Wheel",'wonder wheel coney island ferris wheel the wonder wheel',23788,8966,174,354,17,'Brooklyn',3347224],
   ['Riegelmann Boardwalk','boardwalk coney island',23766,8868,107,255,19,'Brooklyn'],
   ['Coney Island Beach','',23770,8784,162,173,31,'Brooklyn'],
   ['Brighton Beach','',25221,8940,190,174,40,'Brooklyn'],
@@ -1557,16 +1566,19 @@ for(const [name,terms,x,y,d,az,t,meta] of [
   ['Rockaway Beach','',39415,10445,189,161,39,'Queens'],
   ['Orchard Beach','',39591,41628,204,107,36,'Bronx'],
   ['Midland Beach','',14702,8539,181,120,29,'Staten Island']
-])places.push({name,meta,x,y,d,az,t,match:normalize(terms+' '+name+' '+meta),seaside:true,secret:1});
+])places.push({name,meta,x,y,d,az,t,bin,match:normalize(terms+' '+name+' '+meta),seaside:true,secret:1});
+for(const r of rideGuide)places.push({...r,meta:'Coney Island ride',match:normalize(r.name+' '+r.id.replaceAll('-',' ')+' coney island ride'),seaside:true,secret:1});
 places.push({name:'The city in 16 bits',meta:'Pixel art',match:'16 bit 16bit sixteen bit pixel art pixels retro arcade video game',pix:1,secret:1});
 // the pixel city: found by searching, three quick taps on the title or an old cheat code. It opens in the nearest of its neighborhoods
-function pixels(){
+function pixels(){location.href=pixelURL()}
+function pixelURL(target,spot){
   const {x,y}=focus(),d=st.day;
   const places=[['slope',23905,20385],['midtown',24030,28716],['village',21842,26690],['jackson',31822,28249],['coney',23775,8910]];
-  const place=places.sort((a,b)=>Math.hypot(a[1]-x,a[2]-y)-Math.hypot(b[1]-x,b[2]-y))[0][0];
+  const place=target||places.sort((a,b)=>Math.hypot(a[1]-x,a[2]-y)-Math.hypot(b[1]-x,b[2]-y))[0][0];
   const season=sky.id==='snow'?'winter':d<60||d>=335?'winter':d<152?'spring':d<258?'summer':'fall';
   const params=new URLSearchParams({place,hour:(st.min/60).toFixed(4),season,day:d,year:YEAR});
-  if(place==='coney'){
+  if(spot)params.set('spot',spot);
+  else if(place==='coney'){
     const closest=[['wheel',23788,8966],['cyclone',23910,9027],['boardwalk',23765,8870],['beach',23770,8790]]
       .sort((a,b)=>Math.hypot(a[1]-x,a[2]-y)-Math.hypot(b[1]-x,b[2]-y))[0];
     if(Math.hypot(closest[1]-x,closest[2]-y)<220)params.set('spot',closest[0]);
@@ -1575,7 +1587,7 @@ function pixels(){
     params.set('wet','1');params.set('strength',sky.amt.toFixed(2));
     params.set('precip',sky.id);
   }
-  location.href='16-bit/#'+params;
+  return '16-bit/#'+params;
 }
 { let n=0,t=0; $('#head h1').addEventListener('click',()=>{ const k=performance.now(); n=k-t<700?n+1:1; t=k; if(n===3){ n=0; getSelection()?.removeAllRanges(); pixels(); } });
   const code=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a']; let i=0; addEventListener('keydown',e=>{ if(e.target.matches?.('input,textarea')) return; const k=e.key.length===1?e.key.toLowerCase():e.key; i=k===code[i]?i+1:k===code[0]?(i===2?2:1):0; if(i===code.length){ i=0; pixels(); } },true); }
