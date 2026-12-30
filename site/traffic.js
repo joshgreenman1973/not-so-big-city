@@ -38,7 +38,7 @@ const FIX = {
   alarms: ['alarm', 'fixtures', 260, 0xb3261c, 200, ['Fire alarm box', 'Fire Department list, ' + CITY + ', 2019. Some may be gone.']],
   newsstands: ['newsstand', 'fixtures', 420, 0x8d6f4a, 60, ['Newsstand', 'City list, ' + CITY + '.']],
   fountains: ['fountain', 'fixtures', 200, 0, 200, ['Drinking fountain', 'Parks Department list, ' + CITY + '.']],
-  docks: ['dock', 'fixtures', 260, 0x1c63b7, 1200, ['Citi Bike dock', 'Citi Bike publishes each station’s place and number of docks. How the docks line up, and which hold a bike, is a guess.']],
+  docks: ['dock', 'fixtures', 260, 0x1c63b7, 1200, ['Citi Bike dock', 'Citi Bike publishes each station’s place and number of docks. The row is lined up with the nearest curb, so its exact spot is an estimate. Which docks hold a bike is a guess.']],
   stops: ['stop', 'fixtures', 260, 0x1c4fa1, 260, ['Bus stop', 'MTA timetable files.']],
   lamps: ['lamp', 'lights', 380, 0, 1500, ['Street light', 'A mapped position, from OpenStreetMap or the city’s list of poles reserved for phone antennas. The pole’s style is generic.']],
   guess: ['lamp', 'lights', 380, 0, 0, ['Street light, estimated', 'The city doesn’t publish where its street lights are. This one is spaced by rule along the road.']]
@@ -252,7 +252,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
       const T = FIX[a.field], lamp = T[0] === 'lamp'; if (!flags[T[1]] || d2 > (lamp && lit ? 810000 : T[2] ** 2)) continue; count.fixtures++;
       if (lamp) { const r = random(id), on = dusk > .32 + r * .22 && !isDark(a), warm = .25 + .5 * random(id + 5); // each has its own light sensor
         if (d2 < T[2] ** 2) { put(batches.lamp, x, y, z, angle, warm, 0, 0, on ? 1 : 0); drawn.push(a); } else if (on) put(batches.glow, x, y, z, angle, warm, 0, 0, 1); if (on && d2 < (small ? 19600 : 44100)) put(pool, x + Math.cos(angle) * 2.5, y + Math.sin(angle) * 2.5, z + 8.8, warm); continue; }
-      add(T[0], x, y, z, angle, T[3], 0, true); if (d2 < 40000 && !(a.field === 'stops' && signs.hasStop(x,y))) drawn.push(a); if (a.field === 'docks' && d2 < 40000 && random(id) < .5) add('dockbike', x - Math.cos(angle) * .1, y - Math.sin(angle) * .1, z, angle, 0x1c63b7, 0, false);
+      add(T[0], x, y, z, angle, T[3], 0, true); if (d2 < 40000 && !(a.field === 'stops' && signs.hasStop(x,y))) drawn.push(a); if (a.field === 'docks' && d2 < 40000 && random(id) < .5) add('dockbike', x - Math.cos(angle) * .55, y - Math.sin(angle) * .55, z, angle, 0x1c63b7, 0, false);
     }
     if (flags.signals) {
       const flash = seconds * 1.6 % 1 < .5 ? -1 : -2; for (const a of projectedPoles) put(batches[a.t], a.x, a.y, a.z, a.angle, 0, 0, 0, 0);

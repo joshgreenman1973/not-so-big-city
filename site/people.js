@@ -187,17 +187,18 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
         }
       }
       for (const p of local) if (p.pram || p.dog) {
-        const l = p.dog ? .5 * (p.ds || -1) : 0, X = p.x+p.ox+p.dx+.9*Math.cos(p.h)-l*Math.sin(p.h), Y = p.y+p.oy+p.dy+.9*Math.sin(p.h)+l*Math.cos(p.h), cell = Math.floor(X)*65536 + Math.floor(Y);
-        for (let a=cell-65536; a<=cell+65536; a+=65536) for (let b=a-1; b<=a+1; b++) for (let q=grid.get(b); q; q=q.nextInCell) {
-          if (q === p) continue; const dx = q.x+q.ox+q.dx-X, dy = q.y+q.oy+q.dy-Y, d2 = dx*dx+dy*dy; if (d2 >= .42 || Math.abs(p.z-q.z) > .8) continue;
-          const side = dy*Math.cos(p.h)-dx*Math.sin(p.h) >= 0 ? 1 : -1, k = (.65-Math.sqrt(d2))*.7; q.dx -= side*k*Math.sin(p.h); q.dy += side*k*Math.cos(p.h);
+        // Room along the whole stroller, from the hands to the front wheels, or around the dog. The pusher gives a little ground too.
+        const C = Math.cos(p.h), S = Math.sin(p.h), l = p.dog ? .5 * (p.ds || -1) : 0, from = p.dog ? .9 : .3, to = p.dog ? .9 : 1.2, room = p.dog ? .62 : .68, X = p.x+p.ox+p.dx-l*S, Y = p.y+p.oy+p.dy+l*C, i0 = Math.floor(X+.7*C), j0 = Math.floor(Y+.7*S);
+        for (let i=i0-2; i<=i0+2; i++) for (let j=j0-2; j<=j0+2; j++) for (let q=grid.get(i*65536+j); q; q=q.nextInCell) {
+          if (q === p || Math.abs(p.z-q.z) > .8) continue; const dx = q.x+q.ox+q.dx-X, dy = q.y+q.oy+q.dy-Y, a = dx*C+dy*S, b = dy*C-dx*S, e = a - Math.max(from, Math.min(to, a)), d2 = e*e+b*b; if (d2 >= room*room) continue;
+          const side = b >= 0 ? 1 : -1, k = Math.sqrt(room*room-e*e)-Math.abs(b), give = q.pram ? .5 : p.wait ? .85 : 1; q.dx -= side*k*give*S; q.dy += side*k*give*C; q.shy = 1; p.dx += side*k*(1-give)*S; p.dy -= side*k*(1-give)*C;
         }
       }
     }
     for (const p of local) {
       p.nextInCell = null;
       const d2 = p.dx*p.dx+p.dy*p.dy;
-      if (d2 > .49) { const k=.7/Math.sqrt(d2); p.dx*=k; p.dy*=k; }
+      const most = p.shy ? 1.1 : .7; p.shy = 0; if (d2 > most*most) { const k=most/Math.sqrt(d2); p.dx*=k; p.dy*=k; }
       if (d2 > .001 && blocked(p.x+p.ox+p.dx,p.y+p.oy+p.dy)) p.dx = p.dy = 0;
       p.ox += p.dx; p.oy += p.dy;
     }
