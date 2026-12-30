@@ -291,7 +291,7 @@ Every car, truck and bike is simulated. No public source tracks individual vehic
 - **Walk signals.** The countdown allows for people crossing at 3.5 feet a second. The city lists the crossings where people get a [head start](https://data.cityofnewyork.us/d/xc4v-ntf4) before cars turn, and the model gives them the usual seven seconds at 6,359 of them. At 488 crossings on [another city list](https://data.cityofnewyork.us/d/8kuj-2n3u), all traffic stops while people walk.
 - **Stop lines** are set back from each corner by the width of the street being crossed. Where they are painted isn't public in one place.
 - **Test.** In four areas of Manhattan, Brooklyn and Queens, with about 5,000 vehicles moving for four minutes, no more than 0.4% were touching another vehicle at any moment, and no more than 0.2% were touching a parked car. Of 20,418 passages through a traffic light, 10 were on red. At five highway interchanges, no more than 0.6% of vehicles were touching another and no more than 0.6% were pointed more than 8 degrees away from their lane. Vehicles still appear or vanish at tunnel mouths, at the city line and on a few tangles of ramps, such as those at the Queensboro Bridge.
-- **Parked cars.** The model has 872,442. They fill 71% of the spaces that fit beside the parking lanes in the centerline file, which is an assumption. Spaces near corners, hydrants, bus stops, bus shelters and driveways, and any that fall off the surveyed roadway, are left empty. Colors are random.
+- **Parked cars.** The model has 846,016. They fill 71% of the spaces that fit beside the parking lanes in the centerline file, which is an assumption. Spaces near corners, crosswalks, hydrants, bus stops, bus shelters and driveways, and any that fall off the surveyed roadway, are left empty. Colors are random.
 
 ## Plazas, open streets and outdoor dining
 
@@ -366,7 +366,7 @@ Most objects stand at their published coordinates, in a standard size and shape,
 |---|---|---|
 | Fire hydrants | 108,811 | [City](https://data.cityofnewyork.us/d/5bgh-vtsn) |
 | Storm drains | 154,212 | [City](https://data.cityofnewyork.us/d/2w2g-fk3i) |
-| Citi Bike docks | 68,731 | [Citi Bike](https://citibikenyc.com/system-data) |
+| Citi Bike docks | 68,311 | [Citi Bike](https://citibikenyc.com/system-data) |
 | Bike racks | 38,310 | [City](https://data.cityofnewyork.us/d/592z-n7dk) |
 | Litter baskets | 20,220 | [City](https://data.cityofnewyork.us/d/8znf-7b2c) |
 | Bus stops | 13,329 | [MTA](https://www.mta.info/developers) |
@@ -384,7 +384,7 @@ Most objects stand at their published coordinates, in a standard size and shape,
 
 The Parks Department publishes no list of its benches. The ones in parks were mapped by OpenStreetMap volunteers, including those in [BetaNYC](https://www.beta.nyc/)'s [Mapping for Equity](https://www.beta.nyc/mapping-for-equity/) program, and are the same records as in [Where you can sit down](https://joshgreenman1973.github.io/experiments/nyc-where-to-sit/). 12,401 of them are on Parks Department land. 678 have a recorded direction. The others are turned toward the nearest paving or street, in line with their neighbors, so some face the wrong way. The [file of benches](benches.bin) is under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 
-- **Citi Bike.** The company publishes one point and a dock count for each station. The row of docks is laid along the nearest curb and moved a little where a corner, hydrant or bus stop is in the way. It goes in the parking lane where the point falls in the roadway and cars park on that side, and otherwise on the sidewalk. No parked cars are drawn where docks stand. Which docks hold a bike is random.
+- **Citi Bike.** The company publishes one point and a dock count for each station. The row of docks is laid along the nearest curb and moved where a corner, crosswalk, hydrant or bus stop is in the way. Where a row can't clear a crosswalk, the docks that don't fit are left out. It goes in the parking lane where the point falls in the roadway and cars park on that side, and otherwise on the sidewalk. No parked cars are drawn where docks stand. Which docks hold a bike is random.
 - **Street names** on the sign that appears in Walk are from the city's street centerline file.
 - **Traffic lights.** The model has them at 13,140 crossings, from 18,089 lights mapped by [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. The city says it runs [more than 13,500](https://www.nyc.gov/html/dot/html/infrastructure/infrastructure.shtml). The model's poles hold 86,978 traffic lights and 100,182 walk signals, in the city's standard yellow housings. How many lights a corner has, and where its poles stand, are estimates based on the width of the street.
 - **LinkNYC.** The city's list, as updated April 2, 2026, tells apart the original kiosks and the taller 5G towers, 151 with screens and 57 without. Only the ones it calls live are shown. The screens show made-up pictures.
