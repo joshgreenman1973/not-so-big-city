@@ -3,10 +3,10 @@
 import * as THREE from './vendor/three.module.min.js';
 import { mapPlaces } from './mapplaces.js';
 import { HID } from './shaders.js';
-const C0 = 24000, N = 160, INK = { B: '#ffffff', h: '#ffffff', w: '#86d3ff', p: '#93ee7c', i: '#ffffff', b: '#ff9f68', l: '#ffcf3f', s: '#dfe2dd', cem:'#f4d4b1' }; // areas white, landmarks gold, bridges orange, parks green, water blue. The key in index.html uses the same colors.
+const C0 = 24000, N = 160, INK = { B: '#ffffff', h: '#ffffff', w: '#86d3ff', p: '#93ee7c', i: '#ffffff', b: '#ff9f68', l: '#ffcf3f', s: '#dfe2dd', cem:'#f4d4b1', hd:'#ffe0ef' }; // areas white, landmarks gold, bridges orange, parks green, water blue. The key in index.html uses the same colors.
 // the least-known place of each kind worth naming when the view is this wide, in meters
 const least = { h: d => d > 26000 ? 999 : d > 14000 ? 30 : d > 8000 ? 19 : d > 5000 ? 12 : d > 3000 ? 6 : 2, l: d => d > 14000 ? 999 : d > 8000 ? 74 : d > 5000 ? 45 : d > 3000 ? 32 : d > 1800 ? 24 : 15, p: d => d > 26000 ? 999 : d > 12000 ? 80 : d > 7000 ? 30 : d > 4000 ? 13 : d > 2200 ? 8 : 5, b: d => d > 14000 ? 999 : d > 7000 ? 32 : d > 3500 ? 10 : 5, i: d => d > 22000 ? 999 : d > 9000 ? 24 : 8, w: d => d > 60000 ? 999 : d > 20000 ? 55 : d > 9000 ? 40 : 10, B: d => d > 9000 && d < 90000 ? 0 : 999 };
-const ORDER = { c: 80, cem: 65, B: 400, w: 60, h: 100, l: 70, b: 70, p: 55, i: 50, s: 0 };
+const ORDER = { c: 80, cem: 65, hd: 62, B: 400, w: 60, h: 100, l: 70, b: 70, p: 55, i: 50, s: 0 };
 export function labels({ R, cam, groundZ, small, streets, on, only, reserved }) {
   const cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.id = 'names'; cv.setAttribute('aria-hidden', 'true'); document.querySelector('#c').after(cv);
   const me = { on: true, n: 0 }, live = new Map(); let D = null, asked = false, W = 0, H = 0, dpr = 1, last = '', wait = false, busy = false, blank = true, isolated = false, hovered = null;
@@ -50,7 +50,7 @@ export function labels({ R, cam, groundZ, small, streets, on, only, reserved }) 
   // balanced and measure the same box for placement, drawing and tapping.
   function linesFor(name, k) {
     const limit=small ? 146 : 196;
-    if (k!=='c' && k!=='cem' || g.measureText(name).width<=limit) return [name];
+    if (k!=='c' && k!=='cem' && k!=='hd' || g.measureText(name).width<=limit) return [name];
     const words=name.split(' ');
     let i=1, best=Infinity;
     for (let j=1; j<words.length; j++) {
@@ -87,7 +87,7 @@ export function labels({ R, cam, groundZ, small, streets, on, only, reserved }) 
     if (source) {
       const R2=(d*2.6)**2, candidates=[];
       for (const o of source) {
-        if (o.k==='c' ? d>10500 : o.k==='cem' ? d>26000 : !only.on && o.rank<least[o.k](d) || only.on && d>22000) continue;
+        if (o.k==='c' ? d>10500 : o.k==='cem' || o.k==='hd' ? d>26000 : !only.on && o.rank<least[o.k](d) || only.on && d>22000) continue;
         const dist=(o.x-f.x)**2+(o.y-f.y)**2;
         if (dist>R2) continue;
         const id=o.k+':'+o.name+':'+o.x;

@@ -10,8 +10,8 @@ const kinds = [
   [64,'Parks','#62cf86'], [4096,'Cemeteries','#c9a27a'],
   [512,'Subway stations','#fff'], [256,'Trains & stations','#c6b0ff'],
   [1024,'Buses','#9dceff'], [128,'Bridges','#ff974c'],
-  [8,'Housing','#e2a6e4'], [16,'Single-family homes','#f5c797'],
-  [32,'Skyscrapers','#82a4ff']
+  [32,'Skyscrapers','#82a4ff'], [8192,'Historic districts','#f763ad'],
+  [8,'Housing','#e2a6e4'], [16,'Single-family homes','#f5c797']
 ];
 const tags = {value:null}, areas = {value:null}, mask = {value:0}, cutoff = {value:30};
 let index, records, loading, wanted = 0, change, restoring;
@@ -19,7 +19,7 @@ const stories = tag => tag>>5 & 255, placeBits = tag => tag & 7 | (tag & 8192) >
 const styles = new WeakMap(), hits = [], point = new THREE.Vector3();
 let marks;
 const civicBits = {s:1,l:2,h:4,w:2048};
-const nearBits = 1|2|4|32|64|128|256|512|2048|4096;
+const nearBits = 1|2|4|32|64|128|256|512|2048|4096|8192;
 let filtered=[], pending, version=0, tagByBin;
 function includes(p) {
   if (p.civic) return !!(mask.value & civicBits[p.civic] & placeBits(tagByBin?.get(p.bin) || 0));
@@ -36,6 +36,9 @@ async function collect(institutions) {
   const flags=mask.value, out=[];
   if (flags & 4096) for (const [x,y,name,year,acres] of index.cems) {
     out.push({x,y,name,k:'cem',title:name+(year ? ', '+year : ''),meta:'Cemetery',z:0,rank:Math.sqrt(acres||0)*2,d:1300,t:55,az:20});
+  }
+  if (flags & 8192) for (const [x,y,name,year,acres,boro] of index.hist) {
+    out.push({x,y,name:/ (Extension|Amendment)/.test(name) ? name.replace(/ (Extension|Amendment)/,' Historic District $1') : name+' Historic District',k:'hd',title:name+', '+year,meta:'Historic district · '+boro,z:8,rank:Math.min(30,Math.sqrt(acres)*1.6),d:Math.max(420,Math.min(2400,Math.sqrt(acres)*170)),t:50,az:20,ink:'#ffe0ef'});
   }
   if (flags & (64|128|32)) {
     for (const p of await mapPlaces().catch(()=>[])) {
@@ -57,7 +60,7 @@ async function collect(institutions) {
   return out;
 }
 async function load() {
-  const r = await fetch('only.bin?v=269ad42c');
+  const r = await fetch('only.bin?v=7f8e131b');
   if (!r.ok) throw new Error('only.bin ' + r.status);
   const buf = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const len = new DataView(buf).getUint32(0,true);
@@ -162,14 +165,14 @@ export const only = {
     const [bits, n] = (code || '').split('.').map(Number);
     cutoff.value = n >= 1 && n <= 150 ? n : 30;
     $('#stories').value = cutoff.value;
-    choose(bits & 8191, true);
+    choose(bits & 16383, true);
   },
   visible(m) {
     switch (m.kind) {
       case 'land': case 'farland': return true;
       case 'pts': case 'span': case 'bar': return mask.value & 128;
       case 'near': case 'far': case 'box':
-        return m.set.uDeck ? mask.value & 128 : (mask.value & 2111) && index[m.userData.only] !== undefined;
+        return m.set.uDeck ? mask.value & 128 : (mask.value & 10303) && index[m.userData.only] !== undefined;
       default: return false;
     }
   },
@@ -197,7 +200,7 @@ function refresh() {
     const on = !!(wanted & bit);
     $('#onlyChoices [data-bit="'+bit+'"]').setAttribute('aria-pressed',on);
     if (on) colors.push(color);
-    if (on) names.push(({16:'Houses',32:'>'+cutoff.value+' floors',256:'Trains',512:'Stations',2048:'Worship'})[bit] || name);
+    if (on) names.push(({16:'Houses',32:'>'+cutoff.value+' floors',256:'Trains',512:'Stations',2048:'Worship',8192:'Historic'})[bit] || name);
     if (on) active.push(bit===32 ? 'Over '+cutoff.value+' stories' : name);
   }
   $('#onlyBar').hidden = $('#allLayers').hidden = !wanted;
@@ -219,9 +222,9 @@ function refresh() {
   $('#onlyViews').hidden = !wanted;
   $('#onlyNear').hidden = !(wanted & nearBits);
   const number = $('#onlyNumber');
-  number.hidden = !(wanted & 2111) || !index;
+  number.hidden = !(wanted & 10303) || !index;
   if (!number.hidden) {
-    const rows = records, byHeight = wanted & 32, match = wanted & 31 | (wanted & 2048) << 2;
+    const rows = records, byHeight = wanted & 32, match = wanted & 31 | (wanted & 2048) << 2 | (wanted & 8192) << 1;
     let total = 0;
     for (let i=0; i<index.nearEnd; i++) {
       if (rows[i] & match || byHeight && stories(rows[i])>cutoff.value) total++;

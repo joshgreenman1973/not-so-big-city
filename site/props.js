@@ -62,7 +62,8 @@ export function model(type) {
     case 'newsstand': box(0, 0, 1.3, 1.6, 3.4, 2.5, 13); box(0, 0, 2.6, 2.1, 3.9, .12, 5); box(-.81, 0, 1.45, .03, 2.7, 1.1, 11); box(-.95, 0, .72, .3, 2.7, .5); break;
     case 'fountain': post(0, 0, 0, .86, .13, .11, 5); post(0, 0, .82, .94, .13, .24, 5, 10); break;
     case 'dock': box(0, 0, .03, .62, .7, .06, 13); box(.18, 0, .43, .14, .2, .8, 5); box(.18, 0, .86, .18, .22, .1); break;
-    case 'stop': post(0, 0, 0, 3.05, .035, .03, 5, 6); box(0, 0, 2.72, .03, .46, .62); box(0, 0, 2.2, .025, .32, .36, 6); break;
+    case 'stop': // a round sign over route flags, on a green pole. Up close curbs.js draws the lettering
+      post(0, 0, 0, 3.12, .038, .034, 10, 8); add(new THREE.CylinderGeometry(.25, .25, .02, 20).rotateZ(Math.PI / 2), 0, 0, 3.4, 0); for (const y of [-.17, .17]) box(0, y, 2.945, .016, .24, .14); break;
     case 'lamp': // cobra-head pole, arm toward the street
       post(0, 0, 0, .5, .16, .13, 5); post(0, 0, .5, 8.3, .095, .055, 5, 6); rod([0, 0, 8.1], [1.25, 0, 8.75], .04, 5, 5); rod([1.25, 0, 8.75], [2.25, 0, 8.85], .035, 5, 5); box(2.5, 0, 8.86, .72, .28, .1, 5); box(2.52, 0, 8.78, .62, .31, .07, 7); break;
     case 'glow': add(new THREE.OctahedronGeometry(.34), 2.5, 0, 8.8, 7); break;

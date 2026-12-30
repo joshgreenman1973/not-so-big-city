@@ -2,7 +2,8 @@
 One ushort per building in draw order. The low five bits are place and residential
 categories, the next eight are recorded stories rounded up for strict integer
 cutoffs, and bit 13 marks a house of worship. Cemeteries come from raw/cemeteries/,
-the files behind the author's cemetery map (nyc-cemeteries/data).
+the files behind the author's cemetery map (nyc-cemeteries/data). Bit 14 marks a building in
+a historic district, from raw/historic/districts.json (nyc-historic-districts).
 """
 import gzip, json, pickle, re
 from pathlib import Path
@@ -31,7 +32,24 @@ def unpack(data):
         return np.cumsum(((z >> 1) ^ -(z & 1)).reshape(-1,stride), axis=0).astype('int16').ravel()
     return get
 
-def buildings(man, dots):
+def model_shape(g):
+    import sys; sys.path.insert(0,'bake')
+    from planim import model
+    return sh.transform(sh.make_valid(sh.from_geojson(json.dumps(g))), lambda c: np.asarray(model(np.asarray(c))))
+
+def districts():
+    d = json.load(open('raw/historic/districts.json'))
+    shapes, rows = [], []
+    for f in d['features']:
+        p, g = f['properties'], model_shape(f['geometry'])
+        name = re.sub(r' Historic District\b','',p['name']).replace("'",'’').replace('Colony- ','Colony–').replace(' - ','–')
+        c = g.representative_point()
+        shapes.append(g)
+        rows.append([round(c.x),round(c.y),name,int(p['date'][:4]),round(g.area/4046.86,1),p['boro']])
+    json.dump(dict(n=len(rows),ext=d['meta']['extensions'],retrieved=d['meta']['retrieved'],last=max(f['properties']['date'] for f in d['features']),acres=sh.unary_union(shapes).area/4046.86),open('work/historic.json','w'))
+    return shapes, sorted(rows,key=lambda r:-r[4])
+
+def buildings(man, dots, historic):
     import collections
     a = pd.read_pickle('work/attrs.pkl')
     fix = read('work/newer/fix.pkl')
@@ -47,13 +65,20 @@ def buildings(man, dots):
     residential = a.main & (a.feature_code != 5110) & (a.units.gt(0) | houses)
     tags[:len(a)] |= (residential.to_numpy(dtype='H')*8 | houses.to_numpy(dtype='H')*16)
     tags[len(a):] |= np.array([8 if (e.get('du') or 0)>0 else 0 for e in extra],dtype='H')
+    # A building belongs to a district if a point well inside its outline does.
+    fp = np.load('work/fp_model.npy',allow_pickle=True)
+    pts = np.r_[sh.point_on_surface(sh.make_valid(sh.from_wkb(fp))), sh.point_on_surface([e['g'] for e in extra])]
+    inside = np.zeros(len(ids),bool)
+    inside[np.unique(sh.STRtree(pts).query(historic,predicate='contains')[1])] = True
+    inside[:len(a)] &= (a.feature_code != 5110).to_numpy()
+    tags |= inside.astype('H')*16384
     floors = np.r_[a.floors.fillna(0).values, [e.get('fl') or 0 for e in extra]]
     # Reject the 342.87-story value on a 60-foot building (BIN 3428738).
     floors[(floors>150) | (floors<0)] = 0
     tags |= np.ceil(np.round(floors,1)).astype('H') << 5
     # Match the close view by BIN. Check floor counts against the packed tile,
     # which also has buildings from newer permits.
-    lookup = {int(i):int(t)&8223 for i,t in zip(ids,tags) if i%1000000 and t&8223}
+    lookup = {int(i):int(t)&24607 for i,t in zip(ids,tags) if i%1000000 and t&24607}
     for k in man['tiles']:
         g = unpack(Path('site/t/'+k+'.bin').read_bytes())
         bins = g('bin')
@@ -75,7 +100,6 @@ def buildings(man, dots):
         if i in gone: continue
         x,y = tiles[i]
         rows[x//4,y//4].append((i,bool(big),round(base*20)))
-    fp = np.load('work/fp_model.npy',allow_pickle=True)
     # At borough scale many civic buildings are smaller than one screen
     # pixel. A selectable centre point keeps them visible from that far out.
     want = np.flatnonzero(((tags & 8199)>0) | ((tags >> 5 & 255)>20))
@@ -129,7 +153,7 @@ def cemeteries():
     json.dump(dict(n=len(rows),**how),open('work/cemeteries.json','w'))
     return shapes, sorted(rows,key=lambda r:-r[4])
 
-def ground(cems):
+def ground(cems, historic):
     # A single bit per cell for parkland and another to distinguish bridge
     # decks from rail viaducts. Use the actual deck geometry for rendering.
     parks = sh.from_wkb(read('work/pl_park.pkl')[1])
@@ -140,12 +164,13 @@ def ground(cems):
     bridges = sh.from_wkb(d.wkb[spans].values)
     def mask(shapes):
         return rasterize(shapes, out_shape=(4096,4096),transform=Affine.scale(48000/4096),dtype='uint8',default_value=1)
-    return mask(parks) | (mask(sh.buffer(bridges,10))<<1) | (mask(cems)<<2)
+    return mask(parks) | (mask(sh.buffer(bridges,10))<<1) | (mask(cems)<<2) | (mask(historic)<<3)
 
 if __name__=='__main__':
     meta, arrays, offset = {}, [], 0
     dots = []
-    for key,t in buildings(json.load(open('site/manifest.json')), dots):
+    areas, hist = districts()
+    for key,t in buildings(json.load(open('site/manifest.json')), dots, areas):
         meta[key] = offset
         arrays.append(t)
         offset += len(t)
@@ -155,11 +180,12 @@ if __name__=='__main__':
     meta['nearEnd'] = near_end
     meta['dots'] = dots
     shapes, meta['cems'] = cemeteries()
+    meta['hist'] = hist
     all_tags = np.concatenate(arrays)
     for t in (all_tags[:near_end],all_tags[near_end:]):
-        print('Schools, libraries, hospitals, housing, one family, worship, over 30 stories:',
-              *[int(((t&b)>0).sum()) for b in (1,2,4,8,16,8192)],int(((t>>5&255)>30).sum()))
+        print('Schools, libraries, hospitals, housing, one family, worship, historic, over 30 stories:',
+              *[int(((t&b)>0).sum()) for b in (1,2,4,8,16,8192,16384)],int(((t>>5&255)>30).sum()))
     header = json.dumps(meta,separators=(',',':')).encode()
     header += b' '*(-len(header)%4)
-    data = len(header).to_bytes(4,'little')+header+all_tags.astype('<u2').tobytes()+ground(shapes).tobytes()
+    data = len(header).to_bytes(4,'little')+header+all_tags.astype('<u2').tobytes()+ground(shapes,areas).tobytes()
     print('bytes',Path('site/only.bin').write_bytes(gzip.compress(data,6,mtime=0)))

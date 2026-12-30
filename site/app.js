@@ -7,6 +7,7 @@ import { aircraft, PORTS } from './air.js';
 import { billboards } from './boards.js';
 import { marquees } from './marquee.js';
 import { spires, ESB } from './spires.js';
+import { festive, treeUp, spruce } from './holiday.js';
 import { traffic } from './traffic.js';
 import { canopy, crown, stick, pit, foliageTexture, treeBatch } from './trees.js';
 import * as THREE from './vendor/three.module.min.js';
@@ -568,7 +569,7 @@ function busNote() { const n = live.good() ? `Buses are where the MTA last repor
 let wetSeen = 0; const wet = water({ R, U, cam, work, tex: (u, a) => tex(u, a), poke, small: small || touch, changed: () => waterUI() });
 const tide = sea({ R, U, cam, small: small || touch });
 const boards_ = billboards({ R, U, cam, poke, small: small || touch });
-spires_ = spires({ R, U, cam, poke }); spires_.changed = light;
+const spruce_ = spruce({ R, U, cam }), today_ = () => { const d = new Date(YEAR, 0, st.day); return [d.getMonth(), d.getDate()]; }; spires_ = spires({ R, U, cam, poke }); spires_.changed = light;
 const signs_ = marquees({ R, U, cam, poke, small: small || touch, today: () => { const d = new Date(Date.UTC(YEAR, 0, st.day)); return d.toISOString().slice(0, 10); } });
 const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge;
 const shop = shops({ U, R, inst }); kinds.sign.color.uniforms.uGlyph = U.uGlyph; shop.ready.then(() => poke()).catch(() => { $('#shopOn').disabled = true; });
@@ -689,7 +690,7 @@ function telly() {
   G.set(performance.now() / 1000 % 36000, Math.min(1, (still - .2) * 1.5));
 }
 function show(dt) { if (painted() && !st.walk && !film?.on && stats.frames) { // the painting needs only the places of things, not the 3D picture
-    mv.all = true; if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate); mv.all = false; if (st.d < 5500) { folk.move(focus(), st.min * 60, dayType(0) > 0); roads.dow = dow(0); roads.day = st.day; roads.clock = st.min * 60; roads.draw(focus(), st.min * 60, dayType(0), new Date(YEAR, 0, st.day).getMonth(), null, null, true); } paint_.draw(performance.now()); stats.shows = (stats.shows || 0) + 1; return; }
+    mv.all = true; if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate); mv.all = false; if (st.d < 5500) { folk.move(focus(), st.min * 60, dayType(0) > 0, festive(...today_(), st.min * 60)); roads.dow = dow(0); roads.day = st.day; roads.clock = st.min * 60; roads.draw(focus(), st.min * 60, dayType(0), new Date(YEAR, 0, st.day).getMonth(), null, null, true); } paint_.draw(performance.now()); stats.shows = (stats.shows || 0) + 1; return; }
   const past = U.uYr.value < 2500; // the city by year shows buildings, not today's traffic
   const soon = !only.on && ahead?.on && !past && !mv.xOn && mv.x < .5 && !data(); roads.future = soon ? ahead : null; folk.bot = soon ? ahead.bot : null; if (soon) ahead.begin(); else ahead?.hush();
   // the finished city, then everything that moves
@@ -705,9 +706,10 @@ function show(dt) { if (painted() && !st.walk && !film?.on && stats.frames) { //
   }
   fleet_.place(st.min * 60, new Date(YEAR, 0, st.day).getMonth()); roads.clock = st.min * 60; if (past) mv.vis.length = 0; else if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate);
   if (!st.mode && mv.x < .5) tide.draw(rt, NF.value, past ? [] : (mv.boats || []).concat(fleet_.wakes));
-  if (!past && !mv.xOn && mv.x<.5) { folk.move(focus(), st.min * 60, dayType(0) > 0); folk.shadows(); fauna.move(focus(), st.sun.alt, new Date(YEAR,0,st.day).getMonth(), st.day, st.min); }
+  if (!past && !mv.xOn && mv.x<.5) { folk.move(focus(), st.min * 60, dayType(0) > 0, festive(...today_(), st.min * 60)); folk.shadows(); fauna.move(focus(), st.sun.alt, new Date(YEAR,0,st.day).getMonth(), st.day, st.min); }
   if (!past && !mv.xOn && mv.x<.5 && !data()) { boards_.draw(st.walk ? 0 : st.d, rt.depthTexture, NF.value); signs_.draw(st.walk ? 0 : st.d, rt.depthTexture, NF.value); } else boards_.seen = signs_.seen = false; if (!past && !mv.xOn && mv.x < .5 && !data() && !painted()) spires_.draw(rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) roads.dow=dow(0), roads.day=st.day, roads.draw(focus(),st.min*60,dayType(0),new Date(YEAR,0,st.day).getMonth(),rt.depthTexture,NF.value);
+  if (!past && !mv.xOn && mv.x<.5 && !data() && treeUp(...today_())) spruce_.draw(st.min / 60, rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) folk.draw(new Date(YEAR,0,st.day).getMonth(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) fauna.draw(focus(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x < .5 && !data()) fleet_.draw(rt.depthTexture, NF.value);
@@ -1197,7 +1199,7 @@ function ocard(o) {
     });
     detail=`<ul class="curb-rules">${items.join('')}</ul>`;
   }
-  if(extra?.routes) detail=`<ul class="stop-routes" aria-label="Scheduled routes">${extra.routes.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`;
+  if(extra?.routes) detail=`<ul class="stop-routes" aria-label="Scheduled routes">${extra.routes.map((r,i)=>`<li>${esc(r)}${extra.to ? ` <small>${esc(extra.to[i])}</small>` : ''}</li>`).join('')}</ul>`;
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2>${detail}<p class="how">${esc(how)}</p>`;
   $('#card').hidden=false;
   $('#card').scrollTop=0;
@@ -1525,6 +1527,7 @@ places.splice(3,0,
   {name:'New York Harbor',meta:'Upper Bay · Search for a ship by name or type',match:'new york harbor upper bay ships boats',x:18950,y:20050,d:5100,az:17,t:28},
   {name:'Central Park',meta:'Manhattan',match:'central park manhattan trees',x:24460,y:31100,d:290,az:345,t:36},
   {name:'Times Square',meta:'Manhattan',match:'times square times sq manhattan',...PJ(-73.98513,40.758),d:610,az:28,t:44},
+  {name:'Rockefeller Center',meta:'Manhattan · The tree is up Dec. 2 to Jan. 9',match:'rockefeller center christmas tree 30 rock holiday manhattan',x:23830,y:29472,d:100,az:302,t:14},
   {name:'The Unisphere',meta:'Flushing Meadows Corona Park',match:'unisphere flushing meadows corona park worlds world’s fair globe queens',x:35115,y:28116,d:250,az:293,t:19},
   {name:'One World Trade Center',meta:'Manhattan',match:'one world trade center 1 world trade center freedom tower wtc',x:20909,y:24397,h:1408,bin:1088469},
   {name:'Prospect Park',meta:'Brooklyn',match:'prospect park brooklyn',...PJ(-73.968,40.66),d:1530,az:11,t:42});

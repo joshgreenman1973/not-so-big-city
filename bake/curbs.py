@@ -34,32 +34,48 @@ def ashore(bed_tree, snap, xy, far=20):
 def roadway():
     return sh.STRtree(sh.from_wkb(pickle.load(open('work/pl_roadbed.pkl','rb'))[1]))
 
+SHORT = {'BKLYN':'Brooklyn','WLMSBRG':'Williamsburg','BRDG':'Bridge','PLZ':'Plaza','HTS':'Heights','HGTS':'Heights','WSHNGTN':'Washington','PT':'Point','BCH':'Beach','CTR':'Center','STA':'Station','HOSP':'Hospital','JCT':'Junction','BWAY':'Broadway','SHRE':'Shore','ELTVLLE':'Eltingville','ELTNGVLLE':'Eltingville','CLOISTRS':'Cloisters','NICH':'Nicholas','ISL':'Island','GTE':'Gate','TWR':'Towers','TWRS':'Towers','CRK':'Creek','WILLAMSBURG':'Williamsburg','WILLAMSBRIDGE':'Williamsbridge','WLIMSBRIDGE':'Williamsbridge','WLIMSBRDGE':'Williamsbridge','KNGSBRIDGE':'Kingsbridge','RCHMND':'Richmond','MANHTTNVILLE':'Manhattanville','WASHNGTN':'Washington','CTY':'City','BENSNHRST':'Bensonhurst','CHLSEA':'Chelsea','WESTCHTR':'Westchester','YRKVLLE':'Yorkville','CROSSTWN':'Crosstown','FRMS':'Farms','SOUTHRN':'Southern','SCHYLR':'Schuyler','VILL':'Village','SEDWICK':'Sedgwick'}
+def heading(s):
+    """The timetable's destination, without the streets the bus takes to get there."""
+    s = re.sub(r'^(?:\+?SELECT BUS(?: SERVICE)?|SBS|LTD|LIMITED|RUSH|EXPRESS)\s+','',re.split(r'\s+via\s+',str(s),flags=re.I)[0].strip(),flags=re.I)
+    keep = lambda w: w.upper() in ('JFK','LGA','CUNY','LIRR','MTA','SI','VA','II','III','GW','IKEA','LIJ','FDR','CC')
+    return ' '.join(SHORT.get(w.upper(), w.upper() if keep(w) else re.sub(r'[A-Za-z]+',lambda m:m[0].capitalize(),w)) for w in s.split())
+
 def bus():
     # Use the exact pole poses baked into roads, including the direction of the facing.
-    routes = defaultdict(set)
+    routes = defaultdict(lambda: defaultdict(int))
     stops = []
     for b in ('b','bx','m','q','si','busco'):
         base = Path('raw/bus/gtfs_'+b)
         stops.append(pd.read_csv(base/'stops.txt'))
         names = pd.read_csv(base/'routes.txt').set_index('route_id').route_short_name
-        trips = pd.read_csv(base/'trips.txt').set_index('trip_id').route_id.map(names)
+        trips = pd.read_csv(base/'trips.txt').set_index('trip_id')
+        trips = pd.Series(list(zip(trips.route_id.map(names),trips.trip_headsign.map(heading))),index=trips.index)
         for d in pd.read_csv(base/'stop_times.txt', usecols=['stop_id','trip_id'], chunksize=500000):
             d['route'] = d.pop('trip_id').map(trips)
-            for sid,r in d.dropna().drop_duplicates().itertuples(index=False,name=None):
-                routes[sid].add(r)
+            for (sid,(r,to)),n in d.dropna().groupby(['stop_id','route']).size().items():
+                if isinstance(r,str): routes[sid][r,to] += n
     t = pd.concat(stops).drop_duplicates('stop_id')
     xy = ashore(roadway(),curbs(),planim.model(t[['stop_lon','stop_lat']].to_numpy(float)))[0]   # the same move traffic.py makes
     xy = np.rint(xy*10).astype(int)
     lookup = {}
     for p,sid,name in zip(map(tuple,xy),t.stop_id,t.stop_name):
         if routes[sid]:
-            lookup.setdefault(p,(name,set()))[1].update(routes[sid])
+            w = lookup.setdefault(p,(name,defaultdict(int)))[1]
+            for k,n in routes[sid].items(): w[k] += n
+    moved = Path('work/stopmoves.json')      # poles that shelters.py stood clear of a shelter
+    for p,n in (json.loads(moved.read_text()) if moved.exists() else {}).items():
+        p = tuple(map(int,p.split(',')))
+        if p in lookup: lookup[n[0],n[1]] = lookup.pop(p)
     for f in sorted(Path('site/roads').glob('*_*.bin')):
         it = iter(json.load(gzip.open(f)).get('stops',[]))
         for x,y,z,a in zip(it,it,it,it):
             if (x,y) in lookup:
                 name,lines = lookup.pop((x,y))
-                put('b',[x,y,z,a,name,sorted(lines,key=lambda r:(len(r),r))])
+                best = {}     # each route's most frequent destination from this stop
+                for (r,to),n in sorted(lines.items(),key=lambda q:(q[1],q[0])): best[r] = to
+                order = sorted(best,key=lambda r:(len(r),r))
+                put('b',[x,y,z,a,name,order,[best[r] for r in order]])
     print('bus poles',sum(len(t['b']) for t in tiles.values()),'unmatched',len(lookup))
 
 def curbs():
@@ -189,6 +205,15 @@ def crossings():
     print('crossings',count)
 
 if __name__=='__main__':
+    if sys.argv[1:]==['bus']:     # redo only the bus stop signs, leaving the other rows as they are
+        bus()
+        for f in out.glob('*_*.bin'):
+            t = json.load(gzip.open(f)); rows = tiles[f.stem]['b']
+            assert len(rows)==len(t.get('b',[])),f
+            if rows:
+                t['b'] = rows
+                f.write_bytes(gzip.compress(json.dumps(t,separators=(',',':'),ensure_ascii=False).encode(),compresslevel=7,mtime=0))
+        sys.exit()
     bus()
     snap = curbs()
     parking(snap)

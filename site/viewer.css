@@ -248,7 +248,7 @@ body:has(#evening[open])>:not(#c,#evening,script){visibility:hidden}
 .curb-rules li{margin:10px 0;line-height:1.45;overflow-wrap:anywhere}
 .curb-rules b{display:block;font-size:15px}
 .stop-routes{display:flex;flex-wrap:wrap;gap:6px}
-.stop-routes li{background:#1753a7;color:white;font-weight:700;padding:4px 9px}
+.stop-routes li{background:#1753a7;color:white;font-weight:700;padding:4px 9px}.stop-routes small{font-size:13px;font-weight:400;margin-left:5px}
 
 
 #paint{z-index:1;pointer-events:none}

@@ -1,5 +1,6 @@
 // People on foot near the camera, drawn from the simulation in walkers.js. What they look like is invented.
 import * as THREE from './vendor/three.module.min.js';
+import { crowdAt } from './holiday.js';
 import { folkVS, folkFS, dogVS } from './shaders.js';
 import { walkers, unpackWalks } from './walkers.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -125,9 +126,9 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
     const range = me.range(f), key = [Math.round(f.x / 35), Math.round(f.y / 35), Math.round(range / 60), cache.size].join(); if (key === last) return; last = key; R0 = range; list = []; stale = true; if (!range) return;
     const want = []; for (let i = Math.floor((f.x - range) / 1000); i <= (f.x + range) / 1000; i++) for (let j = Math.floor((f.y - range) / 1000); j <= (f.y + range) / 1000; j++) if (tiles.has(i + '_' + j)) want.push(i + '_' + j);
     for (const q of cache.keys()) if (cache.size > 16 && !want.includes(q)) cache.delete(q);
-    for (const q of want) { const d = cache.get(q); if (!d) { if (loading.has(q) || bad.get(q) > 2) continue; loading.add(q); work({ t: 'json', url: 'walk/' + q + '.bin' }).then(r => cache.set(q, unpackWalks(r))).catch(() => bad.set(q, (bad.get(q) || 0) + 1)).finally(() => { loading.delete(q); last = ''; poke(); }); continue; } for (const g of d) { const m = (g.x - f.x) ** 2 + (g.y - f.y) ** 2; if (m < range * range) { g.m = m; list.push(g); } } }
+    for (const q of want) { const d = cache.get(q); if (!d) { if (loading.has(q) || bad.get(q) > 2) continue; loading.add(q); work({ t: 'json', url: 'walk/' + q + '.bin' }).then(r => cache.set(q, unpackWalks(r, crowdAt))).catch(() => bad.set(q, (bad.get(q) || 0) + 1)).finally(() => { loading.delete(q); last = ''; poke(); }); continue; } for (const g of d) { const m = (g.x - f.x) ** 2 + (g.y - f.y) ** 2; if (m < range * range) { g.m = m; list.push(g); } } }
     // busy places: keep the nearest blocks if everyone wouldn't fit
-    let t = 0; const n = g => (g.v[W[0] * 3] * W[1] + g.v[W[0] * 3 + 1] * W[2] + g.v[W[0] * 3 + 2] * W[3]) * g.L / 4752; for (const g of list) t += n(g); if (t > MAX * .9) { list.sort((a, b) => a.m - b.m); t = 0; let k = 0; while (k < list.length && (t += n(list[k])) < MAX * .9) k++; list.length = k; }
+    let t = 0; const n = g => sim.count(g, W); for (const g of list) t += n(g); if (t > MAX * .9) { list.sort((a, b) => a.m - b.m); t = 0; let k = 0; while (k < list.length && (t += n(list[k])) < MAX * .9) k++; list.length = k; }
   }
   const M = new THREE.Matrix4(); function seen(x, y, z) { const m = M.elements; x -= C0; y -= C0; const w = m[3] * x + m[7] * y + m[11] * z + m[15]; return w > -1 && Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]) < w + 6 && Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]) < w + 6; }
   const put = (b, c, x, y, z, w) => { if (b.n >= b.max) return; const i = b.n++ * 4, p = b.a[0].array, q = b.a[1].array; p[i] = c.x - C0 + (c.ox || 0); p[i + 1] = c.y - C0 + (c.oy || 0); p[i + 2] = c.z + .02; p[i + 3] = c.h; q[i] = x; q[i + 1] = y; q[i + 2] = z; q[i + 3] = w; };
@@ -203,10 +204,10 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
     grid.clear(); local.length = 0;
   }
   // move everyone up to the clock. Runs before the traffic is drawn, so shadows underfoot go down with the cars'.
-  me.hour = 12; me.move = (f, seconds, weekend) => {
+  me.hour = 12; me.move = (f, seconds, weekend, fest = 0) => {
     me.hour = seconds / 3600;
     roads.soft.length = 0; me.on = me.ready && on(); if (!me.on) { if (sim.time !== null) { sim.clear(); last = ''; } return; }
-    const W = mix(weekend, seconds); plan(f, W); if (!R0) { if (sim.time !== null) sim.clear(); return; }
+    const W = [...mix(weekend, seconds), fest]; if (fest !== me.fest) { me.fest = fest; last = ''; } plan(f, W); if (!R0) { if (sim.time !== null) sim.clear(); return; }
     let d = sim.time === null ? 1e9 : seconds - sim.time; if (d < -43200) d += 86400; if (d < 0 || d > 90) { sim.clear(); stale = true; } const changed = stale; if (stale) { sim.time ??= seconds; sim.load(list, W); stale = false; }
     sim.cars = roads.moving; sim.held = roads.sim.held; if (d > 0 && d <= 90) sim.step(seconds, d, W); else if (sim.time === null) sim.time = seconds;
     if (d > 0 || changed) spacing(d > 0 ? d : 1);

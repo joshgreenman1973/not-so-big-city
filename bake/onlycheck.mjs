@@ -48,13 +48,17 @@ for(const [x,y,at,n,small] of man.blocks) {
   if(small) verify(k+':1',header(gunzipSync(read('far/'+k+'.bin')))[0].s.bx[1]/2);
 }
 assert.equal(start,keys.size);
-for(const group of [1,2,4,32,8192]) {
+for(const group of [1,2,4,32,8192,16384]) {
   const hits=tag=>group===32 ? (tag>>5&255)>30 : !!(tag&group);
   const count=tags.subarray(0,keys.nearEnd).filter(hits).length;
-  assert.equal(tags.subarray(keys.nearEnd).filter(hits).length,count);
+  // The far view keeps a few footprints that the close view drops or merges
+  const away=tags.subarray(keys.nearEnd).filter(hits).length;
+  if(group===16384) { assert(count>20000 && Math.abs(away-count)<count*.01,away+' '+count); continue; }
+  assert.equal(away,count);
   assert.equal(keys.dots.filter(row=>hits(row[2])).length,count);
 }
 // The largest cemetery, Green-Wood, should be marked on the ground; Central Park should not
 const cell=(x,y)=>raw[keys.size*2+Math.floor(y*4096/48000)*4096+Math.floor(x*4096/48000)];
 assert(keys.cems.length>150 && keys.cems.slice(0,20).every(c=>cell(c[0],c[1])&4));
+assert(keys.hist.length>150 && keys.hist.every(h=>cell(h[0],h[1])&8 || h[4]<3));
 console.log('Show only verified',start,'building records and',keys.dots.length,'map markers.');

@@ -20,10 +20,11 @@ for(const key of meta.tiles) {
       if(kind==='b') {
         assert(poles.has(r.slice(0,4).join()),'Route sign missing its pole');
         assert(r[4] && r[5].length && r[5].every(s=>typeof s==='string' && s.length));
+        assert(r[6].length===r[5].length && r[6].every(s=>typeof s==='string' && s.length && !/ via /i.test(s)));
       } else if(kind==='p'){
         assert(r[4].length && r[4].every(s=>/^(NO (PARKING|STANDING|STOPPING)|\d+ HMP)/.test(s)));
       } else if(kind==='s'){
-        assert(r[4] && r[6] && r[4]!==r[6] && Number.isInteger(r[5]));
+        assert(r[4] && r[6] && r[4]!==r[6] && Number.isInteger(r[5]) && (r.length===7 || r[7].includes('Historic District')));
       } else {
         assert(r.every(Number.isInteger) && [0,1].includes(r[6]));
         const length=Math.hypot(r[3]-r[0],r[4]-r[1]);
