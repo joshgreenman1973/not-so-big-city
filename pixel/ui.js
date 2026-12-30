@@ -28,7 +28,7 @@ function lookUp(){
 function center(){[st.cx,st.cy]=T(me.x,me.y);st.cy-=lookUp()}
 function locate(){st.follow=1;center();me.mark=st.t+3;say('')}
 function redo(all){
-  SY=st.top?8:7;[SW,SHH]=size();ground=null;
+  SY=st.top?8:TILT;[SW,SHH]=size();ground=null;
   if(st.top)assembleTop();else{HI=[];LOW=[];OVER=[];HM=Sc=null;assemble()}
   if(all)center();ui()
 }
@@ -58,7 +58,7 @@ function ui(){
     b.querySelector('span').textContent=v;
     b.title=v+' · Change '+k;b.setAttribute('aria-label',b.title);badge(k)
   }
-  $('#top').textContent=st.top?'Street view':'Overhead';
+  $('#top').textContent=st.top?'Street':'Overhead';
   const b=$('#play');b.classList.toggle('paused',!st.run);
   b.title=st.run?'Pause clock':'Run clock';b.setAttribute('aria-label',b.title);
   $('#out').disabled=st.zoom<=1;$('#in').disabled=st.zoom>=6

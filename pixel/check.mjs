@@ -21,12 +21,12 @@ for(const f of ['art','tower','walk','ui','details','top','coney','midway'])asse
 const engine=[
   section('const span=','const fillP='),
   section('const GCT=','const wallOf='),
-  section('let SY=7;','const st='),
+  section('const D=HOOD,TILT=','const st='),
   section('const SOLID=','const near='),
   section('const DX=','for(const s of D.shops)'),
   section('const DIRW=','function crowd()'),
   'const me={x:D.start[0],y:D.start[1],key:{},f:0,told:1},st={view:0};',
-  'const T=(x,y)=>[x*8,(HH-y)*7], TI=(x,y)=>[x/8,HH-y/7];',
+  'const T=(x,y)=>[x*8,(HH-y)*SY], TI=(x,y)=>[x/8,HH-y/SY];',
   file('walk.js'),
   '({free,me,route,walk,solid})'
 ].join('\n');

@@ -1,4 +1,4 @@
-let SY=7;const D=HOOD,SL=D.id==='slope',WW=D.W,HH=D.H,S=8,Z=6.4,pz=h=>h<=20?h*Z:128+2.7*Math.pow(h-20,.78),tz=(b,h)=>b.bin===CHR&&h>92?pz(92)+(h-92)*1.75:pz(h),RES=D.RES,GW=WW*RES,GH=HH*RES,GR=new Uint8Array(GW*GH);{let i=0;for(let k=0;k<D.ground.length;k+=2){GR.fill(D.ground[k],i,i+=D.ground[k+1])}}
+const D=HOOD,TILT=D.coast?7:4;let SY=TILT;const SL=D.id==='slope',WW=D.W,HH=D.H,S=8,Z=D.coast?6.4:7.8,pz=h=>h<=20?h*Z:20*Z+2.7*Math.pow(h-20,.78),tz=(b,h)=>b.bin===CHR&&h>92?pz(92)+(h-92)*1.75:pz(h),RES=D.RES,GW=WW*RES,GH=HH*RES,GR=new Uint8Array(GW*GH);{let i=0;for(let k=0;k<D.ground.length;k+=2){GR.fill(D.ground[k],i,i+=D.ground[k+1])}}
 const gnd=(x,y)=>x<0||y<0||x>=WW||y>=HH?9:GR[(y*RES|0)*GW+(x*RES|0)];
 const st={view:0,season:D.coast?'summer':'fall',wet:0,min:15*60+30,run:1,zoom:3,cx:200,cy:150,t:0,follow:1,lbl:null};Object.assign(st,KEEP);
 const Q=new URLSearchParams(FIRST?location.hash.slice(1):'');FIRST=0;
