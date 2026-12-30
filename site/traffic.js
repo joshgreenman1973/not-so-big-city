@@ -4,6 +4,7 @@ import { streetVS, streetFS, poolVS, poolFS, shadeVS, shadeFS, stripeVS, stripeF
 import { model } from './props.js';
 import { shape, DETAIL } from './fleet.js';
 import { sweepers } from './sweepers.js';
+import { statues } from './statues.js';
 import { flow, unpack, light, walk, plan as timing, LONG, WIDE } from './flow.js';
 import { sheet } from './sheet.js';
 import { curbs } from './curbs.js';
@@ -115,7 +116,8 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
   // Lights that are probably out, from open 311 reports: loaded the first time the street lights come on
   let darkSet = null; const isDark = a => { if (!darkSet) { darkSet = new Set(); work({ t: 'json', url: 'lightsout.bin' }).then(d => { for (let i = 0; i < d.out.length; i += 2) darkSet.add(d.out[i] * 1e6 + d.out[i + 1]); poke(); }).catch(() => { }); } return darkSet.has(Math.round(a.x * 10) * 1e6 + Math.round(a.y * 10)); };
   const W = sweepers({ work, poke, year: new Date().getFullYear() }); let snowed = false, queue = [];
-  const api = { fares: [], occ: () => false, counts: {}, extra: {}, carts, courts, soft: [], moving: [], near: [], sirens: 0, ready: false, options: ['cars', 'trucks', 'cycles', 'sirens', 'parked', 'fixtures', 'lights', 'signals', 'hydrants', 'riders', 'carts', 'parks', 'sweeps'], sim: F, sweep: W, delivery: D };
+  const stat = statues({ scene, material: fixed, poke, small }); stat.ready = () => { last = ''; };
+  const api = { fares: [], occ: () => false, counts: {}, extra: {}, carts, courts, soft: [], moving: [], near: [], sirens: 0, ready: false, options: ['cars', 'trucks', 'cycles', 'sirens', 'parked', 'fixtures', 'lights', 'signals', 'hydrants', 'riders', 'carts', 'parks', 'sweeps', 'statues'], sim: F, statues: stat, sweep: W, delivery: D };
   api.load = async () => { const res = await fetch('roads/index.json'); if (!res.ok) throw Error('Street data missing'); meta = await res.json(); tiles = new Set(meta.blocks); F.cab = [meta.volumes.taxi[0], meta.volumes.taxi[1]]; F.mix = meta.mix; { let t = 0; own = Object.entries(meta.mix.own).map(([k, v]) => [t += v, k === 'sedan' ? 'car' : k === 'motorcycle' ? 'moto' : k]); } api.ready = true; poke(); fetch('hail.json').then(r => r.ok ? r.json() : null).then(d => { if (!d) return; { const H = hails(d); H.clock((api.dow ?? 1) % 6 === 0, api.clock || 43200); F.open(H); } getIn = fares(F, { parked: () => projected.filter(a => a.parked), blocked: (x, y) => api.occ(x, y) }); poke(); }).catch(() => {}); fetch('deliver/index.json').then(r => r.ok ? r.json() : null).then(d => { if (!d) return; d.has = new Set(d.blocks); D.info = d; last = ''; poke(); }).catch(() => {}); fetch('sirens.json').then(r => r.ok ? r.json() : null).then(d => { if (!d) return; const g = new Uint8Array(d.n * d.n); let k = 0; for (let i = 0; i < d.grid.length; i += 2) { g.fill(d.grid[i], k, k + d.grid[i + 1]); k += d.grid[i + 1]; } urgent = { ...d, g }; poke(); }).catch(() => {}); };
   // how many vehicles are answering urgent calls per square km, by police precinct and hour
   function calls(x, y, weekend, seconds) { if (!urgent) return null; const p = urgent.g[Math.floor(y / urgent.cell) * urgent.n + Math.floor(x / urgent.cell)] - 1; return ['ems', 'fire', 'nypd'].map(k => p < 0 ? 0 : urgent.mean[k][p] / urgent.km2[p] * profile(urgent.hours[k][weekend ? 1 : 0], seconds)); }
@@ -194,6 +196,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
       if(list) list.push(p); else obstacles.set(cell,[p]);
     };
     for(const p of poles) reserve(p,.49);
+    if(stat.list) for(const o of stat.list) if((o.x-cx)**2+(o.y-cy)**2<640000) reserve({x:o.x,y:o.y,z:o.z},Math.min(1.7,Math.max(.6,o.pw)*.6+.35));
     for(const p of points) {
       const r=radii[p.field];
       if(r) reserve(p,r);
@@ -253,6 +256,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     }
     if (positionsOnly) return;
     for (const r of brooms) { const d2 = (r.x - ex) ** 2 + (r.y - ey) ** 2 + (r.z - ez) ** 2; if (d2 > 2250000 || !visible(r.x, r.y, r.z, 8)) continue; count.sweepers = (count.sweepers || 0) + 1; add(close('sweeper', d2), r.x, r.y, r.z, r.h, 0xf1f1ee, r.slope, true); if (d2 < 48400) put(shade, r.x, r.y, r.z + .05, r.h, 5.6, 2.8, r.slope, 0); if (d2 < 160000) { drawn.push({ x: r.x, y: r.y, z: r.z, tall: 2.9, width: 1.3, info: W.card() }); if (r.v > .3) api.moving.push({ x: r.x, y: r.y, h: r.h, v: r.v }); } }
+    stat.draw(ex, ey, ez, flags.statues, drawn, soft);
     const dusk = U.uDusk.value, lit = dusk > .3;
     projectStreet();
     signs.draw(ex, ey, ez, flags.fixtures, drawn, flags.signals); plates.draw(ex, ey, ez, flags.fixtures, drawn); stairs(ex, ey, ez, flags.fixtures, drawn, add); carts.draw(ex, ey, ez, flags.carts, f, { minute: seconds / 60, dow: api.dow ?? 1, month, day: api.day || 1, weather: api.weather?.(), wet: F.wet }, drawn, add, soft); courts.draw(ex, ey, ez, flags.parks, drawn, add, soft); life.draw(ex, ey, ez, flags.carts, { minute: seconds / 60, dow: api.dow ?? 1, month, day: api.day || 1, weather: api.weather?.(), wet: F.wet, seconds }, drawn, add, soft, carts.folk); api.more?.(ex, ey, ez, drawn, add);
