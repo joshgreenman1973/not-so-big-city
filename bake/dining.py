@@ -10,15 +10,16 @@ F = [json.loads(gzip.open(f).read()) for f in sorted(glob.glob('site/roads/*_*.b
 def field(*ks): return np.concatenate([np.array(d.get(k, []), float).reshape(-1, 4) for d in F for k in ks]) * [.1, .1, .1, .001]
 k, w = pickle.load(open('work/pl_sidewalk.pkl', 'rb'))[:2]; poly = sh.get_parts(sh.from_wkb(w[k == 5])); rim = sh.get_exterior_ring(poly); tree = sh.STRtree(rim)
 k, w = pickle.load(open('work/pl_roadbed.pkl', 'rb'))[:2]; bed = sh.from_wkb(w); road = sh.STRtree(bed); cross = sh.STRtree(bed[k == 10])
-lanes = []; bikes = []; reach = []
+lanes = []; bikes = []; reach = []; rides = []
 for d in F:
     for r in d['paths']:
         if not r[2]: continue
         q = np.array(r[13 + r[12] * 6:], float).reshape(-1, 3)[:, :2] * .1; v = np.gradient(q, axis=0); v /= np.maximum(.01, np.hypot(*v.T))[:, None]; n = np.c_[v[:, 1], -v[:, 0]]
         if r[2] < 3: lanes += [sh.linestrings(q + n * (r[4] + r[5] * j) / 100) for j in range(r[3])]
         kind = r[8] // 10 % 10
+        if r[8] % 10 and r[2] < 3: rides.append(sh.linestrings(q + n * r[9] / 100))
         if r[8] % 10 == 2 and kind: bikes.append(sh.linestrings(q + n * r[9] / 100)); reach.append((.8 if kind < 3 else .7) + (.86 if kind < 5 else 0))
-lanes = np.array(lanes); bikes = np.array(bikes); LT = sh.STRtree(lanes); BT = sh.STRtree(bikes); hyd = cKDTree(field('hydrants')[:, :2]); bus = cKDTree(field('stops')[:, :2]); dock = cKDTree(field('docks')[:, :2])
+lanes = np.array(lanes); rides = np.array(rides); RD = sh.STRtree(rides); bikes = np.array(bikes); LT = sh.STRtree(lanes); BT = sh.STRtree(bikes); hyd = cKDTree(field('hydrants')[:, :2]); bus = cKDTree(field('stops')[:, :2]); dock = cKDTree(field('docks')[:, :2])
 D = [d for d in csv.DictReader(open('raw/places/dining.csv')) if d['license_status'] == 'Issued' and d['license_type'] == 'Roadway' and d['latitude'] and d['borough']]
 XY = planim.model(np.array([(d['longitude'], d['latitude']) for d in D], float)); I = door(XY, k=30, far=55); out = {}; N = collections.Counter(); placed = np.zeros((0, 2)); gaps = []
 def spot(e, L, s, sg):
@@ -36,11 +37,16 @@ for p, i in zip(XY, I):
         c, a, l = spot(e, L, s0 + d, sg)
         if l < 5.9 or a @ n < .9: continue
         seg = sh.linestrings([c[1], c[1] - a * 6.5]); off = max([float(sh.distance(sh.points(c[1]), sh.intersection(bikes[b], seg))) + reach[b] for b in BT.query(seg, predicate='intersects')], default=0.)
-        m = c[1] - a * (1.25 + off); t = np.array([-a[1], a[0]]); box = sh.polygons([m + a * x + t * y for x, y in ((-1.1, -3), (1, -3), (1, 3), (-1.1, 3))])
-        if len(cross.query(sh.buffer(box, 1.5), predicate='intersects')) or not len(road.query(sh.points(m), predicate='within')) or hyd.query(c[1])[0] < 6 or bus.query(m)[0] < 14 or dock.query(m)[0] < 4.6 or (len(placed) and np.hypot(*(placed - m).T).min() < 6.6): continue
+        # as deep as the city's 8-foot limit where there's room, and shallower where a bike lane runs close to the curb
+        for deep in (2.2, 1.6):
+            m = c[1] - a * (.15 + deep / 2 + off); t = np.array([-a[1], a[0]]); box = sh.polygons([m + a * x + t * y for x, y in ((-deep / 2, -3), (deep / 2 - .1, -3), (deep / 2 - .1, 3), (-deep / 2, 3))])
+            free = not len(RD.query(box, predicate='dwithin', distance=.38))
+            if free: break
+        if not free: N['tried a spot in a bike’s way'] += 1; continue
+        if len(cross.query(sh.buffer(box, 5), predicate='intersects')) or not len(road.query(sh.points(m), predicate='within')) or hyd.query(c[1])[0] < 6 or bus.query(m)[0] < 14 or dock.query(m)[0] < 4.6 or (len(placed) and np.hypot(*(placed - m).T).min() < 6.6): continue
         near = LT.query(box, predicate='dwithin', distance=3); gap = float(sh.distance(lanes[near], box).min()) if len(near) else 3.
         if gap < 1.3: N['tried a spot too near traffic'] += 1; continue
-        best = m, a, d, gap, off; break
+        best = m, a, d, gap, off, deep; break
     if not best: N['no spot'] += 1; continue
-    m, a, d, gap, off = best; placed = np.r_[placed, [m]]; out[key] = [round(float(m[0]), 1), round(float(m[1]), 1), round(float(np.arctan2(a[1], a[0])), 3)]; N['placed'] += 1; N['slid'] += d != 0; N['beyond a bike lane'] += off > 0; gaps.append(gap)
+    m, a, d, gap, off, deep = best; placed = np.r_[placed, [m]]; out[key] = [round(float(m[0]), 1), round(float(m[1]), 1), round(float(np.arctan2(a[1], a[0])), 3), deep]; N['narrow'] += deep < 2; N['placed'] += 1; N['slid'] += d != 0; N['beyond a bike lane'] += off > 0; gaps.append(gap)
 print(len(out), 'addresses', dict(N), 'from a lane’s middle, meters', np.percentile(gaps, [0, 5, 50]).round(2)); json.dump(out, open('bake/diningspots.json', 'w'), separators=(',', ':'))

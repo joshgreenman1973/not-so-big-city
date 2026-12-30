@@ -95,6 +95,9 @@ export function model(type) {
     case 'roadcafe': // a cafe in the parking lane: a floor level with the curb, planters on the three open sides, tables
       box(0, 0, .09, 2.2, 6, .16, 6); box(-1, 0, .5, .32, 6, .72, 0); for (const y of [-2.86, 2.86]) box(0, y, .5, 2, .3, .72, 0); for (let i = 0; i < 15; i++) add(new THREE.IcosahedronGeometry(.2, 0), -1, -2.8 + i * .4, .94 + .04 * (i % 3), 48); for (const y of [-2.86, 2.86]) for (let i = 0; i < 4; i++) add(new THREE.IcosahedronGeometry(.19, 0), -.7 + i * .45, y, .94, 48); for (const y of [-2.6, -1.3, 0, 1.3, 2.6]) box(-1.17, y, .6, .015, .3, .1, 25);
       break;
+    case 'roadcafe2': // the same on a street where a bike lane leaves less room
+      box(0, 0, .09, 1.6, 6, .16, 6); box(-.7, 0, .5, .2, 6, .72, 0); for (const y of [-2.86, 2.86]) box(0, y, .5, 1.5, .3, .72, 0); for (let i = 0; i < 15; i++) add(new THREE.IcosahedronGeometry(.15, 0), -.7, -2.8 + i * .4, .93 + .04 * (i % 3), 48); for (const y of [-2.86, 2.86]) for (let i = 0; i < 3; i++) add(new THREE.IcosahedronGeometry(.17, 0), -.4 + i * .45, y, .94, 48); for (const y of [-2.6, -1.3, 0, 1.3, 2.6]) box(-.81, y, .6, .015, .3, .1, 25);
+      break;
     case 'gate': box(0, 0, 1, .05, 2.1, .28, 25); for (let i = 0; i < 4; i++) box(0, -.84 + i * .56, 1, .056, .28, .284, 17); for (const y of [-.85, .85]) { rod([-.32, y, 0], [0, y, 1.1], .028, 5); rod([.32, y, 0], [0, y, 1.1], .028, 5); } break;
     case 'cartcoffee': { // a closed aluminum breakfast cart with a window
       box(0, 0, .62, 1.5, 2.5, .5, 22); box(.7, 0, 1.6, .06, 2.5, 1.5, 22); for (const s of [-1, 1]) box(0, s * 1.22, 1.6, 1.46, .06, 1.5, 22); box(-.72, 0, .98, .06, 2.5, .26, 22); box(-.72, 0, 2.2, .06, 2.5, .34, 22); for (const s of [-1, 1]) box(-.72, s * 1.08, 1.6, .06, .34, 1.1, 22); box(0, 0, 2.4, 1.6, 2.6, .08, 20); box(-.95, 0, 1.12, .42, 2, .04, 20); box(-.6, .4, 1.36, .18, 1, .5, 12);

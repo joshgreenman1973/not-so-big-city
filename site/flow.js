@@ -283,6 +283,7 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
       let ease = null; if (c.trip) { // a delivery rider slows for the door, and passes slower bikes where there's room
         if (c.trip.n >= c.trip.legs.length) { const d = c.trip.s - c.s; if (d < .7) { A.splice(i--, 1); me.arrive(road, c); continue; } want = Math.min(want, Math.sqrt(.5 + 2.2 * d)); }
         for (const o of road.bikes) { const d = o.s - c.s; if (d < -2.6 || d > 9 || o.v > c.fast - .6 && d > 0) continue; const clear = r.bike === 2 || !(road.lanes[r.lanes - 1] || []).some(q => Math.abs(q.s - c.s) < q.len / 2 + 5 + q.v * .6); if (clear || c.lat < r.side - .4) ease = r.side - .8; else if (d > 0 && d - 1.8 < gap) { gap = Math.max(.1, d - 1.8); lv = o.v; } } }
+      if (bike && me.life?.dining) for (const u of [0, 3]) { const p = pose(road, c.s + u, r.side, 0); if (p && me.life.dining(p.x, p.y, .25)) ease = r.side - 1.1; } // around outdoor dining
       if (road.dp.length) for (const o of road.dp) {
         const d = o.s - c.s, half = (o.len + c.len) / 2; if (d < -half - 2 || d > 60) { if (c.past === o) c.past = null; continue; }
         if (bike) { if (Math.abs(d) < half + 5 && Math.abs(o.lat - r.side) < o.w / 2 + .6) ease = o.lat - o.w / 2 - .6; continue; }

@@ -39,12 +39,12 @@ D=[d for d in csv.DictReader(open('raw/places/dining.csv')) if d['license_status
 XY=M([(d['longitude'],d['latitude']) for d in D]); i_=door(XY,k=30,far=55); C_=[]; lost=collections.Counter(); seen=set(); W=sh.STRtree(G)
 SPOT=json.load(open('bake/diningspots.json')) # bake/dining.py: places against the surveyed curb
 for d,p,i in zip(D,XY,i_):
-    road=d['license_type']=='Roadway'; name=(d['assumed_name_s'] or '').split(',')[0].strip()
+    deep=2.2; road=d['license_type']=='Roadway'; name=(d['assumed_name_s'] or '').split(',')[0].strip()
     if i<0: lost['no street']+=1; continue
     sg=1 if (p-C[i])@RT[i]>0 else -1; q=stop(CH[i],S[i],i,sg); u=D_=np.array([DX[i],DY[i]]); n=RT[i]*sg
     if road and (sp:=SPOT.get(f'{round(p[0])},{round(p[1])}')) is not None:
         if not sp: lost['no room at the curb']+=1; continue
-        v=np.array(sp[:2]); k=1; n=np.array([np.cos(sp[2]),np.sin(sp[2])])
+        v=np.array(sp[:2]); k=1; deep=sp[3]; n=np.array([np.cos(sp[2]),np.sin(sp[2])])
     elif road:
         if not q: lost['corner']+=1; continue
         o=C[i]+u*(q[0]-S[i]); c=curb[park.query_ball_point(o+n*(abs(SIDE[i])+1.5),14)]; la=(c-o)@n if len(c) else np.zeros(0); la=la[la>1]
@@ -57,7 +57,7 @@ for d,p,i in zip(D,XY,i_):
         v=o+n*(dist-.95); k=0
     key=(k,round(v[0]/4),round(v[1]/4))
     if key in seen: lost['same spot']+=1; continue
-    seen.add(key); C_.append((name.title() if name.isupper() else name,k,*v,float(at(v[:1],v[1:])[0]),float(np.arctan2(n[1],n[0]))))
+    seen.add(key); C_.append((name.title() if name.isupper() else name,k,*v,float(at(v[:1],v[1:])[0]),float(np.arctan2(n[1],n[0])),deep))
 print('cafes',len(C_),'roadway',sum(c[1] for c in C_),'left out',dict(lost))
 # bus lanes that keep hours
 def hours(h,days):
@@ -75,4 +75,4 @@ for f in json.load(open('raw/traffic/bus_lanes.geojson'))['features']:
     for l in ([f['geometry']['coordinates']] if f['geometry']['type']=='LineString' else f['geometry']['coordinates']): m=M(l); km+=np.hypot(*np.diff(m,axis=0).T).sum()/1000; g=FACE.get(p.get('direction')); B.append(dict(p=dm(m),r=r,w=w,**({'f':g} if g else {})))
 print('part-time bus lanes',len(B),'km',round(km,1),'hours not given or unreadable',dict(odd))
 info=dict(plazas=len(P),acres=round(sum(p['ft'] for p in P)/43560,1),open=len(O),roadway=sum(c[1] for c in C_),sidewalk=sum(1-c[1] for c in C_),licensed=len(D),bus=round(km,1))
-json.dump(dict(info=info,plazas=P,open=O,cafes=[[c[0],c[1],*dm(c[2:5]),round(c[5]*1000)] for c in C_],bus=B),open('site/streetlife.json','w'),separators=(',',':'),ensure_ascii=False); print(info,os.path.getsize('site/streetlife.json')//1024,'KB')
+json.dump(dict(info=info,plazas=P,open=O,cafes=[[c[0],c[1],*dm(c[2:5]),round(c[5]*1000)]+([16] if c[1] and c[6]<2 else []) for c in C_],bus=B),open('site/streetlife.json','w'),separators=(',',':'),ensure_ascii=False); print(info,os.path.getsize('site/streetlife.json')//1024,'KB')

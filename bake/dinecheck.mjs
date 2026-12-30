@@ -1,0 +1,10 @@
+// Does anything on the road pass through outdoor dining? Compares every platform in the street with the line bikes ride and the lanes cars drive.  node bake/dinecheck.mjs
+import fs from 'node:fs'; import zlib from 'node:zlib'; import { unpack } from '../site/flow.js';
+const C = JSON.parse(fs.readFileSync('site/streetlife.json')).cafes.filter(c => c[1]), by = new Map(), read = f => JSON.parse(zlib.gunzipSync(fs.readFileSync(f)));
+for (const c of C) { const X = c[2] * .1, Y = c[3] * .1, k = (X / 2000 | 0) + '_' + (Y / 2000 | 0); (by.get(k) || by.set(k, []).get(k)).push({ x: X, y: Y, z: c[4] * .1, a: c[5] * .001, n: c[0], half: (c[6] || 22) / 20 }); }
+let bikes = 0, inBike = 0, inCar = 0; const over = [], bad = [];
+for (const [k, L] of by) { let d; try { d = read(`site/roads/${k}.bin`); } catch { continue; }
+  for (const r of unpack(d).paths) { if (!r.kind || r.kind > 2) continue; const p = r.points; for (const c of L) { let hb = 0, hc = 0, b = 0; for (let j = 3; j < p.length; j += 3) { const ax = p[j - 3], ay = p[j - 2], dx = p[j] - ax, dy = p[j + 1] - ay, l = Math.hypot(dx, dy); if (l < .1 || Math.abs(ax - c.x) > 150 + l || Math.abs(p[j - 1] - c.z) > 5) continue; const u = ((c.x - ax) * dx + (c.y - ay) * dy) / l; if (u < -3 || u > l + 3 || Math.abs((dy * Math.cos(c.a) - dx * Math.sin(c.a)) / l) < .7) continue; const lat = ((c.x - ax) * dy - (c.y - ay) * dx) / l;
+      if (Math.abs(lat) > 16) continue; if (r.bike) { b = 1; hb = Math.max(hb, c.half + .3 - Math.abs(lat - r.side)); } for (let i = 0; i < r.lanes; i++) hc = Math.max(hc, c.half + .95 - Math.abs(lat - r.first - i * r.w)); }
+    if (b) bikes++; if (hb > 0) { inBike++; over.push(hb); bad.push([c.n, c.x | 0, c.y | 0, +hb.toFixed(2), r.bike, r.lane]); } if (hc > .05) inCar++; } } }
+over.sort((a, b) => a - b); console.log({ platforms: C.length, besideBikes: bikes, inBikeLine: inBike, inCarLane: inCar, overlap: [.1, .5, .9].map(q => over[over.length * q | 0]?.toFixed(2)) }); console.log(bad.sort((a, b) => b[3] - a[3]).slice(0, 8));
