@@ -71,6 +71,7 @@ The data comes from public files. `bake/fetch.sh` downloads the city, MTA and fe
 32c. `only.py` (after `about.py`, `far.py` and anything that changes the order of buildings) packs the categories, story counts, parkland, bridges and historic districts (from `raw/historic/districts.json`, copied from the historic districts map) behind Show only into `site/only.bin`. Then `node bake/onlycheck.mjs` checks every record against the shapes, and `stamp.py` marks the new file.
 32d. `graves.py` writes the outlines and facts for cemetery cards to `site/graves.json` and the people buried there to `site/buried.json`, from the cemetery map's files in `raw/cemeteries/` (`cemeteries.geojson`, `meade_webmap.json` and `notables.json`). `stamp.py` marks both.
 33. `method.py` writes the methodology, reading its figures from the build.
+34. `lives.py` picks homes and destinations for the 50 made-up New Yorkers and `node bake/lives.mjs` (after the sidewalks, streets and timetables) works out their routes and writes `site/lives.bin`. `node bake/livescheck.mjs` checks every trip on a weekday, a Saturday and a Sunday.
 
 ## Keep it current
 

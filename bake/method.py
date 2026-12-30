@@ -355,6 +355,19 @@ The restaurants are real. The riders and their trips are made up.
 - **Where strollers are.** There are more where more of the nearby residents are under 5, by census tract. The counts are from the Census Bureau's American Community Survey for 2020 through 2024, as used in the [child density map](https://joshgreenman1973.github.io/nyc-child-density/). Small tracts are averaged partway toward their borough's figure, because the survey is less certain there. The number of strollers for each young child is a judgment, not a count. So is having most of them out between 8 a.m. and 6:30 p.m.
 - **Where dogs are.** There are more where the city has more [active dog licenses](https://data.cityofnewyork.us/d/nu7n-tubp) for each resident, by ZIP code, in its 2026 file. That is a rough guide. The city comptroller's office reported [about 70,000 licensed dogs](https://comptroller.nyc.gov/reports/review-of-the-citys-animal-population-control-efforts/) in the fiscal year that ended in June 2025, out of an estimated 500,000. The model scales the licenses up to that total, which assumes owners are equally likely to get a license everywhere. The mix of small, medium and large dogs follows the licensed breeds. How many are out at each hour is a judgment.
 
+## Fifty New Yorkers
+
+Explore has a list of 50 people to follow. None of them exists. Their names, ages, jobs and hours are made up. The buildings, sidewalks, streets and timetables around them are the model's.
+
+- **Who they are.** The mix roughly follows the Census Bureau's 2020–24 American Community Survey, as City Planning publishes it by neighborhood. Ten are under 18 and eight are 65 or older. Sixteen live in Brooklyn, 13 in Queens, nine each in Manhattan and the Bronx and three on Staten Island. Of the 26 with jobs, 12 take public transit, six drive, four work from home, three walk and one bikes. In the survey, about 44% of the city's workers take transit, 23% drive alone, 16% work from home and 9% walk.
+- **Where they live.** Each home is an apartment building picked at random in the neighborhood, most with at least 20 homes, so that no household is singled out. The page names only the neighborhood. Skin, hair and clothes are drawn at random, apart from gray hair on the older ones.
+- **Where they go.** Real places, in most cases the nearest park, playground, library, school or store that fits, and for some an office, hospital or college farther off. Nothing links any of these places to a real worker or student.
+- **On foot.** They take the quickest way along the same mapped sidewalks and crosswalks as everyone else, at about 3 miles an hour, slower with a small child or in old age. They wait for the walk signal and step around tree beds, tables and other people.
+- **By train, bus and ferry.** The route is the one that arrives soonest with no more than three rides, leaving out express buses. They catch whichever scheduled trip comes first. When live reports replace the timetable, the followed person's ride is still the scheduled one, drawn alongside the live ones.
+- **By car and bike.** They follow one-way streets, stop for red lights and hold back behind traffic. Nobody drives over a bridge or on a highway, a simplification.
+- **Indoors.** The model has no interiors, so each trip ends at the door. The door is a guess: the point on the wall closest to a sidewalk.
+- **Days.** There is one plan for weekdays and one for weekends. Schoolchildren and people who work around school hours switch to the weekend plan on major holidays, in summer and in the weeks of Christmas and Presidents' Day. Those dates are approximate and other school holidays are left out.
+
 ## Food carts and trucks
 
 {n(VN['total'])} carts and trucks. Only {VN['parks']+VN['osm']} of them are at a recorded spot.
