@@ -10,6 +10,7 @@ import { spires, ESB } from './spires.js';
 import { beaches } from './beaches.js';
 import { rebuildRide, attractions } from './coney3d.js';
 import { ridesOpen } from './coney.js';
+import { midway } from './midway3d.js';
 import { festive, treeUp, spruce } from './holiday.js';
 import { traffic } from './traffic.js';
 import { canopy, crown, stick, pit, foliageTexture, treeBatch } from './trees.js';
@@ -574,7 +575,7 @@ let wetSeen = 0; const wet = water({ R, U, cam, work, tex: (u, a) => tex(u, a), 
 const tide = sea({ R, U, cam, small: small || touch });
 const boards_ = billboards({ R, U, cam, poke, small: small || touch });
 const coast=beaches({R,U,cam,groundZ,poke,small});
-const rides=attractions({R,U,cam,near});
+const rides=attractions({R,U,cam,near}),midway_=midway({R,U,cam,near,groundZ,small:small||touch});
 const spruce_ = spruce({ R, U, cam }), today_ = () => { const d = new Date(YEAR, 0, st.day); return [d.getMonth(), d.getDate()]; }; spires_ = spires({ R, U, cam, poke }); spires_.changed = light;
 const signs_ = marquees({ R, U, cam, poke, small: small || touch, today: () => { const d = new Date(Date.UTC(YEAR, 0, st.day)); return d.toISOString().slice(0, 10); } });
 const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge;
@@ -718,7 +719,7 @@ function show(dt) { if (painted() && !st.walk && !film?.on && stats.frames) { //
   if (!past && !mv.xOn && mv.x<.5) { folk.move(focus(), st.min * 60, dayType(0) > 0, festive(...today_(), st.min * 60)); folk.shadows(); fauna.move(focus(), st.sun.alt, new Date(YEAR,0,st.day).getMonth(), st.day, st.min); }
   if (!past && !mv.xOn && mv.x<.5 && !data()) { boards_.draw(st.walk ? 0 : st.d, rt.depthTexture, NF.value); signs_.draw(st.walk ? 0 : st.d, rt.depthTexture, NF.value); } else boards_.seen = signs_.seen = false; if (!past && !mv.xOn && mv.x < .5 && !data() && !painted()) spires_.draw(rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) roads.dow=dow(0), roads.day=st.day, roads.draw(focus(),st.min*60,dayType(0),new Date(YEAR,0,st.day).getMonth(),rt.depthTexture,NF.value);
-  if (!past && !mv.xOn && mv.x<.5 && !data()) rides(rt.depthTexture,NF.value,st.now||st.rate,st.day);
+  if (!past && !mv.xOn && mv.x<.5 && !data()) rides(rt.depthTexture,NF.value,st.now||st.rate,st.day), midway_(rt.depthTexture,NF.value,st.now||st.rate,st.day,st.min,sky.falling()); else midway_.on=false;
   if (!past && !mv.xOn && mv.x<.5 && !data() && treeUp(...today_())) spruce_.draw(st.min / 60, rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) folk.draw(new Date(YEAR,0,st.day).getMonth(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) fauna.draw(focus(), rt.depthTexture, NF.value);
@@ -858,7 +859,17 @@ function tap(x, y) {
 }
 let asks=0;
 function showGrave(g) { select(null); graveCard(g,$('#card'),esc,()=>select(null)); }
+// A tap on one of Coney Island's rides. Only when nothing nearer was hit.
+function rideCard(r) {
+  select(null);
+  const open=ridesOpen(st.day),card=$('#card');
+  card.innerHTML='<button class="x" aria-label="Close">Close</button><h2>'+esc(r.n)+'</h2><p class="sub">Coney Island ride</p>'+(r.note?'<p>'+esc(r.note)+'</p>':'')+
+    (open?'':'<dl><dt>Season</dt><dd>Closed for the season. The model runs the rides from late March to late October</dd></dl>')+
+    '<p class="how">Placed from the city’s 2024 aerial photo and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Its details, colors and motion are approximate.</p>';
+  card.hidden=false; card.scrollTop=0; $('#card .x').onclick=()=>select(null);
+}
 function land(h) {
+  if (midway_.on && !st.mode) { const o=cam.position,v=v3(h.x-C0,h.y-C0,h.z).sub(o),l=v.length(),r=midway_.pick(o,v.normalize()); if (r && r.t<l+4) return rideCard(r); }
   if (h.tree && !st.mode && !mv.xOn && !past() && !wet.id && !U.uElev.value) return treeCard(h.tree);
   if (h.tile?.info && h.id < h.tile.info.bin.length) select(h.tile, h.id, h); else if (st.walk) { if (st.pz == null) st.go = h; } else if ((U.uElev.value || wet.id || st.d < 1700) && st.d < 9000 && (groundZ(h.x, h.y) > .2 || wet.id && wet.at(h.x, h.y))) gcard(h); else { select(null); if (st.d > 5200 || !near.size || Math.hypot(h.x-st.x,h.y-st.y)>nearR()) flyTo({ x: h.x, y: h.y, d: Math.max(1500, st.d * .3) }, 1300); }
 }

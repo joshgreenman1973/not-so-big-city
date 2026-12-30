@@ -116,6 +116,8 @@ function frameGeometry(bin,beam){
 
 export function rebuildRide(t,r){
   const bin=t.k==='47-17'?WHEEL:CYCLONE,b=r.b,id=r.info.bin.indexOf(bin);
+  // The ropes course at 15th Street is an open frame, drawn with the rides.
+  const ropes=r.info.bin.indexOf(3426600);
   if(id<0)return;
   park??=coneyRides();
   const base=b.tab[id*8],grade=bin===WHEEL?2.4:2.2;
@@ -123,7 +125,7 @@ export function rebuildRide(t,r){
   frameGeometry(bin,(a,b,w,h,c)=>parts.push([a,b,w,h,c]));
   const n=b.pos.length/4,idx=new Uint32Array(b.idx.length+parts.length*36);
   let count=0;
-  for(let i=0;i<b.idx.length;i+=3)if(b.pos[b.idx[i]*4+3]!==id){
+  for(let i=0;i<b.idx.length;i+=3)if(b.pos[b.idx[i]*4+3]!==id&&(ropes<0||b.pos[b.idx[i]*4+3]!==ropes)){
     idx[count++]=b.idx[i];idx[count++]=b.idx[i+1];idx[count++]=b.idx[i+2]
   }
   for(const k of ['pos','nrm','wal','tb']){
@@ -173,7 +175,7 @@ export function movingBoxes(R,U,cam,max,geometry=new THREE.BoxGeometry(1,1,1),sh
       void main(){
         vW=(instanceMatrix*vec4(position,1.)).xyz;
         vN=normalize(mat3(instanceMatrix)*normal); vC=tint;
-        if(tint.w<0.){ vC.a=0.; if(tint.w< -1.5&&mod(floor(atan(position.y,position.x)*1.91),2.)<1.) vC.rgb=vec3(.98,.95,.86); }
+        if(tint.w<0.){ vC.a=tint.w< -2.5?.2:0.; if(tint.w< -1.5&&mod(floor(atan(position.y,position.x)*1.91),2.)<1.) vC.rgb=vec3(.98,.95,.86); }
         gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
       }`,
     fragmentShader: shadowOnly?COMMON+HID+`
@@ -204,7 +206,7 @@ export function movingBoxes(R,U,cam,max,geometry=new THREE.BoxGeometry(1,1,1),sh
     const ax=Math.cos(angle)*l/2,ay=Math.sin(angle)*l/2;
     beam([x-ax,y-ay,z],[x+ax,y+ay,z],w,h,c,light)
   };
-  return {box,beam,begin(){mesh.count=0},draw(depth,nf,update=true){
+  return {box,beam,begin(){mesh.count=0},size(n){if(n!==undefined)mesh.count=n;return mesh.count},draw(depth,nf,update=true){
     if(!mesh.count)return;
     if(update)mesh.instanceMatrix.needsUpdate=palette.needsUpdate=true;
     material.uniforms.uD.value=depth;material.uniforms.uNF.value=nf;R.render(scene,cam)

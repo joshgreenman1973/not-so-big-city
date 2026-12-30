@@ -29,7 +29,7 @@ a=pd.read_pickle('work/attrs.pkl'); g=np.load('work/fp_model.npy',allow_pickle=T
 G=sh.from_wkb(g); ids=np.sort(sh.STRtree(G).query(win,predicate='intersects')); B=[]
 for i in ids:
     r=a.iloc[i]
-    if PL=='coney' and int(r.bin) in (3347224,3326898): continue  # drawn as rides
+    if PL=='coney' and int(r.bin) in (3347224,3326898,3426600): continue  # drawn as rides
     for part in sh.get_parts(G[i]):
         c=square(sh.get_coordinates(sh.simplify(sh.Polygon(loc(part.exterior.coords)),.25).exterior)); p=sh.make_valid(sh.Polygon(c)); 
         for p in sh.get_parts(p):

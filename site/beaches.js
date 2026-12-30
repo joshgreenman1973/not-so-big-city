@@ -66,22 +66,6 @@ export function beaches({R,U,cam,groundZ,poke,small}){
         for(const j of [-.73,.73])heads.box(P(j,5.04),.49,.49,.55,0xffe3aa,0,1)
       }
     }
-    if(Math.hypot(x0-23800,y0-8960)<480){
-      // Small game booths around the Wheel. These are scenic details,
-      // independent of the mapped storefronts and the parcel lookup.
-      for(const [i,[x,y,a]] of [[23757,8955,.2],[23818,8946,-.2],[23758,8979,0],[23817,8974,-.4],[23764,8930,-.3],[23805,8920,.3],[23734,8930,-.6]].entries()){
-        const z=groundZ(x,y),c=colors[i],P=(u,v,h)=>[x+u*Math.cos(a)-v*Math.sin(a),y+v*Math.cos(a)+u*Math.sin(a),z+h];
-        shadow(x,y,9,6,a,.4);
-        box(P(0,0,.47),7,4,1.2,c,a);
-        box(P(0,1.7,2),7,.45,2.1,0x493452,a);
-        for(const d of [-3.4,3.4])box(P(d,-1.8,2),.18,.18,2.15,0xead6af,a);
-        for(let j=-5;j<=5;j++){
-          box(P(j*.66,0,3.1),.66,4.9,.44,j%2?c:0xf6edcf,a);
-          box(P(j*.66,-2.49,3.15),.15,.1,.15,0xffdd81,a,1);
-          heads.box(P(j*.58,1.3,2.35),.48,.34,.6,colors[(j+7)%7])
-        }
-      }
-    }
     if(!open)return;
     const occupied=new Set();
     for(const a of lines)for(let i=3;i<a.length-3;i+=3){

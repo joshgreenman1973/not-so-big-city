@@ -60,6 +60,7 @@ function shoreScene(){
       }
       fillP(g,[[371,300],[394,295],[431,433],[403,440]].map(p=>T(...p)),'#9b8879');
     }
+    park.ground(g,(x0,y0,x1,y1)=>Math.max(ax,bx)>x0-9&&Math.min(ax,bx)<x1+9&&Math.max(ay,by)>y0-9&&Math.min(ay,by)<y1+9);
     if(Math.min(ay,by)>249)return;
     const winter=st.season==='winter';
     box(l,0,r,222,winter?'#e6dcc3':'#f3d392');
@@ -236,10 +237,18 @@ function shoreScene(){
     },!open())
   }
   const shut=()=>open()?'':' Closed for the season.';
-  const BOOTHS=[[241,315,4,'PLAY'],[299,310,1,'TICKETS'],[246,337,0,'PRIZES'],[292,340,2,'RING TOSS'],[312,333,5,'SODA'],[366,391,0,'POP CORN']];
   const crowds=Array.from({length:208},(_,i)=>who(25000+i));
   // Beachgoers in bright swimwear, without coats or bags
   const bathers=Array.from({length:60},(_,i)=>{const c=[red,'#167ddb',gold,teal,'#dc4580','#fc6b32'][i%6],w=who(26000+i);return Object.assign(w,{top:i%2?w.skin:c,leg:c,bag:0,skirt:0,coat:0,shoe:w.skin,stripe:0,hat:i%4?0:1})});
+  // The list of rides needs this frame's own drawing calls.
+  const parkTools={},park=parkScene({local,stroke,sign,open:()=>open(),shut:()=>shut(),drawAt:(...a)=>parkTools.drawAt(...a),stall:(...a)=>parkTools.stall(...a),walker:(...a)=>parkTools.walker(...a)});
+  // No parked cars under a tent or inside the ropes course
+  for(let i=parked.length;i--;)if(park.busy(parked[i].x,parked[i].y))parked.splice(i,1);
+  { // and no traffic on a street end that a ride stands on
+    const shutLane=l=>{for(let s=0;s<=l.l;s+=2){const p=at_(l,s);if(park.busy(p[0]+l.uy*l.o,p[1]-l.ux*l.o))return true}return false},off=new Set(lanes.filter(shutLane));
+    for(let i=cars.length;i--;)if(off.has(cars[i].l))cars.splice(i,1);
+    for(const l of lanes){l.next=l.next.filter(n=>!off.has(n));if(off.has(l)){l.cars.length=0;l.prev=l.prev||1}}
+  }
   function draw(g,cx,cy,dyn,lit){
     const t=reduced.matches?4:st.t,h=st.min/60,summer=st.season==='summer',sunny=summer&&!st.wet&&h>8&&h<19.7;
     const drawAt=(x,y,w,H,f)=>{
@@ -249,7 +258,7 @@ function shoreScene(){
       if(dyn)dyn.push({k:b,f:paint});else paint()
     };
     // Nobody walks through a wall, or over a booth's roof in the overhead view.
-    const inside=(x,y)=>solid(x,y)||st.top&&BOOTHS.some(([u,v])=>Math.abs(x-u)<6.5&&Math.abs(y-v)<3.4);
+    const inside=(x,y)=>solid(x,y)||y>252&&park.busy(x,y);
     const walker=(x,y,i,dir,sit=false)=>(sit||!inside(x,y))&&drawAt(x,y,14,35,(a,b)=>{
       const L=sit?bathers:crowds,w=L[i%L.length],f=sit?0:(t*6+i)&3;
       const c=st.top?personT(w,aim(DX[dir],DY[dir]),f,!summer,sit?'sit':''):person(w,rel(dir),f,st.season==='winter',sit?'sit':'');
@@ -306,8 +315,8 @@ function shoreScene(){
       for(const dx of [-9,9]){disc(g,a+dx,b-49,6,navy);disc(g,a+dx,b-49,5,cream)}
       if(lit)Lg.drawImage(glow(64,'#ffda7c'),a-64,b-109)
     });
-    const stall=(x,y,s,i)=>drawAt(x,y,70,95,(a,b)=>{
-      const c=colors[i%6],w=Math.max(38,tw(s)+10);
+    const stall=(x,y,s,i,tint,half)=>drawAt(x,y,120,95,(a,b)=>{
+      const c=tint||colors[i%6],w=half?Math.max(half,tw(s)+4):Math.max(38,tw(s)+10);
       if(st.top){ // the striped roof from above, with its sign lying flat
         R(g,a-w+4,b-14,2*w,38,'#2a204060');R(g,a-w,b-20,2*w,38,navy);
         for(let j=-w+2;j<w-2;j+=8){const k=Math.min(8,w-2-j);R(g,a+j,b-18,k,34,(j+w)%16<8?cream:c);R(g,a+j,b-18,k,3,'#fff6'); }
@@ -324,31 +333,14 @@ function shoreScene(){
       for(let j=-w+2;j<w;j+=5)R(g,a+j,b-66,2,2,(t*5+j|0)%3?gold:cream);
       if(lit)Lg.drawImage(glow(62,'#ffcc70'),a-62,b-104)
     });
-    for(const [i,s] of ['CLAMS','HOT DOGS','LEMONADE','ICE CREAM','FRIES','ARCADE','PIZZA','FUNNEL CAKE','COLD BEER','PRETZELS','SODA','GAMES'].entries())stall(19+i*40,245,s,i);
-    for(const [x,y,i,s] of BOOTHS)stall(x,y,s,i);
-    for(let i=0;i<3;i++){
-      const x=218+i*34;
-      drawAt(x,355,295,80,(a,b)=>{
-        const [u,v]=T(x+34,355);
-        R(g,a,b-64,3,65,metal);
-        for(let j=0;j<34;j++){
-          const X=a+(u-cx-a)*j/34,Y=b-62+(v-cy-b)*j/34+sin(j*Math.PI/34)*19;
-          R(g,X,Y,9,1,navy);
-          if(j%2)for(let k=0;k<8;k++)R(g,X+k/2,Y+1+k,9-k,1,colors[j%6])
-        }
-      })
-    }
-    for(let i=0;i<35;i++){
-      if(N2(i,78)>crowd()*.8)continue;
-      const x=235+(N2(i,91)*68+t*1.3)%68;
-      walker(x,306+8*N2(i,83),i+70,0)
-    }
-    for(let i=0;i<178;i++){
+    park.push(dyn&&((k,f)=>dyn.push({k,f})));
+    parkTools.stall=stall;parkTools.drawAt=drawAt;parkTools.walker=walker;
+    park.draw(g,cx,cy,t,lit,crowd()*(summer?1:.6));
+    for(let i=0;i<112;i++){
       if(N2(i,74)>crowd()*(summer?1:.34))continue;
       const dir=i&1?0:2,walk=(N2(i,76)*WW+t*(1.15+N2(i,171)*.75))%WW;
       const x=dir?WW-walk:walk;
-      if(i<112)walker(x,226+N2(i,23)*15,i,dir);
-      else walker(219+x*.31,291+N2(i,121)*10,i,dir)
+      walker(x,226+N2(i,23)*15,i,dir)
     }
     drawAt(...wc,205,364,()=>wheel(g,cx,cy,open()?t:0,lit));
     drawAt(...cc,685,835,()=>coaster(g,cx,cy,t,lit));
@@ -370,6 +362,7 @@ function shoreScene(){
       return say("Deno's Wonder Wheel","Sixteen of the 24 cars slide along curved tracks. The other eight stay on the rim."+shut(),{bin:3347224,h:43,c0:wc}),true;
     if((y>295&&y<443&&Math.abs(x-400-.24*(y-367))<14)||rails?.key===st.view+4*!!st.top&&rails.pts.some(([a,b])=>Math.abs(X-a)<10&&Math.abs(Y+6-b)<15))
       return say('The Cyclone','The first plunge is about 90 feet, according to the city’s landmark report.'+shut(),{bin:3326898,h:55,c0:cc}),true;
+    if(y>250&&park.inspect(X,Y))return true;
     if(y<shore(x)-1.6)return say('Atlantic Ocean','Walk along the edge of the surf or head back up to the boardwalk.'),true;
     return false
   }
