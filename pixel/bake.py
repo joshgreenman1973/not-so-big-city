@@ -167,6 +167,17 @@ for name,code in (('openspace',3),('park',4),('parking',5),('plaza',6),('sidewal
             for h in P.interiors: dm.polygon([(x*RES,y*RES) for x,y in h.coords],fill=0)
             im.paste(code,(0,0),mask); n+=1
     print(name,n)
+if PL=='dumbo':
+    # The survey maps the Manhattan Bridge's deck as road. Put the streets and sidewalks that run beneath it on the ground instead.
+    o=np.array([22828.6,23724.9]); d=np.array([.3914,-.9202]); n=np.array([.9202,.3914]); mask=Image.new('1',im.size,0); dm=ImageDraw.Draw(mask)
+    dm.polygon([(x*RES,y*RES) for x,y in loc([o+d*230-n*20,o+d*230+n*20,o+d*760+n*20,o+d*760-n*20])],fill=1)
+    A=np.asarray(im).copy(); M=np.asarray(mask); left=np.zeros_like(M)
+    for y in range(A.shape[0]):
+        x=np.flatnonzero(M[y])
+        if not len(x) : continue
+        a,b=max(0,x[0]-15),min(A.shape[1]-1,x[-1]+15); road=A[y,a]==1 or A[y,b]==1; water=A[y,a]==7 and A[y,b]==7
+        A[y,x]=7 if water else 1 if road else 2
+    im=Image.fromarray(A)
 from pathlib import Path
 Path('outputs/tools/shots').mkdir(parents=True,exist_ok=True)
 im.point(lambda v:v*40).save(f'outputs/tools/shots/ground-{PL}.png')

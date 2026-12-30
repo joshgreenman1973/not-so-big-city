@@ -101,6 +101,7 @@ function dressWall(g,B,q,wins,ox,oy){
   }
   if(b.bin===RETAIL&&dir===2&&w>40&&q.main)sign('ARTHUR AVENUE',x+w/2,Y(w/2)-H+4,2,'#f8f0d8','#288048',1),sign('RETAIL MARKET',x+w/2,Y(w/2)-H+22,2,'#288048','#fff8e0',1);
   if(b.bin===5135204&&dir===3&&w>60&&q.main)sign('ST. GEORGE',x+w*.4,Y(w*.4)-44,3,'#c02838','#fff4c0',1);
+  markWall(g,B,q,wins,ox,oy,sign,Y);
   if(b.bin===RETAIL||b.bin===APOLLO)return;
   // painted walls around Bedford Avenue
   if(D.id==='williamsburg'&&!street&&!front&&w>70&&H>46&&N2(b.bin,4)<.34)g.drawImage(mural(b.bin,Math.min(w-12,150),H-14),x+6,Y(w/2)-H+8)
@@ -121,6 +122,7 @@ function dressBuilding(g,B,cx,cy,lit){
     const c=adArt(k,w,h,reduced.matches?0:((st.t*3|0)+p)%8);g.drawImage(c,x-cx,y-cy);
     if(lit){Lg.drawImage(c,x-cx,y-cy);Lg.drawImage(c,x-cx,y-cy)}
   }
+  markBuild(g,B,cx,cy,lit);
   const L=B.b.L,roof=()=>{const l=L?L.reduce((a,q)=>q.t>a.t?q:a):{pt:B.b.pt,t:B.b.h},P=l.pt.map(p=>T(...p)),X=P.map(p=>p[0]),Y=P.map(p=>p[1]);return [(Math.min(...X)+Math.max(...X))/2-cx|0,Math.max(...Y)-tz(B.b,l.t)-cy|0,(Math.min(...Y)+Math.max(...Y))/2-tz(B.b,l.t)-cy|0]};
   if(B.b.bin===1024757&&st.view===0){
     // the sign tower at the head of the square
@@ -198,7 +200,7 @@ function string(g,q,cx,cy,dyn,lit){
     for(let i=0;i<n;i++){
       const [x,y]=at((i+.5)/n),X=Math.round(x+wind*.6)-cx,Y=Math.round(y)-cy;
       if(kind==='lantern'){R(g,X-1,Y+1,3,1,'#f0c040');R(g,X-3,Y+2,7,6,'#d82028');R(g,X-2,Y+2,2,6,'#f85848');R(g,X-4,Y+3,9,4,'#d82028');R(g,X-2,Y+3,1,4,'#f88868');R(g,X-1,Y+8,3,1,'#f0c040');R(g,X,Y+9,1,3,'#f0c040')}
-      else {const k=['#289048','#f8f8f0','#d83030'][i%3];R(g,X-2,Y+1,5,3,k);R(g,X-1,Y+4,3,2,k);R(g,X,Y+6,1,1,k)}
+      else {const k=(kind==='azure'?['#2868b8','#f8f8f0','#58a0e0']:['#289048','#f8f8f0','#d83030'])[i%3];R(g,X-2,Y+1,5,3,k);R(g,X-1,Y+4,3,2,k);R(g,X,Y+6,1,1,k)}
     }
   };
   if(dyn){
@@ -293,11 +295,13 @@ function gameTable(){
 function localAssemble(put){
   for(const [x,y,d,k] of STALLS){const q=rel(d);if(q===2)continue;const c=outline(stall(k,q));put(c,x,y,c.width>>1,c.height-3)}
   if(D.id==='times')items.push(redSteps());
-  if(LIRR)for(const q of bridge())items.push(q)
+  if(LIRR)for(const q of bridge())items.push(q);
+  markAssemble(put)
 }
 function localDraw(g,cx,cy,dyn,lit){
   for(const q of STRINGS)string(g,q,cx,cy,dyn,lit);
   if(LIRR)commuter(g,cx,cy,dyn,lit);
+  markDraw(g,cx,cy,dyn,lit);
   const cold=st.season==='winter',busy=st.min>540&&!st.wet;
   const deck_=D.id==='times'?Math.max(...boxAt(STEPS.x0,STEPS.y0,STEPS.x1,STEPS.y0+STEPS.n*1.8+1.2).map(p=>T(...p)[1])):0;
   if(lit&&D.id==='times'){
@@ -319,6 +323,7 @@ function localDraw(g,cx,cy,dyn,lit){
 }
 const hid=(x,y,cx,cy)=>x<cx-50||x>cx+VW+50||y<cy-10||y>cy+VH+70;
 function localTop(g,cx,cy,lit){
+  markDraw(g,cx,cy,null,lit);
   for(const [x,y,d,k] of STALLS){const [X,Y]=T(x,y),side=rel(d)%2,w=side?10:40,h=side?40:12,a=STALL[k][0]||'#a87848',b=STALL[k][1]||'#c89868';if(hid(X,Y,cx,cy))continue;R(g,X-cx-w/2-1,Y-cy-h/2-1,w+2,h+2,INK);for(let i=0;i<(side?h:w);i+=4)side?R(g,X-cx-w/2,Y-cy-h/2+i,w,4,i/4%2?a:b):R(g,X-cx-w/2+i,Y-cy-h/2,4,h,i/4%2?a:b)}
   if(D.id==='times'){const q=_p.steps&&_p.steps.v===st.view?_p.steps:_p.steps=Object.assign(redSteps(),{v:st.view});g.drawImage(q.c,q.x-cx,q.y-cy);if(st.min>540&&!st.wet)for(const s of SITTERS){const [x,y]=T(s.x,s.y),c=personT(s.w,aim(0,-1),0,st.season==='winter','sit');g.drawImage(c,Math.round(x-c.width/2)-cx,Math.round(y-c.height/2)-cy)}}
   if(LIRR){const q=_p.rail&&_p.rail.v===st.view?_p.rail:_p.rail={v:st.view,i:bridge()};for(const c of q.i)if(!hid(c.x,c.y,cx-60,cy-60))g.drawImage(c.c,c.x-cx,c.y-cy);commuter(g,cx,cy,null,lit)}

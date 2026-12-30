@@ -36,6 +36,7 @@ if(D.coast){
     }
   }
 }
+if(D.water)for(let i=0;i<GR.length;i++)if(GR[i]===7)SOLID[i]=1;
 if(D.id==='times')for(let j=357*RES;j<375*RES;j++)SOLID.fill(1,j*GW+178.6*RES|0,j*GW+194.4*RES|0);
 const solid=(x,y)=>x<1||y<1||x>=WW-1||y>=HH-1||SOLID[(y*RES|0)*GW+(x*RES|0)];
 const near=(x,y,t)=>{let q=null,m=t;for(const b of D.b){for(let i=0;i<b.pt.length;i++){const a=b.pt[i],c=b.pt[(i+1)%b.pt.length],dx=c[0]-a[0],dy=c[1]-a[1],l=dx*dx+dy*dy||1,u=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/l)),d=Math.hypot(a[0]+dx*u-x,a[1]+dy*u-y);if(d<m){m=d;q=b}}}return q};
@@ -63,7 +64,7 @@ function pavement(g,cx,cy){
 }
 function paintGround(w,h){
   const[c,g]=cv(w,h),im=g.createImageData(w,h),P=new Uint32Array(im.data.buffer),se=st.season,win=se==='winter';
-  const u=h=>{const[r,G,b]=rgb(h);return 255<<24|b<<16|G<<8|r},A=l=>l.map(u);
+  const u=h=>{const[r,G,b]=rgb(h);return 255<<24|b<<16|G<<8|r},A=l=>l.map(u),sea=A(['#2c6c94','#347ca4','#4890b4','#58a0c0']);
   const road=A(win?['#585868','#606070','#686878','#787888']:['#484858','#50505f','#585868','#606070']),walk=A(win?['#c0c0c8','#c8c8d0','#d0d0d8','#e0e4ec']:['#b0a8a0','#b8b0a8','#c0b8b0','#c8c0b8']),jt=u(win?'#a8a8b8':'#989090'),grass=A({spring:['#58a048','#68b050','#78c058','#a0d868'],summer:['#408848','#509850','#60a858','#88c060'],fall:['#889048','#98a050','#a8a858','#c8b060'],winter:['#d8e0ec','#e0e8f0','#e8f0f8','#f8fcff']}[se]),dirt=A(win?['#d0d8e4','#d8e0ec','#e0e8f0','#f0f4f8']:['#886048','#906850','#987058','#a88068']),pat=A(win?['#c8d0dc','#d0d8e4','#d8e0ec','#e8f0f8']:['#a07868','#a88070','#b08878','#b89080']),play=A(win?['#c0c8d4','#c8d0dc','#d0d8e4','#dce4ec']:['#888890','#909098','#9898a0','#a0a0a8']),curbL=u('#d8d4d0'),curbD=u('#787078');
   const stride=w+12,code=new Uint8Array(stride*(h+12)),xs=new Int32Array(stride);
   // T is an axis permutation. Calculate the two parts of the grid address once per row and column.
@@ -81,6 +82,8 @@ function paintGround(w,h){
     const k=code[i],n=N2(x,y),m=N2(x>>1,y>>1);let q;
     if(k===1){q=road[m<.12?0:n<.05?3:m<.3?2:1];if(y&&code[i-stride]===2)q=curbD;else if(y>1&&code[i-2*stride]===2)q=road[0]}
     else if(k===2){q=walk[n<.05?0:m<.1?2:m>.95?3:1];if(x%12===0||y%12===0)q=jt;const e=(x&&code[i-1]===1)||(x<SW-1&&code[i+1]===1)||(y<SHH-1&&code[i+stride]===1)||(y&&code[i-stride]===1);if(e)q=curbL;else if(win&&((y<SHH-7&&code[i+6*stride]===1)||(x>5&&code[i-5]===1)||(x<SW-6&&code[i+5]===1))&&n<.8)q=grass[2+(n<.3)]}
+    else if(k===7){q=sea[m<.1?0:n<.05?3:(y+(N2(x>>4,y>>2)*6|0))%9===0&&m<.6?2:1]}
+    else if(k===4&&D.lawn||k===3&&D.lawn>1){const t=N2(x+3>>2,y>>2);q=grass[t<.16?2:n<.12?0:n>.96?3:1];if(se==='fall'&&N2(x>>1,y>>1)>.955)q=dirt[2]}
     else if(k===3||k===4||k===5||k===6){q=play[n<.04?0:m<.1?2:1]}
     else{const z=N2(x/40|0,y/56|0),t=N2(x+3>>2,y>>2);if(z<.52){q=grass[t<.16?2:n<.12?0:n>.96?3:1];if(!win&&N2(x>>1,y>>2)>.975&&n<.6)q=u(se==='spring'?'#f8e070':se==='fall'?'#d88838':'#f0f0d8')}else if(z<.78)q=dirt[n<.1?0:m<.12?2:1];else{q=pat[N2(x+(y>>2)%2*4>>3,y>>2)<.3?0:1];if(y%4===0||(x+(y>>2)%2*4)%8===0)q=pat[3]}}
     P[z++]=q}
@@ -99,7 +102,7 @@ function paintGround(w,h){
 
 // ---------- buildings, drawn once for each way of facing and season
 let items=[],builds=[];
-function build(b){const P=b.pt.map(p=>T(p[0],p[1]).map(Math.round)),H=Math.max(12,Math.round(pz(b.h)));let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}if(x1-x0<3)return null;let HT=H;if(b.L)for(const l of b.L)HT=Math.max(HT,Math.round(b.bin===CHR?tz(b,204)+290:pz(l.t)));const up=HT+(b.bin===GCT?60:b.bin===APOLLO?70:34),n=x1-x0,tp=new Float32Array(n).fill(1e9),pr=new Float32Array(n).fill(-1);P.forEach((a,i)=>{const q=P[(i+1)%P.length];if(a[0]===q[0])return;const lo=Math.min(a[0],q[0]),hi=Math.max(a[0],q[0]);for(let x=lo;x<hi;x++){const y=a[1]+(x+.5-a[0])*(q[1]-a[1])/(q[0]-a[0]);tp[x-x0]=Math.min(tp[x-x0],y);pr[x-x0]=Math.max(pr[x-x0],y)}});return{b,P,H,HT,up,tp,pr,x:x0-30,y:y0-up,w:n+60,hh:y1-y0+up+44,k:y1-1,x0,x1,y0:y0-HT,y1,base0:y0,cut:0,wins:[]}}
+function build(b){if(b.skip)return null;const P=b.pt.map(p=>T(p[0],p[1]).map(Math.round)),H=Math.max(12,Math.round(pz(b.h)));let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}if(x1-x0<3)return null;let HT=H;if(b.L)for(const l of b.L)HT=Math.max(HT,Math.round(b.bin===CHR?tz(b,204)+290:pz(l.t)));const up=HT+(b.bin===GCT?60:b.bin===APOLLO?70:34),n=x1-x0,tp=new Float32Array(n).fill(1e9),pr=new Float32Array(n).fill(-1);P.forEach((a,i)=>{const q=P[(i+1)%P.length];if(a[0]===q[0])return;const lo=Math.min(a[0],q[0]),hi=Math.max(a[0],q[0]);for(let x=lo;x<hi;x++){const y=a[1]+(x+.5-a[0])*(q[1]-a[1])/(q[0]-a[0]);tp[x-x0]=Math.min(tp[x-x0],y);pr[x-x0]=Math.max(pr[x-x0],y)}});return{b,P,H,HT,up,tp,pr,x:x0-30,y:y0-up,w:n+60,hh:y1-y0+up+44,k:y1-1,x0,x1,y0:y0-HT,y1,base0:y0,cut:0,wins:[]}}
 // one stage of a tower
 function stage(g,b,pt,z0,z1,ox,oy,wins,rf,win){const V=st.view,dn=(V+3)%4,P=pt.map(p=>T(p[0],p[1]).map(Math.round)),h0=Math.round(tz(b,z0)),h1=Math.round(tz(b,z1)),H=h1-h0;if(H<2)return;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}const n=x1-x0;if(n<3)return;const pr=new Float32Array(n).fill(-1),wall=wallOf(b);P.forEach((a,i)=>{const q=P[(i+1)%P.length];if(a[0]===q[0])return;const lo=Math.min(a[0],q[0]),hi=Math.max(a[0],q[0]);for(let x=lo;x<hi;x++){const y=a[1]+(x+.5-a[0])*(q[1]-a[1])/(q[0]-a[0]);if(y>pr[x-x0])pr[x-x0]=y}});
   fillP(g,P,'rgba(30,18,60,.3)',ox+7,oy-h0+3);fillP(g,P,win?'#ffffff':tone(wall,.3),ox,oy-h1);g.fillStyle=rf;for(let y=y0+3;y<y1-1;y++){const X=span(P,y+.5);for(let i=0;i+1<X.length;i+=2)if(X[i+1]-X[i]>7)g.fillRect(Math.round(X[i])+3+ox,y+oy-h1,Math.round(X[i+1])-Math.round(X[i])-6,1)}
@@ -205,7 +208,7 @@ const spots=[];{const r=rng(12);for(const q of(D.fix.benches||[]))spots.push({x:
 const sweeper={w:who(41,{hat:3,skirt:0,top:'#3868b8'}),sweep:1};
 const swings=[];for(const q of D.gear)if(q[2]===14)for(const s of[-.8,.8])swings.push({x:q[0]+s,y:q[1],w:who(8000+swings.length,{kid:1}),ph:swings.length*1.3,on:swings.length!==3});
 const birds=[];{const r=rng(31);for(let f=0;f<7;f++){const s=seg[r()*seg.length|0],p=at_(s,r()*s.l);if(s.x)continue;for(let i=0;i<5+r()*5;i++)birds.push({x:p[0]+(r()-.5)*4,y:p[1]+(r()-.5)*2.4,hx:p[0],hy:p[1],f:r()*9,r:r()<.5,fly:0,z:0})}}
-const crit=[];{const r=rng(17);for(const t of D.trees)if(gnd(t[0],t[1])===0&&r()<.13&&!solid(t[0]+1,t[1]))crit.push({k:'squirrel',x:t[0]+1,y:t[1]+.5,hx:t[0],hy:t[1],f:r()*9,r:1,go:0});for(const q of D.fix.baskets||[])crit.push({k:'rat',x:q[0]+1,y:q[1],hx:q[0],hy:q[1],f:r()*9,r:1,go:0,night:1})}
+const crit=[];{const r=rng(17);for(const t of D.trees)if((gnd(t[0],t[1])===0||D.lawn&&gnd(t[0],t[1])===4)&&r()<.13&&!solid(t[0]+1,t[1]))crit.push({k:'squirrel',x:t[0]+1,y:t[1]+.5,hx:t[0],hy:t[1],f:r()*9,r:1,go:0});for(const q of D.fix.baskets||[])crit.push({k:'rat',x:q[0]+1,y:q[1],hx:q[0],hy:q[1],f:r()*9,r:1,go:0,night:1})}
 const me={x:D.start[0],y:D.start[1],d:0,f:0,w:who(7,{skin:'#e8b088',hair:'#483028',top:'#c83838',leg:'#384878',style:0,hat:1,hc:'#2860a8',bag:0,skirt:0,beard:1,glass:1,coat:.6}),go:null,key:{}};if(Q.get('at')){
   const [x,y]=Q.get('at').split(',').map(Number);
   if(Number.isFinite(x+y)&&!solid(x,y)&&!solid(x+.3,y)&&!solid(x-.3,y)&&!solid(x,y-.3)&&!solid(x,y+.3)){me.x=x;me.y=y}
@@ -282,7 +285,7 @@ function draw(){const g=vg;let cx=Math.round(st.cx-VW/2),cy=Math.round(st.cy-VH/
       q.x-=c.width>>1;q.y-=c.height-3;q.c=c;
       q.guard=gnd(t[0],t[1])===2&&N2(t[0]*10|0,t[1]*10|0)<.59
     }
-    if(!vis(q.x-46,q.y-46,q.c.width+92,q.c.height+92))continue;const a=q.via&&me.Y<q.k+30&&me.Y>q.y+20&&me.X>q.x-8&&me.X<q.x+q.c.width+8?.35:q.tree&&me.Y<q.k&&me.X>q.x&&me.X<q.x+q.c.width&&me.Y>q.y+6?.45:1;if(a<1)g.globalAlpha=a;g.drawImage(q.flag?flagFrame(q.flag):q.c,q.x-cx,q.y-cy);if(a<1)g.globalAlpha=1;
+    if(!vis(q.x-46,q.y-46,q.c.width+92,q.c.height+92))continue;const a=q.via&&me.Y<q.k+(q.via===2?-6:30)&&me.Y>q.y+20&&me.X>q.x-8&&me.X<q.x+q.c.width+8?.35:q.tree&&me.Y<q.k&&me.X>q.x&&me.X<q.x+q.c.width&&me.Y>q.y+6?.45:1;if(a<1)g.globalAlpha=a;g.drawImage(q.flag?flagFrame(q.flag):q.c,q.x-cx,q.y-cy);if(a<1)g.globalAlpha=1;
     if(q.guard){
       const x=q.x+(q.c.width>>1)-cx,y=q.y+q.c.height-cy;
       R(g,x-6,y-2,13,1,'#2c2931');R(g,x-6,y-5,13,1,'#474149');

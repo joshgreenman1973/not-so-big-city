@@ -5,6 +5,9 @@ const el=(()=>{
   return {name,x:WW/2+dx*Math.cos(ANG)+dy*Math.sin(ANG),
     y:HH/2+dy*Math.cos(ANG)-dx*Math.sin(ANG),z:z-ground}
 })();
+const EL=el&&{709:{l:['7'],c:['#ac45b0','#fff'],s:'82 ST',b:'82 ST-JACKSON HTS',name:'7 - 82 St-Jackson Hts',t:'82 St-Jackson Heights',x:'7 train · Roosevelt Avenue. Local trains stop on the two outside tracks.'},
+  R04:{l:['N','W'],c:['#f8c830','#28202c'],s:'30 AV',b:'30 AV',name:'N, W - 30 Av',t:'30 Av',x:'N and W trains · 31st Street.'},
+  414:{l:['4'],c:['#189050','#fff'],s:'161 ST',b:'161 ST-YANKEE STADIUM',name:'4 - 161 St-Yankee Stadium',t:'161 St-Yankee Stadium',x:'4 train · River Avenue. The B and D stop here too, underground.'}}[D.elevated];
 const frames=new Map();
 function sprite(k,w,h,draw){
   if(!frames.has(k)){
@@ -73,7 +76,7 @@ function elStairs(){
     R(g,x,y-9,2,10,'#32574a');R(g,x,y-10,3,2,'#779879')
   }
   R(g,1,4,45,11,'#131b28');R(g,2,5,43,1,'#efeeec');
-  disc(g,7,10,4,'#ac45b0');txt(g,'7',6,8,'white');txt(g,'82 ST',16,8,'white');
+  disc(g,7,10,4,EL.c[0]);txt(g,EL.l[0],7-(tw(EL.l[0])>>1),8,EL.c[1]);txt(g,EL.s,16,8,'white');
   return outline(c)
 }
 // Roosevelt Avenue. Keep the 82 St station registered to the stop in sub.bin.
@@ -115,7 +118,7 @@ function carriage(door,lit,head,over){
           R(g,u,7,7,22,hi);R(g,u,8,7,20,steel);R(g,u+1,10,5,9,INK);R(g,u+2,11,3,7,'#89aaba')
         }
       }
-      R(g,36,8,16,11,'#1b2331');disc(g,43,13,5,'#a044af');txt(g,'7',42,11,'#fff');
+      R(g,36,8,16,11,'#1b2331');disc(g,43,13,5,EL.c[0]);txt(g,EL.l[0],43-(tw(EL.l[0])>>1),11,EL.c[1]);
       R(g,78,20,9,5,'#e9e3da');for(let i=0;i<3;i++)R(g,78,20+i*2,9,1,'#be4946');R(g,78,20,4,3,'#264579')
     }
     if(head){
@@ -181,8 +184,8 @@ function railway(g,cx,cy,over,lit){
       R(g,-340,4,680,6,'#644238');R(g,-340,4,680,2,'#ad8561');
       for(let u=-320;u<340;u+=40)R(g,u,-5,3,36,green);
       for(let u=-550;u<625;u+=196){
-        R(g,u,11,88,15,'#131c26');R(g,u,12,88,1,'#fff1cb');disc(g,u+7,19,5,'#9b379d');txt(g,'7',u+6,17,'white');
-        txt(g,'82 ST-JACKSON HTS',u+15,17,'#fff5dc')
+        const sw=tw(EL.b)+21;R(g,u,11,sw,15,'#131c26');R(g,u,12,sw,1,'#fff1cb');disc(g,u+7,19,5,EL.c[0]);txt(g,EL.l[0],u+7-(tw(EL.l[0])>>1),17,EL.c[1]);
+        txt(g,EL.b,u+15,17,'#fff5dc')
       }
     }
   }
@@ -252,13 +255,14 @@ function inspectDetail(X,Y){
     const [u,v]=TI(X,Y+(st.top?0:Math.round(el.z*Z)));
     const stopWidth=st.top||st.view%2?8.6:5.4;
     if(Math.abs(v-el.y)<stopWidth&&Math.abs(u-el.x)<89){
-      say('82 St-Jackson Heights','7 train · Roosevelt Avenue. Local trains stop on the two outside tracks.');return true
+      say(EL.t,EL.x);return true
     }
   }
   if(LIRR){
     const [u,v]=TI(X,Y+zUp(RAILZ));let d=99;for(let s=0;s<RLEN;s+=3){const p=railAt(s);d=Math.min(d,Math.hypot(p[0]-u,p[1]-v))}
     if(d<5.6){say('Long Island Rail Road','Port Washington Branch · crosses Main Street on a bridge');return true}
   }
+  if(markInspect(X,Y))return true;
   q=find(D.trees,24,6);
   if(q){say(D.species[q[4]]||'Street tree',Math.round(q[2]*3.281)+' feet tall in the model');return true}
   return false
@@ -269,7 +273,7 @@ const kitten={
   slope:[181,152,0,'Penny'],midtown:[86.6,151.9,2,'Metro'],
   village:[197.7,163,1,'Pepper'],jackson:[192.6,139.1,0,'Mango'],
   times:[176.5,352,1,'Broadway'],flatiron:[236,170,0,'Wedge'],harlem:[190,161.5,2,'Ella'],chinatown:[193,176,1,'Dumpling'],
-  williamsburg:[193,120,2,'Vinyl'],belmont:[210.5,52,0,'Cannoli'],flushing:[212,126,1,'Lychee'],stgeorge:[219,132,2,'Ferry']
+  williamsburg:[193,120,2,'Vinyl'],belmont:[210.5,52,0,'Cannoli'],flushing:[212,126,1,'Lychee'],stgeorge:[219,132,2,'Ferry'],washsq:[212,160,0,'Dylan'],wall:[246,176,1,'Dividend'],rock:[216,176,2,'Rosie'],dumbo:[205,120,1,'Cobble'],bedstuy:[246,133,0,'Stoop'],astoria:[220,120,2,'Feta'],stadium:[252,168,1,'Bunt'],stapleton:[238,112,0,'Skipper']
 }[D.id];
 let heart=-5;
 function cat(g,cx,cy,dyn){

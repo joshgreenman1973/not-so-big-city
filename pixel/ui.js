@@ -22,7 +22,7 @@ function lookUp(){
   if(seaside)return seaside.look();
   let offset=14;
   if(el&&!(st.view%2))offset+=Math.max(0,39-Math.abs(me.y-el.y)*.85);
-  const look={flatiron:[216,172,2,120],stgeorge:[217,140,3,110],times:[186,346,0,130],harlem:[179,158,0,40]}[D.id];
+  const look={flatiron:[216,172,2,120],stgeorge:[217,140,3,110],times:[186,346,0,130],harlem:[179,158,0,40],washsq:[198,170,0,70],wall:[250,184,0,60],dumbo:[202,150,0,120],stadium:[360,408,2,150]}[D.id];
   if(look&&st.view===look[2])offset+=Math.max(0,look[3]-1.6*Math.hypot(me.x-look[0],me.y-look[1]));
   if(D.id==='midtown'&&st.view===0)offset+=Math.max(0,51-Math.hypot(me.x-100,me.y-150));
   return Math.min(offset,VH*(look?.3:.18))
@@ -195,7 +195,7 @@ for(const [x,w,h] of [[0,4,5],[5,4,9],[10,5,12],[16,3,6],[20,3,8]]){
 R(crest,12,0,1,4,'#fff2cb');R(crest,11,2,3,1,'#fff2cb');
 addEventListener('resize',fitView,SIG);
 const z=innerWidth<700?2:innerWidth>1800?4:3;
-st.zoom=Math.round(num('zoom',1,6,KEEP.zoom||z-((['midtown','village','times','flatiron','stgeorge'].includes(D.id)||el)&&z>2?1:0)));
+st.zoom=Math.round(num('zoom',1,6,KEEP.zoom||z-((['midtown','village','times','flatiron','stgeorge'].includes(D.id)||el)&&z>2?D.id==='stadium'?2:1:0)));
 $('#pier').hidden=!seaside;
 if(seaside){
   const picker=$('#rides');

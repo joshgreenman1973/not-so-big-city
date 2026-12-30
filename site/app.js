@@ -1590,7 +1590,7 @@ places.push({name:'The city in 16 bits',meta:'Pixel art',match:'16 bit 16bit six
 function pixels(){location.href=pixelURL()}
 function pixelURL(target,spot){
   const {x,y}=focus(),d=st.day;
-  const places=[['slope',23905,20385],['midtown',24030,28716],['village',21842,26690],['jackson',31822,28249],['coney',23775,8910],['times',23231,29386],['flatiron',22906,27552],['harlem',26250,35130],['chinatown',22147,24690],['williamsburg',25570,24915],['belmont',31470,40185],['flushing',36375,29560],['stgeorge',15549,16550]];
+  const places=[['slope',23905,20385],['midtown',24030,28716],['village',21842,26690],['jackson',31822,28249],['coney',23775,8910],['times',23231,29386],['flatiron',22906,27552],['harlem',26250,35130],['chinatown',22147,24690],['williamsburg',25570,24915],['belmont',31470,40185],['flushing',36375,29560],['stgeorge',15549,16550],['washsq',22267,26400],['wall',21084,23737],['rock',23850,29440],['dumbo',22913,23379],['bedstuy',26519,20844],['astoria',28658,30373],['stadium',28247,37213],['stapleton',15456,14849]];
   const place=target||places.sort((a,b)=>Math.hypot(a[1]-x,a[2]-y)-Math.hypot(b[1]-x,b[2]-y))[0][0];
   const season=sky.id==='snow'?'winter':d<60||d>=335?'winter':d<152?'spring':d<258?'summer':'fall';
   const params=new URLSearchParams({place,hour:(st.min/60).toFixed(4),season,day:d,year:YEAR});
