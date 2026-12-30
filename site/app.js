@@ -1149,6 +1149,7 @@ function sunUI(ticking) {
   icon($('#sky'), sky.w.icon || (st.sun.alt < 0 ? 'moon':'sun'));
   if (ticking) return;
   $('#nw').setAttribute('aria-pressed', st.now);
+  for (const b of $('#seasons').children) b.setAttribute('aria-pressed', !st.now && st.day === dayOf(b));
   $('#pp').textContent = st.rate || st.now ? 'Pause' : 'Play';
   $('#sp').value = st.now ? '1' : String(st.rate || st.was || 60);
   poke();
@@ -1183,6 +1184,13 @@ $('#watchSunset').onclick = async e => {
   finally { button.disabled = false; }
 };
 const setT = () => { st.now = false; sunUI(); hashSoon(); };
+// a sample day in each season, at the same place and hour. Snow doesn't follow you out of winter
+const dayOf = b => { const [m, d] = b.dataset.md.split('-'); return Math.round((new Date(YEAR, m - 1, +d) - new Date(YEAR, 0, 0)) / 864e5); };
+$('#seasons').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  st.day = dayOf(b); setT(); nowUI();
+  if (sky.id === 'snow' && b.dataset.md !== '1-20') { wxPick = true; setWeather('clear'); nowUI(); sunUI(); hashSoon(); }
+};
 $('#sd').oninput = e => { st.day = +e.target.value; setT(); }; $('#sm').oninput = e => { st.min = +e.target.value; setT(); };
 $('#pp').onclick = () => { if (st.now || st.rate) { st.was = st.now ? 1 : st.rate; st.rate = 0; } else st.rate = st.was || 60; setT(); }; $('#sp').onchange = e => { st.rate = +e.target.value; setT(); }; $('#nw').onclick = () => { st.now = true; wxPick = false; st.rate = 1; tick(0); nowUI(); sunUI(); hashSoon(); };
 $('#ck').onchange = e => { mv.showBus = mv.showSub = e.target.checked; if (!e.target.checked && vsel) select(null); hashSoon(); poke(); };

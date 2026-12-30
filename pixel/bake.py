@@ -67,6 +67,7 @@ for i,j in tl(500):
                 p=loc(mv[o:o+c,:2]/50+ce); z=(mv[o:o+c,2]&65535)/100; g=grid(int(bn[n]))
                 for k in range(0,c,3): tri(g,p[k:k+3],z[k:k+3])
             o+=c
+    if v is None: continue
     v=v.reshape(-1,2); o=k=0
     for n in range(len(bn)):
         for _ in range(int(nr[n])&65535):
@@ -152,6 +153,9 @@ t=np.load('work/trees.npz',allow_pickle=True); p=loc(np.c_[t['x'],t['y']]); m=in
 pk=json.load(open('site/parks.json')); g_=np.array(pk['gear']).reshape(-1,7); p=loc(g_[:,1:3]/10); m=inside(p); gear=[R(p[z],1)+[int(g_[z,0]),round(float(ang(g_[z,4]/1000)),2),*map(int,g_[z,5:])] for z in np.flatnonzero(m)]; c_=np.array(pk['courts'][:len(pk['courts'])//18*18]).reshape(-1,18); p=loc(c_[:,1:3]/10); m=inside(p); court=[R(p[z],1)+[int(c_[z,0]),round(float(ang(c_[z,3]/1000)),2),c_[z,4]/4,c_[z,5]/4] for z in np.flatnonzero(m)]; print('gear',gear,'courts',court)
 from PIL import Image,ImageDraw
 RES=5; im=Image.new('L',(W*RES,H*RES),0); dr=ImageDraw.Draw(im)
+if place.get('water'):
+    for poly in sh.get_parts(sh.intersection(sh.make_valid(sh.from_wkb(pickle.load(open('work/water.pkl','rb')))),win)):
+        if poly.geom_type=='Polygon' and not poly.is_empty: dr.polygon([(x*RES,y*RES) for x,y in loc(poly.exterior.coords)],fill=7)
 for name,code in (('openspace',3),('park',4),('parking',5),('plaza',6),('sidewalk',2),('roadbed',1),('median',6)):
     ks,wb,fc,sc=pickle.load(open(f'work/pl_{name}.pkl','rb')); q=sh.make_valid(sh.from_wkb(wb)); q=q[sh.STRtree(q).query(win,predicate='intersects')]; n=0
     for poly in sh.get_parts(q):

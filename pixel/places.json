@@ -11,5 +11,13 @@
   "williamsburg": {"name": "Williamsburg", "grid": [25570, 24915, 400, 300, -39.5], "start": [208, 112], "people": 240, "borough": "Brooklyn", "view": 0},
   "belmont": {"name": "Arthur Avenue", "grid": [31470, 40185, 400, 300, -33.5], "start": [205, 60], "people": 190, "borough": "The Bronx", "view": 3},
   "flushing": {"name": "Flushing", "grid": [36375, 29560, 400, 300, 18], "start": [212, 112], "people": 330, "borough": "Queens", "view": 1},
-  "stgeorge": {"name": "St. George", "grid": [15549, 16550, 400, 300, 30], "start": [217, 140], "people": 130, "borough": "Staten Island", "view": 3}
+  "stgeorge": {"name": "St. George", "grid": [15549, 16550, 400, 300, 30], "start": [217, 140], "people": 130, "borough": "Staten Island", "view": 3},
+  "washsq": {"name": "Washington Square", "grid": [22267, 26400, 420, 340, -32.75], "start": [210, 170], "people": 280, "borough": "Manhattan", "view": 0, "draft": 1},
+  "wall": {"name": "Wall Street", "grid": [21143, 23690, 400, 320, -31.25], "start": [200, 160], "people": 300, "borough": "Manhattan", "view": 0, "draft": 1},
+  "rock": {"name": "Rockefeller Center", "grid": [23850, 29440, 440, 320, -28.25], "start": [220, 160], "people": 330, "borough": "Manhattan", "view": 0, "draft": 1},
+  "dumbo": {"name": "Dumbo", "water": 1, "grid": [22901, 23330, 400, 340, -2.75], "start": [200, 170], "people": 240, "borough": "Brooklyn", "view": 0, "draft": 1},
+  "bedstuy": {"name": "Bed-Stuy", "grid": [26519, 20844, 420, 320, 9.25], "start": [210, 160], "people": 230, "borough": "Brooklyn", "view": 0, "draft": 1},
+  "astoria": {"name": "Astoria", "grid": [28658, 30373, 400, 300, 58.25], "start": [200, 150], "people": 250, "elevated": "R04", "borough": "Queens", "view": 0, "draft": 1},
+  "stadium": {"name": "Yankee Stadium", "grid": [28247, 37213, 480, 420, 65.25], "start": [240, 150], "people": 260, "elevated": "414", "rise": 9, "borough": "The Bronx", "view": 0, "draft": 1},
+  "stapleton": {"name": "Stapleton", "grid": [15456, 14849, 400, 300, 7.25], "start": [200, 150], "people": 130, "borough": "Staten Island", "view": 0, "draft": 1}
 }

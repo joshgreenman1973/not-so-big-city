@@ -255,6 +255,10 @@ function inspectDetail(X,Y){
       say('82 St-Jackson Heights','7 train · Roosevelt Avenue. Local trains stop on the two outside tracks.');return true
     }
   }
+  if(LIRR){
+    const [u,v]=TI(X,Y+zUp(RAILZ));let d=99;for(let s=0;s<RLEN;s+=3){const p=railAt(s);d=Math.min(d,Math.hypot(p[0]-u,p[1]-v))}
+    if(d<5.6){say('Long Island Rail Road','Port Washington Branch · crosses Main Street on a bridge');return true}
+  }
   q=find(D.trees,24,6);
   if(q){say(D.species[q[4]]||'Street tree',Math.round(q[2]*3.281)+' feet tall in the model');return true}
   return false

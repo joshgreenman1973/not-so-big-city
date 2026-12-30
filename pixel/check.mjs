@@ -11,7 +11,7 @@ const code=page.split('<script>')[1].split('</script>')[0];
 new Script(code);
 const index=JSON.parse(code.split('const PLACES=')[1].split(';\n')[0]);
 const maps=Object.fromEntries(Object.keys(index).map(id=>[id,JSON.parse(file('../site/16-bit/'+id+'.json'))]));
-const places=JSON.parse(file('places.json'));
+const places=Object.fromEntries(Object.entries(JSON.parse(file('places.json'))).filter(([,p])=>!p.draft||process.env.DRAFTS));
 assert.deepEqual(Object.keys(maps),Object.keys(places));
 const section=(a,b)=>{
   const i=code.indexOf(a),j=code.indexOf(b,i);

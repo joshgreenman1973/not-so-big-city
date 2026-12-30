@@ -17,7 +17,7 @@ function solidItem(parts,plain){
   const Q=parts.flatMap(p=>p[0].flatMap(q=>{const [x,y]=T(...q);return [[x,y-zUp(p[1])],[x,y-zUp(p[2])]]}));
   const x0=Math.floor(Math.min(...Q.map(q=>q[0])))-2,x1=Math.ceil(Math.max(...Q.map(q=>q[0])))+2,y0=Math.floor(Math.min(...Q.map(q=>q[1])))-2,y1=Math.ceil(Math.max(...Q.map(q=>q[1])))+2;
   const [c,g]=cv(x1-x0,y1-y0),front=p=>Math.max(...p[0].map(q=>T(...q)[1]));
-  for(const p of [...parts].sort((a,b)=>st.top?a[2]-b[2]:front(a)-front(b)||a[2]-b[2]))prism(g,p[0],p[1],p[2],p[3],p[4],-x0,-y0);
+  for(const p of [...parts].sort((a,b)=>(a[5]||0)-(b[5]||0)||(st.top?a[2]-b[2]:front(a)-front(b)||a[2]-b[2])))prism(g,p[0],p[1],p[2],p[3],p[4],-x0,-y0);
   return {c:plain?c:outline(c),x:x0-(plain?0:1),y:y0-(plain?0:1),k:Math.max(...parts.map(front))}
 }
 const STEPS={x0:179,x1:194,y0:357,n:9};
@@ -212,28 +212,57 @@ const RAILZ=4.6;
 const railAt=s=>{for(let i=1;i<LIRR.length;i++){const [a,b]=LIRR[i-1],[c,d]=LIRR[i],l=Math.hypot(c-a,d-b);if(s<=l||i===LIRR.length-1)return [a+(c-a)*s/l,b+(d-b)*s/l,(c-a)/l,(d-b)/l];s-=l}};
 const RLEN=LIRR?LIRR.reduce((n,p,i)=>i?n+Math.hypot(p[0]-LIRR[i-1][0],p[1]-LIRR[i-1][1]):0,0):0;
 const band=(s0,s1,w)=>{const a=railAt(s0),b=railAt(s1),q=([x,y,u,v],k)=>[x-v*k,y+u*k];return [q(a,-w),q(b,-w),q(b,w),q(a,w)]};
+// the side of the line nearer the viewer, where a wall hides the wheels
+const nearSide=s=>{const [x,y,u,v]=railAt(s),a=T(x-v,y+u),b=T(x+v,y-u);return a[1]>b[1]?1:-1};
+const overMain=s=>{const x=railAt(s)[0];return x>193&&x<225};
+const strip=(s0,s1,k0,k1)=>{const a=railAt(s0),b=railAt(s1),q=([x,y,u,v],k)=>[x-v*k,y+u*k];return [q(a,k0),q(b,k0),q(b,k1),q(a,k1)]};
+function railWall(s,e,k){
+  const over=overMain((s+e)/2),parts=[[strip(s,e,k*4.7,k*5.2),over?RAILZ-1.4:RAILZ-.2,RAILZ+1.3,over?'#78b0b8':'#d8ccb8',over?'#3c7484':'#a89c88']];
+  if(over)for(let t=s;t<e;t+=2)parts.push([strip(t,Math.min(e,t+.35),k*4.7,k*5.45),RAILZ-1.4,RAILZ+1.4,'#98c8cc','#28586a',1]);
+  return solidItem(parts,1)
+}
 function bridge(){
   const items=[];
   for(let s=0;s<RLEN-1;s+=8){
-    const e=Math.min(RLEN,s+8),x=railAt((s+e)/2)[0],over=x>194&&x<224,parts=[[band(s,e,5),over?RAILZ-1.3:0,RAILZ,'#6c6468',over?'#406878':'#8c8078']];
-    for(const k of [-2.9,-1.4,1.4,2.9]){const a=railAt(s),b=railAt(e),q=([x,y,u,v],j)=>[x-v*j,y+u*j];parts.push([[q(a,k-.12),q(b,k-.12),q(b,k+.12),q(a,k+.12)],RAILZ,RAILZ+.1,'#c8c8d0','#585860'])}
-    const it=solidItem(parts,1);items.push(it)
+    const e=Math.min(RLEN,s+8),over=overMain((s+e)/2),parts=[[strip(s,e,-5,5),over?RAILZ-1.4:0,RAILZ,'#94867a',over?'#3c7484':'#a09484']];
+    for(const c of [-2.1,2.1]){
+      for(let t=s;t<e;t+=1.6)parts.push([strip(t,Math.min(e,t+.7),c-1.35,c+1.35),RAILZ,RAILZ,'#5c4638','#5c4638',1]);
+      for(const k of [c-.75,c+.75])parts.push([strip(s,e,k-.14,k+.14),RAILZ,RAILZ+.12,'#e8ecf0','#484850',2])
+    }
+    items.push(solidItem(parts,1));
+    for(const k of [-1,1])items.push(railWall(s,e,k))
   }
   return items
 }
 function commuter(g,cx,cy,dyn,lit){
-  const t=st.t%46,len=6*26,dir=(st.t/46|0)%2,s=t*24-len;if(reduced.matches&&!st.run)return;
+  if(dyn){ // the bridge's shadow on Main Street
+    let a=0,b=0;for(let s=0;s<RLEN;s+=2)if(overMain(s)){a=a||s;b=s}
+    const P=strip(a,b,-5,5).map(p=>T(p[0]+1.5,p[1]-2.5));
+    dyn.push({k:-1e9,f:()=>{g.globalAlpha=.42;fillP(g,P,'#181830',-cx,-cy);g.globalAlpha=1}})
+  }
+  const t=st.t%46,dir=(st.t/46|0)%2,s=t*24-156;if(reduced.matches&&!st.run)return;
   for(let i=0;i<6;i++){
     let a=s+i*26,b=a+25;if(b<0||a>RLEN)continue;
     a=Math.max(0,a);b=Math.min(RLEN,b);if(b-a<2)continue;
     if(dir)[a,b]=[RLEN-b,RLEN-a];
-    const shift=dir?-2.1:2.1,q=band(a,b,1.5).map(([x,y])=>{const [, ,u,v]=railAt((a+b)/2);return [x-v*shift,y+u*shift]}),k=Math.max(...q.map(p=>T(...p)[1]));
-    const P=q.map(p=>T(...p));if(P.every(p=>p[0]<cx-9)||P.every(p=>p[0]>cx+VW+9)||P.every(p=>p[1]-70>cy+VH)||P.every(p=>p[1]<cy))continue;
+    const c=dir?-2.1:2.1,q=strip(a,b,c-1.5,c+1.5),P=q.map(p=>T(...p)),k=Math.max(...P.map(p=>p[1]));
+    if(P.every(p=>p[0]<cx-9)||P.every(p=>p[0]>cx+VW+9)||P.every(p=>p[1]-70>cy+VH)||P.every(p=>p[1]<cy))continue;
+    const nose=i===5||i===0;
     const draw=()=>{
-      prism(g,q,RAILZ+.4,RAILZ+3.7,'#d8dce4','#a8b0bc',-cx,-cy);
-      if(st.top)return;
-      prism(g,q,RAILZ+1.7,RAILZ+2.8,'#d8dce4',lit?'#f8e098':'#283848',-cx,-cy);prism(g,q,RAILZ+2.8,RAILZ+3.7,'#d8dce4','#b8c0cc',-cx,-cy);prism(g,q,RAILZ+1.3,RAILZ+1.6,'#0000','#2858b0',-cx,-cy);
-      prism(g,q,RAILZ+3.6,RAILZ+3.7,'#d8dce4','#b8c0cc',-cx,-cy)
+      const z=RAILZ,block=(p,z0,z1,top,side)=>prism(g,p,z+z0,z+z1,top,side,-cx,-cy);
+      block(q,.4,1.4,'#c0c8d0','#98a2ae');block(q,1.4,1.75,'#c0c8d0','#1c50a8');block(q,1.75,3,'#c0c8d0','#1c2634');block(q,3,3.7,'#c0c8d0','#c4ccd4');
+      if(!st.top){
+        // panes, doors and a yellow nose
+        const n=nearSide((a+b)/2),y0=c+n*1.5;
+        for(let u=a+1.2;u<b-2;u+=2.3){const W=strip(u,Math.min(b,u+1.5),y0,y0).map(p=>T(...p)),A=W[0],B=W[1];fillP(g,[[A[0],A[1]-zUp(z+2.8)],[B[0],B[1]-zUp(z+2.8)],[B[0],B[1]-zUp(z+1.95)],[A[0],A[1]-zUp(z+1.95)]],lit?'#ffe298':'#88b8d0',-cx,-cy);if(lit)fillP(Lg,[[A[0],A[1]-zUp(z+2.8)],[B[0],B[1]-zUp(z+2.8)],[B[0],B[1]-zUp(z+1.95)],[A[0],A[1]-zUp(z+1.95)]],'#ffe298',-cx,-cy)}
+        for(const u of [a+(b-a)*.27,a+(b-a)*.72]){const W=strip(u,u+1.5,y0,y0).map(p=>T(...p)),A=W[0],B=W[1];fillP(g,[[A[0],A[1]-zUp(z+3)],[B[0],B[1]-zUp(z+3)],[B[0],B[1]-zUp(z+.6)],[A[0],A[1]-zUp(z+.6)]],'#e4e8ec',-cx,-cy)}
+      }
+      // the roof: ribs, a raised spine and the air conditioners
+      block(strip(a,b,c-1.5,c-1.2),3.7,3.7,'#8c98a6','#8c98a6');block(strip(a,b,c+1.2,c+1.5),3.7,3.7,'#8c98a6','#8c98a6');
+      for(let u=a+.6;u<b-.4;u+=1.1)block(strip(u,u+.18,c-1.2,c+1.2),3.7,3.7,'#a4aeba','#a4aeba');
+      for(const u of [a+(b-a)*.2,a+(b-a)*.66]){const A=strip(u,Math.min(b,u+3.2),c-.9,c+.9);block(A,3.7,4,'#7c8896','#566270');block(strip(u+.5,Math.min(b,u+2.7),c-.45,c+.45),4,4,'#444e5c','#444e5c')}
+      if(nose&&b-a>20){const at=(i===5)!==!!dir?[b-1.1,b]:[a,a+1.1];block(strip(at[0],at[1],c-1.5,c+1.5),.4,3.75,'#f0c030','#d8a020')}
+      if(!st.top)for(let u=Math.floor(a/8)*8;u<b;u+=8){const w=_p.wall=_p.wall&&_p.wall.v===st.view?_p.wall:{v:st.view},j=w[u]=w[u]||railWall(u,Math.min(RLEN,u+8),nearSide(u+1));g.drawImage(j.c,j.x-cx,j.y-cy)}
     };
     if(dyn)dyn.push({k:k+22,f:draw});else draw()
   }

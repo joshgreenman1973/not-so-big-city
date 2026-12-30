@@ -1,12 +1,12 @@
 """Build the pixel city. The site loads one neighborhood at a time; the copy in outputs/ carries them all."""
 from pathlib import Path
-import base64, gzip, hashlib, json
+import base64, gzip, hashlib, json, os
 
 src = Path('pixel')
 def read(name):
     return (src / name).read_text(encoding='utf-8')
 
-places = json.loads(read('places.json'))
+places = {k: v for k, v in json.loads(read('places.json')).items() if 'draft' not in v or os.environ.get('DRAFTS')}
 with gzip.open('site/sub.bin') as f:
     stations = json.loads(f.read(int.from_bytes(f.read(4), 'little')))['stations']
 data = {}
@@ -17,6 +17,9 @@ for key, place in places.items():
         # The model's stop is the centre of the train, not an entrance.
         station = next(s for s in stations if s[7] == place['elevated'])
         place['station'] = station[:5]
+        if 'rise' in place:
+            # The stop's height in the model is its mezzanine; the platform height is estimated.
+            place['station'][3] = place['station'][4] + place['rise']
     data[key] = dict(d, **place)
 html = read('index.html')
 parts = dict(FONT=base64.b64encode((src/'dots.ttf').read_bytes()).decode(),
