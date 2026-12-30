@@ -1467,7 +1467,8 @@ function leaveTools() {
   if(st.walk) setWalk(false);
 }
 function visit(hit) {
-  if ((!hit.d || hit.zoo || hit.film || hit.store || hit.ship) && !only.includes(hit)) only.clear();
+  if ((!hit.d || hit.zoo || hit.film || hit.pix || hit.store || hit.ship) && !only.includes(hit)) only.clear();
+  if (hit.pix) return pixels();
   if (hit.film) return backOut();
   leaveTools();
   if (hit.ship) {
@@ -1520,6 +1521,11 @@ function visit(hit) {
 // Each zoo opens on animals that are outdoors all year. In the warm months the Bronx Zoo opens on the giraffes.
 places.push(...[['Bronx Zoo','Bronx',32347,39480,72,335,46],['Central Park Zoo','Manhattan',24407,30488,62,30,46],['Queens Zoo','Queens',34795,28004,72,20,46],['Prospect Park Zoo','Brooklyn',24987,19130,70,20,46],['New York Aquarium','Brooklyn',24160,8960,66,350,46],['Staten Island Zoo','Staten Island',12189,14606,58,20,46]].map(([name,meta,x,y,d,az,t],i)=>({name,meta,match:normalize(name+' '+meta+' animals'),x,y,d,az,t,zoo:1,secret:i>0,...(i?{}:{warm:{x:32153,y:39352,d:110,az:20,t:48}})})));
 setTimeout(() => pools().then(L => { for (const [n, , a, r] of L) if (!/Wading|Diving/.test(n)) { const X = r[0].filter((_, i) => !(i % 2)), Y = r[0].filter((_, i) => i % 2), m = v => (Math.min(...v) + Math.max(...v)) / 20; places.push({ name: n, meta: 'Outdoor pool', match: normalize(n + ' swimming outdoor'), x: m(X), y: m(Y), d: a > 900 ? 230 : 120, az: 20, t: 50, secret: 1 }); } }), 6000);
+places.push({name:'The city in 16 bits',meta:'Pixel art',match:'16 bit 16bit sixteen bit pixel art pixels retro arcade video game',pix:1,secret:1});
+// the pixel city: found by searching, three quick taps on the title or an old cheat code. It opens in the nearest of its neighborhoods
+function pixels(){ const n=[['slope',23905,20385],['midtown',24030,28716],['village',21842,26690]].sort((a,b)=>Math.hypot(a[1]-st.x,a[2]-st.y)-Math.hypot(b[1]-st.x,b[2]-st.y))[0][0],d=st.day; location.href=`16-bit/#place=${n}&hour=${(st.min/60).toFixed(2)}&season=${d<60||d>=335?'winter':d<152?'spring':d<258?'summer':'fall'}`; }
+{ let n=0,t=0; $('#head h1').addEventListener('click',()=>{ const k=performance.now(); n=k-t<700?n+1:1; t=k; if(n===3){ n=0; getSelection()?.removeAllRanges(); pixels(); } });
+  const code=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a']; let i=0; addEventListener('keydown',e=>{ if(e.target.matches?.('input,textarea')) return; const k=e.key.length===1?e.key.toLowerCase():e.key; i=k===code[i]?i+1:k===code[0]?(i===2?2:1):0; if(i===code.length){ i=0; pixels(); } },true); }
 places.push({name:'The Panorama',meta:'Queens Museum',match:'panorama of the city of new york queens museum',film:1,secret:1});
 places.splice(3,0,
   {name:'Little Island',meta:'Manhattan',match:'little island hudson river park pier 55',x:21147,y:27615,d:246,az:65,t:38},
