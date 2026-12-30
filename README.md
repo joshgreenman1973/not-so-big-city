@@ -72,6 +72,7 @@ The data comes from public files. `bake/fetch.sh` downloads the city, MTA and fe
 32d. `graves.py` writes the outlines and facts for cemetery cards to `site/graves.json` and the people buried there to `site/buried.json`, from the cemetery map's files in `raw/cemeteries/` (`cemeteries.geojson`, `meade_webmap.json` and `notables.json`). `stamp.py` marks both.
 33. `method.py` writes the methodology, reading its figures from the build.
 34. `lives.py` picks homes and destinations for the 50 made-up New Yorkers and `node bake/lives.mjs` (after the sidewalks, streets and timetables) works out their routes and writes `site/lives.bin`. `node bake/livescheck.mjs` checks every trip on a weekday, a Saturday and a Sunday.
+35. `subriders.py` packs the MTA’s hourly station entries (`raw/subway/riders/d0.csv` to `d6.csv`, one file per weekday from data.ny.gov dataset 5wq4-mkjj) into `site/subriders.bin` for the view inside the subway (`site/subway.js` and `site/riding.js`).
 
 ## Keep it current
 

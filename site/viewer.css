@@ -571,3 +571,20 @@ canvas#c.overName:not(:active){cursor:pointer}
 .painting #lifeTags{display:none}
 #card .lifeDay+.links{margin-bottom:12px}
 @media(max-width:760px){#shortcuts [data-try=future]{grid-column:1/-1}}
+#rideP{position:fixed;inset:0;z-index:40;touch-action:none;cursor:grab}
+#rideP:active{cursor:grabbing}
+#ride{position:fixed;z-index:42;left:16px;top:16px;width:340px;box-sizing:border-box;padding:16px 18px;background:#111311;color:#fff;display:grid;grid-template-columns:44px 1fr;gap:4px 12px}
+#ride[hidden],#rideP[hidden],#rideW[hidden]{display:none}
+#ride canvas{position:static;width:44px;height:44px}
+#ride h2{margin:0;font-size:20px;line-height:1.15}
+#ride p{margin:5px 0 0;font-size:14px;line-height:1.35}
+#ride #rideN{font-weight:700}
+#ride .how{color:#b9beb9;font-size:12.5px}
+#ride .how a{color:inherit}
+#ride .links{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:8px}
+#ride .links button{background:none;border:0;padding:6px 0;color:#fff;font:700 14px/1.2 inherit;font-family:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+#ride .links button[aria-pressed=true]{color:#ff7a4f}
+#rideW{position:fixed;left:0;top:0;z-index:41;background:#ff4d1f;color:#111311;font-size:13px;padding:3px 7px;pointer-events:none}
+body.riding>*:not(#ride):not(#rideP):not(#rideW):not(#c):not(dialog):not(script):not(style){visibility:hidden}
+@media(max-width:760px){#ride{left:8px;right:8px;top:auto;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;padding:12px 14px}#shortcuts [data-try=future]{grid-column:auto}}
+@media(min-width:761px){#shortcuts{grid-template-columns:repeat(3,1fr)}}
