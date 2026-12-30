@@ -3,6 +3,11 @@ Out to 5 km from the city limits. Data from fetch_nj.py. Outlines and most heigh
 import sys; sys.path.insert(0,'bake'); import numpy as np,shapely as sh,json,gzip,pyarrow.parquet as pq,planim,tiles,time,math,glob,os
 from PIL import Image; from rasterio.features import rasterize; from affine import Affine; from scipy.ndimage import map_coordinates,gaussian_filter
 T0=time.time(); lap=lambda *a:print(f'{time.time()-T0:.0f}s',*a,flush=True); FAR=5000
+SLIP=[(18480,22872),(18545,22905),(18610,22855),(18660,22802),(18735,22772),(18735,22700),(18655,22700),(18560,22800)]   # Ellis Island's ferry slip, where the elevation file has a mound in open water
+def slip(P,z):
+    import shapely as sh
+    return np.where(sh.contains_xy(sh.buffer(sh.Polygon(SLIP),4),P[:,0],P[:,1]),0,z)
+
 def geo(f,cols=()):
     t=pq.read_table(f'raw/nj/{f}.parquet'); g=sh.transform(sh.from_wkb(t['geometry'].to_numpy(zero_copy_only=False)),planim.model); return g,{c:np.array(t[c].to_pylist(),object) for c in cols}
 def region():
@@ -39,7 +44,7 @@ if __name__=='__main__':
         if q.geom_type!='Polygon' or q.area<1: continue
         for v in sh.get_parts(sh.constrained_delaunay_triangles(q)): c_=np.asarray(v.exterior.coords)[:3]; tri.append(c_ if sh.is_ccw(v.exterior) else c_[::-1])
     BA=np.load('work/bath8.npy'); depth=lambda q:np.clip(-np.nan_to_num(map_coordinates(BA,[(q[:,1]+1792)/8-.5,np.maximum(q[:,0],2)/8-.5],order=1,mode='nearest'),nan=-2.5),.4,40)
-    V=np.concatenate(tri); K,ix=np.unique(np.round(V-24000).astype(int),axis=0,return_inverse=True); P=K+24000.; pxz=lambda p,A:map_coordinates(A.astype(np.float32),[(p[:,1]-y0)/S-.5,(p[:,0]-x0)/S-.5],order=1,mode='nearest'); wt=pxz(P,water); hz=pxz(P,gaussian_filter(Z,1.2)); sea=gaussian_filter((water&(Z<1.5)).astype(np.float32),1.5); f=pxz(P,sea); hz=np.where(f>.35,0,np.maximum(hz,.35)); lap('ground corners',len(K),'triangles',len(ix)//3)
+    V=np.concatenate(tri); K,ix=np.unique(np.round(V-24000).astype(int),axis=0,return_inverse=True); P=K+24000.; pxz=lambda p,A:map_coordinates(A.astype(np.float32),[(p[:,1]-y0)/S-.5,(p[:,0]-x0)/S-.5],order=1,mode='nearest'); wt=pxz(P,water); hz=pxz(P,gaussian_filter(Z,1.2)); sea=gaussian_filter((water&(Z<1.5)).astype(np.float32),1.5); f=pxz(P,sea); hz=np.where(f>.35,0,np.maximum(hz,.35)); hz=slip(P,hz); lap('ground corners',len(K),'triangles',len(ix)//3)
     # the outer edge, where the model stops
     E=[]; cb=sh.buffer(C,30); sh.prepare(cb)
     for r in [q for p in sh.get_parts(R) for q in [p.exterior] if p.area>1e6]:
