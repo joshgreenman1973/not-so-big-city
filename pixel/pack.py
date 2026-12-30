@@ -21,7 +21,8 @@ for key, place in places.items():
 html = read('index.html')
 parts = dict(FONT=base64.b64encode((src/'dots.ttf').read_bytes()).decode(),
              ART=read('art.js'), TOWER=read('tower.js'), GAME=read('game.js'),
-             TOP=read('top.js'), DETAILS=read('details.js'), WALK=read('walk.js'), UI=read('ui.js'),
+             RIDES=Path('site/coney.js').read_text().replace('export function','function'),
+             CONEY=read('coney.js'), TOP=read('top.js'), DETAILS=read('details.js'), WALK=read('walk.js'), UI=read('ui.js'),
              DATA=json.dumps(data, separators=(',',':'), ensure_ascii=False).replace('</','<\\/'))
 for k,v in parts.items():
     assert html.count('@'+k+'@') == 1

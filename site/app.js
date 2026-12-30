@@ -7,6 +7,8 @@ import { aircraft, PORTS } from './air.js';
 import { billboards } from './boards.js';
 import { marquees } from './marquee.js';
 import { spires, ESB } from './spires.js';
+import { beaches } from './beaches.js';
+import { rebuildRide, attractions } from './coney3d.js';
 import { festive, treeUp, spruce } from './holiday.js';
 import { traffic } from './traffic.js';
 import { canopy, crown, stick, pit, foliageTexture, treeBatch } from './trees.js';
@@ -300,6 +302,7 @@ async function loadTile(k) {
     const r = await work({ t: 'near', url: `t/${k}.bin` }); if (near.get(k) !== t) return; const cx = t.x, cy = t.y, base = { uFade: 0, uS: .02, uDeck: 0, uPickTile: i * 96 + j }; t.set = []; const A = (kind, g, set, z0, z1, r_) => { const s = { ...base, ...set }; t.set.push(s); const m = add(kind, g, cx, cy, s, z0, z1, r_ || 262); t.m.push(m); return m; };
     t.dem = r.dem; t.info = r.info; t.hi = r.hi; const lo = (r.t ? r.t.lo : 0) - 4;
     if (r.b) {
+      if(k==='47-17'||k==='47-18')rebuildRide(t,r);
       const b=r.b, split=FR.facadeTable(b.tab,r.info) ? FR.towerGroups(b) : b.idx.length;
       t.tab = tabTex(b.tab,b.tabh);
       t.b = A('near', geom(b), { uTab: t.tab, uSel: -9, uCut: SHUT }, lo, r.hi, 330);
@@ -326,7 +329,7 @@ async function loadTile(k) {
     console.warn(e); } finally { loading--; plan(); poke(); }
 }
 const failedTiles = new Map(); const stats = { sh: 0, tiles: 0, frames: 0 };
-function touched(t) { if (st.walk && st.pz == null && !st.go && occ(st.ex, st.ey)) { [st.ex, st.ey] = outdoors(st.ex, st.ey); hashSoon(); poke(); } for (const a of clipAt) if (Math.abs(t.x - a.x) < a.h + 260 && Math.abs(t.y - a.y) < a.h + 260) a.dirty = 1; shAt.forEach((a, i) => { if (Math.hypot(t.x - a.x, t.y - a.y) < a.h * 1.5 + 400) shDirty[i] = shDirty[i] || 1; }); }
+function touched(t) { coast.refresh(t.x,t.y); if (st.walk && st.pz == null && !st.go && occ(st.ex, st.ey)) { [st.ex, st.ey] = outdoors(st.ex, st.ey); hashSoon(); poke(); } for (const a of clipAt) if (Math.abs(t.x - a.x) < a.h + 260 && Math.abs(t.y - a.y) < a.h + 260) a.dirty = 1; shAt.forEach((a, i) => { if (Math.hypot(t.x - a.x, t.y - a.y) < a.h * 1.5 + 400) shDirty[i] = shDirty[i] || 1; }); }
 // storefronts, for the tiles close enough to read them
 async function shopTile(t) {
   t.shop = 1; try { const D = await work({ t: 'json', url: `shops/${t.k}.bin` }); if (near.get(t.k) !== t || !t.set) return; const ids = new Map(); t.info.bin.forEach((b, i) => { if (!ids.has(b)) ids.set(b, i); }); const T = shop.add(D, t, ids, st.min, dow(0)), z = D.z.map(v => v / 50), lo = Math.min(...z) - 1, hi = Math.max(...z) + 6, set = { uFade: t.fade, uSel: sel && sel.t === t ? sel.id : -9, uPickTile: t.i * 96 + t.j }; T.uni = set; t.set.push(set); t.shop = T; T.m = [];
@@ -569,6 +572,8 @@ function busNote() { const n = live.good() ? `Buses are where the MTA last repor
 let wetSeen = 0; const wet = water({ R, U, cam, work, tex: (u, a) => tex(u, a), poke, small: small || touch, changed: () => waterUI() });
 const tide = sea({ R, U, cam, small: small || touch });
 const boards_ = billboards({ R, U, cam, poke, small: small || touch });
+const coast=beaches({R,U,cam,groundZ,poke,small});
+const rides=attractions({R,U,cam,near});
 const spruce_ = spruce({ R, U, cam }), today_ = () => { const d = new Date(YEAR, 0, st.day); return [d.getMonth(), d.getDate()]; }; spires_ = spires({ R, U, cam, poke }); spires_.changed = light;
 const signs_ = marquees({ R, U, cam, poke, small: small || touch, today: () => { const d = new Date(Date.UTC(YEAR, 0, st.day)); return d.toISOString().slice(0, 10); } });
 const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge;
@@ -705,10 +710,14 @@ function show(dt) { if (painted() && !st.walk && !film?.on && stats.frames) { //
     return;
   }
   fleet_.place(st.min * 60, new Date(YEAR, 0, st.day).getMonth()); roads.clock = st.min * 60; if (past) mv.vis.length = 0; else if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate);
+  U.uBeachBox.value.z=0;
+  const beach=!past && !st.mode && !mv.xOn && mv.x<.5 && !wet.id && coast(focus(),st,sky.falling()||U.uSnow.value>.05,$('#walkers').checked);
   if (!st.mode && mv.x < .5) tide.draw(rt, NF.value, past ? [] : (mv.boats || []).concat(fleet_.wakes));
+  if (beach) coast.draw(rt.depthTexture,NF.value);
   if (!past && !mv.xOn && mv.x<.5) { folk.move(focus(), st.min * 60, dayType(0) > 0, festive(...today_(), st.min * 60)); folk.shadows(); fauna.move(focus(), st.sun.alt, new Date(YEAR,0,st.day).getMonth(), st.day, st.min); }
   if (!past && !mv.xOn && mv.x<.5 && !data()) { boards_.draw(st.walk ? 0 : st.d, rt.depthTexture, NF.value); signs_.draw(st.walk ? 0 : st.d, rt.depthTexture, NF.value); } else boards_.seen = signs_.seen = false; if (!past && !mv.xOn && mv.x < .5 && !data() && !painted()) spires_.draw(rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) roads.dow=dow(0), roads.day=st.day, roads.draw(focus(),st.min*60,dayType(0),new Date(YEAR,0,st.day).getMonth(),rt.depthTexture,NF.value);
+  if (!past && !mv.xOn && mv.x<.5 && !data()) rides(rt.depthTexture,NF.value,st.now||st.rate);
   if (!past && !mv.xOn && mv.x<.5 && !data() && treeUp(...today_())) spruce_.draw(st.min / 60, rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) folk.draw(new Date(YEAR,0,st.day).getMonth(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) fauna.draw(focus(), rt.depthTexture, NF.value);
@@ -1467,7 +1476,7 @@ function leaveTools() {
   if(st.walk) setWalk(false);
 }
 function visit(hit) {
-  if ((!hit.d || hit.zoo || hit.film || hit.pix || hit.store || hit.ship) && !only.includes(hit)) only.clear();
+  if ((!hit.d || hit.seaside || hit.zoo || hit.film || hit.pix || hit.store || hit.ship) && !only.includes(hit)) only.clear();
   if (hit.pix) return pixels();
   if (hit.film) return backOut();
   leaveTools();
@@ -1506,9 +1515,14 @@ function visit(hit) {
     if (!mv.xOn && !only.stations) $('#bSub').click();
     flyTo({x:s.x,y:s.y,d:750,az:0,tilt:55,then:()=>scard(s)});
   } else if (hit.d) {
+    if (hit.seaside) {
+      if (past()) $('#yrx').click();
+      if (mv.xOn) $('#bSub').click();
+      if (st.mode) setMode(0);
+    }
     if (hit.zoo) { if (past()) $('#yrx').click(); if (mv.xOn) $('#bSub').click(); if (st.mode) setMode(0); $('#wild').checked = true; }
     const v = hit.warm && st.day > 95 && st.day < 300 ? hit.warm : hit;
-    flyTo({x:v.x,y:v.y,d:v.d,az:v.az,tilt:v.t,then:hit.k==='cem' ? ()=>graveNear(hit.x,hit.y).then(g=>g && showGrave(g)).catch(()=>{}) : undefined});
+    flyTo({x:v.x,y:v.y,d:v.seaside&&W_<H_?v.d*Math.min(1.85,H_/W_):v.d,az:v.az,tilt:v.t,then:hit.k==='cem' ? ()=>graveNear(hit.x,hit.y).then(g=>g && showGrave(g)).catch(()=>{}) : undefined});
   } else {
     if (st.mode===7) setMode(0);
     const point=hit.coords ? PJ(...hit.coords) : hit.coordsXY || {x:hit.x,y:hit.y};
@@ -1521,14 +1535,30 @@ function visit(hit) {
 // Each zoo opens on animals that are outdoors all year. In the warm months the Bronx Zoo opens on the giraffes.
 places.push(...[['Bronx Zoo','Bronx',32347,39480,72,335,46],['Central Park Zoo','Manhattan',24407,30488,62,30,46],['Queens Zoo','Queens',34795,28004,72,20,46],['Prospect Park Zoo','Brooklyn',24987,19130,70,20,46],['New York Aquarium','Brooklyn',24160,8960,66,350,46],['Staten Island Zoo','Staten Island',12189,14606,58,20,46]].map(([name,meta,x,y,d,az,t],i)=>({name,meta,match:normalize(name+' '+meta+' animals'),x,y,d,az,t,zoo:1,secret:i>0,...(i?{}:{warm:{x:32153,y:39352,d:110,az:20,t:48}})})));
 setTimeout(() => pools().then(L => { for (const [n, , a, r] of L) if (!/Wading|Diving/.test(n)) { const X = r[0].filter((_, i) => !(i % 2)), Y = r[0].filter((_, i) => i % 2), m = v => (Math.min(...v) + Math.max(...v)) / 20; places.push({ name: n, meta: 'Outdoor pool', match: normalize(n + ' swimming outdoor'), x: m(X), y: m(Y), d: a > 900 ? 230 : 120, az: 20, t: 50, secret: 1 }); } }), 6000);
+for(const [name,terms,x,y,d,az,t,meta] of [
+  ['Coney Island Cyclone','cyclone roller coaster luna park',23910,9027,219,90,19,'Brooklyn'],
+  ["Deno’s Wonder Wheel",'wonder wheel coney island ferris wheel',23788,8966,174,354,17,'Brooklyn'],
+  ['Riegelmann Boardwalk','boardwalk coney island',23766,8868,107,255,19,'Brooklyn'],
+  ['Coney Island Beach','',23770,8784,162,173,31,'Brooklyn'],
+  ['Brighton Beach','',25221,8940,190,174,40,'Brooklyn'],
+  ['Manhattan Beach','',26848,9196,195,180,34,'Brooklyn'],
+  ['Rockaway Beach','',39415,10445,189,161,39,'Queens'],
+  ['Orchard Beach','',39591,41628,204,107,36,'Bronx'],
+  ['Midland Beach','',14702,8539,181,120,29,'Staten Island']
+])places.push({name,meta,x,y,d,az,t,match:normalize(terms+' '+name+' '+meta),seaside:true,secret:1});
 places.push({name:'The city in 16 bits',meta:'Pixel art',match:'16 bit 16bit sixteen bit pixel art pixels retro arcade video game',pix:1,secret:1});
 // the pixel city: found by searching, three quick taps on the title or an old cheat code. It opens in the nearest of its neighborhoods
 function pixels(){
   const {x,y}=focus(),d=st.day;
-  const places=[['slope',23905,20385],['midtown',24030,28716],['village',21842,26690],['jackson',31822,28249]];
+  const places=[['slope',23905,20385],['midtown',24030,28716],['village',21842,26690],['jackson',31822,28249],['coney',23775,8910]];
   const place=places.sort((a,b)=>Math.hypot(a[1]-x,a[2]-y)-Math.hypot(b[1]-x,b[2]-y))[0][0];
   const season=sky.id==='snow'?'winter':d<60||d>=335?'winter':d<152?'spring':d<258?'summer':'fall';
   const params=new URLSearchParams({place,hour:(st.min/60).toFixed(4),season,day:d,year:YEAR});
+  if(place==='coney'){
+    const closest=[['wheel',23788,8966],['cyclone',23910,9027],['boardwalk',23765,8870],['beach',23770,8790]]
+      .sort((a,b)=>Math.hypot(a[1]-x,a[2]-y)-Math.hypot(b[1]-x,b[2]-y))[0];
+    if(Math.hypot(closest[1]-x,closest[2]-y)<220)params.set('spot',closest[0]);
+  }
   if(sky.id==='rain'||sky.id==='snow'){
     params.set('wet','1');params.set('strength',sky.amt.toFixed(2));
     params.set('precip',sky.id);

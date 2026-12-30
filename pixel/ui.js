@@ -8,11 +8,14 @@ function in3D(b){
   const [x,y]=city(...b.c0),d=Math.max(165,Math.round(3.9*(b.H||b.h)));
   const day=st.day||[114,195,290,20][SEAS.indexOf(st.season)];
   const wet=st.wet?(snowing()?'n':'')+(st.intensity<.42?'i':st.intensity>.8?'m':snowing()?'':'r'):'';
-  return home+'#'+[x,y,d,Math.round((360-D.ang+90*st.view)%360),39,0,day,st.min|0,'f'+wet,st.year,0,b.bin,x,y].join(',')
+  const ride=b.bin===3347224||b.bin===3326898;
+  const angle=ride?(b.bin===3347224?354:90):Math.round((360-D.ang+90*st.view)%360);
+  return home+'#'+[x,y,d,angle,ride?22:39,0,day,st.min|0,'f'+wet,st.year,ride?1:0,...(ride?[]:[b.bin,x,y])].join(',')
 }
 // Frame the elevated train and the person below it at the same time.
 function lookUp(){
   if(st.top)return 0;
+  if(seaside)return seaside.look();
   let offset=14;
   if(el&&!(st.view%2))offset+=Math.max(0,39-Math.abs(me.y-el.y)*.85);
   if(D.id==='midtown'&&st.view===0)offset+=Math.max(0,51-Math.hypot(me.x-100,me.y-150));
@@ -186,6 +189,11 @@ R(crest,12,0,1,4,'#fff2cb');R(crest,11,2,3,1,'#fff2cb');
 addEventListener('resize',fitView,SIG);
 const z=innerWidth<700?2:innerWidth>1800?4:3;
 st.zoom=Math.round(num('zoom',1,6,KEEP.zoom||z-((D.id==='midtown'||el||D.id==='village')&&z>2?1:0)));
+$('#pier').hidden=!seaside;
+if(seaside){
+  if(!Q.has('at'))seaside.jump(Q.get('spot')||'wheel',true);
+  for(const b of document.querySelectorAll('#pier button'))b.onclick=()=>seaside.jump(b.dataset.spot)
+}
 fitView();
 const a=performance.now();redo(1);
 window.__p={builds:()=>builds,LIGHTS,lanes,st,me,cars,folk,ft,D,T,items:()=>items,ms:()=>performance.now()-a,built:performance.now()-a,redo,zoom,tap,center,step,route,free,city};
@@ -196,7 +204,7 @@ for(const b of document.querySelectorAll('#go button')){
   b.setAttribute('aria-pressed',b.dataset.p===D.id);b.onclick=()=>switchPlace(b.dataset.p)
 }
 say('');
-if((!Q.has('stop')||Q.has('tip'))&&RUN===1){
+if(!seaside&&(!Q.has('stop')||Q.has('tip'))&&RUN===1){
   say(matchMedia('(pointer:coarse)').matches?'Tap to walk. Drag to look around.':'Walk with the arrow keys',
     'Drag to explore. Tap a building, tree or subway entrance for a closer look.',null,true)
 }

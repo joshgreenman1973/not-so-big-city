@@ -151,7 +151,7 @@ export const goneMaskVS = `precision highp float; in vec3 position; uniform vec3
 export const PAL_N = 28;
 
 // plain surfaces on monuments: weathered copper, gold leaf, white steel, marble, red steel, bronzed steel, concrete, gray steel, planting, yellow, dark bronze, pale blue
-const PAINT = 'const vec3 uPaint[20]=vec3[20](vec3(.6),vec3(.53,.70,.62),vec3(.86,.68,.27),vec3(.90,.91,.90),vec3(.82,.79,.72),vec3(.72,.20,.17),vec3(.64,.39,.28),vec3(.68,.67,.64),vec3(.55,.58,.60),vec3(.40,.53,.29),vec3(.86,.74,.36),vec3(.27,.31,.27),vec3(.62,.72,.80),vec3(.37,.26,.20),vec3(.40,.245,.175),vec3(.42,.47,.24),vec3(.13,.15,.17),vec3(.17,.125,.10),vec3(.36,.62,.90),vec3(.956,.942,.895));';
+const PAINT = 'const vec3 uPaint[26]=vec3[26](vec3(.6),vec3(.53,.70,.62),vec3(.86,.68,.27),vec3(.90,.91,.90),vec3(.82,.79,.72),vec3(.72,.20,.17),vec3(.64,.39,.28),vec3(.68,.67,.64),vec3(.55,.58,.60),vec3(.40,.53,.29),vec3(.86,.74,.36),vec3(.27,.31,.27),vec3(.62,.72,.80),vec3(.37,.26,.20),vec3(.40,.245,.175),vec3(.42,.47,.24),vec3(.13,.15,.17),vec3(.17,.125,.10),vec3(.36,.62,.90),vec3(.956,.942,.895),vec3(.5),vec3(.5),vec3(.5),vec3(.5),vec3(.91,.108,.055),vec3(1.,.76,.32));';
 export const solidVS = far => COMMON + ALBEDO + `
 in vec4 aPos, aNrm; ${far ? '' : `in vec2 aWal, aTB; ${PAINT} flat out vec2 vTB;`} uniform sampler2D uTab; uniform float uS, uDeck, uShed; uniform vec2 uBlock;
 out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge, vLot; flat out int vKey;
@@ -532,7 +532,7 @@ void main(){
   float s=uNight<.999?shadow(vW,n):1.; if(uMode<.5) c*=1.+.16*grain(vW); vec3 L=lit(c,n,vW,s);${far ? '' : `
   if((vMt<-31.5&&vMt>-57.5||vMt<-95.5)&&uMode<.5&&uDeck<.5&&abs(n.z)<.3&&abs(vId-uSel)>.5) L=facade(n,s);
   if(vMt<=-21. && vMt>=-23. && abs(n.z)<.28 && abs(vId-uSel)>.5) L=arenaFront(int(.5-vMt),L,n,s);
-  if(uMode<.5&&vMt<-13.5){ int k=int(.5-vMt); if(k==19) L+=lin(c)*uNight*vec3(.23,.205,.165)*(.35+.65*exp(-abs(vF.x-13.)*.15)); if(k==18) L+=lin(vC)*mix(.12,1.5,uNight); if(k==16){ vec3 v=normalize(vW-uCam),r=reflect(v,n); vec2 a=vec2(dot(vW.xy,vec2(-n.y,n.x)),vF.x)/vec2(1.8,3.); L+=lin(skyc(vec3(r.xy,max(r.z,.02))))*(.04+.26*pow(1.-abs(dot(n,v)),4.))*(vF.x<9.?.45:1.)+vec3(1.,.72,.42)*(.03+uNight*.42)*(.55+.45*spot(floor(a))); } if(k==17&&n.z<-.5) L+=lin(vC)*vec3(1.,.8,.55)*uNight*.5; }`}
+  if(uMode<.5&&vMt<-13.5){ int k=int(.5-vMt); if(k==24||k==25) L+=lin(c)*(.18+1.92*uNight); if(k==19) L+=lin(c)*uNight*vec3(.23,.205,.165)*(.35+.65*exp(-abs(vF.x-13.)*.15)); if(k==18) L+=lin(vC)*mix(.12,1.5,uNight); if(k==16){ vec3 v=normalize(vW-uCam),r=reflect(v,n); vec2 a=vec2(dot(vW.xy,vec2(-n.y,n.x)),vF.x)/vec2(1.8,3.); L+=lin(skyc(vec3(r.xy,max(r.z,.02))))*(.04+.26*pow(1.-abs(dot(n,v)),4.))*(vF.x<9.?.45:1.)+vec3(1.,.72,.42)*(.03+uNight*.42)*(.55+.45*spot(floor(a))); } if(k==17&&n.z<-.5) L+=lin(vC)*vec3(1.,.8,.55)*uNight*.5; }`}
   if(uMode<.5&&uDusk+uWin>0.){ if(uDusk>0.) L+=lin(c)*street(vW.xy,vF.x)*(vF.w>1.5?.5:n.z>.5?.05:.62)*pooled(vW); if(vUse>-.5&&vF.w>.5&&vF.w<1.5&&vF.x>.6&&abs(n.z)<.3){ vec2 q;
     float fh=vUse>2.5&&vUse<4.5?3.9:3.1; ${far ? `q=vec2(dot(vW.xy,vec2(-n.y,n.x))/3.+5000.,vF.x/fh); int key=int(floor(dot(vW.xy,n.xy)/12.));` : `${WALLGRID}`}
     if(${far ? '' : 'cut||'}vUse<1.5&&vF.z<2.75&&q.y>=2.95){} else { vec3 v=normalize(vW-uCam); float fc=abs(dot(n,v)), w=distance(vW,uCam);
@@ -658,7 +658,26 @@ void main(){
   vec3 clean=c; // before stains, snow and rain, so streetlight falls evenly
   float pave=(1.-smoothstep(.57,.70,dot(c,vec3(.3,.59,.11))))*(1.-smoothstep(.05,.10,max(max(c.r,c.g),c.b)-min(min(c.r,c.g),c.b)));
   ${far ? '' : `if(uMode<.5){ float dc=distance(vW,uCam), nr=1.-smoothstep(60.,460.,dc), lu=dot(c,vec3(.3,.59,.11)), side=smoothstep(.77,.84,lu)*(1.-smoothstep(.05,.10,max(max(c.r,c.g),c.b)-min(min(c.r,c.g),c.b)))*(1.-wt);
-    vec2 q=vec2(dot(x,uPav.xy),dot(x,vec2(-uPav.y,uPav.x)))/1.524; float k=1.-smoothstep(60.,150.,dc); c*=1.-side*nr*.15;
+    float k=1.-smoothstep(60.,150.,dc);
+    // The ground atlas has distinct survey colors for sand and boardwalk.
+    // Restrict the high-frequency work to those two materials close up.
+    if(nr>0.&&distance(c,vec3(221.,211.,186.)/255.)<.014){
+      float dunes=texture(uLeaves,vec3(x*.022,.45)).r-.5;
+      float grit=texture(uLeaves,vec3(x*.68,.21)).r-.5;
+      float wash=1.-smoothstep(.12,1.32,vW.z+.16*dunes);
+      c*=1.+nr*(.15*dunes+.085*grit*k-.22*wash);
+    }
+    if(nr>0.&&distance(c,vec3(196.,183.,162.)/255.)<.014){
+      vec2 dir=(x.y< -14000.&&x.x> -3000.&&x.x<2000.)?vec2(.99027,.13917):uPav.xy;
+      vec2 plank=vec2(dot(x,dir),dot(x,vec2(-dir.y,dir.x)));
+      float lane=floor(plank.y/3.6),sg=mod(lane,2.)*2.-1.;
+      float a=(plank.x+plank.y*sg)/.205,f=fwidth(a)+.01;
+      float joint=1.-smoothstep(.022,.022+.65*f,abs(fract(a)-.5));
+      float seam=edge(abs(fract(plank.y/3.6)-.5)*3.6,fwidth(plank.y)+.01,.024);
+      float board=spot(vec2(floor(a+.5),lane));
+      c*=1.+nr*(-.052+(1.-smoothstep(.22,1.35,f))*(.15*(board-.5)-.33*joint)-.25*seam);
+    }
+    vec2 q=vec2(dot(x,uPav.xy),dot(x,vec2(-uPav.y,uPav.x)))/1.524; c*=1.-side*nr*.15;
     vec2 wt_=(x-uWayC.xy)/uWayC.z; if(side>.05&&uWayC.w>0.&&max(abs(wt_.x),abs(wt_.y))<.5){ vec4 W=texture(uWay,wt_+.5); if(W.x>-9.){ c=mix(c,walk(c,x,W,k),side*(1.-smoothstep(150.,235.,dc)));
       vec2 v=vec2(-sin(W.x),cos(W.x)); v*=dot(x-W.yz,v)<0.?1.:-1.; vec4 g=texture(uC0,(x+v*.2-uCB0.xy)/uCB0.z*.5+.5); float gl=dot(g.rgb,vec3(.3,.59,.11))/max(g.a,.01), cb=side*k*(1.-smoothstep(.64,.74,gl))*step(.5,g.a)*(1.-smoothstep(.7,.95,e0)), along=dot(x-W.yz,vec2(-v.y,v.x)); // the curb: a strip of granite, concrete or steel along the street
       float kind=spot(floor(W.yz)+floor(along/42.)), jt=edge((.5-abs(fract(along/2.1)-.5))*2.1,abs(dot(dFdx(x),vec2(-v.y,v.x)))+abs(dot(dFdy(x),vec2(-v.y,v.x))),.006); vec3 cs=kind<.3?vec3(.60,.615,.62):kind<.75?vec3(.73,.73,.71):vec3(.50,.50,.49); c=mix(c,cs*(1.-.25*jt),cb*.9); } }
@@ -1207,6 +1226,7 @@ float glint(vec3 n, vec3 v, float rough){ vec3 h=normalize(v+uSunDir); float c=m
 `;
 export const seaVS = `precision highp float; in vec3 position; void main(){ gl_Position=vec4(position.xy,0.,1.); }`;
 export const seaFS = steps => COMMON + LIGHT + HID + RIPPLE + `
+uniform sampler2D uBeach; uniform vec3 uBeachBox;
 uniform mat4 uInvVP; uniform vec4 uBoat[6]; uniform vec2 uHull[6]; uniform int uBoats; layout(location=0) out vec4 o;
 // wash astern and the V of waves off the bow; both fade with distance and grow with speed
 float wake(vec2 p, float px, inout vec2 s){ float f=0.; for(int i=0;i<uBoats;i++){ vec4 b=uBoat[i]; vec2 h=uHull[i], d=p-b.xy; if(b.w<.6||dot(d,d)>1e6) continue; float c=cos(b.z), n=sin(b.z), u=-(d.x*c+d.y*n), v=d.y*c-d.x*n, w=abs(v), t=u+h.x, k=u-h.x*.9, z=clamp(b.w/9.,.2,1.3);
@@ -1220,6 +1240,19 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 b=texelFetch(uShot,q,0); float
   vec2 u=gl_FragCoord.xy/vec2(textureSize(uShot,0)); vec4 e=uInvVP*vec4(u*2.-1.,z*2.-1.,1.); vec3 P=e.xyz/e.w, v=uCam-P; float dw=length(v); v/=dw;
   float px=dw/uPx/sqrt(max(v.z,.03)), rough, amp=mix(1.,.42,smoothstep(.8,2.,P.z))*(abs(wt-.5)<.03?.45:1.); // ponds and lakes above the tide are calmer
   vec2 s=slopes(P.xy,px,amp,rough); float foam=wake(P.xy,px,s); vec2 j=vec2(ign(gl_FragCoord.xy),ign(gl_FragCoord.yx+17.))-.5; vec3 n=normalize(vec3(-s-j*sqrt(rough)*1.1,1.)), m=normalize(vec3(-s,1.));
+  if(uBeachBox.z>0.){
+    vec2 at=(P.xy-uBeachBox.xy)*uBeachBox.z+.5;
+    if(max(abs(at.x-.5),abs(at.y-.5))<.499){
+      float shore=texture(uBeach,at).r;
+      if(shore>.02){
+        float noise=texture(uWave,P.xy*.04+s*.03).r-.5;
+        float crest=fract(3.3*shore-uWT*.195+.19*noise+.055*sin(P.x*.33+P.y*.25));
+        float lace=smoothstep(.32,.7,texture(uWave,P.xy*.18+s*.05).g);
+        float line=1.-smoothstep(.025,.18+px*.02,abs(crest-.54));
+        foam=max(foam,smoothstep(.08,.78,shore)*(.24+.76*lace)*(.15+.83*line)*(1.-smoothstep(.55,2.,px)));
+      }
+    }
+  }
   float c=max(dot(m,v),.02), F=fres(c,rough); vec3 r=reflect(-v,n); r.z=abs(r.z)+.004; r=normalize(r);
   float sh=uNight<.999?shadow(P,vec3(0.,0.,1.)):0.; vec4 M=mirror(P,r,dw,${steps}); M.rgb*=1.+uNight*5.*smoothstep(.03,.3,dot(M.rgb,vec3(.33))); vec3 R=mix(lin(skyc(r)),M.rgb,M.a); // lit windows are far brighter than the screen can show, so their reflections are lifted
   float swim=step(abs(wt-.5),.03); if(swim>.5){ wt=1.; } // half-covered is how the ground marks a swimming pool: clear water, no silt

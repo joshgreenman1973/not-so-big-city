@@ -12,6 +12,7 @@ skyline=['manifest.json','city0.bin']
 stamp('worker.js',['facade.bin','mixed.bin'])
 stamp('app.js',['worker.js',*skyline])
 stamp('index.html',skyline)
+stamp('beaches.js',['beaches.json'])
 stamp('boards.js',['boards.json'])
 stamp('mapplaces.js',['labels.json'])
 stamp('graves.js',['graves.json','buried.json'])

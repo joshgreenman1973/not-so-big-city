@@ -1,6 +1,6 @@
 """A few blocks of one neighborhood, turned to run square with their own street grid -> pixel/<place>.json. Run pixel/pack.py to include the result in the standalone page.
-Usage: bake.py slope|midtown|village|jackson"""
-import sys,json,gzip,pickle,glob; sys.path.insert(0,'bake')
+Usage: bake.py slope|midtown|village|jackson|coney"""
+import os,sys,json,gzip,pickle,glob; sys.path.insert(0,'bake')
 import numpy as np,pandas as pd,shapely as sh
 from collections import defaultdict
 PL=sys.argv[1]
@@ -29,6 +29,7 @@ a=pd.read_pickle('work/attrs.pkl'); g=np.load('work/fp_model.npy',allow_pickle=T
 G=sh.from_wkb(g); ids=np.sort(sh.STRtree(G).query(win,predicate='intersects')); B=[]
 for i in ids:
     r=a.iloc[i]
+    if PL=='coney' and int(r.bin) in (3347224,3326898): continue  # drawn as rides
     for part in sh.get_parts(G[i]):
         c=square(sh.get_coordinates(sh.simplify(sh.Polygon(loc(part.exterior.coords)),.25).exterior)); p=sh.make_valid(sh.Polygon(c)); 
         for p in sh.get_parts(p):
@@ -106,12 +107,14 @@ rd=lambda f:json.load(gzip.open(f))
 inside=lambda q,m=0:(q[:,0]>-m)&(q[:,0]<W+m)&(q[:,1]>-m)&(q[:,1]<H+m)
 D=[]
 for i,j in tiles(500):
+    if not os.path.exists(f'site/fronts/{i}-{j}.bin'): continue
     b=gzip.open(f'site/fronts/{i}-{j}.bin').read(); n,m=np.frombuffer(b[:8],'<u4'); q=np.frombuffer(b[8:8+n*8],'<i2').reshape(-1,4); o=8+n*8+m*8; s=np.frombuffer(b[o:o+n*4],'u1').reshape(-1,4); X=b[o+n*4+m*4:]; X=np.frombuffer(X,'u1').reshape(-1,8) if len(X) else np.zeros((n,8),'u1')
     p=loc(q[:,:2]/100+[i*500+250,j*500+250]); k=inside(p)
     for z in np.flatnonzero(k): D.append(R(p[z],1)+[int(round(ang(q[z,3]/1e4)/(np.pi/2)))%4,s[z,0]/100,s[z,1]/100,int(s[z,2]),int(s[z,3]),X[z,0]/20,int(X[z,4])])
 print('doors',len(D),'stoops',sum(d[8]>0 for d in D))
 S=[]
 for i,j in tiles(500):
+    if not os.path.exists(f'site/shops/{i}-{j}.bin'): continue
     d=rd(f'site/shops/{i}-{j}.bin'); p=loc(np.c_[np.array(d['x'])/50+i*500,np.array(d['y'])/50+j*500]); k=inside(p)
     for z in np.flatnonzero(k): S.append(R(p[z],1)+[int(round(ang(d['a'][z]/1000)/(np.pi/2)))%4,d['w'][z]/20,d['h'][z]/20,d['k'][z]&31,d['n'][z],int(d['k'][z]&64>0)])
 print('shops',len(S),[s[6] for s in S][:80])
@@ -124,6 +127,7 @@ for i,j in tiles(2000):
 print({k:len(v) for k,v in F.items()})
 st=[];cw=[]
 for i,j in tiles(1000):
+    if not os.path.exists(f'site/curbs/{i}_{j}.bin'): continue
     d=rd(f'site/curbs/{i}_{j}.bin')
     for r in d.get('s',[]):
         p=loc([[r[0]/10,r[1]/10]])
@@ -137,6 +141,7 @@ for i,j in tiles(1000):
 print('corners',st,'crosswalks',len(cw))
 wk=[]
 for i,j in tiles(1000):
+    if not os.path.exists(f'site/walk/{i}_{j}.bin'): continue
     for r in rd(f'site/walk/{i}_{j}.bin'):
         o=14 if r[2]>3 else 10; n=r[o]; x=y=0; P=[]
         for z in range(n): x+=r[o+1+z*3]; y+=r[o+2+z*3]; P.append((x/10,y/10))
@@ -196,5 +201,18 @@ seen=[]; LT=[x for x in LT if not any(np.hypot(x[0]-y[0],x[1]-y[1])<1.2 for y in
 e=json.load(open('site/entrances.json'))['rows']; p=loc([[x[0]/10,x[1]/10] for x in e]); m=inside(p); EN=[R(p[z],1)+[round(float(ang(e[z][3]/1000)),2),e[z][4],e[z][5],e[z][6]] for z in np.flatnonzero(m)]
 q=json.load(open('site/vendors.json')); vr=np.array(q['rows'],float).reshape(-1,7); p=loc(vr[:,:2]/10); m=inside(p); VE=[R(p[z],1)+[int(round(ang(vr[z,3]/1000)/(np.pi/2)))%4,q['kinds'][int(vr[z,4])]] for z in np.flatnonzero(m)]
 print('lights',len(LT),'entrances',EN,'vendors',VE[:6],len(VE),'bus',F['bus'])
-json.dump(dict(id=PL,ang=round(float(np.degrees(T)),2),lights=LT,entr=EN,vend=VE,paths=P,W=W,H=H,RES=RES,ground=rle,b=B,doors=D,shops=S,fix=dict(F),corners=st,cross=cw,walks=wk,trees=TR,species=[str(x) for x in t['names']],gear=gear,courts=court),open(f'pixel/{PL}.json','w'),separators=(',',':'),ensure_ascii=False)
+extra={}
+if PL=='coney':
+    # Sample the mapped high water edge every two metres along the boardwalk.
+    water=sh.from_wkb(pickle.load(open('work/water.pkl','rb')))
+    water=sh.union_all(water[sh.STRtree(water).query(win,predicate='intersects')])
+    coast=[]
+    for x in range(0,W+1,2):
+        cut=water.intersection(sh.LineString([O+x*U,O+x*U+V*200]))
+        coast.append(float(loc(sh.get_coordinates(cut))[:,1].max()) if not cut.is_empty else np.nan)
+    # Bridge the narrow rock groynes where the water polygon splits.
+    from scipy.ndimage import median_filter
+    valid=np.flatnonzero(np.isfinite(coast))
+    extra['coast']=R(median_filter(np.interp(np.arange(len(coast)),valid,np.array(coast)[valid]),size=9),1)
+json.dump(dict(**extra,id=PL,ang=round(float(np.degrees(T)),2),lights=LT,entr=EN,vend=VE,paths=P,W=W,H=H,RES=RES,ground=rle,b=B,doors=D,shops=S,fix=dict(F),corners=st,cross=cw,walks=wk,trees=TR,species=[str(x) for x in t['names']],gear=gear,courts=court),open(f'pixel/{PL}.json','w'),separators=(',',':'),ensure_ascii=False)
 import os; print('KB',os.path.getsize(f'pixel/{PL}.json')//1024)

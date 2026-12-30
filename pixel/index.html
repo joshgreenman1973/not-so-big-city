@@ -76,6 +76,16 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margi
 @media(max-height:560px){#head{width:max-content;right:auto}#place{width:auto;flex:none}#card{top:var(--above);right:var(--right);left:auto;transform:none;bottom:auto;max-width:calc(100vw - 390px);padding:9px 36px 9px 11px}#card.tip span{display:none}}
 @media(max-height:560px) and (max-width:730px){#card{top:auto;bottom:calc(var(--bottom) + 112px);max-width:310px}#card.tip{display:none}}
 @media(max-height:560px) and (max-width:369px){#head{width:calc(100vw - 18px)}#place{width:0;flex:1}}
+#pier{display:flex;gap:5px;margin-top:5px}
+#pier button{color:var(--gold);flex:1;font-size:16px;min-height:30px;padding:3px 5px}
+@media(max-width:400px){#pier button{padding:3px 1px;font-size:14px}#pier{gap:3px}}
+@media(min-width:810px) {
+  #head:has(#pier:not([hidden])){display:flex;align-items:center;gap:12px;padding:6px 8px 7px}
+  #head:has(#pier:not([hidden])) :is(h1,#go,#credit){display:none}
+  #head:has(#pier:not([hidden])) #place{display:block}
+  #pier{margin:0}#pier button{min-height:40px;padding:5px 10px}
+}
+@media(min-width:941px) and (max-width:1130px){#credit{display:none}}
 </style></head><body>
 <canvas id="view" role="img" aria-label="Pixel-art New York. Tap the street or use the arrow keys to walk. Drag to look around."></canvas>
 <header id="head" class="box">
@@ -84,13 +94,17 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margi
     <nav id="more"><a id="back" href="../">Back to 3D</a><button id="about" class="plain" aria-haspopup="dialog">About</button><a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></nav>
   </div>
   <div id="go" role="group" aria-label="Neighborhood"></div>
+  <nav id="pier" hidden aria-label="Jump to a Coney Island landmark">
+    <button data-spot="wheel">Wheel</button><button data-spot="cyclone">Cyclone</button>
+    <button data-spot="boardwalk">Boardwalk</button><button data-spot="beach">Beach</button>
+  </nav>
 </header>
 <dialog id="facts" class="box" aria-label="About the city in 16 bits">
   <b>Explore the city in 16 bits</b>
   <p>Tap the ground to walk. Drag to look around. Pinch to zoom. Use the crosshair to find yourself again. Tap buildings, trees, bus stops and subway entrances for details.</p>
   <p>Walk with the arrow keys or WASD. Hold Shift to run. Press C to center the view, T to turn, V to change views or H to hide the controls. Escape cancels a walk.</p>
   <b>What is real here</b><p>Streets, building outlines, shop names, trees, bus stops and signs come from the 3D city. Street view compresses tall towers. Overhead view keeps the scale and moves shadows with the sun.</p>
-  <p>People, traffic, train movements, animals and rooms are invented, as are most details of windows and roofs. The clock changes daylight. Life on the street continues when you pause it.</p>
+  <p>People, traffic, train movements, animals and rooms are invented, as are most details of windows and roofs. The Coney Island rides and crowds are animated illustrations. The clock changes daylight. Life on the street continues when you pause it.</p>
   <p>Map data comes in part from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. <a id="how" href="../method.html">How the city was made</a></p><button id="shut" autofocus>Close</button>
 </dialog>
 <div id="card" class="box" hidden><div role="status"><b></b><span></span></div><a id="model" hidden>See in 3D</a><button class="plain" id="dismiss" aria-label="Dismiss">x</button></div>
@@ -127,6 +141,7 @@ $('#back').onclick=e=>{if(!e.metaKey&&!e.ctrlKey&&document.referrer.startsWith(h
 function play(PL){
  const HOOD=PLACES[PL],ME=++RUN;
  if(AC)AC.abort();AC=new AbortController();const SIG={signal:AC.signal};
+@RIDES@
 @ART@
 @TOWER@
 @GAME@
