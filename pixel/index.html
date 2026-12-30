@@ -48,7 +48,7 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margi
 #dismiss{position:absolute;top:2px;right:2px;min-width:36px;height:36px;line-height:30px;font-size:20px;text-decoration:none}
 #facts{margin:auto;width:min(470px,calc(100vw - 32px));max-height:calc(100dvh - 40px);padding:18px;overscroll-behavior:contain;color:var(--paper)}
 #facts::backdrop{background:#101028aa}
-#load{position:fixed;inset:0;display:grid;place-items:center;background:#181828}
+#load{position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:16px;padding:18px;text-align:center;background:#181828;z-index:10}
 #show{position:fixed;bottom:var(--bottom);right:var(--right);opacity:.8}
 [hidden],.quiet #head,.quiet #bar,body:not(.quiet) #show{display:none!important}
 @media(max-width:1060px),(max-height:560px){
@@ -69,7 +69,8 @@ input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margi
   #card b{font-size:16px;line-height:19px}
   #card.tip span{display:none}
 }
-@media(max-width:390px){#head canvas{display:none}#bar button{min-width:34px;padding:4px}#more,.title{gap:8px}#bar,#tools,#clock{gap:4px}#bar #turn{flex:0 0 auto}}
+@media(max-width:440px){#head canvas{display:none}#place{font-size:14px;padding-inline:3px}}
+@media(max-width:390px){#bar button{min-width:34px;padding:4px}#more,.title{gap:8px}#bar,#tools,#clock{gap:4px}#bar #turn{flex:0 0 auto}}
 @media(max-width:345px){#bar button{min-width:31px;font-size:14px}#bar #top,#bar #turn{padding:2px}#more{font-size:14px}#place{padding:4px}#bar{padding:5px}}
 @media(max-height:560px){#head{width:max-content;right:auto}#place{width:auto;flex:none}#card{top:var(--above);right:var(--right);left:auto;transform:none;bottom:auto;max-width:calc(100vw - 390px);padding:9px 36px 9px 11px}#card.tip span{display:none}}
 @media(max-height:560px) and (max-width:730px){#card{top:auto;bottom:calc(var(--bottom) + 112px);max-width:310px}#card.tip{display:none}}
@@ -143,19 +144,45 @@ for(const borough of ['Manhattan','Brooklyn','Queens','The Bronx','Staten Island
     if(place.borough===borough)group.append(new Option(place.name,id));
   $('#place').append(group)
 }
-// Only the neighborhood you're in is downloaded.
-async function visit(id){
-  const load=$('#load');load.hidden=false;load.textContent='Drawing the blocks';
+// Keep only the current scene in memory. The renderer adds geometry and
+// street furniture to its map, so it needs fresh records on a return visit.
+async function visit(id,params){
+  const load=$('#load'),picker=$('#place'),previous=window.__p?.D.id,run=RUN;
+  picker.disabled=true;load.hidden=false;load.textContent='Drawing '+PLACES[id].name;
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
   try{
-    if(!PLACES[id].b){
-      const r=await fetch(id+'.json?v='+PLACES[id].v);if(!r.ok)throw 0;
-      Object.assign(PLACES[id],await r.json())
+    const entry=PLACES[id];
+    let data;
+    if(entry.b)data=structuredClone(entry); // single-file edition
+    else{
+      const r=await fetch(id+'.json?v='+entry.v,{signal:controller.signal});
+      if(!r.ok)throw Error('Map request failed ('+r.status+')');
+      data=await r.json()
     }
-  }catch{
-    const again=document.createElement('button');again.textContent='Try again';again.onclick=()=>visit(id);
-    load.textContent='That neighborhood did not load. ';load.append(again);return
+    if(data.id!==id||!Array.isArray(data.b)||!data.ground)throw Error('Invalid map');
+    await new Promise(resolve=>setTimeout(resolve,40));
+    play(data);
+    if(params)history.replaceState(null,'','#'+params)
+  }catch(err){
+    const failed=run!==RUN;
+    if(failed){AC?.abort();window.__p=null}
+    console.error('Could not open '+id,err);
+    load.textContent='Could not open '+PLACES[id].name+'.';
+    const action=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;load.append(b);return b};
+    const retry=action('Try again',()=>{
+      if(!failed)return visit(id,params);
+      if(params)history.replaceState(null,'','#'+params);
+      location.reload()
+    });
+    if(previous&&!failed)action('Stay in '+PLACES[previous].name,()=>{
+      picker.value=previous;picker.disabled=false;load.hidden=true;load.replaceChildren()
+    });
+    else if(id!=='slope')action('Open Park Slope',()=>{location.hash='place=slope';location.reload()});
+    retry.focus()
+  }finally{
+    clearTimeout(timeout);
+    if(load.hidden)picker.disabled=false
   }
-  setTimeout(()=>play(id),40)
 }
 $('#about').onclick=()=>$('#facts').showModal();
 $('#shut').onclick=()=>$('#facts').close();
@@ -165,8 +192,8 @@ $('#facts').onclick=e=>{
 };
 $('#back').href=home;$('#how').href=home+'method.html';
 $('#back').onclick=e=>{if(!e.metaKey&&!e.ctrlKey&&document.referrer.startsWith(home)&&history.length>1){e.preventDefault();history.back()}};
-function play(PL){
- const HOOD=PLACES[PL],ME=++RUN;
+function play(HOOD){
+ const ME=++RUN;
  if(AC)AC.abort();AC=new AbortController();const SIG={signal:AC.signal};
 @RIDES@
 @ART@

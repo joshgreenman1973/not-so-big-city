@@ -704,7 +704,9 @@ function telly() {
   if (tvOld || !tvs) { tvOld = false; if (!tvs || tvs.width !== rt.width || tvs.height !== rt.height) { tvs?.dispose(); tvs = new THREE.WebGLRenderTarget(rt.width, rt.height, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); fM.uniforms.uG.value = tvs.texture; } kinds.near.tv.uniforms.uD.value = rt.depthTexture; pass('tv'); R.setRenderTarget(tvs); R.setClearColor(0, 0); R.clear(); R.render(scene, cam); stats.tvs = (stats.tvs || 0) + 1; }
   G.set(performance.now() / 1000 % 36000, Math.min(1, (still - .2) * 1.5));
 }
-function show(dt) { if (painted() && !st.walk && !film?.on && stats.frames) { // the painting needs only the places of things, not the 3D picture
+function show(dt) {
+  roads.year = YEAR;
+  if (painted() && !st.walk && !film?.on && stats.frames) { // the painting needs only the places of things, not the 3D picture
     mv.all = true; if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate); mv.all = false; if (st.d < 5500) { folk.move(focus(), st.min * 60, dayType(0) > 0, festive(...today_(), st.min * 60)); roads.dow = dow(0); roads.day = st.day; roads.clock = st.min * 60; roads.draw(focus(), st.min * 60, dayType(0), new Date(YEAR, 0, st.day).getMonth(), null, null, true); } paint_.draw(performance.now()); stats.shows = (stats.shows || 0) + 1; return; }
   const past = U.uYr.value < 2500; // the city by year shows buildings, not today's traffic
   const soon = !only.on && ahead?.on && !past && !mv.xOn && mv.x < .5 && !data(); roads.future = soon ? ahead : null; folk.bot = soon ? ahead.bot : null; if (soon) ahead.begin(); else ahead?.hush();
@@ -1513,7 +1515,7 @@ function leaveTools() {
   if(st.walk) setWalk(false);
 }
 function visit(hit) {
-  if ((!hit.d || hit.seaside || hit.zoo || hit.film || hit.pix || hit.store || hit.ship) && !only.includes(hit)) only.clear();
+  if ((!hit.d || hit.seaside || hit.monument || hit.zoo || hit.film || hit.pix || hit.store || hit.ship) && !only.includes(hit)) only.clear();
   if (hit.pix) return pixels();
   if (hit.film) return backOut();
   leaveTools();
@@ -1552,14 +1554,15 @@ function visit(hit) {
     if (!mv.xOn && !only.stations) $('#bSub').click();
     flyTo({x:s.x,y:s.y,d:750,az:0,tilt:55,then:()=>scard(s)});
   } else if (hit.d) {
-    if (hit.seaside) {
+    if (hit.seaside || hit.monument) {
       if (past()) $('#yrx').click();
       if (mv.xOn) $('#bSub').click();
       if (st.mode) setMode(0);
+      if (hit.monument) $('#statues').checked = true;
     }
     if (hit.zoo) { if (past()) $('#yrx').click(); if (mv.xOn) $('#bSub').click(); if (st.mode) setMode(0); $('#wild').checked = true; }
     const v = hit.warm && st.day > 95 && st.day < 300 ? hit.warm : hit;
-    flyTo({x:v.x,y:v.y,d:v.seaside&&W_<H_?v.d*Math.min(1.85,H_/W_):v.d,az:v.az,tilt:v.t,then:hit.ride?()=>rideCard(hit.ride):hit.k==='cem' ? ()=>graveNear(hit.x,hit.y).then(g=>g && showGrave(g)).catch(()=>{}) : undefined});
+    flyTo({x:v.x,y:v.y,d:v.seaside&&W_<H_?v.d*Math.min(1.85,H_/W_):v.d,az:v.az,tilt:v.t,then:hit.monument?()=>ocard({info:roads.statues.about(hit.monument)}):hit.ride?()=>rideCard(hit.ride):hit.k==='cem' ? ()=>graveNear(hit.x,hit.y).then(g=>g && showGrave(g)).catch(()=>{}) : undefined});
   } else {
     if (st.mode===7) setMode(0);
     const point=hit.coords ? PJ(...hit.coords) : hit.coordsXY || {x:hit.x,y:hit.y};
@@ -1584,7 +1587,21 @@ for(const [name,terms,x,y,d,az,t,meta,bin] of [
   ['Midland Beach','',14702,8539,181,120,29,'Staten Island']
 ])places.push({name,meta,x,y,d,az,t,bin,match:normalize(terms+' '+name+' '+meta),seaside:true,secret:1});
 for(const r of rideGuide)places.push({...r,meta:'Coney Island ride',match:normalize(r.name+' '+r.id.replaceAll('-',' ')+' coney island ride'),seaside:true,secret:1});
-setTimeout(()=>roads.statues.load().then(L=>{for(const o of L)if(/horse|figure|seated|group|bust|column|obelisk|dog|form|eagle/.test(o.k))places.push({name:o.name,meta:'Statue or monument',match:normalize(o.name+' '+(o.who||'')+' statue monument'),x:o.x,y:o.y,d:Math.max(24,(o.F+o.ph)*5),az:((90-o.a*180/Math.PI+180+25)%360+360)%360,t:28,secret:1})}).catch(()=>{}),5000);
+// Start on first search, or when the street layer needs them. The same
+// records drive the camera, the name index and the card at the destination.
+let monumentsIndexed=false;
+async function indexMonuments(){
+  const list=await roads.statues.load().catch(()=>null);
+  if(!list||monumentsIndexed)return;
+  monumentsIndexed=true;
+  for(const o of list){
+    const [d,az,t]=o.view||[Math.max(45,(o.F+o.ph)*5),(655-o.a*180/Math.PI)%360,28];
+    const meta=o.k==='fountain'||o.extra===8?'Fountain':o.k==='flag'?'Memorial flagpole':o.k==='stele'?'Marker':'Statue or monument';
+    places.push({name:o.name,meta,monument:o,match:normalize(o.name+' '+(o.who||'')+' '+meta+' monument'),x:o.x,y:o.y,d,az,t,secret:1})
+  }
+}
+$('#find').addEventListener('focusin',indexMonuments,{once:true});
+setTimeout(indexMonuments,5000);
 places.push({name:'The city in 16 bits',meta:'Pixel art',match:'16 bit 16bit sixteen bit pixel art pixels retro arcade video game',pix:1,secret:1});
 // the pixel city: found by searching, three quick taps on the title or an old cheat code. It opens in the nearest of its neighborhoods
 function pixels(){location.href=pixelURL()}
@@ -1594,12 +1611,15 @@ function pixelURL(target,spot){
   const place=target||places.sort((a,b)=>Math.hypot(a[1]-x,a[2]-y)-Math.hypot(b[1]-x,b[2]-y))[0][0];
   const season=sky.id==='snow'?'winter':d<60||d>=335?'winter':d<152?'spring':d<258?'summer':'fall';
   const params=new URLSearchParams({place,hour:(st.min/60).toFixed(4),season,day:d,year:YEAR});
+  if(!st.now&&!st.rate)params.set('stop','1');
   if(spot)params.set('spot',spot);
   else if(place==='coney'){
     const closest=[['wheel',23788,8966],['cyclone',23910,9027],['boardwalk',23765,8870],['beach',23770,8790]]
       .sort((a,b)=>Math.hypot(a[1]-x,a[2]-y)-Math.hypot(b[1]-x,b[2]-y))[0];
     if(Math.hypot(closest[1]-x,closest[2]-y)<220)params.set('spot',closest[0]);
   }
+  // From street level, start on the same block if the pixel map covers it.
+  if(!target&&place!=='coney'&&(st.walk||st.d<200))params.set('city',x.toFixed(1)+','+y.toFixed(1));
   if(sky.id==='rain'||sky.id==='snow'){
     params.set('wet','1');params.set('strength',sky.amt.toFixed(2));
     params.set('precip',sky.id);
@@ -1722,7 +1742,8 @@ function updateCameraUI() {
 
 // ---------- URLs. The first nine fields retain the original link format.
 let ht;
-const optKey=i=>i>10?'d':i>9?'v':String(i);
+// Keep the original 0-9, v (carts) and d (parks) links readable.
+const optKey=i=>'0123456789vdSM'[i];
 function viewHash(snapshot=false) {
   const f=focus(), live=st.now&&!snapshot;
   const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+(live&&!wxPick?'':sky.id==='rain'||sky.id==='snow'?(sky.id==='snow'?'n':'')+(sky.amt<.42?'i':sky.amt>.8?'m':sky.id==='rain'?'r':''):sky.w.key||(live?'u':''))+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+(ahead?.on||aheadWant?'x':'')+
@@ -1752,7 +1773,7 @@ $('#share').onclick=async()=>{
 function fromHash() {
   const [view, filter] = location.hash.slice(1).split('!');
   const a=view.split(',');
-  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrngvzdjuximN0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]*)?(~\d+(s\d+)?)?$/.test(a[8])) return false;
+  if(a.length<9 || a.slice(0,6).some(v=>!v || !Number.isFinite(+v)) || !/^[wf][slhakbeqcrngvzdjuximNSM0-9]*(y\d{4})?(p-?\d+)?(~[a-z0-9]*)?(~\d+(s\d+)?)?$/.test(a[8])) return false;
   const [flags,flood,fut]=a[8].split('~'), year=flags.match(/y(\d{4})/), high=flags.match(/p(-?\d+)/); a[8]=flags.replace(/[yp].*/,'');
   st.x=clamp(+a[0],200,47600); st.y=clamp(+a[1],-1200,47000); st.d=clamp(+a[2],45,92000);
   st.az=((+a[3]%360)+360)%360; st.tilt=clamp(+a[4],4,90); st.mode=clamp(+a[5]|0,0,LEG.length-1);

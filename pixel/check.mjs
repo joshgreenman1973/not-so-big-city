@@ -18,7 +18,7 @@ const section=(a,b)=>{
   assert(i>=0&&j>i);
   return code.slice(i,j)
 };
-for(const f of ['art','tower','local','walk','ui','details','top','coney','midway'])assert(code.includes(file(f+'.js')),f+' needs repacking');
+for(const f of ['art','tower','local','marks','walk','ui','details','top','coney','midway'])assert(code.includes(file(f+'.js')),f+' needs repacking');
 const engine=[
   section('const span=','const fillP='),
   section('const GCT=','const wallOf='),

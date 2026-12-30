@@ -105,7 +105,21 @@ function carA(kind,col,a){const q=((Math.round(a/(Math.PI/12))%24)+24)%24,k='ca'
 
 // ---------- street furniture of Midtown and the Village
 function cart(kind){const[c,g]=cv(40,44),[a,b]={halal:['#d83838','#f0c838'],hotdog:['#3868b8','#f0c030'],coffee:['#388060','#f0e8d8'],fruit:['#58a048','#e85838']}[kind]||['#c84878','#f0e8d8'];for(let i=0;i<11;i++)R(g,19-i*1.7,1+i,2+i*3.4,1,(i/3|0)%2?b:a);R(g,2,12,36,2,tone(a,-.3));R(g,19,12,2,14,'#a0a0a8');R(g,5,25,30,13,'#d0d4d8');R(g,5,25,30,2,'#f8f8f8');R(g,5,35,30,3,'#888c98');R(g,7,28,14,6,a);txt(g,kind==='halal'?'HAL':kind==='fruit'?'FRT':'HOT',8,29,'#fff');for(const x of[7,28]){R(g,x,37,5,6,INK);R(g,x+1,39,3,2,'#a8a8a8')}for(let i=0;i<5;i++)R(g,23+i*2,23,2,2,pick(['#e04838','#f0c030','#c88838'],i/5));return outline(c)}
-function stairs(lines){const[c,g]=cv(46,40),G='#2c6048';R(g,3,16,38,20,'#282430');for(let i=0;i<7;i++)R(g,5,18+i*2.6,34,1,i%2?'#686470':'#504c58');for(let x=2;x<43;x+=4)R(g,x,12,1,14,G);R(g,1,11,42,2,'#408868');for(const x of[1,41]){R(g,x,10,2,27,G);R(g,x-2,4,6,6,'#48a868');R(g,x-1,5,2,2,'#c0f0c8')}R(g,6,1,32,9,'#181820');let x=8;for(const l of lines.split(' ').slice(0,5)){const k={1:'#e03830',2:'#e03830',3:'#e03830',4:'#289048',5:'#289048',6:'#289048',7:'#b040a8',A:'#3058b0',C:'#3058b0',E:'#3058b0',B:'#e87830',D:'#e87830',F:'#e87830',M:'#e87830'}[l]||'#808890';R(g,x,2,5,7,k);txt(g,l==='M'?'N':l,x+1,3,'#fff');x+=6}return outline(c)}
+// Shared route colors for the subway stairs, elevated entrances and platforms.
+function routeBadge(g,l,x,y,r){
+  const color='123'.includes(l)?'#e03830':'456'.includes(l)?'#189050':l==='7'?'#ac45b0':
+    'ACE'.includes(l)?'#3058b0':'BDFM'.includes(l)?'#ef7228':'NQRW'.includes(l)?'#f8c830':
+    'JZ'.includes(l)?'#986039':l==='G'?'#88bf42':l==='L'?'#9da4a9':'#747980';
+  disc(g,x,y,r,color);
+  txt(g,l,x-Math.ceil(tw(l)/2),y-3,'NQRWL'.includes(l)?'#181820':'#fff')
+}
+function stairs(lines){
+  const routes=lines.split(' '),cols=Math.min(routes.length,6),rows=Math.ceil(routes.length/cols);
+  const [c,g]=cv(cols===6?52:46,40+8*(rows-1));g.translate((c.width-46)/2,8*(rows-1));
+  const G='#2c6048';R(g,3,16,38,20,'#282430');for(let i=0;i<7;i++)R(g,5,18+i*2.6,34,1,i%2?'#686470':'#504c58');for(let x=2;x<43;x+=4)R(g,x,12,1,14,G);R(g,1,11,42,2,'#408868');for(const x of[1,41]){R(g,x,10,2,27,G);R(g,x-2,4,6,6,'#48a868');R(g,x-1,5,2,2,'#c0f0c8')}const left=23-cols*4;
+  R(g,left-2,2-rows*8+8,cols*8+3,rows*8+1,'#181820');
+  routes.forEach((l,i)=>routeBadge(g,l,left+3+i%cols*8,6+(1-rows+Math.floor(i/cols))*8,3));
+  return outline(c)}
 function steamer(){const[c,g]=cv(12,40);for(let y=8;y<38;y++)R(g,2,y,8,1,(y/6|0)%2?'#e87030':'#f0f0e8');R(g,2,8,2,30,'rgba(255,255,255,.25)');R(g,1,6,10,3,'#c0b8b0');R(g,0,36,12,4,'#484048');return outline(c)}
 function figure(sit){const[c,g]=cv(12,28),a='#f4f4f4',b='#c0c4d0',d='#9098a8';R(g,4,1,5,6,a);R(g,8,2,1,5,b);R(g,5,4,1,1,d);R(g,7,4,1,1,d);R(g,5,7,3,1,b);R(g,2,8,8,sit?8:9,a);R(g,8,8,2,sit?8:9,b);R(g,1,9,2,6,a);R(g,3,12,6,1,b);if(sit){R(g,2,16,8,3,b);R(g,2,19,3,7,a);R(g,7,19,3,7,b)}else{R(g,3,17,3,9,a);R(g,7,17,2,9,b);R(g,6,17,1,9,d)}return outline(c,'#687088')}
 function flagpole(){const[c,g]=cv(20,46);R(g,2,2,2,44,'#a0a8b0');['#e03838','#f08830','#f8d838','#48a048','#3868c8','#8048a8'].forEach((k,i)=>{R(g,4,3+i*2,14,2,k);R(g,9,3+i*2+(i===5?1:0),4,1,tone(k,-.15))});return outline(c)}

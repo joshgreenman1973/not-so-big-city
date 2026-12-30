@@ -3,11 +3,21 @@
 import { light } from './flow.js';
 const SWEEP = 3.1, DRIVE = 6.2, HALF = 2.6;
 export function sweepers({ work, poke, year }) {
-  const me = { on: true, info: null, list: [], n: 0 }, cache = new Map(), busy = new Set(), bad = new Set(); let ver = 0, tiles = null, asked = false, key = '', near = [], zones = new Map(), last = null;
+  const me = { on: true, info: null, list: [], n: 0 }, cache = new Map(), busy = new Set(), retry = new Map(); let ver = 0, tiles = null, nextLoad = 0, key = '', near = [], zones = new Map(), last = null;
   const load = async () => { const r = await fetch('sweep/index.json'); if (!r.ok) throw Error('sweepers'); me.info = await r.json(); tiles = new Set(me.info.tiles); poke(); };
   const open = a => { const n = a.length / 3, p = new Float64Array(a.length); let x = 0, y = 0, z = 0; for (let i = 0; i < n; i++) { p[i * 3] = (x += a[i * 3]) * .1; p[i * 3 + 1] = (y += a[i * 3 + 1]) * .1; p[i * 3 + 2] = (z += a[i * 3 + 2]) * .1; } return p; };
   // no sweeping on the days parking rules are suspended. The city's calendar covers one year; for others, only the fixed holidays
-  me.off = day => { const d = new Date(year, 0, day), md = String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); return me.info.off[0].startsWith(String(year)) ? me.info.off.includes(year + md) : ['0101', '0619', '0704', '1111', '1225'].includes(md); };
+  const fixed = new Set(['0101', '0619', '0704', '1111', '1225']);
+  let calendar = null, checkedYear, checkedDay, suspended;
+  me.off = day => {
+    // Avoid formatting the same date and scanning the holiday list on every frame.
+    if (calendar !== me.info.off || checkedYear !== year || checkedDay !== day) {
+      calendar = me.info.off; checkedDay = day; checkedYear = year;
+      const date = new Date(Date.UTC(year, 0, day)).toISOString().slice(0, 10).replaceAll('-', '');
+      suspended = calendar.some(s => s.startsWith(String(year))) ? calendar.includes(date) : fixed.has(date.slice(4));
+    }
+    return suspended;
+  };
   // when a round reaches each point: [distance, second] pairs, with waits at red lights
   function timed(r) {
     const P = r.p, n = P.length / 3, D = r.D = new Float64Array(n); for (let i = 1; i < n; i++) D[i] = D[i - 1] + Math.hypot(P[i * 3] - P[i * 3 - 3], P[i * 3 + 1] - P[i * 3 - 2]);
@@ -19,9 +29,15 @@ export function sweepers({ work, poke, year }) {
   const at = (r, d, o) => { const D = r.D, P = r.p; let a = 0, b = D.length - 1; while (b - a > 1) { const m = a + b >> 1; if (D[m] <= d) a = m; else b = m; } const u = Math.max(0, Math.min(1, (d - D[a]) / (D[b] - D[a] || 1))); for (let k = 0; k < 3; k++) o[k] = P[a * 3 + k] + (P[b * 3 + k] - P[a * 3 + k]) * u; o[3] = r.on[b]; return o; }, A = [0, 0, 0, 0], B = [0, 0, 0, 0];
   const say = m => (Math.floor(m / 60) % 12 || 12) + (m % 60 ? ':' + String(m % 60).padStart(2, '0') : '') + (m % 1440 < 720 ? ' a.m.' : ' p.m.');
   me.plan = (cx, cy, range) => { // rounds and posted curbs near the view
-    if (!me.on) return; if (!tiles) { if (!asked) { asked = true; load().catch(() => { }); } return; }
+    if (!me.on) return;
+    if (!tiles) {
+      if (Date.now() < nextLoad) return;
+      nextLoad = Infinity;
+      load().catch(() => { nextLoad = Date.now() + 20000; setTimeout(poke, 20000); });
+      return;
+    }
     const want = []; for (let i = Math.floor((cx - range) / 2000); i <= Math.floor((cx + range) / 2000); i++) for (let j = Math.floor((cy - range) / 2000); j <= Math.floor((cy + range) / 2000); j++) if (tiles.has(i + '_' + j)) want.push(i + '_' + j);
-    for (const q of want) if (!cache.has(q) && !busy.has(q) && !bad.has(q)) { busy.add(q); work({ t: 'json', url: 'sweep/' + q + '.bin' }).then(d => { cache.set(q, { rules: d.rules, runs: d.runs.map(([id, days, t0, st, sw, p]) => ({ id, days, t0, sw, st: st.reduce((o, v, i) => (i % 4 ? o[o.length - 1].push(v) : o.push([v]), o), []), p: open(p) })), zones: d.zones.map(([k, p]) => { const q = []; let x = 0, y = 0; for (let i = 0; i < p.length; i += 2) q.push((x += p[i]) * .1, (y += p[i + 1]) * .1); return [k, q]; }) }); key = ''; poke(); }).catch(() => bad.add(q)).finally(() => busy.delete(q)); }
+    for (const q of want) if (!cache.has(q) && !busy.has(q) && !(retry.get(q) > Date.now())) { busy.add(q); work({ t: 'json', url: 'sweep/' + q + '.bin' }).then(d => { retry.delete(q); cache.set(q, { rules: d.rules, runs: d.runs.map(([id, days, t0, st, sw, p]) => ({ id, days, t0, sw, st: st.reduce((o, v, i) => (i % 4 ? o[o.length - 1].push(v) : o.push([v]), o), []), p: open(p) })), zones: d.zones.map(([k, p]) => { const q = []; let x = 0, y = 0; for (let i = 0; i < p.length; i += 2) q.push((x += p[i]) * .1, (y += p[i + 1]) * .1); return [k, q]; }) }); key = ''; poke(); }).catch(() => { retry.set(q, Date.now() + 20000); setTimeout(poke, 20000); }).finally(() => busy.delete(q)); }
     for (const q of cache.keys()) if (cache.size > 6 && !want.includes(q)) cache.delete(q);
     const k = want.filter(q => cache.has(q)).join(); if (k === key) return; key = k; ver++; const seen = new Map(near.map(r => [r.id, r])), got = new Set(); near = []; zones = new Map();
     for (const q of want) { const c = cache.get(q); if (!c) continue; for (const r of c.runs) if (!got.has(r.id)) { got.add(r.id); near.push(seen.get(r.id) || r); }
@@ -29,7 +45,12 @@ export function sweepers({ work, poke, year }) {
       for (const [n, p] of c.zones) for (let i = 2; i < p.length; i += 2) { const o = [p[i - 2], p[i - 1], p[i], p[i + 1], c.rules[n], 5.2], L = Math.hypot(o[2] - o[0], o[3] - o[1]); for (let d = 0; d < L + 10; d += 10) { const f = L ? Math.min(1, d / L) : 0; add(o[0] + (o[2] - o[0]) * f, o[1] + (o[3] - o[1]) * f, o); } }
       for (const r of c.runs) { if (!r.T) timed(r); for (let i = 1; i < r.D.length; i++) { const P = r.p, o = [P[i * 3 - 3], P[i * 3 - 2], P[i * 3], P[i * 3 + 1], [r.days, r.t0 / 60 - 12, r.end / 60 + 4], r.on[i] ? 2.6 : 2.2], L = Math.hypot(o[2] - o[0], o[3] - o[1]); for (let d = 0; d < L + 10; d += 10) { const f = L ? Math.min(1, d / L) : 0; add(o[0] + (o[2] - o[0]) * f, o[1] + (o[3] - o[1]) * f, o); } } } }
   };
-  me.clock = (day, dow, seconds, snow) => { me.live = me.on && !!me.info && !snow && !me.off(day); me.bit = 1 << dow; me.min = seconds / 60; me.stamp = day * 1440 + Math.floor(me.min) + ver * 1e6; };
+  me.clock = (day, dow, seconds, snow, selectedYear = year) => {
+    year = selectedYear;
+    me.live = me.on && !!me.info && !snow && !me.off(day); me.bit = 1 << dow; me.min = seconds / 60;
+    // The same day number can fall on another weekday in a different year.
+    me.stamp = (ver * 7 + dow) * 1440 + Math.floor(me.min);
+  };
   const rule = r => (r[0] & me.bit) && me.min >= r[1] && me.min < r[2];
   // has the car parked here been moved for street cleaning?
   me.moved = a => { const k = me.stamp; if (!me.live) return false; if (a.swK !== k) { a.swK = k; a.sw = gone(a.x, a.y); } return a.sw; };

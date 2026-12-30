@@ -10,15 +10,15 @@ places = {k: v for k, v in json.loads(read('places.json')).items() if 'draft' no
 with gzip.open('site/sub.bin') as f:
     stations = json.loads(f.read(int.from_bytes(f.read(4), 'little')))['stations']
 data = {}
-statues = json.loads(Path('site/statues.json').read_text())['rows']
-def around(grid):
+statues = json.loads(Path('site/statues.json').read_text())
+def around(place):
     # The city's statues that stand on these blocks, on the neighborhood's own grid.
-    cx, cy, W, H, a = grid; a = math.radians(a); out = []
-    for r in statues:
+    cx, cy, W, H, a = place['grid']; a = math.radians(a); out = []
+    for i, r in enumerate(statues['rows']):
         dx, dy = r[0]/10-cx, r[1]/10-cy
-        x, y = W/2+dx*math.cos(a)+dy*math.sin(a), H/2+dy*math.cos(a)-dx*math.sin(a)
+        x, y = W/2+place.get('offset', 0)+dx*math.cos(a)+dy*math.sin(a), H/2+dy*math.cos(a)-dx*math.sin(a)
         if 2 < x < W-2 and 2 < y < H-2:
-            out.append([round(x, 1), round(y, 1), r[4], r[5]/100, r[14], '. '.join(str(v) for v in (r[16], r[17]) if v and str(v) != '0') or 'Statue or marker'])
+            out.append([round(x, 1), round(y, 1), r[4], r[5]/100, r[14], '. '.join(str(v) for v in (r[16], r[17]) if v and str(v) != '0') or 'Statue or marker', statues['views'][i]])
     return out
 def under_bridge(d):
     # The survey counts the Manhattan Bridge's deck as road. Below it are water, plazas and the streets that pass under.
@@ -55,7 +55,7 @@ for key, place in places.items():
             # The stop's height in the model is its mezzanine; the platform height is estimated.
             place['station'][3] = place['station'][4] + place['rise']
     if key == 'dumbo': under_bridge(d)
-    data[key] = dict(d, stat=around(place['grid']), **place)
+    data[key] = dict(d, stat=around(place), **place)
 html = read('index.html')
 parts = dict(FONT=base64.b64encode((src/'dots.ttf').read_bytes()).decode(),
              ART=read('art.js'), TOWER=read('tower.js'), GAME=read('game.js'),

@@ -42,6 +42,8 @@ for(const q of STAT)if(!/stele/.test(q[2]))for(let a=0;a<6.3;a+=.5)for(let r=0;r
 if(D.id==='washsq'){
   skip(1088400,1);const S='#f4efe2',E='#ddd5c2',X0=188.8,X1=208.2,Y0=184,Y1=191.2,A=194.3,B=202.7;
   block(boxAt(X0,Y0,A,Y1));block(boxAt(B,Y0,X1,Y1));
+  // The footprint texture under the arch is missing. Continue the plaza through it.
+  for(let j=182*RES;j<193*RES;j++)GR.fill(2,j*GW+188*RES,j*GW+209*RES);
   D.trees=D.trees.filter(t=>!(t[0]>192&&t[0]<205&&t[1]>172&&t[1]<194));
   mark('Washington Square Arch','Marble, 77 feet tall, finished in 1892.',boxAt(X0,Y0,X1,Y1),21,()=>[make([bx(X0,Y0,A,Y1,0,15,S,E),bx(B,Y0,X1,Y1,0,15,S,E),bx(X0-.3,Y0-.3,A+.2,Y1+.3,0,1.2,S,'#cfc6b2',-1),bx(B-.2,Y0-.3,X1+.3,Y1+.3,0,1.2,S,'#cfc6b2',-1),bx(X0,Y0,X1,Y1,15,20.3,S,E,2),bx(X0-.5,Y0-.5,X1+.5,Y1+.5,15.6,16.3,S,'#efe8d8',3),bx(X0-.6,Y0-.6,X1+.6,Y1+.6,20.1,21.1,'#faf6ec','#efe8d8',4)],(g,P)=>{
     for(const [d,y] of [[3,Y0],[1,Y1]])wall(P,X0,y,X1,y,d,(x,w,z)=>{
@@ -137,7 +139,7 @@ if(D.id==='dumbo'){
   // a train on the bridge, now and then
   EV.push(C=>{const t=beat(1)%40,rev=(beat(1)/40|0)%2,k=rev?-13:13;for(let i=0;i<8;i++){let s=t*20-200+i*18.5;if(rev)s=len[3]-s;if(s<2||s>len[3]-20)continue;const q=sp(s,s+17.6,k-1.5,k+1.5),P=q.map(p=>T(...p)),y=Math.max(...P.map(p=>p[1]));if(P.every(p=>hid(p[0],p[1]-zUp(H),C.cx-60,C.cy-60)))continue;const d=()=>{const b=(z0,z1,a,c)=>prism(C.g,q,H+z0,H+z1,a,c,-C.cx,-C.cy);b(.3,1.4,'#c0c8d0','#a0a8b4');b(1.4,2.5,'#c0c8d0',C.lit?'#ffe298':'#38485c');b(2.5,3.2,'#d0d6dc','#b8c0c8');if(C.lit&&C.dyn)prism(Lg,q,H+1.4,H+2.5,'#443c28','#ffe298',-C.cx,-C.cy)};if(C.dyn)C.dyn.push({k:y+44,f:d});else d()}});
   // the river: glints, and a ferry
-  EV.under=C=>{if(reduced.matches&&0)return;const g=C.g;for(let i=0;i<420;i++){const x=N2(i,21)*WW,y=205+N2(i,22)*(HH-205);if(gnd(x,y)!==7)continue;const [X,Y]=T(x,y);if(hid(X,Y,C.cx,C.cy))continue;const s=Math.sin(beat(1.5)+i*2.1);if(s>.1)R(g,X-C.cx-4*s,Y-C.cy,8*s+2,1,s>.8?'#c8e8f4':'#78b0cc')}};
+  EV.under=C=>{const g=C.g;for(let i=0;i<420;i++){const x=N2(i,21)*WW,y=205+N2(i,22)*(HH-205);if(gnd(x,y)!==7)continue;const [X,Y]=T(x,y);if(hid(X,Y,C.cx,C.cy))continue;const s=Math.sin(beat(1.5)+i*2.1);if(s>.1)R(g,X-C.cx-4*s,Y-C.cy,8*s+2,1,s>.8?'#c8e8f4':'#78b0cc')}};
   EV.push(C=>{const x=(beat(5)%(WW+120))-60,y=392;const q=[[x,y-3.2],[x+20,y-3.2],[x+25,y],[x+20,y+3.2],[x,y+3.2]],P=q.map(p=>T(...p));if(P.every(p=>hid(p[0],p[1],C.cx-80,C.cy-40)))return;const d=()=>{const b=(p,z0,z1,a,c)=>prism(C.g,p,z0,z1,a,c,-C.cx,-C.cy);b(q,0,1.4,'#e8ecf0','#1c4c88');b(boxAt(x+2,y-2.6,x+18,y+2.6),1.4,3.4,'#f8fafc','#e0e8f0');b(boxAt(x+2.4,y-2.6,x+17.6,y+2.6),2,3,'#f8fafc',C.lit?'#ffe298':'#385878');b(boxAt(x+10,y-1.8,x+17,y+1.8),3.4,5,'#f8fafc','#58a8d0');for(let i=0;i<9;i++){const [X,Y]=T(x-3-i*3,y+Math.sin(i+beat(3))*1.4);R(C.g,X-C.cx-3,Y-C.cy,7,2,'#d8f0f8')}};if(C.dyn)C.dyn.push({k:Math.max(...P.map(p=>p[1])),f:d});else d()});
   // everyone wants the same picture, down Washington Street to the bridge
   EV.push(C=>{if(!daytime())return;const x=203,y=128;person_(C,who(8501,{top:'#f8f8f8',leg:'#f8f8f8',skirt:1,hat:0,bag:0}),x-.7,y+4,3);person_(C,who(8502,{top:'#282838',leg:'#282838',hat:0,skirt:0,bag:0}),x+.8,y+4,3);for(const [i,q] of [[-2,-2],[0,-3.2],[2.2,-2.4],[3.6,.6],[-3.8,0]].entries())person_(C,who(8510+i),x+q[0],y+q[1],1);if((beat(1)%4)<.16)thing(C,x,y-3,(g,u,v)=>{disc(g,u,v-(C.dyn?20:0),5,'#ffffff')},9)})
@@ -165,7 +167,7 @@ if(D.id==='stadium'){
   const c=[356,287],ray=(P,a)=>{const x=Math.cos(a),y=Math.sin(a);let m=0;for(let i=0;i<P.length;i++){const A=P[i],B=P[(i+1)%P.length],dx=B[0]-A[0],dy=B[1]-A[1],det=dx*y-dy*x;if(Math.abs(det)<1e-6)continue;const t=(dx*(A[1]-c[1])-dy*(A[0]-c[0]))/det,s=(x*(A[1]-c[1])-y*(A[0]-c[0]))/det;if(t>m&&s>=0&&s<=1)m=t}return m};
   const N=96,al=Array.from({length:N+1},(_,i)=>i*Math.PI*2/N),ri=al.map(a=>ray(IN,a)),ro=al.map(a=>ray(pts,a)),pt=(i,t)=>{const r=ri[i]+(ro[i]-ri[i])*t;return [c[0]+Math.cos(al[i])*r,c[1]+Math.sin(al[i])*r]};
   const out=i=>{const x=Math.cos(al[i]),y=Math.sin(al[i]),d=x*U(0)[0]+y*U(0)[1];return d>.55}; // the bleachers in the outfield
-  const game=()=>(st.season==='spring'||st.season==='summer')&&st.min>=780&&st.min<1330&&!st.wet;
+  const game=EV.game=()=>(st.season==='spring'||st.season==='summer')&&st.min>=780&&st.min<1330&&!st.wet;
   mark('Yankee Stadium','Opened in 2009. The game on the field here is invented.',pts,24,()=>{
     const G=game(),F=make([[IN,0,0,'#4c9c50','#4c9c50',0]],0,{plain:1,bare:1}),fg=F.c.getContext('2d'),W=st.season==='winter',at=p=>{const [a,b]=T(...p);return [a-F.x,b-F.y]},poly=(P,k)=>fillP(fg,P.map(at),k);
     if(W)poly(IN,'#e8f0f4');else{for(let r=0;r<130;r+=12)for(let a=-45;a<45;a+=3)if((r/12|0)%2===0)poly([q(a*Math.PI/180,r),q((a+3.1)*Math.PI/180,r),q((a+3.1)*Math.PI/180,Math.min(r+6,a<-36||a>34?95:104)),q(a*Math.PI/180,Math.min(r+6,a<-36||a>34?95:104))],'#58ac58');
@@ -180,19 +182,19 @@ if(D.id==='stadium'){
       if(G)for(let i=0;i<N;i++){const o=out(i);for(const [a,b,z0,z1] of o?bl:lv)for(let k=0;k<26;k++){const u=N2(i*7+k,a*100|0);seat(i,a+(b-a)*u,z0+(z1-z0)*Math.ceil(u*3)/3,k)}}
       if(st.top)return;
       // tall arched windows and the name over the gates
-      for(let i=0;i<N;i++){if(out(i)&&0)continue;const p=pt(i,1),r=pt(i+1,1),v=T(p[0]-c[0],p[1]-c[1]),w=T(0,0);if(v[1]-w[1]<60)continue;const A=Q(...p),B=Q(...r),n=Math.max(1,Math.abs(B[0]-A[0])/15|0),top=out(i)?6:15;for(let k=0;k<n;k++){const t=(k+.5)/n,x=A[0]+(B[0]-A[0])*t|0,y=A[1]+(B[1]-A[1])*t|0;lancet(g,x-4,y-14,8,top*7-22,'#5c6478');R(g,x-4,y-10,8,10,'#48404c')}for(let s=0;s<=Math.abs(B[0]-A[0]);s++){const t=s/Math.max(1,Math.abs(B[0]-A[0])),x=A[0]+(B[0]-A[0])*t,y=A[1]+(B[1]-A[1])*t;R(g,x,y-(out(i)?66:144),1,2,'#a89c84')}}
+      for(let i=0;i<N;i++){const p=pt(i,1),r=pt(i+1,1),v=T(p[0]-c[0],p[1]-c[1]),w=T(0,0);if(v[1]-w[1]<60)continue;const A=Q(...p),B=Q(...r),n=Math.max(1,Math.abs(B[0]-A[0])/15|0),top=out(i)?6:15;for(let k=0;k<n;k++){const t=(k+.5)/n,x=A[0]+(B[0]-A[0])*t|0,y=A[1]+(B[1]-A[1])*t|0;lancet(g,x-4,y-14,8,top*7-22,'#5c6478');R(g,x-4,y-10,8,10,'#48404c')}for(let s=0;s<=Math.abs(B[0]-A[0]);s++){const t=s/Math.max(1,Math.abs(B[0]-A[0])),x=A[0]+(B[0]-A[0])*t,y=A[1]+(B[1]-A[1])*t;R(g,x,y-(out(i)?66:144),1,2,'#a89c84')}}
       let m=null;for(let i=0;i<N;i++){const p=pt(i,1),d=T(p[0]-c[0],p[1]-c[1])[1]-T(0,0)[1];if(!out(i)&&(!m||d>m[0]))m=[d,p]}if(m&&m[0]>60){const [x,y]=Q(...m[1]);big(g,'YANKEE STADIUM',x-tw('YANKEE STADIUM')*2,y-141,'#d8a838',4)}
     },{via:2,over:1});
     F.k=-1e8;F.flood=G?.75:.1;ring.flood=G?.5:.1;return [F,ring]},{x:h[0]+45,y:h[1]-40});
   const POS=[[0,18.4],[0,-1.6],[-40,31],[-14,44],[14,43],[38,32],[-28,88],[0,98],[28,88]].map(([a,r])=>r<0?[h[0]-U(0)[0]*1.8,h[1]-U(0)[1]*1.8]:q(a*Math.PI/180,r));
   EV.push(C=>{if(!C.dyn)return;const k=st.view+st.season+game();if(!EV.g||EV.g.k!==k){const own=items.filter(i=>i.park);if(!own.length)return;if(EV.g){const n=MARKS.find(m=>m.name==='Yankee Stadium').solids();own.forEach((o,i)=>Object.assign(o,n[i],{park:1,k:o.k}))}EV.g={k}}});
-  const pin=C=>{const g=C.g;if(!game())return;const see=(p,f)=>{const [X,Y]=T(...p);if(hid(X,Y,C.cx,C.cy))return;f(X,Y)};const t=beat(1)%6,face=p=>DIRW(h[0]-p[0],h[1]-p[1]);
+  const pin=C=>{if(!game())return;const t=beat(1)%6,face=p=>DIRW(h[0]-p[0],h[1]-p[1]);
     for(const [i,p] of POS.entries())person_(C,who(8700+i,{top:'#f8f8f8',leg:'#f0f0f4',hat:1,hc:'#182848',skirt:0,bag:0,coat:0,kid:0}),p[0],p[1]+Math.sin(beat(.6)+i)*.5,i===1?0:face(p),t<2&&i===0?beat(5):0);
     person_(C,who(8720,{top:'#a0a8b4',leg:'#a0a8b4',hat:1,hc:'#a83038',skirt:0,bag:0}),h[0]-1.2,h[1]-1,DIRW(...U(0)));
     const b=t<2?null:t<2.7?[q(0,18.4-(t-2)/.7*18),4]:t<4.8&&(beat(1)/6|0)%2?[q(((beat(1)/6|0)%7-3)*.2,(t-2.7)*46),4+Math.sin((t-2.7)/2.1*Math.PI)*90]:null;
     if(b)thing(C,b[0][0],b[0][1],(g,u,v)=>{R(g,u-1,v,3,1,'#28402866');const z=C.dyn?b[1]:0;R(g,u-1,v-z-3,3,3,'#fff')},2e3)};
-  EV.push(C=>{if(C.dyn){const m=[],K=MARKS.find(m=>m.name==='Yankee Stadium');pin({...C,dyn:m});const k=Math.max(...pts.map(p=>T(...p)[1]))+.5;for(const e of m){e.k=k+e.k/1e5;C.dyn.push(e)}if(C.lit&&game())for(const p of [q(0,60),q(-.5,50),q(.5,50),q(0,18),q(-.3,96),q(.3,96)]){const [X,Y]=T(...p);C.dyn.push({li:[X,Y,150,'#b0b8a8'],k:k+1})}}else pin(C)});
-  if(game&&D.shops)for(const x of [246,262,282])for(let y=176;y>158;y-=.5)if(gnd(x,y)===2&&gnd(x,y-1)===1){STALLS.push([x,y+1,3,'caps']);break}
+  EV.push(C=>{if(C.dyn){const m=[];pin({...C,dyn:m});const k=Math.max(...pts.map(p=>T(...p)[1]))+.5;for(const e of m){e.k=k+e.k/1e5;C.dyn.push(e)}if(C.lit&&game())for(const p of [q(0,60),q(-.5,50),q(.5,50),q(0,18),q(-.3,96),q(.3,96)]){const [X,Y]=T(...p);C.dyn.push({li:[X,Y,150,'#b0b8a8'],k:k+1})}}else pin(C)});
+  if(D.shops)for(const x of [246,262,282])for(let y=176;y>158;y-=.5)if(gnd(x,y)===2&&gnd(x,y-1)===1){STALLS.push([x,y+1,3,'caps']);break}
   STALL.caps=['#203870','#f8f8f8',(g,x,i)=>{const c=i%3===2?'#c83040':i%3?'#f8f8f8':'#182848';R(g,x,-4,6,4,c);R(g,x+5,-1,3,1,c);R(g,x+2,-3,2,2,i%3===1?'#182848':'#fff')}]
 }
 if(D.id==='stapleton'){
@@ -235,11 +237,15 @@ function markBuild(g,B,cx,cy,lit){ // the light show on Fifth Avenue
   const f=beat(4)|0,w=B.x1-B.x0;for(let x=8;x<w-8;x+=9)for(let y=14;y<B.H-40;y+=9){const a=Math.abs(x-w/2)/w,on=((y+a*160|0)/9+f|0)%7;if(on>3)continue;const k=['#ffffff','#78c8f8','#f878c0','#f8d868'][(f/14|0)%4],X=B.x0+x-cx,Y=B.y1-B.H+y-cy;R(g,X,Y,3,3,k);if(lit)R(Lg,X-1,Y-1,5,5,k)}
 }
 // ---------- hooks
-const flat=()=>{const w=st.season==='winter';return _p.mk&&_p.mk.v===st.view+'.'+w+(st.min>=780&&st.min<1330)?_p.mk:_p.mk={v:st.view+'.'+w+(st.min>=780&&st.min<1330),i:MARKS.flatMap(m=>m.solids())}};
+// Overhead and street views use the same game-day test, including rain.
+const flat=()=>{
+  const v=[st.view,st.season,!!EV.game?.()].join('.');
+  return _p.mk?.v===v?_p.mk:_p.mk={v,i:MARKS.flatMap(m=>m.solids())}
+};
 const stoneArt=i=>sprite('grave'+i,9,12,g=>{const k=['#988c84','#b0a8a0','#7c706c','#a08478'][i];R(g,1,2,7,10,k);R(g,2,1,5,1,k);R(g,1,2,1,10,tone(k,.25));for(let j=0;j<3;j++)R(g,3,4+j*2,4,1,tone(k,-.25))});
 const LITUP=[];
 function markAssemble(put){
-  LITUP.length=0;for(const m of MARKS)for(const i of m.solids()){if(m.name==='Yankee Stadium'){i.park=1;EV.g={k:st.view+st.season+((st.season==='spring'||st.season==='summer')&&st.min>=780&&st.min<1330&&!st.wet)}}items.push(i);if(i.flood||i.panes&&i.panes.length)LITUP.push(i)}
+  LITUP.length=0;for(const m of MARKS)for(const i of m.solids()){if(m.name==='Yankee Stadium'){i.park=1;EV.g={k:st.view+st.season+EV.game()}}items.push(i);if(i.flood||i.panes&&i.panes.length)LITUP.push(i)}
   for(const q of EV.stones||[])put(outline(stoneArt(q[2])),q[0],q[1],5,13);
   for(const q of STAT){const [x,y,k,h]=q;if(k==='flag'){const z=Math.min(90,Math.max(50,h*7))|0;put(outline(pole(z)),x,y,3,z+4)}
     else if(k==='obelisk'||k==='column')items.push(make([bx(x-1.6,y-1.6,x+1.6,y+1.6,0,2,'#c8c0b4','#a8a094'),...pyr(x,y,1.1,2,Math.min(17,h),6,'#d8d0c4','#b8b0a4',1)]));
@@ -257,8 +263,16 @@ function markDraw(g,cx,cy,dyn,lit){
   for(const e of EV)e(C)
 }
 function markInspect(X,Y){
-  for(const m of MARKS)for(let z=0;z<=(st.top?0:m.z);z+=.8){const [x,y]=TI(X,Y+zUp(z));if(inP(m.pts,x,y)){if(z>0&&!st.top&&m.z>12&&D.b.some(b=>!b.skip&&b.y&&inP(b.pt,...TI(X,Y))))break;say(m.name,m.text);return true}}
-  for(const q of STAT){const [x,y]=T(q[0],q[1]);if(Math.abs(X-x)<11&&Y<y+6&&Y>y-(st.top?8:q[2]==='obelisk'?110:46)){say(q[4],q[5]);return true}}
+  for(const q of STAT){
+    const [x,y]=T(q[0],q[1]),height=q[2]==='flag'?Math.min(90,Math.max(50,q[3]*7)):q[2]==='obelisk'?110:46;
+    if(Math.abs(X-x)<11&&Y<y+6&&Y>y-(st.top?8:height)){
+      say(q[4],q[5],mapPoint(q[0],q[1],q[6]||[55]));return true
+    }
+  }
+  for(const m of MARKS)for(let z=0;z<=(st.top?0:m.z);z+=.8){const [x,y]=TI(X,Y+zUp(z));if(inP(m.pts,x,y)){if(z>0&&!st.top&&m.z>12&&D.b.some(b=>!b.skip&&b.y&&inP(b.pt,...TI(X,Y))))break;
+    const radius=Math.max(...m.pts.map(p=>Math.hypot(p[0]-m.x,p[1]-m.y)));
+    const d=Math.round(Math.max(60,radius*4,m.z*4.5));
+    say(m.name,m.text,mapPoint(m.x,m.y,[d,undefined,st.top?75:radius>m.z?48:31]));return true}}
   return false
 }
 {const at=(s,x,y)=>NAMES.push({s:clean(s),x,y,p:1});for(const m of MARKS)if(!m.quiet)at(m.name.replace('’',"'"),m.x,m.y);for(const[s,x,y]of({wall:[['New York Stock Exchange',220,103],['Federal Hall',266,222]],rock:[['30 Rockefeller Plaza',90,180],['Radio City Music Hall',78,260],['Saks Fifth Avenue',345,178]],bedstuy:[],dumbo:[['East River',90,330]]}[D.id]||[]))at(s,x,y);if(el)at(EL.name,el.x,el.y);}

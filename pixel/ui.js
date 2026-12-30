@@ -4,16 +4,21 @@ function city(x,y){
   const [a,b]=D.grid,u=x-WW/2-(D.offset||0),v=y-HH/2;
   return [a+u*Math.cos(ANG)-v*Math.sin(ANG),b+u*Math.sin(ANG)+v*Math.cos(ANG)].map(n=>+n.toFixed(1))
 }
+const bearing=()=>Math.round(720-D.ang-90*st.view)%360;
+function mapPoint(u,v,[d,az=bearing(),t=36]){
+  const [x,y]=city(u,v);
+  return {c0:[u,v],guide:{x,y,d,az,t},point:true}
+}
 function in3D(b){
-  const [x,y]=city(...b.c0),d=Math.max(165,Math.round(3.9*(b.H||b.h)));
   const day=st.day||[114,195,290,20][SEAS.indexOf(st.season)];
   const wet=st.wet?(snowing()?'n':'')+(st.intensity<.42?'i':st.intensity>.8?'m':snowing()?'':'r'):'';
   const ride=b.bin===3347224||b.bin===3326898;
-  const angle=ride?(b.bin===3347224?354:90):Math.round((360-D.ang+90*st.view)%360);
+  const angle=ride?(b.bin===3347224?354:90):bearing();
   if(b.guide){
     const v=b.guide,scale=Math.max(1,Math.min(1.85,innerHeight/innerWidth));
-    return home+'#'+[Math.round(v.x),Math.round(v.y),Math.round(v.d*scale),v.az,v.t,0,day,st.min|0,'f'+wet,st.year,1].join(',')
+    return home+'#'+[v.x,v.y,Math.round(v.d*(b.point?Math.min(scale,1.24):scale)),v.az,v.t,0,day,st.min|0,'f'+wet,st.year,b.point?+!!st.run:1].join(',')
   }
+  const [x,y]=city(...b.c0),d=Math.max(165,Math.round(3.9*(b.H||b.h)));
   return home+'#'+[x,y,d,angle,ride?22:39,0,day,st.min|0,'f'+wet,st.year,ride?1:0,...(ride?[]:[b.bin,x,y])].join(',')
 }
 // Frame the elevated train and the person below it at the same time.
@@ -22,12 +27,18 @@ function lookUp(){
   if(seaside)return seaside.look();
   let offset=14;
   if(el&&!(st.view%2))offset+=Math.max(0,39-Math.abs(me.y-el.y)*.85);
-  const look={flatiron:[216,172,2,120],stgeorge:[217,140,3,110],times:[186,346,0,130],harlem:[179,158,0,40],washsq:[198,170,0,70],wall:[250,184,0,60],dumbo:[202,150,0,120],stadium:[360,408,2,150]}[D.id];
+  const look={flatiron:[216,172,2,120],stgeorge:[217,140,3,110],times:[186,346,0,130],harlem:[179,158,0,40],washsq:[198,170,0,92],wall:[250,184,0,60],dumbo:[202,118,0,164],stadium:[316,402,2,218]}[D.id];
   if(look&&st.view===look[2])offset+=Math.max(0,look[3]-1.6*Math.hypot(me.x-look[0],me.y-look[1]));
   if(D.id==='midtown'&&st.view===0)offset+=Math.max(0,51-Math.hypot(me.x-100,me.y-150));
   return Math.min(offset,VH*(look?.3:.18))
 }
-function center(){[st.cx,st.cy]=T(me.x,me.y);st.cy-=lookUp()}
+function followPoint(){
+  let [x,y]=T(me.x,me.y);
+  // Frame the skaters and the player together, easing back as you walk away.
+  if(D.id==='rock'&&!st.top&&!st.view)x-=Math.min(96,VW*.28)*Math.max(0,1-Math.hypot(me.x-211,me.y-179)/25);
+  return [x,y-lookUp()]
+}
+function center(){[st.cx,st.cy]=followPoint()}
 function locate(){st.follow=1;center();me.mark=st.t+3;say('')}
 function redo(all){
   SY=st.top?8:TILT;[SW,SHH]=size();ground=null;
@@ -73,16 +84,16 @@ function clock(){
   const s=(h%12||12)+':'+String(m%60).padStart(2,'0')+' '+(h<12?'a.m.':'p.m.');
   $('#time').textContent=s;$('#hour').value=m;$('#hour').setAttribute('aria-valuetext',s)
 }
-function zoom(d){
+function zoom(d,manual=true){
   const z=Math.max(1,Math.min(6,st.zoom+d));
-  if(z!==st.zoom){st.zoom=z;fitView();ui()}
+  if(z!==st.zoom){if(manual)st.zoomChosen=true;st.zoom=z;fitView();ui()}
 }
 function changeView(top){
   const point=TI(st.ox+VW/2,st.oy+VH/2);
   if(top){
     st.top=st.top?0:1;
-    if(st.top){st.streetZoom=st.zoom;zoom(-1)}
-    else zoom(st.zoom===1&&st.streetZoom===1?0:1);
+    if(st.top){st.streetZoom=st.zoom;zoom(-1,false)}
+    else zoom(st.zoom===1&&st.streetZoom===1?0:1,false);
   }else st.view=(st.view+1)%4;
   redo(st.follow);
   if(!st.follow)[st.cx,st.cy]=T(...point);
@@ -95,13 +106,14 @@ function say(a,b='',building=null,tip=false){
   $('#card b').textContent=a;$('#card span').textContent=b;
   $('#model').hidden=!building?.bin&&!building?.guide;
   if(building?.bin||building?.guide){
+    $('#model').textContent=building.point?'See this spot in 3D':'See in 3D';
     $('#model').href=in3D(building);
     $('#model').onclick=()=>{$('#model').href=in3D(building)};
   }else $('#model').onclick=null;
   if(tip)hintTimer=setTimeout(()=>{if(ME===RUN)say('')},6200)
 }
 function quiet(on){
-  document.body.classList.toggle('quiet',on);say('');
+  document.body.classList.toggle('quiet',on);measureBars();say('');
   (on?$('#show'):$('#hide')).focus({preventScroll:true})
 }
 $('#hide').onclick=()=>quiet(true);$('#show').onclick=()=>quiet(false);
@@ -115,7 +127,7 @@ $('#hour').oninput=e=>{st.min=+e.target.value;clock()};
 const KEYS={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d',a:'l',d:'r',w:'u',s:'d',Shift:'run'};
 const key=e=>e.key.length===1?e.key.toLowerCase():e.key;
 addEventListener('keydown',e=>{
-  if($('#facts').open||e.metaKey||e.ctrlKey||e.altKey||e.target.tagName==='SELECT')return;
+  if(!$('#load').hidden||$('#facts').open||e.metaKey||e.ctrlKey||e.altKey||e.target.tagName==='SELECT')return;
   const n=key(e),k=KEYS[n];
   if(e.target.type==='range'&&n.startsWith('Arrow'))return;
   if(k){me.key[k]=1;e.preventDefault();return}
@@ -175,17 +187,18 @@ function frame(t){
   requestAnimationFrame(frame)
 }
 function switchPlace(key){
-  const failed=$('#load button');
-  if(!Object.hasOwn(PLACES,key)||!$('#load').hidden&&!failed)return;
-  if(key===D.id&&!failed)return;
-  KEEP={year:st.year,day:st.day,season:st.season,wet:st.wet,precip:st.precip,intensity:st.intensity,min:st.min,run:st.run,zoom:st.zoom,top:st.top,streetZoom:st.streetZoom};
-  const params=new URLSearchParams({place:key,season:st.season,hour:(st.min/60).toFixed(3),zoom:st.zoom});
+  if(!Object.hasOwn(PLACES,key)||!$('#load').hidden||key===D.id)return;
+  KEEP={year:st.year,day:st.day,season:st.season,wet:st.wet,precip:st.precip,intensity:st.intensity,min:st.min,run:st.run,top:st.top};
+  const params=new URLSearchParams({place:key,season:st.season,hour:(st.min/60).toFixed(3)});
+  if(st.zoomChosen){
+    Object.assign(KEEP,{zoom:st.zoom,zoomChosen:true,streetZoom:st.streetZoom});
+    params.set('zoom',st.zoom)
+  }
   if(st.wet){params.set('wet','1');params.set('strength',st.intensity);params.set('precip',snowing()?'snow':'rain')}
   if(st.day)params.set('day',st.day);
   params.set('year',st.year);
   if(!st.run)params.set('stop','1');if(st.top)params.set('top','1');
-  history.replaceState(null,'','#'+params);
-  visit(key)
+  visit(key,params)
 }
 const crest=$('#crest').getContext('2d');
 for(const [x,w,h] of [[0,4,5],[5,4,9],[10,5,12],[16,3,6],[20,3,8]]){
@@ -195,7 +208,34 @@ for(const [x,w,h] of [[0,4,5],[5,4,9],[10,5,12],[16,3,6],[20,3,8]]){
 R(crest,12,0,1,4,'#fff2cb');R(crest,11,2,3,1,'#fff2cb');
 addEventListener('resize',fitView,SIG);
 const z=innerWidth<700?2:innerWidth>1800?4:3;
-st.zoom=Math.round(num('zoom',1,6,KEEP.zoom||z-((['midtown','village','times','flatiron','stgeorge'].includes(D.id)||el)&&z>2?D.id==='stadium'?2:1:0)));
+// Fit each neighborhood's opening shot until the visitor chooses a zoom level.
+const wide=['midtown','village','times','flatiron','stgeorge','washsq','rock','dumbo'].includes(D.id)||el;
+const street=['stadium','dumbo'].includes(D.id)||D.id==='washsq'&&innerHeight<740?1:wide?Math.min(2,z):z;
+st.zoomChosen=!!KEEP.zoomChosen||Q.has('zoom');
+st.zoom=Math.round(num('zoom',1,6,KEEP.zoom||Math.max(1,street-(st.top?1:0))));
+if(st.top&&!st.streetZoom)st.streetZoom=street;
+// Wait until all the hand-drawn landmarks have updated the walking mask.
+function startHere(){
+  if(Q.has('at')){
+    const [x,y]=Q.get('at').split(',').map(Number);
+    if(Number.isFinite(x+y)&&free(x,y)){me.x=x;me.y=y;return true}
+  }
+  if(!Q.has('city')||seaside)return false;
+  const [a,b]=Q.get('city').split(',').map(Number),dx=a-D.grid[0],dy=b-D.grid[1];
+  const x=WW/2+(D.offset||0)+dx*Math.cos(ANG)+dy*Math.sin(ANG),y=HH/2+dy*Math.cos(ANG)-dx*Math.sin(ANG);
+  if(!Number.isFinite(x+y)||x<2||y<2||x>WW-2||y>HH-2)return false;
+  // Prefer the closest sidewalk to a traffic lane or an enclosed yard.
+  let best=12,point;
+  for(let j=-24;j<=24;j++)for(let i=-24;i<=24;i++){
+    const u=x+i/2,v=y+j/2,k=gnd(u,v);
+    const d=Math.hypot(i,j)/2+(k===1?9:k===0?4:0);
+    if(d<best&&k!==7&&free(u,v)){best=d;point=[u,v]}
+  }
+  if(!point||!route(...point))return false;
+  cancelWalk();[me.x,me.y]=point;
+  return true
+}
+const positioned=startHere();
 $('#pier').hidden=!seaside;
 if(seaside){
   const picker=$('#rides');
@@ -206,16 +246,16 @@ if(seaside){
     for(const r of entries)group.append(new Option(r.name,r.id));
     picker.append(group)
   }
-  picker.onchange=()=>{if(picker.value)seaside.jump(picker.value);picker.selectedIndex=0;picker.blur()};
-  if(!Q.has('at'))seaside.jump(Q.get('spot')||'wheel',true);
-  for(const b of document.querySelectorAll('#pier button'))b.onclick=()=>seaside.jump(b.dataset.spot)
+  picker.addEventListener('change',()=>{if(picker.value)seaside.jump(picker.value);picker.selectedIndex=0;picker.blur()},SIG);
+  if(!positioned)seaside.jump(Q.get('spot')||'wheel',true);
+  for(const b of document.querySelectorAll('#pier button'))b.addEventListener('click',()=>seaside.jump(b.dataset.spot),SIG)
 }
 fitView();
 const a=performance.now();redo(1);
 window.__p={builds:()=>builds,LIGHTS,lanes,st,me,cars,folk,ft,D,T,items:()=>items,ms:()=>performance.now()-a,built:performance.now()-a,redo,zoom,tap,center,step,route,free,city};
 const run=st.run;st.run=0;for(let i=0;i<60;i++)step(.05);st.run=run;
 center();clock();$('#load').hidden=true;
-$('#place').value=D.id;$('#place').onchange=e=>switchPlace(e.target.value);
+$('#place').value=D.id;$('#place').onchange=e=>{e.target.blur();switchPlace(e.target.value)};
 say('');seaside?.focusRide();
 if(!seaside&&(!Q.has('stop')||Q.has('tip'))&&RUN===1){
   say(matchMedia('(pointer:coarse)').matches?'Tap to walk. Drag to look around.':'Walk with the arrow keys',

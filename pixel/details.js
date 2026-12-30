@@ -2,7 +2,7 @@
 const el=(()=>{
   if(!D.station)return null;
   const [name,x,y,z,ground]=D.station,dx=x-D.grid[0],dy=y-D.grid[1];
-  return {name,x:WW/2+dx*Math.cos(ANG)+dy*Math.sin(ANG),
+  return {name,x:WW/2+(D.offset||0)+dx*Math.cos(ANG)+dy*Math.sin(ANG),
     y:HH/2+dy*Math.cos(ANG)-dx*Math.sin(ANG),z:z-ground}
 })();
 const EL=el&&{709:{l:['7'],c:['#ac45b0','#fff'],s:'82 ST',b:'82 ST-JACKSON HTS',name:'7 - 82 St-Jackson Hts',t:'82 St-Jackson Heights',x:'7 train · Roosevelt Avenue. Local trains stop on the two outside tracks.'},
@@ -68,15 +68,22 @@ function ball(g,cx,cy,over,dyn){
   };
   if(over)draw();else dyn.push({k:Math.max(v,Y)+3,f:draw})
 }
-function elStairs(){
-  const [c,g]=cv(47,50);
-  for(let i=0;i<15;i++){
+function elStairs(q){
+  // An elevated entrance may be on the map even when its platform isn't.
+  const lines=EL?.l||q[5].split(' '),label=EL?.s||clean(q[4].split('-')[0]);
+  const w=Math.max(45,lines.length*10+tw(label)+8),[c,g]=cv(w+2,50);
+  // Paint the bottom steps last so the risers and metal nosings remain visible.
+  for(let i=14;i>=0;i--){
     const x=2+i*2,y=44-i*2;
-    R(g,x,y,14,6,'#24453f');R(g,x,y,14,1,'#c3bda2');
-    R(g,x,y-9,2,10,'#32574a');R(g,x,y-10,3,2,'#779879')
+    R(g,x,y,14,6,'#24453f');R(g,x+1,y,11,2,'#626b70');R(g,x+1,y,11,1,'#c3bda2');
+    for(const edge of [0,12]){
+      if(i%3===0||i===14)R(g,x+edge,y-9,1,10,'#32574a');
+      R(g,x+edge,y-10,2,2,'#779879');R(g,x+edge,y-9,2,1,'#32574a')
+    }
   }
-  R(g,1,4,45,11,'#131b28');R(g,2,5,43,1,'#efeeec');
-  disc(g,7,10,4,EL.c[0]);txt(g,EL.l[0],7-(tw(EL.l[0])>>1),8,EL.c[1]);txt(g,EL.s,16,8,'white');
+  R(g,1,44,2,6,'#32574a');R(g,14,44,2,6,'#32574a');
+  R(g,1,4,w,12,'#131b28');R(g,2,5,w-2,1,'#efeeec');
+  lines.forEach((l,i)=>routeBadge(g,l,7+i*10,10,4));txt(g,label,5+lines.length*10,8,'white');
   return outline(c)
 }
 // Roosevelt Avenue. Keep the 82 St station registered to the stop in sub.bin.
@@ -184,8 +191,10 @@ function railway(g,cx,cy,over,lit){
       R(g,-340,4,680,6,'#644238');R(g,-340,4,680,2,'#ad8561');
       for(let u=-320;u<340;u+=40)R(g,u,-5,3,36,green);
       for(let u=-550;u<625;u+=196){
-        const sw=tw(EL.b)+21;R(g,u,11,sw,15,'#131c26');R(g,u,12,sw,1,'#fff1cb');disc(g,u+7,19,5,EL.c[0]);txt(g,EL.l[0],u+7-(tw(EL.l[0])>>1),17,EL.c[1]);
-        txt(g,EL.b,u+15,17,'#fff5dc')
+        const offset=4+11*EL.l.length,sw=tw(EL.b)+offset+6;
+        R(g,u,11,sw,15,'#131c26');R(g,u,12,sw,1,'#fff1cb');
+        EL.l.forEach((l,i)=>routeBadge(g,l,u+7+i*11,19,5));
+        txt(g,EL.b,u+offset,17,'#fff5dc')
       }
     }
   }
@@ -247,15 +256,15 @@ function inspectDetail(X,Y){
     const [u,v]=T(p[0],p[1]);
     return Math.abs(u-X)<=w&&Y>=v-(st.top?9:h)&&Y<=v+(st.top?9:1)
   });
-  let q=find(D.entr,st.top?12:40,17);
-  if(q){say(q[4],q[5]+' · Subway entrance');return true}
+  let q=find(D.entr,49,21);
+  if(q){say(q[4],q[5]+' · Subway entrance',mapPoint(q[0],q[1],[65,undefined,55]));return true}
   q=find(D.fix.bus,39,8);
-  if(q){say(q[3],q[4].join(' · ')+' bus stop');return true}
+  if(q){say(q[3],q[4].join(' · ')+' bus stop',mapPoint(q[0],q[1],[65,undefined,55]));return true}
   if(el){
     const [u,v]=TI(X,Y+(st.top?0:Math.round(el.z*Z)));
     const stopWidth=st.top||st.view%2?8.6:5.4;
     if(Math.abs(v-el.y)<stopWidth&&Math.abs(u-el.x)<89){
-      say(EL.t,EL.x);return true
+      say(EL.t,EL.x,mapPoint(el.x,el.y,[188,undefined,44]));return true
     }
   }
   if(LIRR){

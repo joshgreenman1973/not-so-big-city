@@ -4,11 +4,32 @@ import * as THREE from './vendor/three.module.min.js';
 const C0 = 24000, UP = new THREE.Vector3(0, 0, 1), V = (x, y, z) => new THREE.Vector3(x, y, z), hash = (a, b = 0) => { let i = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) | 0; i = Math.imul(i ^ i >>> 13, 1274126177); return ((i ^ i >>> 16) >>> 0) / 4294967296; };
 const WHAT = { horse: 'Equestrian statue', bust: 'Bust', column: 'Column', obelisk: 'Obelisk', group: 'Sculpture group', seated: 'Seated statue', figure: 'Statue', dog: 'Animal sculpture', flag: 'Memorial flagpole', urn: 'Urn', fountain: 'Fountain', cannon: 'Cannon', eagle: 'Eagle', gate: 'Gateposts', dial: 'Sundial', wall: 'Memorial wall', bench: 'Memorial bench', stele: 'Marker', boulder: 'Boulder with a plaque', form: 'Sculpture' };
 export function statues({ scene, material, poke, small }) {
-  const me = { list: null, shown: 0 }, cells = new Map(), near = small ? 300 : 560, reach = small ? 26 : 70; let asked = false, mesh = null, bx = 1e9, by = 1e9, info = null;
-  me.load = async () => {
-    const d = await (await fetch('statues.json')).json(); info = d; me.list = d.rows.map((r, i) => { const [x, y, z, a, k, F, ph, pw, pd, w, dp, c1, c2, extra, name, t, who, year, mat, src] = r, o = { i, x: x / 10, y: y / 10, z: z / 100, a: a / 1000, k, F: F / 100, ph: ph / 100, pw: pw / 100, pd: pd / 100, w: w / 100, d: dp / 100, c1, c2, extra, name, t, who, year, mat, src }; const q = (o.x / 250 | 0) + '_' + (o.y / 250 | 0); if (!cells.has(q)) cells.set(q, []); cells.get(q).push(o); return o; });
-    bx = 1e9; me.ready?.(me.list); poke(); return me.list;
+  const me = { list: null, shown: 0 }, cells = new Map(), bases = new Map(), near = small ? 300 : 560, reach = small ? 26 : 70; let asked = false, mesh = null, bx = 1e9, by = 1e9, loading = null;
+  // Drawing and name search can ask for the same list, even concurrently.
+  me.load = () => loading ??= load().catch(error => { loading = null; throw error; });
+  const key = (i, j) => i * 65536 + j;
+  const put = (grid, i, j, o) => {
+    const k = key(i, j);
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(o);
   };
+  async function load() {
+    const response = await fetch('statues.json?v=2');
+    if (!response.ok) throw Error('Monuments (' + response.status + ')');
+    const d = await response.json();
+    cells.clear(); bases.clear();
+    me.list = d.rows.map((r, i) => {
+      const [x, y, z, a, k, F, ph, pw, pd, w, dp, c1, c2, extra, name, t, who, year, mat, src] = r, o = { i, x: x / 10, y: y / 10, z: z / 100, a: a / 1000, k, F: F / 100, ph: ph / 100, pw: pw / 100, pd: pd / 100, w: w / 100, d: dp / 100, c1, c2, extra, name, t, who, year, mat, src };
+      // Draw the center once. For walking, cover every cell touched by the base.
+      put(cells, Math.floor(o.x / 250), Math.floor(o.y / 250), o);
+      o.view = d.views?.[i];
+      o.r = ground(o);
+      for (let x = Math.floor((o.x - o.r) / 250); x <= (o.x + o.r) / 250; x++)
+        for (let y = Math.floor((o.y - o.r) / 250); y <= (o.y + o.r) / 250; y++) put(bases, x, y, o);
+      return o;
+    });
+    bx = 1e9; me.ready?.(me.list); poke(); return me.list;
+  }
   function shape(o) {
     const P = [], N = [], K = [], rgb = c => [(c >> 16) / 255, (c >> 8 & 255) / 255, (c & 255) / 255], A = rgb(o.c1), B = rgb(o.c2), dim = (c, k) => c.map(v => v * k), DARK = [.13, .13, .13];
     const add = (g, c) => { const q = g.index ? g.toNonIndexed() : g; P.push(...q.attributes.position.array); N.push(...q.attributes.normal.array); for (let i = q.attributes.position.count; i--;) K.push(...c, 0); g.dispose(); };
@@ -62,8 +83,10 @@ export function statues({ scene, material, poke, small }) {
     return { P, N, K };
   }
   function build(x, y) {
-    bx = x; by = y; const got = []; for (let i = (x - near) / 250 | 0; i <= (x + near) / 250; i++) for (let j = (y - near) / 250 | 0; j <= (y + near) / 250; j++) for (const o of cells.get(i + '_' + j) || []) { const d = (o.x - x) ** 2 + (o.y - y) ** 2; if (d < near * near) got.push([d, o]); }
-    got.sort((a, b) => a[0] - b[0]); got.length = Math.min(got.length, reach); me.near = got.map(g => g[1]); let n = 0; for (const o of me.near) { o.g ||= shape(o); n += o.g.P.length / 3; } if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; } if (!n) return;
+    bx = x; by = y; const got = []; for (let i = Math.floor((x - near) / 250); i <= (x + near) / 250; i++) for (let j = Math.floor((y - near) / 250); j <= (y + near) / 250; j++) for (const o of cells.get(key(i, j)) || []) { const d = (o.x - x) ** 2 + (o.y - y) ** 2; if (d < near * near) got.push([d, o]); }
+    got.sort((a, b) => a[0] - b[0]); got.length = Math.min(got.length, reach); const next = got.map(g => g[1]);
+    for (const o of me.near || []) if (!next.includes(o)) o.g = null;
+    me.near = next; let n = 0; for (const o of me.near) { o.g ||= shape(o); n += o.g.P.length / 3; } if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh = null; } if (!n) return;
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), paint = new Float32Array(n * 4), pose = new Float32Array(n * 4); let i = 0; for (const o of me.near) { const m = o.g.P.length / 3; pos.set(o.g.P, i * 3); nor.set(o.g.N, i * 3); paint.set(o.g.K, i * 4); for (let k = i; k < i + m; k++) { pose[k * 4] = o.x - C0; pose[k * 4 + 1] = o.y - C0; pose[k * 4 + 2] = o.z; pose[k * 4 + 3] = o.a; } i += m; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('part', new THREE.BufferAttribute(new Float32Array(n), 1)); g.setAttribute('pose', new THREE.BufferAttribute(pose, 4)); g.setAttribute('paint', new THREE.BufferAttribute(paint, 4)); mesh = new THREE.Mesh(g, material); mesh.frustumCulled = false; scene.add(mesh); me.verts = n;
   }
@@ -71,11 +94,11 @@ export function statues({ scene, material, poke, small }) {
   me.draw = (x, y, z, on, drawn, shade) => {
     me.shown = 0; if (!on || z > 1500) { if (mesh) mesh.visible = false; return; } if (!me.list) { if (!asked) { asked = true; me.load().catch(() => setTimeout(() => { asked = false; poke(); }, 20000)); } return; }
     if ((x - bx) ** 2 + (y - by) ** 2 > 8100) build(x, y); if (mesh) mesh.visible = true; me.shown = me.near.length;
-    for (const o of me.near) { const w = Math.max(.7, Math.min(5, Math.max(o.pw, o.w * .7, o.k === 'horse' ? 2 : 0))); shade(o.x, o.y, o.z + .05, o.a, Math.max(w, Math.min(o.pd, w * 1.6)) * 1.12, w * 1.12); drawn.push({ x: o.x, y: o.y, z: o.z, tall: height(o), width: Math.max(.5, w * .7), info: me.about(o) }); }
+    for (const o of me.near) { const w = Math.max(.7, Math.min(5, Math.max(o.pw, o.w * .7, o.k === 'horse' ? 2 : 0))); shade(o.x, o.y, o.z + .05, o.a, Math.max(w, Math.min(o.pd, w * 1.6)) * 1.12, w * 1.12); drawn.push({ x: o.x, y: o.y, z: o.z, tall: height(o), width: Math.max(.5, w * .7), info: o.card ||= me.about(o) }); }
   };
   // is this spot under a statue's base, or in Bethesda Fountain?
   const ground = o => o.extra === 8 ? 14.4 : /flag|stele|gate|bench|dial/.test(o.k) ? .7 : Math.min(6, Math.max(.5, Math.min(o.pd, o.pw * 1.6) * .62, o.pw * .62));
-  me.at = (x, y) => { const L = cells.get((x / 250 | 0) + '_' + (y / 250 | 0)); if (L) for (const o of L) { const r = o.r ||= ground(o), dx = x - o.x, dy = y - o.y; if (dx * dx + dy * dy < r * r) return true; } return false; };
-  me.about = o => { const kind = o.k === 'dog' || o.k === 'form' ? WHAT[o.k] : WHAT[o.k], who = o.who && o.who.length < 90 ? ` by ${o.who}` : '', what = o.t && o.t.length < 170 ? ` The city’s description: “${o.t.replace(/[.\s]+$/, '').replace(/'/g, '’')}.”` : ''; return [o.name, `${kind}${who}${o.year ? `, ${o.year}` : ''}.${what}${o.mat && o.mat.length < 110 ? ` Materials: ${o.mat.replace(/[.\s]+$/, '').replace(/;$/, '')}.` : ''} Place${o.src ? '' : ', materials and size'} from the ${o.src ? 'Public Design Commission’s list of outdoor art' : 'Parks Department’s list of monuments'}, NYC Open Data. ${o.k === 'form' ? 'This shape is a stand-in, not a likeness.' : 'The shape is simplified and the way it faces may be wrong.'}`]; };
+  me.at = (x, y) => { const L = bases.get(key(Math.floor(x / 250), Math.floor(y / 250))); if (L) for (const o of L) { const r = o.r, dx = x - o.x, dy = y - o.y; if (dx * dx + dy * dy < r * r) return true; } return false; };
+  me.about = o => { const kind = WHAT[o.k], who = o.who && o.who.length < 90 ? ` by ${o.who}` : '', what = o.t && o.t.length < 170 ? ` The city’s description: “${o.t.replace(/[.\s]+$/, '').replace(/'/g, '’')}.”` : ''; return [o.name, `${kind}${who}${o.year ? `, ${o.year}` : ''}.${what}${o.mat && o.mat.length < 110 ? ` Materials: ${o.mat.replace(/[.\s]+$/, '').replace(/;$/, '')}.` : ''} Place${o.src ? '' : ', materials and size'} from the ${o.src ? 'Public Design Commission’s list of outdoor art' : 'Parks Department’s list of monuments'}, NYC Open Data. ${o.k === 'form' ? 'This shape is a stand-in, not a likeness.' : 'The shape is simplified and the way it faces may be wrong.'}`]; };
   return me;
 }

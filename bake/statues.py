@@ -123,7 +123,8 @@ for r in keep:
 z=at(np.array([r[0]/10 for r in keep]),np.array([r[1]/10 for r in keep]))
 for r,g in zip(keep,z): r[2]=round(float(g if np.isfinite(g) else 0)*100)
 print('drawn',len(keep),dict(collections.Counter(r[4] for r in keep)),dict(drop),'in a roadbed',[r[14] for r in keep if r[-1]][:20])
-json.dump(dict(rows=[r[:-1] for r in keep],parks='2026-10-13',design='2026-09-09'),open('site/statues.json','w'),ensure_ascii=False,separators=(',',':'))
+from statue_views import views
+json.dump(dict(rows=[r[:-1] for r in keep],views=views(keep,G,at),parks='2026-10-13',design='2026-09-09'),open('site/statues.json','w'),ensure_ascii=False,separators=(',',':'))
 import os; print(os.path.getsize('site/statues.json')//1024,'KB')
 for n in('Balto','Alice in','Sherman','Columbus Mon','George Washington','Beecher','Greeley','Angel','Lafayette','Hans Christian','Cube','Garibaldi','Gandhi','Bull','Tubman','Shakespeare','Maine'):
     for r in keep:

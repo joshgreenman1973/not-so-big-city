@@ -180,7 +180,10 @@ const STEAM=[],EXTRA=[];if(D.id==='midtown'){for(const i of[9,31])if(parked[i])p
 function slant(ux,uy){const o=T(0,0),q=T(ux*10,uy*10),a=Math.atan2(q[1]-o[1],q[0]-o[0]),m=Math.abs(a)%(Math.PI/2);return Math.min(m,Math.PI/2-m)<.2?null:a}
 function assemble(){STEAM.length=0;builds=D.b.map(build).filter(Boolean);items=[];const put=(c,x,y,dx,dy,o={})=>{const[X,Y]=T(x,y);items.push({c,x:Math.round(X)-dx,y:Math.round(Y)-dy,k:Y+(o.kb||0),...o})};
   for(const b of builds)items.push({x:b.x,y:b.y,k:b.k,B:b});
-  for(const q of D.vend||[])put(cart(q[3]),q[0],q[1],20,43);for(const q of D.entr||[])put(q[3]===1?elStairs(q):stairs(q[5]),q[0],q[1],23,q[3]===1?49:34,{entr:q});
+  for(const q of D.vend||[])put(cart(q[3]),q[0],q[1],20,43);for(const q of D.entr||[]){
+    const up=q[3]===1,c=up?elStairs(q):stairs(q[5]);
+    put(c,q[0],q[1],(c.width>>1)-1,c.height-(up?3:8),{entr:q})
+  }
   if(D.id==='midtown')for(let i=0;i<8;i++){const y0=i*18.6,y1=y0+18.6,[a,b]=T(95,y0),[c,d]=T(109,y1),x=Math.min(a,c),w=Math.abs(a-c),t=Math.min(b,d),dd=Math.abs(b-d),fr=st.view%2===0;items.push({c:deck(w|0,dd|0,fr&&i%2?14:40,fr,fr&&i===5),x:Math.round(x),y:Math.round(t)-40,k:Math.max(b,d)-2,via:1})}
   if(D.id==='village'){for(const[x,y,s]of[[186,143,0],[187.6,143.2,0],[193,142,1],[194.4,142,1]])put(figure(s),x,y,7,28);for(const[x,y]of[[176,146.5],[202,147.5]])put(flagpole(),x,y,4,46,{flag:x})}
   localAssemble(put);
@@ -209,10 +212,7 @@ const sweeper={w:who(41,{hat:3,skirt:0,top:'#3868b8'}),sweep:1};
 const swings=[];for(const q of D.gear)if(q[2]===14)for(const s of[-.8,.8])swings.push({x:q[0]+s,y:q[1],w:who(8000+swings.length,{kid:1}),ph:swings.length*1.3,on:swings.length!==3});
 const birds=[];{const r=rng(31);for(let f=0;f<7;f++){const s=seg[r()*seg.length|0],p=at_(s,r()*s.l);if(s.x)continue;for(let i=0;i<5+r()*5;i++)birds.push({x:p[0]+(r()-.5)*4,y:p[1]+(r()-.5)*2.4,hx:p[0],hy:p[1],f:r()*9,r:r()<.5,fly:0,z:0})}}
 const crit=[];{const r=rng(17);for(const t of D.trees)if((gnd(t[0],t[1])===0||D.lawn&&gnd(t[0],t[1])===4)&&r()<.13&&!solid(t[0]+1,t[1]))crit.push({k:'squirrel',x:t[0]+1,y:t[1]+.5,hx:t[0],hy:t[1],f:r()*9,r:1,go:0});for(const q of D.fix.baskets||[])crit.push({k:'rat',x:q[0]+1,y:q[1],hx:q[0],hy:q[1],f:r()*9,r:1,go:0,night:1})}
-const me={x:D.start[0],y:D.start[1],d:0,f:0,w:who(7,{skin:'#e8b088',hair:'#483028',top:'#c83838',leg:'#384878',style:0,hat:1,hc:'#2860a8',bag:0,skirt:0,beard:1,glass:1,coat:.6}),go:null,key:{}};if(Q.get('at')){
-  const [x,y]=Q.get('at').split(',').map(Number);
-  if(Number.isFinite(x+y)&&!solid(x,y)&&!solid(x+.3,y)&&!solid(x-.3,y)&&!solid(x,y-.3)&&!solid(x,y+.3)){me.x=x;me.y=y}
-}
+const me={x:D.start[0],y:D.start[1],d:0,f:0,w:who(7,{skin:'#e8b088',hair:'#483028',top:'#c83838',leg:'#384878',style:0,hat:1,hc:'#2860a8',bag:0,skirt:0,beard:1,glass:1,coat:.6}),go:null,key:{}};
 // ---------- traffic
 const lanes=[];for(const p of D.paths)for(let k=0;k<p.lanes;k++){const pt=[];for(let i=0;i<p.p.length;i+=2)pt.push([p.p[i],p.p[i+1]]);let l=0;const a=[0];for(let i=1;i<pt.length;i++)a.push(l+=Math.hypot(pt[i][0]-pt[i-1][0],pt[i][1]-pt[i-1][1]));const e=pt[pt.length-1],b=pt[0];lanes.push({p:pt,a,l,o:p.first+k*p.w,ux:(e[0]-b[0])/l,uy:(e[1]-b[1])/l,next:[],prev:0,cars:[],sig:0,rt:''})}
 const LIGHTS=D.lights.map(q=>[q[0],q[1],Math.abs(Math.sin(q[2]))>.707?1:0]);for(const l of lanes){const e=l.p[l.p.length-1];l.sig=LIGHTS.some(q=>Math.hypot(q[0]-e[0],q[1]-e[1])<19);for(const b of D.fix.bus||[])for(let s=0;s<l.l;s+=4){const q=at_(l,s);if(Math.hypot(q[0]-b[0],q[1]-b[1])<13&&!l.rt)l.rt=busLine(b)}}
@@ -239,12 +239,26 @@ function people(dt){const ph=phase(),cr=crowd();for(const p of folk){p.on=p.vis<
 @WALK@
 // ---------- the picture
 const view=document.getElementById('view'),vg=view.getContext('2d');let VW=0,VH=0,Lc,Lg;
-function fitView(){const z=st.zoom;VW=Math.ceil(innerWidth/z);VH=Math.ceil(innerHeight/z);view.width=VW;view.height=VH;view.style.width=VW*z+'px';view.style.height=VH*z+'px';vg.imageSmoothingEnabled=false;[Lc,Lg]=cv(VW,VH)}
+// Near a map edge let the controls sit over the margin instead of the walker.
+let headRoom=0,footRoom=0;
+function measureBars(){
+  headRoom=Math.ceil($('#head').getBoundingClientRect().bottom/st.zoom);
+  footRoom=Math.ceil(($('#bar').offsetHeight+12)/st.zoom)
+}
+function cameraOrigin(){
+  const [x,y]=T(me.x,me.y),up=st.follow?Math.max(0,headRoom+33-y):0;
+  const down=st.follow?Math.max(0,footRoom+5+y-SHH):0;
+  const cx=SW>VW?Math.max(0,Math.min(SW-VW,Math.round(st.cx-VW/2))):-((VW-SW)>>1);
+  const cy=SHH>VH?Math.max(-up,Math.min(SHH-VH+down,st.cy-VH/2)):(SHH-VH)/2;
+  st.ox=cx;st.oy=Math.round(cy);
+  return [cx,st.oy]
+}
+function fitView(){measureBars();const z=st.zoom;VW=Math.ceil(innerWidth/z);VH=Math.ceil(innerHeight/z);view.width=VW;view.height=VH;view.style.width=VW*z+'px';view.style.height=VH*z+'px';vg.imageSmoothingEnabled=false;[Lc,Lg]=cv(VW,VH)}
 const GLOW={};function glow(r,c,k){const key=r+c;if(!GLOW[key]){const[q,g]=cv(r*2,r*2);const[a,b,d]=rgb(c);for(const[m,al]of[[1,.16],[.8,.17],[.6,.2],[.42,.26],[.25,.3]]){g.fillStyle=`rgba(${a},${b},${d},${al})`;const R_=r*m;for(let y=-R_|0;y<R_;y++){const w=Math.sqrt(R_*R_-y*y)|0;g.fillRect(r-w,r+y*1,w*2,1)}}GLOW[key]=q}return GLOW[key]}
 const sky=()=>{const h=st.min/60,K=[[0,'#444c90'],[4.6,'#444c90'],[6,'#9888b0'],[7,'#f0d0b0'],[8.5,'#ffffff'],[15.5,'#ffffff'],[17.2,'#ffe4b8'],[18.6,'#e8a088'],[19.6,'#8870a8'],[20.8,'#5458a0'],[24,'#444c90']];if(st.season==='winter')for(const k of K)if(k[0]>12&&k[0]<24)k[0]-=1.9;if(st.season==='fall')for(const k of K)if(k[0]>12&&k[0]<24)k[0]-=.9;let i=1;while(K[i][0]<h)i++;const u=(h-K[i-1][0])/(K[i][0]-K[i-1][0]),a=rgb(K[i-1][1]),b=rgb(K[i][1]);let c=a.map((v,j)=>Math.round((v+(b[j]-v)*u)/6)*6);if(st.wet)c=c.map((v,j)=>v*(1-[.24,.2,.1][j]*(.4+st.intensity))|0);return c};
 const LOAD=[.95,.55,.18,.05,.03,.03,.18,.4,.35,.2,.12,.1,.1,.1,.1,.12,.25,.5,.75,.85,.88,.85,.75,.5];
 let FR=0;
-function draw(){const g=vg;let cx=Math.round(st.cx-VW/2),cy=Math.round(st.cy-VH/2);cx=SW>VW?Math.max(0,Math.min(SW-VW,cx)):-((VW-SW)>>1);cy=SHH>VH?Math.max(0,Math.min(SHH-VH,cy)):-((VH-SHH)>>1);st.ox=cx;st.oy=cy;g.fillStyle='#181828';g.fillRect(0,0,VW,VH);pavement(g,cx,cy);
+function draw(){const g=vg,[cx,cy]=cameraOrigin();g.fillStyle='#181828';g.fillRect(0,0,VW,VH);pavement(g,cx,cy);
   const cold=st.season==='winter',amb=sky(),dark=1-(amb[0]+amb[1]+amb[2])/765,lit=dark>.24,wetp=st.wet&&!snowing(),h=st.min/60,um=(p,x,y,seed)=>{if(!wetp||p.kid||N2(seed,15)>.42+st.intensity*.8)return;const c=pick(['#282838','#c83848','#3868a8','#e8c040','#489870','#8858a0'],N2(seed,5)),X=x-9,Y=y-37;return[c,X,Y]};
   const vis=(x,y,w,H)=>x<cx+VW&&y<cy+VH&&x+w>cx&&y+H>cy,dyn=[];const add=(c,X,Y,k)=>{X=Math.round(X);Y=Math.round(Y);if(vis(X,Y,c.width,c.height))dyn.push({c,x:X,y:Y,k})};
   const sh=[],stand=(p,x,y,dir,f,a,lift=0)=>{const[X,Y]=T(x,y),d=rel(dir),c=person(p,d,f,cold,a);add(c,X-12,Y-30-lift,Y);sh.push([X,Y,p.kid?4:5]);const u=um(p,X,Y,p.seed);if(u&&!a)dyn.push({um:u[0],x:Math.round(X)+[5,4,5,-5][d],y:Math.round(Y),dx:[-3,-2,-3,2][d],skin:cold?p.hc:p.skin,top:p.top,k:Y+.1});return[X,Y,d]};
@@ -308,6 +322,6 @@ function tap(X,Y){if(seaside?.inspect(X,Y)||inspectDetail(X,Y))return;let hit=nu
   if(hit){const b=hit.b,s=st.top?sT:b.shops.map(q=>({q,x:T(q[0],q[1])[0],r:rel(q[2])})).filter(q=>q.r===0&&Y>hit.y1-30&&Math.abs(q.x-X)<q.q[3]*S/2+2)[0];const ad=b.a.replace(/ 5 Avenue/i,' Fifth Avenue').replace(/ 6 Avenue/i,' Sixth Avenue').replace('St Johns','St. Johns').replace(/ 7 Avenue/i,' Seventh Avenue').replace(/ 3 Avenue/i,' Third Avenue');if(s&&(s.q[6]||KIND[s.q[5]]!=='unknown'))return say(s.q[6]||KNAME[KIND[s.q[5]]],[s.q[6]?KNAME[KIND[s.q[5]]]:'',ad].filter(Boolean).join(' · '),b);const nm=b.bin===3019597?'P.S. 282 Park Slope':b.n||ad||'Rear building';return say(nm,[nm!==ad?ad:'',b.y?'Built '+(b.y<1930?'around ':'')+b.y:'',b.s,b.f?b.f+(b.f>1?' floors':' floor'):'',b.H>60||b.h>60?Math.round((b.H||b.h)*3.281)+' feet tall':'',b.u>1?b.u+' homes':''].filter(Boolean).join(' · '),b)}
   say('');const[x,y]=TI(X,Y);if(!solid(x,y)&&!route(x,y))say('No clear path','Try a spot on the sidewalk.',null,true)}
 
-function step(dt){st.dt=dt;st.t+=dt;if(st.run){st.min=(st.min+dt*1.2)%1440}walk(dt);people(dt);traffic(dt);if(st.follow){const[a,b]=T(me.x,me.y),k=Math.min(1,dt*7);st.cx+=(a-st.cx)*k;st.cy+=(b-lookUp()-st.cy)*k}}
+function step(dt){st.dt=dt;st.t+=dt;if(st.run){st.min=(st.min+dt*1.2)%1440}walk(dt);people(dt);traffic(dt);if(st.follow){const[a,b]=followPoint(),k=Math.min(1,dt*7);st.cx+=(a-st.cx)*k;st.cy+=(b-st.cy)*k}}
 
 @UI@
