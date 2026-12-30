@@ -435,5 +435,140 @@ def ellis(s):       # Boring & Tilton, 1900
         y0=-20.5-i*5; [s.box(93.5+a,y0,.35,.35,-1,5.5,red) for a in (-3.2,3.2)]; s.box(93.5,y0,9.,.22,5.4,5.7,red)
     s.roof(88.9,-57,98.1,-18.4,5.7,7.4,red,'y',0.); s.roof(89.4,-56.8,97.6,-18.4,5.85,7.52,gl,'y',0.)
     s.pole(93.5,3,28,8)
+def facing(t,way):       # turn every triangle to face up, down, in or out (from the middle), so it takes the light properly
+    t=np.asarray(t,float).reshape(-1,3,3); n=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]); m=t.mean(1); d={'up':n[:,2],'down':-n[:,2],'out':(n[:,:2]*m[:,:2]).sum(1),'in':-(n[:,:2]*m[:,:2]).sum(1)}[way]; f=d<0; t[f]=t[f][:,::-1]; return t
+def skin(R,way='out'):        # an open shell through rings of points
+    T=[]
+    for A,B in zip(R,R[1:]):
+        for i in range(len(A)): j=(i+1)%len(A); T+=[[A[i],A[j],B[j]],[A[i],B[j],B[i]]]
+    return facing(T,way)
+def beam(a,b,w):    # a square steel member between two points
+    a,b=np.asarray(a,float),np.asarray(b,float); d=(b-a)/np.linalg.norm(b-a); e=np.cross(d,[0,0,1.]); e=e/np.linalg.norm(e) if np.linalg.norm(e)>1e-3 else np.array([1.,0,0]); f=np.cross(d,e); q=[(e+f)*w/2,(f-e)*w/2,(-e-f)*w/2,(e-f)*w/2]; T=[]
+    for i in range(4):
+        u,v=q[i],q[(i+1)%4]; T+=[[a+u,a+v,b+v],[a+u,b+v,b+u]]
+    T=np.array(T); n=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]); g=((T.mean(1)-(a+b)/2)*n).sum(1)<0; T[g]=T[g][:,::-1]; return T
+def ashe(s):        # Rossetti, 1997; retractable roof by Rossetti, 2016
+    s.color=[.93,.94,.94]; w=WHITE; w2=s.plain([.84,.86,.87]); st=s.plain([.25,.30,.40]); tan=s.plain([.74,.68,.54]); hi=s.plain([.80,.78,.72]); seat=s.plain([.17,.27,.46]); br=s.wall([.62,.33,.24],[.62,.33,.24],4.6,(.62,.5),3,4.6,1.4)
+    O=np.array([(69.,34.),(34.,69.),(-34.,69.),(-69.,34.),(-69.,-34.),(-34.,-69.),(34.,-69.),(69.,-34.)]); ring=lambda k,z:np.c_[O*k,np.full(8,z)]
+    # three storeys of brick around the foot, set in eight blocks
+    B=sh.Polygon(O*.70); s.mass(B,9.6,br,clip=False); s.cornice(B,10.,.35,.6,hi)
+    for a,b,l in edges(B,10):
+        m=(a+b)/2; d=(b-a)/l; n=np.array([d[1],-d[0]]); Q=sh.Polygon([m-d*l*.33-n*3,m+d*l*.33-n*3,m+d*l*.33+n*4.2,m-d*l*.33+n*4.2]); s.mass(Q,14.2,br,clip=False); s.cornice(Q,14.6,.35,.6,hi)
+    # the bowl: stepped underside, rim, seats inside
+    R=[]; n=11
+    for j in range(n+1): k=.56+.27*j/n; z=12.5+22.*j/n; R+=[ring(k,z)]+([ring(k,z+22./n*.7)] if j<n else [])
+    s.put(skin(R),tan); s.put(skin([ring(.83,34.5),ring(.83,35.8),ring(.80,35.8),ring(.80,34.6)]),st); s.put(skin([ring(.80,34.6),ring(.52,16.),ring(.50,14.),ring(.26,2.)],'up'),seat)
+    # the roof's own steel: it stands clear of the bowl
+    P=np.concatenate([O[i]+(O[(i+1)%8]-O[i])*np.array([[0.],[1/3],[2/3]]) for i in range(8)])
+    for i,p in enumerate(P):
+        c=i%3==0; e=[*p*.985,40.6]; s.put(beam(e,[*p*.72,38.2],.55),st); s.put(beam([*p*.72,38.2],[*p*.72,41.5],.45),st); s.put(beam([*p*.80,35.6],[*p*.86,40.8],.5),st); s.put(beam([*p*.60,14.],[*p*.82,34.4],.6),st)
+        if c:
+            f=[*p*.955,-1.]; s.put(beam(f,e,1.15),st); h=[*p*.955,5.]
+            for q in (P[(i+1)%24],P[i-1]): s.put(beam(h,[*q*.975,40.4],.85),st)
+            s.put(beam(h,[*p*.80,35.],.8),st); s.box(*(p*.955),3.2,3.2,-1.,2.6,hi)
+    s.put(skin([ring(.985,40.4),ring(1.,40.4),ring(1.,42.1),ring(.985,42.1)]),st); s.put(skin([ring(1.,41.2),ring(.45,41.4)],'down'),w2)
+    K=[(1.004,42.),(.93,43.1),(.86,44.6),(.78,46.4),(.70,48.),(.60,49.6),(.5,50.6)]; s.put(skin([ring(k,z) for k,z in K],'up'),w)
+    for i in range(8):      # seams in the fabric
+        for f in np.arange(0,1,.125):
+            p=O[i]+(O[(i+1)%8]-O[i])*f; d=(O[(i+1)%8]-O[i]); d=d/np.hypot(*d)*.16
+            for (k,z),(k2,z2) in zip(K[:-2],K[1:-1]): a,b=p*k,p*k2; s.put(facing([[[*(a-d),z+.12],[*(a+d),z+.12],[*(b+d),z2+.12]],[[*(a-d),z+.12],[*(b+d),z2+.12],[*(b-d),z2+.12]]],'up'),w2)
+    # two sliding panels, closed, as the 2017 scan found them
+    h=lambda x,y:58.2-8.6*(x/41)**2-3.*(abs(y)/41)**2; X=np.linspace(-41,41,25)
+    for o in (-1,1):
+        Y=np.linspace(.25,41,9)*o; 
+        for a,b in zip(X,X[1:]):
+            for c,d in zip(Y,Y[1:]): s.put(facing([[[a,c,h(a,c)],[b,c,h(b,c)],[b,d,h(b,d)]],[[a,c,h(a,c)],[b,d,h(b,d)],[a,d,h(a,d)]]],'up'),w)
+            y=41*o; s.put(facing([[[a,y,h(a,y)-1.1],[b,y,h(b,y)-1.1],[b,y,h(b,y)+.15]],[[a,y,h(a,y)-1.1],[b,y,h(b,y)+.15],[a,y,h(a,y)+.15]]],'out'),w2); y=39.6*o; s.put(facing([[[a,y,46.],[b,y,46.],[b,y,h(b,y)-.3]],[[a,y,46.],[b,y,h(b,y)-.3],[a,y,h(a,y)-.3]]],'out'),tan)
+            if abs(a)>.1:
+                s.put(beam([a,40.6*o,46.8],[a,40.6*o,h(a,41)-1.],.28),st)
+                for c,d in zip(Y,Y[1:]): s.put([[[a-.13,c,h(a,c)+.1],[a+.13,c,h(a,c)+.1],[a+.13,d,h(a,d)+.1]],[[a-.13,c,h(a,c)+.1],[a+.13,d,h(a,d)+.1],[a-.13,d,h(a,d)+.1]]] if o>0 else [[[a+.13,c,h(a,c)+.1],[a-.13,c,h(a,c)+.1],[a-.13,d,h(a,d)+.1]],[[a+.13,c,h(a,c)+.1],[a-.13,d,h(a,d)+.1],[a+.13,d,h(a,d)+.1]]],w2)
+        for x in (-41,41):
+            for c,d in zip(Y,Y[1:]): s.put(facing([[[x,c,46.],[x,d,46.],[x,d,h(x,d)]],[[x,c,46.],[x,d,h(x,d)],[x,c,h(x,c)]]],'out'),w2)
+def rail(s,a,b,z,k,h=1.,cell=1.15,th=.07):    # a white railing with crossed bars
+    a,b=np.asarray(a,float),np.asarray(b,float); l=np.hypot(*(b-a)); n=max(1,int(round(l/cell))); w=l/n
+    s.slab(a,b,sh.box(0,z+h-.1,l,z+h),k,.12); s.slab(a,b,sh.box(0,z+.08,l,z+.16),k,th)
+    for i in range(n): s.slab(a,b,sh.LineString([(w*i,z+.12),(w*(i+1),z+h-.06)]).buffer(.035,cap_style=2),k,th); s.slab(a,b,sh.LineString([(w*i,z+h-.06),(w*(i+1),z+.12)]).buffer(.035,cap_style=2),k,th)
+    for i in range(0,n+1,3): s.slab(a,b,sh.box(max(w*i-.08,0),z,min(w*i+.08,l),z+h+.12),k,.16,-.02)
+def shutters(s,side,t,p,w,z0,z1,k,f):
+    s.window(side,t,p,w,z0,z1,flat=True,frame=f,mull=1,trim=.12); s.plate(side,sh.box(t-w/2,(z0+z1)/2-.04,t+w/2,(z0+z1)/2+.04),p,f,.14,.24)
+    for a in (-1,1): s.plate(side,sh.box(*sorted((t+a*(w/2+.14),t+a*(w/2+.68)))[:1],z0-.05,sorted((t+a*(w/2+.14),t+a*(w/2+.68)))[1],z1+.05),p,k,.12,.14)
+def gracie(s):      # attributed to Ezra Weeks, 1799; ballroom wing by Mott B. Schmidt, 1966
+    s.color=C=[.90,.84,.62]; p=s.plain(C); s.trim=hi=s.plain([.95,.95,.93]); gn=s.plain([.38,.47,.46]); br=s.plain([.56,.32,.25]); rf=s.plain([.44,.44,.43]); G=1.3; F=2.7
+    H=(1.1,-10.2,16.2,12.6); s.mass(H,10.2,p,clip=False); s.cornice(H,10.5,.45,.55,hi); s.roof(1.1,-10.2,16.2,12.6,10.5,12.7,rf,'y',5.5)
+    for z in np.arange(F+.35,10.,.42): s.solid(sh.box(*H).buffer(.03,join_style=2)-sh.box(*H).buffer(-.05,join_style=2),z,z+.05,s.plain([.80,.74,.54]))      # clapboards
+    for x,y in ((4.,-5.5),(4.,7.5),(13.2,-5.5),(13.2,7.5)): s.box(x,y,1.,1.9,10.5,14.4,br); s.box(x,y,1.2,2.1,14.2,14.5,hi)
+    W=(-19.4,-3.1,-3.6,12.7); s.mass(W,8.3,p,clip=False); s.cornice(W,8.7,.45,.6,hi); s.roof(-19.4,-3.1,-3.6,12.7,8.7,11.6,rf,'x',7.); s.mass((-3.7,-2.2,1.2,12.3),6.7,p,clip=False); s.cornice((-3.7,-2.2,1.2,12.3),7.1,.3,.45,hi)
+    D=sh.union_all([sh.box(1.1,-12.9,19.4,-10.2),sh.box(16.2,-12.9,19.4,12.3)]); s.solid(D,-1.,F-.25,s.plain([.62,.63,.60])); s.solid(D.buffer(.12,join_style=2),F-.25,F,hi); s.solid(D.buffer(.2,join_style=2),6.15,6.75,hi)
+    E=[((1.1,-12.7),(19.2,-12.7)),((19.2,-12.7),(19.2,12.2)),((19.2,12.2),(16.3,12.2))]
+    for a,b in E: rail(s,a,b,6.75,hi)
+    rail(s,(1.2,-12.8),(19.1,-12.8),F,hi); rail(s,(19.2,-12.7),(19.2,-2.2),F,hi); rail(s,(19.2,2.2),(19.2,12.2),F,hi)
+    for a,b in (((1.2,-10.1),(16.1,-10.1)),((16.1,-10.1),(16.1,12.5)),((16.1,12.5),(1.2,12.5)),((1.2,12.5),(1.2,-10.1))): rail(s,a,b,10.5,hi,.95)
+    for a,b,n in (((1.4,-12.6),(19.,-12.6),6),((19.,-12.6),(19.,-2.2),4),((19.,2.2),(19.,12.),4)): cols(s,a,b,n,F,6.2,.15,hi,8)
+    [block(s,'e',-2.1,2.1,19.4,.3*i,.3*(i+1),-1.,F-(F-G)*(i+1)/7,s.plain([.46,.46,.45])) for i in range(6)]; [s.put(beam([19.4,y,F+.9],[21.3,y,G+1.],.1),hi) for y in (-2.1,2.1)]; [s.box(21.3,y,.2,.2,G-.5,G+1.2,hi) for y in (-2.1,2.1)]
+    s.window('e',0,16.2,1.25,F,F+2.9,k=s.plain([.86,.86,.82]),trim=.5); [s.window('e',t,16.2,.45,F+.7,F+2.2,flat=True,trim=.1) for t in (-1.15,1.15)]
+    for t in (-8.2,-4.3,4.3,8.6): shutters(s,'e',t,16.2,1.15,F+.45,F+2.75,gn,hi)
+    for t in (-8.2,-4.3,0,4.3,8.6): shutters(s,'e',t,16.2,1.1,7.1,9.2,gn,hi)
+    for t in (3.8,8.6,13.4): shutters(s,'s',t,-10.2,1.15,F+.45,F+2.75,gn,hi); shutters(s,'s',t,-10.2,1.1,7.1,9.2,gn,hi); shutters(s,'n',t,12.6,1.1,7.1,9.2,gn,hi); shutters(s,'n',t,12.6,1.15,F+.45,F+2.75,gn,hi)
+    for t in (-6,-1.5,3,7.5): shutters(s,'w',t,1.1,1.1,7.6,9.4,gn,hi)
+    for sd,q,T in (('s',-3.1,(-16.6,-11.5,-6.4)),('n',12.7,(-16.6,-11.5,-6.4)),('w',-19.4,(-.2,4.8,9.8))):
+        for t in T: s.window(sd,t,q,1.7,G+.5,G+4.4,frame=hi,mull=1,trim=.2); s.plate(sd,sh.box(t-.85,G+2.4,t+.85,G+2.5),q,hi,.14,.24)
+def quoins(s,side,t,p,z0,z1,k,way,out=.12):    # corner stones, long and short by turns
+    for i in range(int((z1-z0)/.62)): w=1.15 if i%2 else .75; s.plate(side,sh.box(*((t,z0+i*.62) if way>0 else (t-w,z0+i*.62)),*((t+w,z0+i*.62+.56) if way>0 else (t,z0+i*.62+.56))),p,k,out)
+def mcny(s):        # Joseph H. Freedlander, 1932
+    s.color=C=[.56,.29,.22]; hi=s.trim=s.plain([.90,.89,.85]); p=s.plain(C); k=s.wall(C,C,3.5,(.34,.5),2,4.6,3.); T=5.; S=SLATE
+    for g,z in s.tiers:
+        if z<15 and g.area>25: s.mass(g,z,k,clip=False)
+    M=(-18.,-8.4,17.6,7.9); s.mass(M,24.5,lambda n:p if n[1]>.9 else k,clip=False); s.roof(*M,24.6,31.5,S,'x'); [s.gable(sd,-.25,q,16.3,24.4,32.1,p,0,hi,0) for sd,q in (('w',-18.),('e',17.6))]
+    for z,o,h in ((20.4,.35,.7),(24.7,.6,.7)): s.cornice(M,z,o,h)
+    for x in (-15.4,15.): s.box(x,-3.2,1.7,3.4,27,35.6,p); s.box(x,-3.2,2.1,3.8,35.2,35.8,hi); s.box(x,-3.2,2.,3.7,33.6,33.9,hi)
+    for W,a in (((-30.4,-3.7,-16.4,23.5),1),((16.5,-3.7,30.4,23.5),-1)):
+        x0,y0,x1,y1=W; m=(x0+x1)/2; s.mass(W,22.6,lambda n:p if n[1]>.9 else k,clip=False); s.cornice(W,22.9,.6,.8); s.cornice(W,10.1,.2,.4); s.roof(x0,y0,x1,y1,22.9,27.4,S,'y',over=.3); s.gable('n',m,23.5,14.6,22.8,27.7,p,0,hi,0); s.window('n',m,23.8,1.5,23.9,25.6,trim=.25)
+        for z,h in ((6.2,2.4),(11.6,2.7),(15.8,2.5),(19.6,1.9)):
+            for t in (m-4,m,m+4): s.window('n',t,23.5,1.35,z,z+h,flat=True,mull=1,trim=.2); s.plate('n',sh.box(t-1.05,z+h+.2,t+1.05,z+h+.5),23.5,hi,.2)
+        s.solid(sh.box(*W).buffer(.15,join_style=2)-sh.box(*W).buffer(-.1),-1.5,T,hi)
+        for t,w in ((x0,1),(x1,-1)): quoins(s,'n',t,23.5,T,22.,hi,w)
+        for sd,q in (('w',x0),('e',x1)): quoins(s,sd,23.5,q,T,22.,hi,-1)
+        q=x1 if a>0 else x0; sd='e' if a>0 else 'w'; A=(q,9.4,q+3.,21.8) if a>0 else (q-3.,9.4,q,21.8); s.mass(A,9.1,p,clip=False,cap=S); s.cornice(A,9.4,.3,.5)
+        for i in range(4): s.window(sd,10.9+i*3.1,q+3.*a,2.1,T+.1,T+3.4,trim=.22)
+        s.window('n',(A[0]+A[2])/2,21.8,1.9,T+.1,T+3.4,trim=.22)
+    R=sh.box(-16.4,7.9,16.5,22.6); s.solid(R,-1.5,T,hi); [s.parapet(sh.box(*q),T,1.05,.3,hi) for q in ()]
+    for x0,x1 in ((-16.4,-5.6),(5.6,16.5)):
+        block(s,'n',x0,x1,22.6,-.5,0,T,T+.2,hi); block(s,'n',x0,x1,22.6,-.5,0,T+.95,T+1.15,hi); [s.spin(x0+.4+i*.55,22.35,[(.1,T+.2),(.17,T+.45),(.08,T+.75),(.12,T+.95)],hi,6) for i in range(int((x1-x0-.4)/.55))]
+        for x in (x0+.5,x1-.5): s.box(x,22.35,.9,.9,T,T+1.35,hi)
+    [block(s,'n',-5.2,5.2,22.6,.36*i,.36*(i+1),0.,T-(T-2.9)*(i+1)/13,hi) for i in range(12)]; [block(s,'n',*sorted((a*5.2,a*6.)),22.6,0,4.6,0.,T-.3,hi) for a in (-1,1)]
+    for z,h in ((6.,2.6),(11.6,2.7),(16.,2.4),(21.4,1.9)):
+        for t in (-14.4,-11.4,-8.4,8.4,11.4,14.4): s.window('n',t,7.9,1.35,z,z+h,flat=True,mull=1,trim=.2); s.plate('n',sh.box(t-1.05,z+h+.2,t+1.05,z+h+.5),7.9,hi,.2)
+    block(s,'n',-6.4,6.4,7.9,0,.5,T,20.4,hi); block(s,'n',-6.6,6.6,7.9,0,3.1,T,10.2,hi)
+    s.window('n',0,11.,2.2,T,T+3.7,flat=True,trim=.5,mull=1); s.plate('n',sh.box(-1.9,T+4.2,1.9,T+4.6),11.,hi,.4); [s.window('n',t,11.,1.5,T+.8,T+3.4,flat=True,trim=.3) for t in (-4.2,4.2)]
+    for t in (-3.9,0,3.9): s.window('n',t,8.4,1.6,10.8,14.3,flat=True,mull=1,trim=.25); s.window('n',t,8.4,1.5,15.6,17.9,flat=True,mull=1,trim=.2)
+    cols(s,(-5.7,10.2),(5.7,10.2),4,10.2,18.7,.52,hi,14); block(s,'n',-6.5,6.5,7.9,0,3.,18.7,20.6,hi); s.gable('n',0,10.6,13.4,20.6,24.4,hi,0,hi,3.4); s.plate('n',sh.Polygon([(-5,21.1),(5,21.1),(0,23.6)]),10.8,s.plain([.80,.79,.75]),.1,.1)
+def carnegiehouse(s): # Babb, Cook & Willard, 1902: Andrew Carnegie's house, now the Cooper Hewitt
+    s.color=C=[.50,.27,.22]; hi=s.trim=s.plain([.80,.77,.69]); p=s.plain(C); k=s.wall(C,C,3.6,(.36,.5),2,4.3,2.5); cop=s.plain([.30,.36,.34]); G=1.6; M=(s.g&sh.box(-34,6,8.95,29)).buffer(0); M=max(sh.get_parts(M),key=lambda q:q.area)
+    for g,z in s.tiers:
+        c=g.centroid
+        if g.area>14 and (c.x>10 or c.y<5): s.mass(g-M.buffer(.1),z,k,clip=False)
+    s.mass(M,18.4,p); s.mass(M.buffer(.18,join_style=2),8.2,hi,clip=False)
+    for z in np.arange(2.2,7.8,.75): s.solid(M.buffer(.21,join_style=2)-M.buffer(.1,join_style=2),z,z+.06,s.plain([.58,.55,.49]))
+    for z,o,h in ((8.6,.4,.6),(13.9,.15,.3),(18.8,.95,.9)): s.cornice(M,z,o,h)
+    x0,y0,x1,y1=M.bounds; B=(x0+.7,y0+1.2,x1-1.7,y1-1.2)
+    for a,b,l in edges(M,3):        # balustrade
+        s.slab(a,b,sh.box(0,19.75,l,19.95),hi,.3,.1); n=int(l/.6); [s.slab(a,b,sh.box(.3+i*.6-.1,18.8,.3+i*.6+.1,19.8),hi,.2,.14) for i in range(n)]
+    s.mansard(*B,18.9,23.,3.,SLATE); s.cornice((B[0]+3,B[1]+3,B[2]-3,B[3]-3),23.2,.15,.35,cop)
+    for sd,q,T in (('s',B[1]+1.2,np.linspace(-28.5,3.5,8)),('n',B[3]-1.2,np.linspace(-28.5,3.5,8)),('w',B[0]+1.2,(12.6,17.4,22.2))):
+        for t in T: s.plate(sd,s.arch(t,2.5,19.,22.3),q,cop,2.4,0.); s.plate(sd,s.arch(t,1.5,19.7,21.7),q,DARK,.1,1.25)
+    for x,y in ((-31,9.2),(-31,25.),(-17,8.6),(-3.4,8.6),(5.4,12),(-20,26.),(-1,25.6)): s.box(x,y,2.3,1.35,19,26.4,hi); s.box(x,y,2.6,1.65,25.8,26.3,hi); s.box(x,y,2.6,1.65,22.6,22.9,hi); [s.spin(x+d,y,[(.22,26.3),(.2,27.)],PAINTS.get(6,6),6) for d in (-.6,0,.6)]
+    F=[]
+    for a,b,l in edges(M,6):        # windows by twos and ones between stone corners
+        n=max(1,int(round((l-2.6)/4.))); w=(l-2.6)/n
+        for i in range(n):
+            t=1.3+w*(i+.5); c=a+(b-a)/l*t; north=(b-a)[0]<-3; g=2.4 if north else .9
+            for z,h,e in ((9.6,3.,1),(14.7,2.3,0)):
+                s.slab(a,b,sh.box(t-1.15,z-.35,t+1.15,z+h+.4),hi,.16); s.slab(a,b,sh.box(t-.75,z,t+.75,z+h),DARK,.05,.16); s.slab(a,b,sh.box(t-.75,z+h*.5-.05,t+.75,z+h*.5+.05),hi,.05,.21); s.slab(a,b,sh.box(t-.04,z,t+.04,z+h),hi,.05,.21)
+                if e: s.slab(a,b,sh.box(t-1.35,z+h+.4,t+1.35,z+h+.65),hi,.45); s.slab(a,b,sh.box(t-1.35,z-.6,t+1.35,z-.35),hi,.35)
+            if not (north and abs(c[0]+12.5)<3.): s.slab(a,b,s.arch(t,2.3,g+1.3,7.),hi,.1,.2); s.slab(a,b,s.arch(t,1.8,g+1.5,6.75),DARK,.05,.31)
+        for t0 in (0,l-1.2): [s.slab(a,b,sh.box(t0 if i%2 else t0+(.35 if t0 else 0),8.7+i*.62,t0+1.2 if i%2 else t0+1.2-(0 if t0 else .35),8.7+i*.62+.56),hi,.14) for i in range(15)]
+    D=-12.5; gl=s.plain([.60,.70,.70]); q=y1+.2; s.window('n',D,q,2.6,2.3,6.6,k=s.plain([.12,.12,.12]),trim=.6); [block(s,'n',D-2.2,D+2.2,q,0,1.2+.35*(3-i),0.,2.4+.12*(i+1)-.1,hi) for i in range(3)]
+    for r,z in ((3.4,6.7),(2.9,7.05),(2.2,7.35),(1.3,7.55)): s.solid(sh.Point(D,q).buffer(r,12)&sh.box(D-9,q,D+9,q+9),z-.14,z+.22,gl)
+    s.solid((sh.Point(D,q).buffer(3.55,12)-sh.Point(D,q).buffer(3.3,12))&sh.box(D-9,q,D+9,q+9),6.25,6.75,cop)
 S={'brooklyn':(3029667,brooklyn),'nypl':(1034194,nypl),'met':(1083810,met),'grandcentral':(1035381,grandcentral),'cityhall':(1079147,cityhall),'federalhall':(1001020,federalhall),'nyse':(1078981,nyse),'customhouse':(1000042,customhouse),'metopera':(1081022,metopera),'dakota':(1028637,dakota),'plaza':(1035253,plaza),'stjohn':(1082706,stjohn),'riverside':(1081792,riverside),
- 'lowlibrary':(1084472,lowlibrary),'farley':(1084820,farley),'cloisters':(1064383,cloisters),'newmuseum':(1005709,newmuseum),'whitney':(1089239,whitney),'carnegie':(1023449,carnegie),'borohall':(3000256,borohall),'library':(3029665,library),'tweed':(1079146,tweed),'surrogate':(1001670,surrogate),'jefferson':(1082668,jefferson),'radiocity':(1083862,radiocity),'naturalhistory':(1083846,naturalhistory),'geffen':(1081023,geffen),'plaza47':(3024627,plaza47),'flatiron':(1016278,flatiron),'macys':(1015219,macys),'bam':(3059185,bam),'nycourt':(1085748,nycourt),'bxcourt':(2002869,bxcourt),'ellis':(1085964,ellis)}
+ 'lowlibrary':(1084472,lowlibrary),'farley':(1084820,farley),'cloisters':(1064383,cloisters),'newmuseum':(1005709,newmuseum),'whitney':(1089239,whitney),'carnegie':(1023449,carnegie),'borohall':(3000256,borohall),'library':(3029665,library),'tweed':(1079146,tweed),'surrogate':(1001670,surrogate),'jefferson':(1082668,jefferson),'radiocity':(1083862,radiocity),'naturalhistory':(1083846,naturalhistory),'geffen':(1081023,geffen),'plaza47':(3024627,plaza47),'flatiron':(1016278,flatiron),'macys':(1015219,macys),'bam':(3059185,bam),'nycourt':(1085748,nycourt),'bxcourt':(2002869,bxcourt),'ellis':(1085964,ellis),'ashe':(4467715,ashe),'gracie':(1085796,gracie),'mcny':(1074157,mcny),'cooper':(1046980,carnegiehouse)}
