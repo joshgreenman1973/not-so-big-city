@@ -106,6 +106,7 @@ function shoreScene(){
       }
     }
   }
+  const open=()=>st.day?ridesOpen(st.day):st.season!=='winter';
   function wheel(g,cx,cy,t,lit){
     const P=(x,y,d=0)=>{
       const [a,b,z]=local(ride.wheel(x,y,d)),[u,v]=T(a,b);
@@ -148,7 +149,7 @@ function shoreScene(){
         R(g,X-8,Y-3,17,8,'#24345d');
         for(let j=0;j<3;j++){
           const h=X-7+j*6;R(g,h,Y-2,4,4,'#65acce');
-          if((i+j)%4)R(g,h+1,Y,3,4,'#e3a075')
+          if(open()&&(i+j)%4)R(g,h+1,Y,3,4,'#e3a075')
         }
         R(g,U+1,Y+6,19,2,tone(c,-.32));R(g,X-2,Y+6,4,2,cream)
       }
@@ -216,7 +217,7 @@ function shoreScene(){
     for(let i=0;i<rails.pts.length;i+=5){
       const [X,Y]=rails.pts[i],u=X-cx,v=Y-cy-11;
       if(u<0||v<0||u>VW||v>VH)continue;
-      R(g,u,v,2,2,gold);if(lit&&((i*.2+t*6)|0)%4<2)Lg.drawImage(glow(11,'#fff8a8'),u-11,v-11)
+      R(g,u,v,2,2,gold);if(lit&&((i*.2+(open()?t:0)*6)|0)%4<2)Lg.drawImage(glow(11,'#fff8a8'),u-11,v-11)
     }
     ride.train(Math.max(0,t-3),(p,q,i)=>{
       const [a,b]=P(p),[c,d]=P(q),dx=c-a,dy=d-b;
@@ -226,13 +227,15 @@ function shoreScene(){
       const w=Math.max(7,m/2|0);
       R(g,-w,-5,w*2,16,navy);R(g,-w+1,-4,w*2-2,12,red);R(g,-w,2,w*2,2,gold);
       for(let j=0;j<4;j++){
+        if(!open())break;
         const x=(j-1.5)*w/2|0;
         R(g,x-2,-11,6,9,navy);R(g,x-1,-10,4,4,j%2?'#ffd790':'#bb6c48');R(g,x-1,-6,4,4,colors[(j+i)%6]);
         if(!st.top&&j%2)R(g,x+3,-14,2,10,'#ffbd84')
       }
       g.restore()
-    })
+    },!open())
   }
+  const shut=()=>open()?'':' Closed for the season.';
   const BOOTHS=[[241,315,4,'PLAY'],[299,310,1,'TICKETS'],[246,337,0,'PRIZES'],[292,340,2,'RING TOSS'],[312,333,5,'SODA'],[366,391,0,'POP CORN']];
   const crowds=Array.from({length:208},(_,i)=>who(25000+i));
   // Beachgoers in bright swimwear, without coats or bags
@@ -347,7 +350,7 @@ function shoreScene(){
       if(i<112)walker(x,226+N2(i,23)*15,i,dir);
       else walker(219+x*.31,291+N2(i,121)*10,i,dir)
     }
-    drawAt(...wc,205,364,()=>wheel(g,cx,cy,t,lit));
+    drawAt(...wc,205,364,()=>wheel(g,cx,cy,open()?t:0,lit));
     drawAt(...cc,685,835,()=>coaster(g,cx,cy,t,lit));
     for(let i=0;i<20;i++){
       const x=(N2(i,780)*WW+t*5)%WW,y=shore(x)+N2(i,765)*141;
@@ -364,9 +367,9 @@ function shoreScene(){
   function inspect(X,Y){
     const [x,y]=TI(X,Y),[a,b]=T(...wc);
     if(st.top?Math.hypot(x-wc[0],(y-wc[1]+.24*(x-wc[0]))*3)<22:Math.hypot((X-a)/(st.view%2?64:172),(Y-b+146)/148)<1)
-      return say("Deno's Wonder Wheel","Sixteen of the 24 cars slide along curved tracks. The other eight stay on the rim.",{bin:3347224,h:43,c0:wc}),true;
+      return say("Deno's Wonder Wheel","Sixteen of the 24 cars slide along curved tracks. The other eight stay on the rim."+shut(),{bin:3347224,h:43,c0:wc}),true;
     if((y>295&&y<443&&Math.abs(x-400-.24*(y-367))<14)||rails?.key===st.view+4*!!st.top&&rails.pts.some(([a,b])=>Math.abs(X-a)<10&&Math.abs(Y+6-b)<15))
-      return say('The Cyclone','The first plunge is about 90 feet, according to the city’s landmark report.',{bin:3326898,h:55,c0:cc}),true;
+      return say('The Cyclone','The first plunge is about 90 feet, according to the city’s landmark report.'+shut(),{bin:3326898,h:55,c0:cc}),true;
     if(y<shore(x)-1.6)return say('Atlantic Ocean','Walk along the edge of the surf or head back up to the boardwalk.'),true;
     return false
   }

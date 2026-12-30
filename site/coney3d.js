@@ -3,7 +3,7 @@
 // use the same depth-composited pass as traffic, without redrawing the city.
 import * as THREE from './vendor/three.module.min.js';
 import { COMMON, LIGHT, HID } from './shaders.js';
-import { coneyRides } from './coney.js';
+import { coneyRides, ridesOpen } from './coney.js';
 
 const WHEEL=3347224,CYCLONE=3326898;
 let park;
@@ -214,14 +214,15 @@ export function movingBoxes(R,U,cam,max,geometry=new THREE.BoxGeometry(1,1,1),sh
 export function attractions({R,U,cam,near}){
   let batch,clock=0,then=0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  return (depth,nf,run)=>{
+  return (depth,nf,run,day)=>{
     if(!park)return;
     const d=Math.hypot(cam.position.x+147,cam.position.y+15004,cam.position.z);
     if(d>1650)return;
     const wheelOn=near.get('47-17')?.ride,coasterOn=near.get('47-18')?.ride;
     if(!wheelOn&&!coasterOn)return;
     const now=performance.now();
-    if(run&&!reduced.matches&&then)clock+=Math.min(.25,(now-then)/1000);
+    const open=ridesOpen(day);
+    if(run&&open&&!reduced.matches&&then)clock+=Math.min(.25,(now-then)/1000);
     then=now;
     batch??=movingBoxes(R,U,cam,768);
     batch.begin();
@@ -256,11 +257,11 @@ export function attractions({R,U,cam,near}){
           const k=(j+.5)/4;
           beam(P(k-.09,-.8,.53),P(k-.09,.8,.53),.17,.54,0x382720);
           for(const s of [-.42,.42]){
-            beam(P(k,s,.3),P(k,s,.84),.35,.4,(j+i)%2?0x3657a4:c);
-            box(P(k,s,.97),.28,.29,.31,j%2?0x975032:0xd09266)
+            if(open)beam(P(k,s,.3),P(k,s,.84),.35,.4,(j+i)%2?0x3657a4:c);
+            if(open)box(P(k,s,.97),.28,.29,.31,j%2?0x975032:0xd09266)
           }
         }
-      })
+      },!open)
     }
     batch.draw(depth,nf)
   }

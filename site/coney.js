@@ -1,6 +1,8 @@
 // The same track and wheel drive both the street model and the pixel city.
 // Plan coordinates in model metres. Heights above local grade. The scan resolves
 // the high turns very well. The returns under them are an interpretation.
+// The parks opened March 28, 2026, and the Wheel's last day was October 25.
+export function ridesOpen(day){return day>=87&&day<=298}
 export function coneyRides(){
   const tau=2*Math.PI,cos=Math.cos,sin=Math.sin;
   const axle=[23787.55,8966.1],u=[.9953,-.0968],radius=20.57,hub=21.1;
@@ -65,8 +67,9 @@ export function coneyRides(){
   }
   // Use distance, not a delay, for spacing on the drop. Shorten the lift
   // for the miniature so the train comes around while you're watching.
-  function train(t,car){
-    const lead=sample(time,(time[140]+t*1.65)%sec,false);
+  // Out of season it waits on the flat stretch before the lift.
+  function train(t,car,parked=false){
+    const lead=parked?dist[18]:sample(time,(time[140]+t*1.65)%sec,false);
     const at=d=>sample(dist,(s+lead+d)%s,true);
     for(let i=0;i<3;i++)car(at(-i*4.65-2.12),at(-i*4.65+2.12),i)
   }
