@@ -73,7 +73,7 @@ def tile(a):
     if mesh:
         mo=[(j,len(q)) for j in sorted(mesh) for q,_ in mesh[j]]; flat=np.array(mo).ravel(); mc=J([c for j in sorted(mesh) for _,c in mesh[j]])
         S['mi' if max(c for _,c in mo)<65000 else 'mi2']=(flat,2) if max(c for _,c in mo)<65000 else (flat.astype(np.uint32),0); S['mv']=(J([q for j in sorted(mesh) for q,_ in mesh[j]],3),3)
-        if mc.any(): S['mc']=(mc.astype(np.uint8),0)
+        if mc.any(): S['mc']=(mc,1) if mc.max()>255 else (mc.astype(np.uint8),0)     # paint numbers past 255 are the hand-drawn schools and churches
     a0=os.path.getsize(k); a1=write(f,S,meta); return (ti,tj),a0,a1,len(W),int(tri),len(J(RN)),lost
 def slices(P,base,step,fill):
     "the distant view of a drawn monument: its plan at a few heights"

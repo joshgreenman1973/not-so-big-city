@@ -60,7 +60,7 @@ async function collect(institutions) {
   return out;
 }
 async function load() {
-  const r = await fetch('only.bin?v=7f8e131b');
+  const r = await fetch('only.bin?v=8a8be2bd');
   if (!r.ok) throw new Error('only.bin ' + r.status);
   const buf = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const len = new DataView(buf).getUint32(0,true);
