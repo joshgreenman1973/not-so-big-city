@@ -65,7 +65,7 @@ class Hand:
         c=[round(.84*x+.16*(.35*color[0]+.45*color[1]+.2*color[2]),3) for x in color]; r=[c+[round(bay,1)],c+[4.3],[.4,.6,round(lo,1),9 if point else 8],[0,0,0,0],[1,0,0,0]]
         if r not in s.st.rows: s.st.rows.append(r)
         return 96+FIRST+s.st.rows.index(r)
-    def plain(s,color): return s.wall(color,win=(.01,.01),brick=False)
+    def plain(s,color): return s.wall(color,bay=60.,win=(.001,.001),fh=60.,gr=140.,brick=False)
     def rose(s,side,t,p,z,r,spokes=8):
         "a round window with stone tracery"
         C=sh.Point(t,z).buffer(r); s.plate(side,sh.Point(t,z).buffer(r*1.17),p,s.trim,.2); s.plate(side,C,p,DARK,.1,.24)

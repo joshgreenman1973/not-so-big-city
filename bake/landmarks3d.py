@@ -1,0 +1,245 @@
+"""Major civic and cultural landmarks drawn from photographs, on the city's own outlines. Eaves, roofs, domes and towers follow the city's roof records and laser scan. Columns, arches, windows and stairs are drawn to fit. Built by schools3d.py."""
+import numpy as np,shapely as sh,solids as so
+from handkit import *
+def GREEN(s): return s.plain([.46,.58,.51])
+def cols(s,a,b,n,z0,z1,r,k,m=12,cap=1.3):
+    "round columns evenly from a to b"
+    h=z1-z0
+    for i in range(n):
+        x,y=np.asarray(a,float)+(np.asarray(b,float)-a)*(i/(n-1) if n>1 else .5); s.spin(x,y,[(r*1.25,z0),(r*1.25,z0+h*.025),(r,z0+h*.045),(r*.98,z0+h*.4),(r*.84,z1-h*.07),(r*cap,z1-h*.01),(r*cap,z1)],k,m)
+def row(s,side,t0,t1,p,n,w,z0,z1,flat=True,mull=1,k=DARK,trim=.3,skip=()):
+    for i in range(n):
+        if i not in skip: s.window(side,t0+(t1-t0)*(i+.5)/n,p,w,z0,z1,k,flat=flat,mull=mull,trim=trim)
+def piers(s,side,t0,t1,p,n,w,z0,z1,k,out=.35):
+    for i in range(n+1): t=t0+(t1-t0)*i/n; s.plate(side,sh.box(t-w/2,z0,t+w/2,z1),p,k,out)
+def block(s,side,t0,t1,p,d0,d1,z0,z1,k):
+    o=-1 if side in 'sw' else 1; a,b=sorted((p+o*d0,p+o*d1)); s.solid((t0,a,t1,b) if side in 'sn' else (a,t0,b,t1),z0,z1,k)
+def stairs(s,side,t,p,w,z,run,n,k=STONE):
+    for j in range(n): block(s,side,t-w/2,t+w/2,p,0,run*(j+1)/n,-1.5,z*(n-j)/(n+1),k)
+def figure(s,x,y,z,h,k): s.spin(x,y,[(h*.17,z),(h*.13,z+h*.5),(h*.18,z+h*.76),(h*.06,z+h*.84),(h*.1,z+h*.92),(.02,z+h)],k,7)
+def ground(s,P,z,h,k,out=.12): 
+    "a course of stone running round the building"
+    for p in sh.get_parts(s.poly(P)):
+        if p.geom_type=='Polygon' and p.area>20: p=sh.simplify(p,.5); s.solid(p.buffer(out,join_style=2,mitre_limit=2)-p.buffer(-.1,join_style=2),z,z+h,k)
+def balusters(s,P,z,k,h=1.1): s.parapet(P,z,h,.35,k)
+def low(s,z):   # measured pieces no taller than z
+    s.tiers=[(g,q) for g,q in s.tiers if q<=z]
+
+def brooklyn(s):    # McKim, Mead & White, 1897-1927; glass entrance 2004
+    s.color=C=[.83,.77,.65]; s.trim=p=s.plain(C); hi=s.plain([.89,.84,.73]); k=s.wall(C,C,6.2,(.42,.62),3,9.6,2.6,brick=False); A=s.g; N=A&sh.box(-90,13,70,34.6); s.g=A-sh.box(66,-60,90,13)-sh.box(-23.,33.6,6.,60); s.trim=hi
+    s.mass(A&sh.box(66,-60,90,13),9,k); s.mass(s.g,33,lambda n:p if n[1]>.9 or n[0]<-.9 else k); s.cornice(N-sh.box(-23,20,6,60),33.4,1.1,1.1); s.cornice(s.g-N,33.4,.7,.8); ground(s,N,8.6,.7,hi); ground(s,N,26.4,.8,hi); s.parapet(N,33.4,1.3,.5,hi)
+    for t0,t1,n in ((7,64,10),(-61,-24,6)):
+        row(s,'n',t0,t1,33.6,n,2.6,2.8,6.6); row(s,'n',t0,t1,33.6,n,3.,11.5,18.4,mull=2); row(s,'n',t0,t1,33.6,n,2.4,21.2,24.8); piers(s,'n',t0,t1,33.6,n,1.2,9.3,26.4,hi,.7)
+        for i in range(n+1): figure(s,t0+(t1-t0)*i/n,34.4,27.2,4.2,hi)
+    row(s,'n',-82,-64,33.7,3,2.6,2.8,6.6); row(s,'n',-82,-64,33.7,3,3.,11.5,18.4,mull=2); row(s,'n',-82,-64,33.7,3,2.4,21.2,24.8); row(s,'w',14,33,-82.6,3,3.,11.5,18.4,mull=2); row(s,'w',14,33,-82.6,3,2.6,2.8,6.6)
+    for x in (-73,57): s.mass((x-9,15,x+9,33.4),35.6,p,33,clip=False); [s.box(x,24,16-j*3.2,16-j*3.2,35.5+j*1.1,36.7+j*1.1,hi) for j in range(4)]
+    s.mass((-21,10,4,41),37.5,p,clip=False); s.cornice((-21,10,4,41),37.9,.8,1.,hi); s.mass((-20,15,3,39),41.4,p,37.4,clip=False); s.cornice((-20,15,3,39),41.7,.4,.6,hi)
+    s.spin(-8.5,27,[(11.2,41.4),(11.2,43.2),(10.8,43.3),(10.8,44.3),(10.2,44.4),(10.2,45.3),(9.4,45.4),(8.2,48.2),(6.2,50.4),(3.4,52.),(.05,52.6)],hi,32)
+    s.portico('n',-8.5,41,25,5.2,6,8.8,25.2,hi,1.02,5.6,0); s.gable('n',-8.5,41,25,31.8,36.4,p,0,None,0,thick=.4); row(s,'n',-19,2,41,3,3.4,9.4,18.5,flat=False,mull=2,k=DARK)
+    for i in range(9): figure(s,-17.5+i*2.25,46.5,26.9,1.3+3.2*(1-abs(i-4)/4.4),hi)
+    g=s.plain([.60,.72,.74])
+    for j,(r,z) in enumerate(((27,2.2),(23.5,3.6),(20,5.),(16.5,6.6))): s.solid(sh.affinity.scale(sh.Point(-8.5,46).buffer(r,12),1,.42)&sh.box(-60,46,60,80),z-.35,z,STEEL); s.solid(sh.affinity.scale(sh.Point(-8.5,46).buffer(r-.3,12),1,.42)&sh.box(-60,46,60,80),-1.5 if j==0 else z-1.6,z-.3,g)
+def nypl(s):        # Carrère & Hastings, 1911
+    s.color=C=[.84,.83,.79]; p=s.plain(C); s.trim=hi=s.plain([.90,.89,.85]); s.roofk=8; k=s.wall(C,C,5.7,(.42,.66),3,9.6,4.4,'round',brick=False); s.measured(lambda n:p if n[1]<-.9 else k,23.4,p); s.cornice(s.g,23.8,.8,.9); balusters(s,s.g,23.8,hi); ground(s,s.g,5.6,.5,hi); ground(s,s.g,18.6,.5,hi)
+    for a in (-1,1):
+        t0,t1=sorted((a*17,a*50)); row(s,'s',t0,t1,-37.8,6,2.9,7.2,15.6,flat=False,mull=2); row(s,'s',t0,t1,-37.8,6,1.8,2.,4.4); piers(s,'s',t0,t1,-37.8,6,.5,18.8,22.6,hi); cols(s,(t0,-38.6),(t1,-38.6),7,6.2,18.4,.62,hi); row(s,'s',t0,t1,-37.8,6,1.7,19.6,21.8)
+        block(s,'s',*sorted((a*50.6,a*59)),-38,0,1.4,-1.5,23.8,p); s.window('s',a*54.8,-39.4,3.,7.2,15.6,mull=2); s.gable('s',a*54.8,-39,9,24,27.4,p,0,hi,3)
+    s.mass((-15,-44,15,-36),21.4,p,clip=False); s.mass((-14,-43.4,14,-34),27.6,p,21.3,clip=False); s.cornice((-15,-44,15,-36),21.8,.9,1.1); s.cornice((-14,-43.4,14,-34),28,.6,.8); s.gable('s',0,-36,28,27.8,33.6,p,0,hi,9)
+    for t in (-9,0,9): s.window('s',t,-44,4.9,3.,13.6,trim=.6); s.plate('s',sh.box(t-1.4,3,t+1.4,7.4),-44.2,BRONZE,.1,.3)
+    for t in (-13.6,-4.5,4.5,13.6): block(s,'s',t-1.7,t+1.7,-44,0,2.4,2.,3.8,hi); cols(s,(t-.95,-45.4),(t+.95,-45.4),2,3.8,17.8,.62,hi); block(s,'s',t-1.8,t+1.8,-44,0,2.4,17.8,20.6,hi); figure(s,t,-44.4,22.2,4.8,hi)
+    block(s,'s',-58,58,-38,0,9,-1.5,2.2,s.trim); stairs(s,'s',0,-47,30,2.1,9,7,hi)
+    for t in (-18.5,18.5): block(s,'s',t-1.6,t+1.6,-47,2,8,-1.5,2.6,hi); s.box(t,-51.6,1.3,3.6,2.6,3.9,hi); s.spin(t,-53.2,[(.7,3.6),(.95,4.3),(.75,5.),(.05,5.4)],hi,8)
+def met(s):         # Richard Morris Hunt 1902, McKim, Mead & White 1911-26, Roche Dinkeloo
+    s.color=C=[.78,.74,.64]; p=s.plain(C); s.trim=hi=s.plain([.85,.81,.72]); gl=s.wall([.62,.64,.63],[.30,.36,.40],4.2,(.86,.9),1,11.,.8,brick=False); s.roofk=TAR; k=s.wall(C,C,7.,(.34,.5),3,9.4,2.8,brick=False)
+    s.measured(lambda n:p if n[1]<-.9 else gl if abs(n[1])<.5 or n[1]>.9 else k,21.5,p); F=s.g&sh.box(-160,-100,160,-50); s.cornice(F,21.9,.9,1.); s.parapet(F,21.9,1.1,.4); ground(s,F,6.,.6,hi)
+    s.mass((-31,-85,31,-52),25.4,p,clip=False); s.cornice((-31,-85,31,-52),22.2,1.1,1.2); s.cornice((-31,-85,31,-52),25.8,.5,.7)
+    for t in (-17.6,0,17.6): s.window('s',t,-85,9.4,5.4,17.8,trim=1.,mull=5); s.plate('s',sh.box(t-4.6,10.8,t+4.6,11.4),-85.1,hi,.2,.3); s.plate('s',sh.box(t-2.6,5.4,t+2.6,10.4),-85.1,BRONZE,.1,.32)
+    for t in (-26.4,-8.8,8.8,26.4):
+        block(s,'s',t-2.9,t+2.9,-85,0,4.,-1.5,6.8,hi); cols(s,(t-1.7,-87.3),(t+1.7,-87.3),2,6.8,18.6,.8,hi); block(s,'s',t-3,t+3,-85,0,4.1,18.6,22.4,hi)
+        for j in range(4): block(s,'s',t-2.6+j*.62,t+2.6-j*.62,-85,.2+j*.4,3.8-j*.4,22.4+j*1.25,23.7+j*1.25,p)
+    for a in (-1,1):
+        t0,t1=sorted((a*33,a*87)); row(s,'s',t0,t1,-83.4 if a<0 else -84.4,7,3.2,8.4,15.2,mull=2); row(s,'s',t0,t1,-83.4 if a<0 else -84.4,7,2.4,2.4,4.8); piers(s,'s',t0,t1,-83.4 if a<0 else -84.4,7,1.3,6.6,20.8,hi)
+        t0,t1=sorted((a*91,a*150)); row(s,'s',t0,t1,-95,7,3.2,8.4,15.2,mull=2); row(s,'s',t0,t1,-95,7,2.4,2.4,4.8); piers(s,'s',t0,t1,-95,7,1.3,6.6,20.8,hi)
+    stairs(s,'s',0,-89,60,5.2,15,13,hi)
+def grandcentral(s):  # Reed & Stem, Warren & Wetmore, 1913
+    s.color=C=[.77,.70,.57]; p=s.plain(C); s.trim=hi=s.plain([.84,.78,.66]); k=s.wall(C,C,5.6,(.44,.7),3,7.6,9.4,brick=False); of=s.wall(C,C,3.2,(.5,.55),2,4.2,2.,brick=False)
+    for B,z in (((-46,-23,-29,43),39),((29,-23,46,43),39),((-43,-43,43,-22),38),((-29,30,29,43),21),((-29,-22,29,-9),21)): s.mass(B,z,k if B[1]!=-43 else p,clip=False)
+    s.mass((-29,-9,29,30),34,of,clip=False); s.roof(-29,-9,29,30,34,41.4,GREEN(s),'x',5.); s.mass((-4,-22,4,-9),36,p,clip=False)
+    for B in ((-46,-23,-29,43),(29,-23,46,43)): s.cornice(B,31.6,.9,1.2); s.cornice(B,39.4,.6,.8); s.roof(B[0]+1,B[1]+1,B[2]-1,B[3]-1,39.4,43,GREEN(s),'y',4.)
+    S=(-43,-43,43,-22); s.cornice(S,31.6,1.5,1.7); s.cornice(S,38.5,.7,.9); s.roof(-42,-42,42,-23,38.5,42.4,GREEN(s),'x',5.); ground(s,s.g,8.6,.8,hi)
+    row(s,'s',-41,41,-43,12,4.6,.4,6.4,mull=1,k=DARK)
+    for t in (-19.5,0,19.5): s.window('s',t,-43,10.4,11.,28.4,mull=5,trim=.9); [s.plate('s',sh.box(t-5.1,z,t+5.1,z+.35),-43.1,hi,.12,.3) for z in (14.6,18.2,21.8)]
+    for t in (-28.6,-9.75,9.75,28.6): block(s,'s',t-3.1,t+3.1,-43,0,2.4,9.4,11.,hi); cols(s,(t-1.7,-44.4),(t+1.7,-44.4),2,11,28.6,.92,hi,14); block(s,'s',t-3.2,t+3.2,-43,0,2.6,28.6,31.4,hi)
+    for t in (-37,37): s.window('s',t,-43,3.4,12,19.6,mull=2); s.window('s',t,-43,3.4,22.4,26.4,flat=True,mull=2)
+    for sd,q in (('w',-46),('e',46)): row(s,sd,-20,40,q,5,6.6,11,26.4,flat=False,mull=3); piers(s,sd,-20,40,q,5,2.2,9.4,30,hi,.8)
+    block(s,'s',-9.4,9.4,-43,-3,1.4,38.5,40.4,hi); s.plate('s',sh.Point(0,42.6).buffer(2.9),-43.6,hi,.9); s.plate('s',sh.Point(0,42.6).buffer(2.1),-44.1,WHITE,.1,.2); s.plate('s',sh.box(-.12,42.6,.12,44.2),-44.25,DARK,.1,.2); s.plate('s',sh.box(0,42.5,1.2,42.7),-44.25,DARK,.1,.2)
+    figure(s,0,-43,45.2,4.2,hi); figure(s,-1.7,-42.6,44.6,2.6,hi); figure(s,1.7,-42.6,44.6,2.6,hi)
+    for a in (-1,1): s.spin(a*4.6,-43.2,[(1.5,40.4),(1.7,41.8),(1.,43.6),(.6,44.4),(.05,45.)],hi,8); s.spin(a*6.8,-43.2,[(1.2,40.4),(1.3,41.2),(.05,42.8)],hi,8)
+def cityhall(s):    # Joseph-François Mangin & John McComb Jr., 1812
+    s.color=C=[.85,.84,.80]; p=s.plain(C); s.trim=hi=s.plain([.91,.90,.87]); b=s.plain([.52,.42,.37]); k=s.wall(C,C,3.6,(.44,.62),4,6.4,2.4,'round',brick=False); s.roofk=8; s.g=s.g-sh.box(-9.2,-16,9.2,-11); s.mass(s.g,15.8,k); s.solid(s.g.buffer(.15,join_style=2),-1.5,1.9,b); s.cornice(s.g,8.7,.3,.5); s.cornice(s.g,16.2,.7,.8); balusters(s,s.g,16.2,hi,1.2)
+    s.mass((-9,-11,9,18),19.8,s.wall(C,C,3.6,(.44,.5),4,4.,15.9,brick=False),15.7,clip=False); s.cornice((-9,-11,9,18),20.2,.6,.7); balusters(s,(-9,-11,9,18),20.2,hi,1.)
+    for a in (-1,1): s.roof(*sorted((a*9.5,a*32))[:1],-9,sorted((a*9.5,a*32))[1],13,16.4,20.4,8,'x',4.) 
+    s.portico('s',0,-11,18,4,8,2.6,7.9,hi,.36,0,0); balusters(s,(-9,-15,9,-11),9.6,hi,1.); stairs(s,'s',0,-15,20,2.5,5.5,8,hi); row(s,'s',-9,9,-11,5,1.9,10.4,14.6,flat=False)
+    c=(0,-1.5); s.box(*c,8.4,8.4,20,22.4,hi); s.box(*c,6.6,6.6,22.4,27.6,p); s.cornice((-3.3,-4.8,3.3,1.8),27.9,.5,.6)
+    for sd,q,t in (('s',-4.8,0),('n',1.8,0),('w',-3.3,-1.5),('e',3.3,-1.5)): s.plate(sd,sh.Point(t,25.2).buffer(1.35),q,WHITE,.15); s.plate(sd,sh.box(t-.08,25.2,t+.08,26.3),q,DARK,.1,.2)
+    s.spin(*c,[(2.,27.8),(2.,32.4)],DARK,8,np.pi/8); [s.spin(c[0]+2.5*np.cos(a),c[1]+2.5*np.sin(a),[(.32,27.8),(.27,32.2)],hi,8) for a in np.arange(8)*np.pi/4]; s.spin(*c,[(3.,32.2),(3.1,32.9),(2.6,33.1),(2.3,34.4),(1.3,35.6),(.7,36.),(.6,36.8),(.05,37.)],hi,16); figure(s,*c,36.8,2.6,hi)
+    row(s,'s',-32,-22,-18,3,1.9,3.2,7.2,flat=False) ; row(s,'s',22,32,-18,3,1.9,3.2,7.2,flat=False)
+def federalhall(s): # Town & Davis, 1842
+    s.color=C=[.77,.75,.69]; p=s.plain(C); s.trim=hi=s.plain([.83,.81,.75]); s.mass((-22,-12.6,22,12.6),15.4,p,clip=False)
+    for sd in 'sn': q=-12.6 if sd=='s' else 12.6; row(s,sd,-21,21,q,8,2.2,5.2,12.4,mull=2); piers(s,sd,-21,21,q,8,1.4,4.2,15,hi,.7); row(s,sd,-21,21,q,8,1.6,.6,2.8)
+    s.solid((-28,-14,28,14),-1.5,4.3,p); s.solid((-28,-14,28,14),15,17,hi); s.roof(-28,-14,28,14,17,21.6,8,'x',0,.4)
+    for sd,q in (('w',-28),('e',28)):
+        o=-1 if sd=='w' else 1; cols(s,(q-o*1.2,-12.6),(q-o*1.2,12.6),8,4.3,15.,.98,hi,16,1.35); s.plate(sd,sh.Polygon([(-14.3,17),(14.3,17),(0,21.9)]),q,hi,.5,0); s.plate(sd,sh.Polygon([(-12.4,17.5),(12.4,17.5),(0,21.1)]),q+o*.1,p,.2,.2); s.door(sd,0,q-o*6,3.,6.4,4.3,13,False,.3); row(s,sd,-11,11,q-o*6,5,1.7,5,9.6,skip=(2,))
+    stairs(s,'w',0,-28,27,4.2,6.,12,hi); block(s,'w',-1.5,1.5,-28,2.4,5.4,-1.5,3.6,hi); figure(s,-31.9,0,3.6,4.,BRONZE); stairs(s,'e',0,28,27,1.4,1.4,4,hi)
+def nyse(s):        # George B. Post, 1903
+    s.color=C=[.82,.79,.72]; p=s.plain(C); s.trim=hi=s.plain([.88,.86,.80]); k=s.wall(C,C,4.2,(.5,.6),2,4.6,3.,brick=False); s.mass(s.g,40.2,lambda n:p if n[0]>.9 else k); s.levels(k,least=20); s.cornice(s.g,40.6,1.1,1.2); q=22.1
+    s.plate('e',sh.box(-13.4,10.4,13.4,28),q,DARK,.1,.3); [s.plate('e',sh.box(-13.4,z,13.4,z+.3),q,hi,.12,.42) for z in np.arange(13,28,3)]; [s.plate('e',sh.box(t-.09,10.4,t+.09,28),q,hi,.12,.42) for t in np.arange(-12,13,1.6)]
+    block(s,'e',-16,16,q,0,2.9,-1.5,9.6,p); s.plate('e',sh.box(-16.2,9.4,16.2,10.2),q+1.6,hi,3.4); cols(s,(q+1.7,-12.4),(q+1.7,12.4),6,10.2,27.6,1.05,hi,16,1.4)
+    for t in (-15.2,15.2): block(s,'e',t-1.2,t+1.2,q,0,2.5,9.6,27.6,p)
+    block(s,'e',-16.4,16.4,q,0,2.9,27.6,30.6,hi); s.plate('e',sh.Polygon([(-16.8,30.6),(16.8,30.6),(0,37.4)]),q+1.2,hi,2.8); s.plate('e',sh.Polygon([(-13.6,31.2),(13.6,31.2),(0,36.5)]),q+2.6,p,.2)
+    for i in range(11): figure(s,q+3.,-10.5+i*2.1,31.3,1.+3.6*(1-abs(i-5)/5.6),hi)
+    for t in np.linspace(-13.5,13.5,7): s.door('e',t,q+2.9,1.9,4.4,0,13,False,.3); s.window('e',t,q+2.9,1.5,6.6,8.4,flat=True)
+    for a in (-1,1): row(s,'e',*sorted((a*16.6,a*20.6)),q,1,1.8,4,8); row(s,'e',*sorted((a*16.6,a*20.6)),q,1,1.8,12,17); row(s,'e',*sorted((a*16.6,a*20.6)),q,1,1.8,20,25)
+def customhouse(s): # Cass Gilbert, 1907
+    s.color=C=[.69,.65,.58]; p=s.plain(C); s.trim=hi=s.plain([.76,.72,.65]); s.roofk=s.plain([.44,.36,.33]); k=s.wall(C,C,5.2,(.44,.6),3,5.4,2.2,brick=False); s.measured(k,29.2,p); s.cornice(s.g,23.8,.5,.7); s.cornice(s.g,29.7,1.3,1.3); ground(s,s.g,8.6,.7,hi)
+    N=[((44.2,-28.6),(43,28.6),8),((42,-30.6),(-29,-40.6),13),((27,33.8),(-29,40.8),10)]
+    for a,b,n in N:
+        a,b=np.array(a,float),np.array(b,float); d=(b-a)/np.hypot(*(b-a)); m=np.array([d[1],-d[0]]); m=m if m@a>0 else -m; cols(s,a+m*.9,b+m*.9,n,9.3,23,.78,hi); 
+        for i in range(n-1): q=a+(b-a)*(i+.5)/(n-1); s.put(so.box(tuple(q+m*.1),d,2.4,.5,29.7,33.4),p); s.put(so.box(tuple(q+m*.3),d,1.3,.3,30.4,32.6),DARK)
+    s.door('e',0,44,5.2,8.4,1.6,13,False,1.6); stairs(s,'e',0,44.4,22,2.6,8,8,hi)
+    for y in (-25,-11.6,11.6,25): s.box(47.6,y,5.4,4.,-1.5,3.4,hi); figure(s,48,y,3.4,3.6,WHITE); figure(s,48.6,y-1.2,3.4,2.2,WHITE); figure(s,48.6,y+1.2,3.4,2.2,WHITE)
+    s.box(43.6,0,1.6,9,29.7,35,hi); s.plate('e',sh.Point(0,32.6).buffer(2),44.4,p,.3)
+def metopera(s):    # Wallace K. Harrison, 1966
+    s.color=C=[.88,.86,.81]; p=s.plain(C); s.trim=p; fin=s.wall(C,[.55,.56,.55],2.1,(.46,.97),1,33.,.6,brick=False); s.mass((-68,-31,-60,31),15.5,fin); s.mass(s.g&sh.box(-61,-32,-9,-21),14,fin); s.mass((-60,-21,60.6,31),33.6,fin,clip=False); s.mass((-51,-11,-8,21),46,p,33,clip=False)
+    s.plate('e',sh.box(-20.6,.4,30.6,32),60.7,DARK,.1,.2); F=sh.box(-21,-1.5,31,35); W=52/5
+    for i in range(5):
+        t=-21+W*(i+.5); F=F-s.arch(t,W-1.1,-2,32.6); [s.plate('e',sh.box(t+d-.07,.4,t+d+.07,31),60.9,STEEL,.12,.2) for d in np.arange(-4,4.1,2)]; [s.plate('e',sh.box(t-W/2,z,t+W/2,z+.16),60.9,STEEL,.12,.2) for z in np.arange(5.6,30,4.8)]
+    s.plate('e',F,61,p,7.2,3.6); s.solid((60,-21,68,31),34.2,35,p); [s.plate('e',sh.box(-21+W*i+1.4,8,-21+W*(i+1)-1.4,24),61.1,s.plain(c),.12,.3) for i,c in ((0,[.74,.22,.15]),(4,[.84,.63,.20]))]
+def dakota(s):      # Henry Janeway Hardenbergh, 1884
+    s.color=C=[.74,.66,.52]; s.trim=t_=s.plain([.60,.49,.36]); p=s.plain(C); s.roofk=s.plain([.38,.36,.35]); k=s.wall(C,[.68,.60,.47],3.4,(.42,.6),2,4.3,1.8,band=[.60,.51,.40],every=2); s.measured(k,27.6,p)
+    for z in (5.4,14.4,23.2,27.9): s.cornice(s.g,z,.35 if z<27 else .8,.5)
+    G=[('w',-31.6,((-22.5,13),(22.5,13))),('s',-30.6,((-23.6,14),(23.6,14))),('e',31.6,((-22.5,13),(22.5,13))),('n',30.6,((-23.6,14),(23.6,14)))]
+    for sd,q,L in G:
+        for t,w in L: s.gable(sd,t,q,w,27.8,43.4,p,0,t_,8,win=(3.4,1.6,5.4,1),shoulder=1.2); s.window(sd,t,q,1.4,36,38.6,trim=.2); s.spin(*s.on(sd,t,q,0),[(.3,43.2),(.4,44),(.05,46)],COPPER,6)
+        for t in (-9,0,9): s.gable(sd,t,q,4.6,27.8,35.2,p,0,t_,5,win=(1.6,1.,3.6)); 
+        for t in (-14.5,14.5): x,y=s.on(sd,t,q,.2); s.spin(x,y,[(.6,8.),(1.9,10.),(1.9,29),(2.2,29.4),(1.2,33.),(.05,37.4)],p,8,np.pi/8); [s.window(sd,t,q+(-1.9 if sd in 'sw' else 1.9),1.3,z,z+2.4,flat=True,trim=.15) for z in (11,15.4,19.8,24.2)]
+    s.door('w',0,-31.8,5.2,7.,0,13,False,.9); s.plate('w',sh.box(-5,5.4,5,9.8),-31.8,t_,.5)
+def plaza(s):       # Henry Janeway Hardenbergh, 1907
+    s.color=C=[.90,.89,.84]; p=s.plain(C); s.trim=hi=s.plain([.94,.93,.89]); s.roofk=G=s.plain([.38,.52,.45]); k=s.wall(C,C,3.5,(.40,.56),2,3.75,1.2,band=[.95,.94,.90],every=5); s.measured(k,62.4,G); s.solid(s.g.buffer(.25,join_style=2),-1.5,9.4,hi); s.cornice(s.g,10.,.9,.9); s.cornice(s.g,17.4,.4,.5); s.cornice(s.g,55,.6,.7); s.cornice(s.g,62.8,1.2,1.2); balusters(s,s.g,62.8,hi,1.1)
+    for sd,q,L,t0,t1 in (('e',45.2,((-23,13),(20,13)),-29,27),('n',33.2,((-24,13),(32,12)),-32,40),('s',-33.2,((-30,12),(32,12)),-40,42)):
+        n=int((t1-t0)/5.2); row(s,sd,t0,t1,q+(.3 if sd!='s' else -.3),n,2.8,2.,7.8,flat=False,mull=1)
+        for t,w in L: s.gable(sd,t,q-(.6 if sd!='s' else -.6),w,63,85.6,p,0,hi,9,shoulder=9.,rk=G); [s.window(sd,t+d,q-(.3 if sd!='s' else -.3),1.5,z,z+2.4,flat=True,trim=.2) for d in (-3,0,3) for z in (65,69)]; s.window(sd,t,q-(.3 if sd!='s' else -.3),2.6,73.4,78,mull=1); s.spin(*s.on(sd,t,q,0),[(.4,85),(.5,86),(.05,89.6)],COPPER,6)
+    s.spin(43,30.6,[(4.4,-1),(4.4,68),(4.9,68.4),(4.9,69.2),(4.,72),(2.6,77),(1.,81),(.05,86)],p,16); s.spin(43,30.6,[(4.6,69.2),(3.9,73),(2.6,78),(1.1,82),(.05,87)],G,16)
+    for z in np.arange(12,66,3.75): [s.spin(43+4.42*np.cos(a),30.6+4.42*np.sin(a),[(.62,z),(.62,z+2.1)],DARK,4,a+np.pi/4) for a in (.1,.8,1.5)]
+    s.solid((45,-6,48.4,6),3.8,4.5,BRONZE); stairs(s,'e',0,45,11,1.2,2.4,4,hi)
+def stjohn(s):      # Heins & LaFarge, Ralph Adams Cram, begun 1892, unfinished
+    s.color=C=[.62,.57,.50]; p=s.plain(C); s.trim=hi=s.plain([.70,.65,.57]); s.roofk=s.plain([.43,.45,.44]); k=s.tall(C,6.2,3.); s.measured(k,19.8,p); F=-88.4
+    for y0,y1 in ((-37,-1),): pass
+    c=-8.6
+    s.mass((-88,-37.4,-73,20.4),42,p,clip=False); s.mass((-87.4,-36.6,-74,-22),65,s.tall(C,5.4,46.),41.9,clip=False); s.mass((-87.4,4.6,-74,19.6),49,p,41.9,clip=False); s.gable('w',c,-87.4,24,41.8,56.,p,0,hi,16,rk=s.roofk)
+    s.rose('w',c,F,33.6,6.2,16); [s.window('w',c+d,F,2.2,43.2,48.4,mull=1) for d in (-4,0,4)]
+    for t in (-37,-21.6,4.4,20): block(s,'w',t-1.7,t+1.7,-88,0,3.4,-1.5,30,p); block(s,'w',t-1.3,t+1.3,-88,0,2.2,30,46 if t>-20 else 64,p); x,y=s.on('w',t,-90,0); s.pinnacles(x-.4,y-1.,x+.4,y+1.,31.5,5.,.55,hi)
+    for t,w,h in ((c,8.6,16.4),(-17.4,3.6,10.6),(.3,3.6,10.6),(-29.4,8.,14.6),(12.2,8.,14.6)):
+        for j in range(4): s.plate('w',s.arch(t,w+2.4-j*.8,.6,h+2-j*.7,True)-(s.arch(t,w+1.6-j*.8,.5,h+1.3-j*.7,True)),F-1.7+j*.45,hi if j%2 else p,.5)
+        s.plate('w',s.arch(t,w,.6,h,True),F,DARK,.2); s.plate('w',sh.box(t-w*.36,.6,t+w*.36,h*.5),F-.1,BRONZE,.2); s.gable('w',t,F-1.6,w+3.4,h*.86,h+6.5,p,0,hi,0,thick=.6) if w<4 else s.plate('w',sh.Polygon([(t-w/2-1.8,h*.8),(t+w/2+1.8,h*.8),(t,h+7.4)])-s.arch(t,w+2.,0,h+1.6,True),F-1.7,p,.7)
+    for t in (-29.4,12.2): s.window('w',t,F,2.6,23,37,point=True,mull=1); [s.window('w',t+d,F,1.5,23,34,point=True) for d in (-3.6,3.6)]
+    for z in (20.6,40.8): block(s,'w',-37.6,20.6,-88,0,.7,z,z+.8,hi)
+    for x in np.arange(-68,-2,7.2): [s.box(x,y,1.6,3.2,-1.5,26,p) or s.spin(x,y,[(.9,25.8),(.9,28),(.05,32)],hi,4,np.pi/4) for y in (-27.4,14.2)]
+    stairs(s,'w',c,-91.4,56,1.6,6,7,hi)
+def riverside(s):   # Allen & Collens and Henry C. Pelton, 1930
+    s.color=C=[.74,.72,.67]; p=s.plain(C); s.trim=hi=s.plain([.81,.79,.74]); s.roofk=s.plain([.47,.52,.50]); k=s.tall(C,5.6,2.4); up=s.tall(C,6.,25.); s.mass(s.g,12.,k)
+    for g,z in s.tiers:
+        for q in sh.get_parts(g):
+            if q.geom_type=='Polygon' and q.area>12 and 12<z<60: s.mass(q,z if z<40 else 41,k if z<30 else up,clip=False)
+    s.roof(-7,2.6,45,28.6,41,52.4,None,'x',0,.3); s.gable('e',15.6,45,26,40.8,53.6,p,0,hi,1); [s.gable('e',15.6,45.2,.1,40,40.2,p,0,None,0)]
+    c=(-16.5,14.5); s.mass((-27,3.4,-6,25.6),62,s.tall(C,5.,40),clip=False); s.mass((-26.2,4.2,-6.8,24.8),84,s.tall(C,3.9,63.),61.9,clip=False); s.cornice((-27,3.4,-6,25.6),62.3,.3,.6); s.crenel((-26.2,4.2,-6.8,24.8),84,hi,1.8,1.8)
+    s.mass((-24.4,6.2,-8.6,22.8),101,s.tall(C,3.,85.6),83.9,clip=False); s.crenel((-24.4,6.2,-8.6,22.8),101,hi,1.8,1.6); s.spin(*c,[(7.6,101),(7.4,110),(6.9,110.4),(6.6,113.4)],s.tall(C,2.8,102),8,np.pi/8); s.spire(*c,5.6,113.4,121.5,s.roofk)
+    for x,y in ((-26.4,4.),(-6.6,4.),(-26.4,25),(-6.6,25)): s.box(x,y,2.6,2.6,-1.5,84,p); s.spin(x,y,[(1.4,83.8),(1.4,89),(1.7,89.4),(.05,96)],hi,8,np.pi/8)
+    for x,y in ((-24.2,6.4),(-8.8,6.4),(-24.2,22.6),(-8.8,22.6)): s.spin(x,y,[(1.1,84),(1.1,104),(1.4,104.4),(.05,111)],hi,8,np.pi/8)
+    q=29.4
+    for j in range(4): s.plate('n',s.arch(-16.5,8.4-j*.9,0,13.6-j*.9,True),q+1.2-j*.3,hi if j%2 else p,.4)
+    s.plate('n',s.arch(-16.5,4.4,0,10,True),q+1.2,DARK,.2,.35); s.plate('n',sh.box(-18.5,.2,-14.5,4.6),q+1.4,BRONZE,.2,.35); s.gable('n',-16.5,q+.6,11.,10.4,19.6,p,0,hi,0); s.window('n',-16.5,25.8,7.,24,38,point=True,mull=3)
+    for x in np.arange(-3,45,6.8): s.box(x,29.8,1.5,2.4,-1.5,23,p); s.spin(x,29.8,[(.8,22.8),(.8,25),(.05,28.6)],hi,4,np.pi/4)
+def lowlibrary(s):  # Charles Follen McKim, 1897
+    s.color=C=[.77,.76,.72]; p=s.plain(C); s.trim=hi=s.plain([.83,.82,.78]); k=s.wall(C,C,5.4,(.40,.72),3,8.6,2.6,brick=False); s.mass(s.g,20.6,lambda n:p if n[0]<-.9 else k); s.cornice(s.g,17.4,.7,.9); s.cornice(s.g,21,.4,.6); s.solid((-30,-17,-22,17),16.6,21.6,p)
+    O=sh.box(-16.6,-16.6,16.6,16.6)-sh.union_all([sh.Polygon([(a*17,b*17),(a*10.4,b*17),(a*17,b*10.4)]) for a in (-1,1) for b in (-1,1)]); s.mass(O,30,p,20.5,clip=False); s.cornice(O,30.4,.7,.9)
+    for sd,q in (('w',-16.6),('e',16.6),('s',-16.6),('n',16.6)): L=sh.Point(0,23.4).buffer(5.2)&sh.box(-9,23.4,9,40); s.plate(sd,L.buffer(.4),q,hi,.2); s.plate(sd,L,q,DARK,.1,.24); [s.plate(sd,sh.box(t-.12,23.4,t+.12,28.4),q,hi,.12,.32) for t in (-2.2,0,2.2)]
+    s.spin(0,0,[(16,30.2),(16,31.2),(15.2,31.3),(15.2,32.2),(14.4,32.3),(13.6,34.6),(11.6,37.4),(8.6,39.7),(4.8,41.1),(.05,41.6)],hi,40)
+    cols(s,(-31,-15.6),(-31,15.6),10,4.6,16.4,.72,hi,14); block(s,'w',-17.4,17.4,-22,0,10.2,16.4,19.2,hi); block(s,'w',-17.4,17.4,-22,0,10.4,-1.5,4.6,p); s.plate('w',sh.box(-15.8,4.8,15.8,16.2),-22.,p,.1,.2); row(s,'w',-15,15,-30,5,2.6,5.4,13.4,mull=1); stairs(s,'w',0,-32.4,46,4.5,17,13,hi)
+def farley(s):      # McKim, Mead & White, 1914
+    s.color=C=[.78,.77,.73]; p=s.plain(C); s.trim=hi=s.plain([.84,.83,.79]); k=s.wall(C,C,5.9,(.42,.74),3,12.8,8.4,brick=False); s.roofk=8; s.g=s.g-sh.box(104,-45,118,45); s.measured(lambda n:p if n[0]>.9 else k,24.,p); s.cornice(s.g,24.5,1.,1.4); s.cornice(s.g,27.4,.4,.6); ground(s,s.g,7.2,.7,hi)
+    s.solid((103,-45,112.4,45),20.6,25.,p); s.plate('e',sh.box(-44,8,44,20.6),104.2,DARK,.1,.2); [s.plate('e',sh.box(t-.9,8,t+.9,20.6),104.2,p,.3,.3) for t in np.linspace(-43.6,43.6,21)]; cols(s,(112.6,-43.4),(112.6,43.4),20,8,21.4,.86,hi,14); block(s,'e',-45,45,104,0,9.8,21.4,24.4,hi); block(s,'e',-45,45,104,0,10,-1.5,8,p); stairs(s,'e',0,114,90,7.8,12,15,hi)
+    for a in (-1,1): block(s,'e',*sorted((a*45,a*59)),104,0,10.4,-1.5,25,p); block(s,'e',*sorted((a*45.6,a*58.4)),104,0,9.8,25,28.6,p); s.window('e',a*52,114.4,5.,8.6,18.4,trim=.7,mull=3); s.cornice((104,min(a*45,a*59),114.4,max(a*45,a*59)),25.2,.8,1.2); [cols(s,(114.9,a*52+d),(114.9,a*52+d),1,8,21.4,.7,hi) for d in (-5,5)]
+def cloisters(s):   # Charles Collens, 1938, around medieval parts
+    s.color=C=[.64,.58,.48]; p=s.plain(C); s.trim=hi=s.plain([.72,.66,.56]); s.roofk=s.plain([.50,.30,.22]); k=s.wall(C,C,5.6,(.22,.34),1,6.,3.4,'round',brick=False)
+    s.measured(k,9.,p); T=(10.4,-15.2,21.6,-4.6); s.mass(T,37.4,p,clip=False); s.cornice(T,37.7,.5,.5); s.roof(*T,37.7,42.,s.roofk,'x',5.4,.4)
+    for sd,q,t in (('s',T[1],16),('n',T[3],16),('w',T[0],-9.9),('e',T[2],-9.9)): [s.window(sd,t+d,q,1.1,z,z+4,trim=.25) for d in (-2.7,-1.1,1.1,2.7) for z in (31.6,)]; [s.window(sd,t+d,q,.9,25,28,trim=.2) for d in (-1.9,1.9)]; s.window(sd,t,q,.7,18,20.4,trim=.15)
+def newmuseum(s):   # SANAA, 2007
+    s.color=C=[.79,.80,.81]; p=s.wall(C,[.72,.73,.75],1.2,(.04,.9),1,1.2,0.,brick=False); s.trim=STEEL; s.levels(p,least=15); s.mass(s.g,9.8,p); s.plate('w',sh.box(-10.6,.2,10.6,4.4),-15.6,DARK,.2,.4)
+def whitney(s):     # Renzo Piano, 2015
+    s.color=C=[.70,.75,.78]; p=s.wall(C,[.65,.70,.74],1.1,(.03,.96),1,12.,0.,brick=False); s.trim=STEEL; s.levels(p,least=15); s.mass(s.g,5.2,s.wall([.6,.66,.7],[.30,.37,.42],2.4,(.9,.9),1,5.,.2,brick=False))
+    s.plate('w',sh.box(-19,8,-3,15),-43,DARK,.1,.2); s.plate('w',sh.box(-16,30,-1,41),-36,DARK,.1,.3); [s.plate('w',sh.box(-16+i*2.5-.1,30,-16+i*2.5+.1,41),-36,STEEL,.12,.4) for i in range(7)]; s.plate('s',sh.box(-40,18.6,-30,24),-20,DARK,.1,.2); s.plate('s',sh.box(2,8.4,24,12),-20,DARK,.1,.2)
+    for x0,x1,z in ((9,23,39.4),(20,33,32.4),(33,43,25.3)): s.parapet((x0,-14,x1,6),z,1.1,.08,STEEL)
+def carnegie(s):    # William Tuthill, 1891
+    s.color=C=[.66,.46,.31]; p=s.plain(C); s.trim=hi=s.plain([.72,.54,.39]); k=s.wall(C,C,3.6,(.46,.58),2,4.7,5.4,'arch',band=[.72,.54,.39],every=3); s.levels(k,least=20); s.mass(s.g,30,k); 
+    for z in (6.6,16.6,26.2): s.cornice(s.g,z,.45,.6)
+    s.cornice(s.g,30.5,1.1,1.1)
+    for sd,q,t0,t1,n in (('e',31,-15,15,5),('n',23,-28,28,9)): row(s,sd,t0,t1,q,n,3.4,8.,15.2,flat=False,mull=1,trim=.45); piers(s,sd,t0,t1,q,n,.8,7,16.2,hi); row(s,sd,t0,t1,q,n,2.6,1.,5.,flat=False)
+    s.solid((31,-9,34,9),4.8,5.6,DARK)
+def borohall(s):    # Gamaliel King, 1848; cupola 1898
+    s.color=C=[.80,.79,.74]; p=s.plain(C); s.trim=hi=s.plain([.87,.86,.81]); k=s.wall(C,C,3.9,(.36,.58),3,4.8,1.8,brick=False); s.mass(s.g&sh.box(-30,-20,30,13.6),17,k); s.cornice(s.g&sh.box(-30,-20,30,13.6),17.4,.8,1.); s.roof(-24,-17.6,24,13.6,17.4,21,8,'x',6.)
+    s.portico('n',0,13,18.4,5,6,4.4,14.6,hi,.72,4.2,0); s.roof(-9.6,8,9.6,18,17.6,21.6,8,'y'); stairs(s,'n',0,18.4,19,4.2,7,12,hi); row(s,'n',-9,9,13.4,5,1.5,5.4,9.6)
+    c=(0,-2); s.box(*c,10,10,19,24.4,p); s.cornice((-5,-7,5,3),24.8,.5,.7); s.box(*c,7,7,24.6,30,p); [s.plate(sd,sh.Point(t,27.4).buffer(1.3),q,WHITE,.2) for sd,q,t in (('s',-5.5,0),('n',1.5,0),('w',-3.5,-2),('e',3.5,-2))]; s.cornice((-3.5,-5.5,3.5,1.5),30.3,.5,.6)
+    s.spin(*c,[(2.2,30.2),(2.2,35.4)],DARK,8); [s.spin(c[0]+2.8*np.cos(a),c[1]+2.8*np.sin(a),[(.36,30.2),(.3,35.2)],hi,8) for a in np.arange(8)*np.pi/4]; s.spin(*c,[(3.4,35.2),(3.5,36),(2.9,36.3),(2.6,37.8),(1.5,39.4),(.7,40),(.6,41),(.05,41.4)],hi,16); figure(s,*c,41.2,2.4,10)
+def library(s):     # Alfred Morton Githens & Francis Keally, 1941
+    s.color=C=[.83,.78,.66]; p=s.plain(C); s.trim=hi=s.plain([.88,.84,.73]); k=s.wall(C,C,6.4,(.24,.88),1,15.,1.6,brick=False); s.levels(p,least=30); s.mass(s.g,15.4,k); s.parapet(s.g,15.4,.9,.5)
+    X=[(6,43),(15,35),(26,29),(38,28),(50,30)]; Q=sh.Polygon(X+[(46,18),(8,24)]); s.mass(Q,20.6,p,clip=False); s.parapet(Q,20.6,.7,.5); a,b=np.array((15.,35.)),np.array((38.,28.)); d=(b-a)/np.hypot(*(b-a)); m=np.array([-d[1],d[0]]); m=m if m[1]>0 else -m; c=np.array((26.,30.2))
+    def slab(t,w,z0,z1,k_,o,th=.3): s.put(so.box(tuple(c+d*t+m*o),d,w,th,z0,z1),k_)
+    slab(0,26,-1.5,20.2,p,.0,3.); slab(0,11,2.6,17.2,hi,1.6,.5); slab(0,8.2,2.6,15.8,DARK,1.8,.4)
+    for t in (-3.9,3.9): slab(t,1.5,2.6,16.2,10,2.2,.8)
+    for i in range(5):
+        for j in range(3): slab(-2.2+j*2.2,1.3,7.2+i*1.7,8.4+i*1.7,10,2.1,.2)
+    for t in (-10.4,10.4): slab(t,2.2,4,15,DARK,1.52,.2)
+    for j in range(7): s.put(so.box(tuple(c+m*(3.+j*.9)),d,24,2.4+j*1.8 if False else 1.,-1.5,2.4-j*.34),hi)
+def tweed(s):       # John Kellum & Leopold Eidlitz, 1881
+    s.color=C=[.80,.77,.68]; p=s.plain(C); s.trim=hi=s.plain([.87,.84,.76]); k=s.wall(C,C,4.5,(.38,.6),2,6.6,1.6,brick=False); s.roofk=8; s.g=s.g-sh.box(-8.4,22.6,8.4,30); s.measured(k,18.6,p); s.cornice(s.g,7.2,.4,.6); s.cornice(s.g,19.1,1.,1.2); s.parapet(s.g,19.1,.9,.4)
+    s.portico('n',0,22.6,16.4,4.8,4,5.6,16.4,hi,.8,4.4,0); stairs(s,'n',0,27.8,15,5.2,8,12,hi); row(s,'n',-7,7,22.8,3,2.,6.6,12.6)
+def surrogate(s):   # John R. Thomas; Horgan & Slattery, 1907
+    s.color=C=[.71,.64,.53]; p=s.plain(C); s.trim=hi=s.plain([.78,.72,.61]); k=s.wall(C,C,4.6,(.42,.58),2,5.,2.4,brick=False); R=s.plain([.40,.43,.45]); s.mass(s.g,29.4,k); s.cornice(s.g,29.9,1.1,1.2); s.cornice(s.g,11.4,.6,.7); s.cornice(s.g,24.6,.7,.8); G=sh.box(-28.6,-22.6,28.6,23.6); s.mansard(-28.4,-22.4,28.4,23.4,30,39.6,3.4,R); s.mass((-24.6,-18.6,24.6,19.6),41,p,38,clip=False); s.cornice((-25,-19,25,20),40,.4,.6,COPPER)
+    cols(s,(-13.4,-26.2),(13.4,-26.2),8,12,24,.72,hi); block(s,'s',-14.6,14.6,-25,0,1.8,11.2,12,hi); block(s,'s',-14.6,14.6,-25,0,1.9,24,26,hi)
+    for t in (-5.4,0,5.4): s.door('s',t,-25,2.6,5.4,.6,13,False,.6)
+    for t in np.linspace(-23,23,7): s.gable('s',t,-22.4,3.4,30,35.6,hi,0,None,2.4,win=(1.3,.9,3.2)); s.gable('n',t,23.4,3.4,30,35.6,hi,0,None,2.4,win=(1.3,.9,3.2))
+    s.gable('s',0,-23.6,9,30,40.4,hi,0,None,4,shoulder=3.,win=(2.6,1.2,5.4)); [figure(s,t,-26.6,26,3.4,hi) for t in np.linspace(-13,13,8)]
+def jefferson(s):   # Frederick Clarke Withers & Calvert Vaux, 1877
+    s.color=C=[.57,.25,.19]; cr=[.78,.71,.60]; p=s.plain(C); s.trim=hi=s.plain(cr); s.roofk=R=s.plain([.36,.37,.40]); k=s.wall(C,C,3.9,(.42,.62),1,6.6,1.8,'arch',band=cr,every=1); s.measured(k,16.4,p); s.cornice(s.g,16.8,.4,.5); ground(s,s.g,7.4,.4,hi); ground(s,s.g,11.6,.3,hi)
+    s.gable('s',-4,-11.2,11,16.6,28.6,p,0,hi,6,win=(5.,1.,8.4,2,'p')); [s.window('s',-4+d,-11.3,2.4,8.4,15,point=True,mull=1) for d in (-3.2,0,3.2)]; s.gable('s',-15.4,-11.2,7.6,16.6,24.4,p,0,hi,4,win=(2.6,1.,5,1,'p')); s.gable('s',7,-11.2,7.,16.6,24.,p,0,hi,4,win=(2.4,1.,5,1,'p'))
+    c=(17.6,-6.8)
+    for j in range(9): s.spin(*c,[(4.3-j*.06,-1.5 if j==0 else j*3.3),(4.24-j*.06,j*3.3+2.8)],p,16); s.spin(*c,[(4.36-j*.06,j*3.3+2.8),(4.34-j*.06,j*3.3+3.3)],hi,16)
+    s.spin(*c,[(4.2,29.6),(4.9,31.),(4.9,32.2),(3.7,32.4)],hi,16); s.box(*c,6.4,6.4,32.2,40.6,p); s.cornice((c[0]-3.2,c[1]-3.2,c[0]+3.2,c[1]+3.2),41,.5,.6)
+    for sd,q,t in (('s',c[1]-3.2,c[0]),('n',c[1]+3.2,c[0]),('w',c[0]-3.2,c[1]),('e',c[0]+3.2,c[1])): s.plate(sd,sh.Point(t,37).buffer(2.2),q,hi,.15); s.plate(sd,sh.Point(t,37).buffer(1.8),q,WHITE,.1,.2); s.plate(sd,sh.box(t-.1,37,t+.1,38.5),q,DARK,.1,.28); s.plate(sd,sh.box(t,36.9,t+1.1,37.1),q,DARK,.1,.28); s.gable(sd,t,q,5,40.8,45,p,0,hi,1)
+    s.spire(*c,3.9,41,53.5,R,4); s.spin(*c,[(.1,53),(.35,53.8),(.05,55)],10,6); s.pinnacles(c[0]-3.2,c[1]-3.2,c[0]+3.2,c[1]+3.2,41.6,4,.5,hi); [s.window('s',c[0]+d,-11.1,1.5,9,14,point=True) for d in (-1.2,1.2)]; s.door('s',c[0],-11.2,2.2,4.2,0,13,True,.6)
+def radiocity(s):   # Edward Durell Stone and Associated Architects, 1932
+    s.color=C=[.72,.68,.60]; p=s.plain(C); s.trim=hi=s.plain([.78,.74,.66]); k=s.wall(C,[.42,.41,.40],2.9,(.40,.66),1,3.8,6.4,brick=False); s.mass(s.g,27.2,lambda n:p if abs(n[1])>.9 else k)
+    for g,z in s.tiers:
+        for q in sh.get_parts(g):
+            if q.geom_type=='Polygon' and q.area>30 and z>27.4: s.mass(q,z,k if q.bounds[0]<-30 else p,27.,clip=False)
+    s.parapet(s.g,27.2,.6,.3)
+    for t,c in ((-14,[.72,.58,.28]),(0,[.70,.30,.24]),(14,[.30,.45,.52])): [ (s.plate(sd,sh.Point(t,18).buffer(3.),q,STEEL,.25),s.plate(sd,sh.Point(t,18).buffer(2.7),q,s.plain(c),.12,.3),s.plate(sd,sh.Point(t,18).buffer(1.2),q,10,.12,.38)) for sd,q in (('s',s.g.bounds[1]),)]
+def naturalhistory(s): # Cady, Berg & See 1892-1900; John Russell Pope 1936
+    s.color=C=[.55,.37,.29]; br=[.58,.36,.27]; p=s.plain(C); st=[.80,.77,.71]; hi=s.plain(st); s.trim=hi; s.roofk=s.plain([.45,.33,.30]); gr=s.plain([.60,.42,.35]); k=s.wall(br,br,4.4,(.46,.62),2,5.2,2.2); q=s.wall(C,C,4.6,(.44,.64),2,5.4,2.2,'arch',brick=False)
+    s.measured(lambda n:q if n[1]<-.5 else k,20.6,k); s.cornice(s.g,21,.5,.7,gr)
+    for x,y in ((-12.6,-97),(11.6,-97),(101.6,-82.6)): s.spin(x,y,[(5.2,-1.5),(5.2,28),(5.7,28.6),(5.7,29.4),(4.2,33),(.05,41.5)],p,16); s.spin(x,y,[(5.8,29.4),(4.3,33.2),(.05,42)],s.roofk,16); [s.spin(x+5.25*np.cos(a),y+5.25*np.sin(a),[(.6,z),(.6,z+2.8)],DARK,4,a+np.pi/4) for a in np.arange(12)*np.pi/6 for z in (4,10,16,22)]
+    for i in range(4): t=-6+i*4; s.door('s',t,-97.4,2.4,5.4,4.4,13,False,.5)
+    stairs(s,'s',0,-97.6,18,4.2,8,10,gr)
+    B=(94,1,109,39); s.mass(B,31,hi,clip=False); s.cornice(B,24.8,.9,1.2); s.cornice(B,31.4,.5,.7); s.window('e',20,109,12.6,3.4,22.6,trim=1.2,mull=3); s.plate('e',sh.box(13.8,11.2,26.2,12.2),109.1,hi,.3,.3); s.plate('e',sh.box(14.4,3.4,25.6,9),109.1,BRONZE,.1,.3)
+    for t in (5.6,11.,29.,34.4): block(s,'e',t-1.6,t+1.6,109,0,3.,-1.5,5.2,hi); cols(s,(110.6,t),(110.6,t),1,5.2,20.4,.95,hi,14); block(s,'e',t-1.6,t+1.6,109,0,3.,20.4,23.,hi); figure(s,110.6,t,24.8,4.,hi)
+    stairs(s,'e',20,112,36,3.3,9,9,hi)
+def peristyle(s,C,z1,bay,r,deep=5.,z0=0.):
+    "a glass hall inside a ring of tall columns, under a flat stone roof"
+    s.color=C; p=s.plain(C); s.trim=p; g=s.wall([.66,.67,.66],[.32,.38,.42],3.2,(.92,.92),1,7.,.4,brick=False); G=sh.simplify(s.g,1.); I=G.buffer(-deep,join_style=2); s.mass(I,z1,g,clip=False); s.solid(G,z1-2.6,z1,p); X=np.asarray(sh.geometry.polygon.orient(G.buffer(-.9,join_style=2)).exterior.coords)
+    for a,b in zip(X,X[1:]):
+        l=np.hypot(*(b-a)); n=int(round(l/bay))
+        for i in range(n): x,y=a+(b-a)*i/n; s.spin(x,y,[(r*.55,z0-1.5),(r*.62,z0+2),(r,z1*.55),(r*.7,z1-3.8),(r*2.2,z1-2.6)],p,8,np.pi/8)
+def geffen(s): peristyle(s,[.88,.86,.81],23.,7.2,.75)
+S={'brooklyn':(3029667,brooklyn),'nypl':(1034194,nypl),'met':(1083810,met),'grandcentral':(1035381,grandcentral),'cityhall':(1079147,cityhall),'federalhall':(1001020,federalhall),'nyse':(1078981,nyse),'customhouse':(1000042,customhouse),'metopera':(1081022,metopera),'dakota':(1028637,dakota),'plaza':(1035253,plaza),'stjohn':(1082706,stjohn),'riverside':(1081792,riverside),
+ 'lowlibrary':(1084472,lowlibrary),'farley':(1084820,farley),'cloisters':(1064383,cloisters),'newmuseum':(1005709,newmuseum),'whitney':(1089239,whitney),'carnegie':(1023449,carnegie),'borohall':(3000256,borohall),'library':(3029665,library),'tweed':(1079146,tweed),'surrogate':(1001670,surrogate),'jefferson':(1082668,jefferson),'radiocity':(1083862,radiocity),'naturalhistory':(1083846,naturalhistory),'geffen':(1081023,geffen)}

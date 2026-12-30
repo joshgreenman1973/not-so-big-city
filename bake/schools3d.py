@@ -256,4 +256,6 @@ if __name__=='__main__':
     sets=dict(S)
     try: from churches3d import S as C; sets.update(C)
     except ImportError: pass
+    try: from landmarks3d import S as K; sets.update(K)
+    except ImportError: pass
     O=build(sets); P='work/shapes/monuments.pkl'; M=pickle.load(open(P,'rb')); M.update(O); pickle.dump(M,open(P,'wb')); want=sys.argv[1:]; ix=dict(zip(sets,O)); print('IDS',*[ix[n] for n in (want or sets)])
