@@ -1,3 +1,4 @@
+import { floodRow } from './floods.js';
 import { towerNotes, towerAddresses } from './towers.js';
 import { WALLSET } from './walls.js';
 import { placeRows, designated, CL, ft, tc, esc, ord } from './names.js';
@@ -67,7 +68,7 @@ const man = await (await get('manifest.json?v=3863b68b')).json();
 // ---------- workers
 const W = [...Array(clamp((navigator.hardwareConcurrency || 4) - 2, 2, small ? 2 : 5))].map(() => {
   const w = { n: 0, up: false, tries: 0 }, start = () => { // a worker whose code didn't arrive is started again with its jobs
-    const k = w.k = new Worker('./worker.js?v=21132feb', { type: 'module' });
+    const k = w.k = new Worker('./worker.js?v=b1b53a12', { type: 'module' });
     k.onmessage = e => { if (e.data.up) { w.up = true; return; } const j = jobs.get(e.data.id); if (!j) return; jobs.delete(e.data.id); w.n--; e.data.e ? j.no(new Error(e.data.e)) : j.ok(e.data.r); };
     k.onerror = () => { if (w.up) return; k.terminate(); const mine = [...jobs.values()].filter(j => j.w === w); if (++w.tries > 5) { for (const j of mine) { jobs.delete(j.m.id); w.n--; j.no(new Error('worker')); } w.n = 1e6; return; } setTimeout(() => { start(); for (const j of [...jobs.values()].filter(j => j.w === w)) w.k.postMessage(j.m); }, 200 * 2 ** w.tries); };
   }; start(); return w;
@@ -220,7 +221,7 @@ function groundZ(x, y) {
 }
 function applyCam() {
   const a = st.az * RAD;
-  if (st.walk) { const z = st.pz ?? groundZ(st.ex, st.ey) + 1.68, p = st.look * RAD; st.wz = st.wz === undefined ? z : mix(st.wz, z, .35); if (Math.abs(st.wz - z) > .02) poke(); cam.fov = W_ < H_ ? 72 : 58; cam.position.set(st.ex - C0, st.ey - C0, st.wz); cam.up.set(0, 0, 1); cam.lookAt(cam.position.x + Math.sin(a) * Math.cos(p), cam.position.y + Math.cos(a) * Math.cos(p), st.wz + Math.sin(p)); cam.near = st.pz == null ? .25 : .5; cam.far = st.pz == null ? 14000 : 60000; }
+  if (st.walk) { const z = st.bus?.z ?? st.pz ?? groundZ(st.ex, st.ey) + 1.68, p = st.look * RAD; st.wz = st.wz === undefined || st.bus ? z : mix(st.wz, z, .35); if (Math.abs(st.wz - z) > .02) poke(); cam.fov = W_ < H_ ? 72 : 58; cam.position.set(st.ex - C0, st.ey - C0, st.wz); cam.up.set(0, 0, 1); cam.lookAt(cam.position.x + Math.sin(a) * Math.cos(p), cam.position.y + Math.cos(a) * Math.cos(p), st.wz + Math.sin(p)); cam.near = st.pz == null ? .25 : .5; cam.far = st.pz == null ? 14000 : 60000; }
   else { const t = clamp(st.tilt, 3, 89.9) * RAD; cam.fov = W_ < H_ ? 46 : 34;
     if (only.on && W_<H_ && st.d>60000) {
       const fit = 2*Math.atan(26000*H_/(92000*W_))/RAD;
@@ -334,7 +335,7 @@ async function loadTile(k) {
     console.warn(e); } finally { loading--; plan(); poke(); }
 }
 const failedTiles = new Map(); const stats = { sh: 0, tiles: 0, frames: 0 };
-function touched(t) { coast.refresh(t.x,t.y); if (st.walk && st.pz == null && !st.go && occ(st.ex, st.ey)) { [st.ex, st.ey] = outdoors(st.ex, st.ey); hashSoon(); poke(); } for (const a of clipAt) if (Math.abs(t.x - a.x) < a.h + 260 && Math.abs(t.y - a.y) < a.h + 260) a.dirty = 1; shAt.forEach((a, i) => { if (Math.hypot(t.x - a.x, t.y - a.y) < a.h * 1.5 + 400) shDirty[i] = shDirty[i] || 1; }); }
+function touched(t) { coast.refresh(t.x,t.y); if (st.walk && st.pz == null && !st.bus && !st.go && occ(st.ex, st.ey)) { [st.ex, st.ey] = outdoors(st.ex, st.ey); hashSoon(); poke(); } for (const a of clipAt) if (Math.abs(t.x - a.x) < a.h + 260 && Math.abs(t.y - a.y) < a.h + 260) a.dirty = 1; shAt.forEach((a, i) => { if (Math.hypot(t.x - a.x, t.y - a.y) < a.h * 1.5 + 400) shDirty[i] = shDirty[i] || 1; }); }
 // storefronts, for the tiles close enough to read them
 async function shopTile(t) {
   t.shop = 1; try { const D = await work({ t: 'json', url: `shops/${t.k}.bin` }); if (near.get(t.k) !== t || !t.set) return; const ids = new Map(); t.info.bin.forEach((b, i) => { if (!ids.has(b)) ids.set(b, i); }); const T = shop.add(D, t, ids, st.min, dow(0)), z = D.z.map(v => v / 50), lo = Math.min(...z) - 1, hi = Math.max(...z) + 6, set = { uFade: t.fade, uSel: sel && sel.t === t ? sel.id : -9, uPickTile: t.i * 96 + t.j }; T.uni = set; t.set.push(set); t.shop = T; T.m = [];
@@ -574,7 +575,7 @@ const fleet_ = harbor({ R, U, cam, poke, small: small || touch, sea: (x, y) => m
 const city_ = blockView({ U, scene, poke, work });
 const air = aircraft({ R, U, cam, work, groundZ, PJ: (a, b) => PJ(a, b), poke, small, wanted: () => st.now && !mv.xOn && performance.now() - seenAt < (small ? 180000 : 900000), changed: () => { airNote(); if (vsel?.v.air && !air.where(vsel.v.air)) select(null); } });
 function airNote() { $('#airNote').innerHTML = air.state === 'live' ? 'Real planes and helicopters, where they reported being about half a minute ago. Data from <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>.' : air.state === 'loading' ? 'Getting live aircraft positions.' : (air.state === 'failed' ? 'Live aircraft positions aren’t coming through, so these flights' : 'These flights') + ' replay a real day: Dec. 16 and 17, 2026.' + (st.now ? '' : ' Set the clock to now for live ones.'); }
-function busNote() { const n = live.good() ? `Buses are where the MTA last reported them. Updated at ${hm(nyNow(new Date(live.at)).min)}` : live.state === 'loading' ? 'Getting live bus positions from the MTA.' : live.state === 'failed' ? 'Live bus positions aren’t coming through, so buses follow the timetable.' : st.now ? 'Buses follow the timetable. Live positions start when you zoom in or move the map.' : 'Buses follow the timetable. Set the clock to now for live positions.'; $('#busNote').textContent = $('#busNote2').textContent = n; }
+function busNote() { const n = live.good() ? `Buses are near where the MTA last reported them, and obey the model’s traffic lights. Updated at ${hm(nyNow(new Date(live.at)).min)}` : live.state === 'loading' ? 'Getting live bus positions from the MTA.' : live.state === 'failed' ? 'Live bus positions aren’t coming through, so buses follow the timetable.' : st.now ? 'Buses follow the timetable. Live positions start when you zoom in or move the map.' : 'Buses follow the timetable. Set the clock to now for live positions.'; $('#busNote').textContent = $('#busNote2').textContent = n; }
 let wetSeen = 0; const wet = water({ R, U, cam, work, tex: (u, a) => tex(u, a), poke, small: small || touch, changed: () => waterUI() });
 const tide = sea({ R, U, cam, small: small || touch });
 const boards_ = billboards({ R, U, cam, poke, small: small || touch });
@@ -582,7 +583,7 @@ const coast=beaches({R,U,cam,groundZ,poke,small});
 const rides=attractions({R,U,cam,near}),midway_=midway({R,U,cam,near,groundZ,small:small||touch});
 const spruce_ = spruce({ R, U, cam }), today_ = () => { const d = new Date(YEAR, 0, st.day); return [d.getMonth(), d.getDate()]; }; spires_ = spires({ R, U, cam, poke }); spires_.changed = light;
 const signs_ = marquees({ R, U, cam, poke, small: small || touch, today: () => { const d = new Date(Date.UTC(YEAR, 0, st.day)); return d.toISOString().slice(0, 10); } });
-const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge; roads.boarders=near=>mv.riders.list(near);
+const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge; mv.inside=roads.inside; mv.ahead=roads.ahead; roads.boarders=near=>mv.riders.list(near);
 // the soil beds under nearby street trees, for walkers to go around: the same sizes and places the ground shader gives them (pitVS). [x, y, z, along the street, away from it, half length, half depth]
 roads.skirt = q => { for (const b of roads.beds(q.x, q.y, true)) { const X = q.x - b[0], Y = q.y - b[1], end = Math.abs(X * b[3] + Y * b[4]) - b[7], v = X * b[5] + Y * b[6], to = b[8] + .34; if (end > 1.5 || v >= to || v < -b[8] - .1) continue; const k = (to - v) * Math.min(1, (1.5 - end) / 1.1); q.x += b[5] * k; q.y += b[6] * k; } };
 { let bx = 1e9, by = 1e9, bn = -1, bw = null, beds = []; roads.beds = (x, y, kept) => { if (kept) return beds; const W = U.uWay.value, C = U.uWayC.value; if (Math.hypot(x - bx, y - by) < 12 && bn === near.size && bw === C.x + C.y * 7 + stats.tiles) return beds; bx = x; by = y; bn = near.size; bw = C.x + C.y * 7 + stats.tiles; beds = []; if (!C.w) return beds; const q = W.image.data, fr = v => v - Math.floor(v);
@@ -653,7 +654,7 @@ function drawNames(t,dt,rendered) {
   names_.draw({ ...focus(),d:st.d,az:st.az,tilt:st.tilt },rt.depthTexture,NF.value,W_,H_,t,dt,rendered);
 }
 function frame(t) {
-  requestAnimationFrame(frame); const el = Math.min(1.5, (t - tPrev) / 1000), dt = Math.min(.05, el); tPrev = t; pace(el); tick(el); if (rideOn()) return rideDraw(el); wet.tick(el); if (!evening) tool.tick(el); sign.tick(t, el, st.walk ? { x: st.ex, y: st.ey, d: 0 } : focus(), st.walk && st.pz == null && !mv.xOn, st.az); if (!evening && st.fol && (st.rate || st.now)) ride(el); aheadRide(); if (film?.on) film.step(el); else if (!evening) move(dt, t);
+  requestAnimationFrame(frame); const el = Math.min(1.5, (t - tPrev) / 1000), dt = Math.min(.05, el); tPrev = t; pace(el); tick(el); if (rideOn()) return rideDraw(el); wet.tick(el); if (!evening) tool.tick(el); sign.tick(t, el, st.walk ? { x: st.ex, y: st.ey, d: 0 } : focus(), st.walk && st.pz == null && !mv.xOn, st.az); if (st.bus && !st.fol) busOff('That bus has finished its trip.'); if (!evening && st.fol && (st.rate || st.now)) ride(el); aheadRide(); if (film?.on) film.step(el); else if (!evening) move(dt, t);
   fadeOn = !!film?.open;
   let fading = false;
   for (const k of near.values()) if (k.state && k.fade < 1) {
@@ -768,7 +769,7 @@ const lim = () => { st.x = clamp(st.x, 200, 47600); st.y = clamp(st.y, -1200, 47
 let fly = null; const keys = new Set();
 function flyTo(o, ms) { const a = { ...st }; const dx = (o.x ?? st.x) - st.x, dy = (o.y ?? st.y) - st.y, far_ = Math.hypot(dx, dy), d1 = o.d ?? st.d; let da = (o.az ?? st.az) - st.az; da = ((da + 540) % 360) - 180; const up = Math.max(Math.max(st.d, d1), Math.min(26000, far_ * .9)); fly = { a, dx, dy, da, d1, t1: o.tilt ?? st.tilt, up, t0: performance.now(), ms: matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : ms ?? clamp(900 + far_ * .12, 900, 3400), then: o.then }; }
 function occ(x, y) { const t = near.get((x / 500 | 0) + '-' + (y / 500 | 0)); if (!t || !t.info || !t.info.occ) return false; const i = Math.floor(x - t.i * 500), j = Math.floor(y - t.j * 500), k = j * 500 + i; return (t.info.occ[k >> 3] >> (k & 7)) & 1; }
-function step(dx, dy) { if (st.pz != null) return; const n = Math.ceil(Math.hypot(dx, dy) / .5) || 1; for (let i = 0; i < n; i++) { const x = dx / n, y = dy / n, inn = occ(st.ex, st.ey) || wetFoot(st.ex, st.ey), occ_ = (a, b) => occ(a, b) || wetFoot(a, b); if (inn || !occ_(st.ex + x * 1.6, st.ey + y * 1.6)) { st.ex += x; st.ey += y; } else if (!occ_(st.ex + x * 1.6, st.ey)) st.ex += x; else if (!occ_(st.ex, st.ey + y * 1.6)) st.ey += y; } hashSoon(); poke(); }
+function step(dx, dy) { if (st.pz != null || st.bus) return; const n = Math.ceil(Math.hypot(dx, dy) / .5) || 1; for (let i = 0; i < n; i++) { const x = dx / n, y = dy / n, inn = occ(st.ex, st.ey) || wetFoot(st.ex, st.ey), occ_ = (a, b) => occ(a, b) || wetFoot(a, b); if (inn || !occ_(st.ex + x * 1.6, st.ey + y * 1.6)) { st.ex += x; st.ey += y; } else if (!occ_(st.ex + x * 1.6, st.ey)) st.ex += x; else if (!occ_(st.ex, st.ey + y * 1.6)) st.ey += y; } hashSoon(); poke(); }
 function move(dt, t) {
   twoFingers();
   // Panning or zooming can cancel the camera flight before its callback runs.
@@ -827,7 +828,8 @@ addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || $('dialog[open]')) return;
   if (film?.on) { if (e.key === 'Escape') film.stop(); return; }
   if (e.key === 'Escape') {
-    if ($('.pan.on')) $('.pan.on .x').click();
+    if (st.bus) busOff();
+    else if ($('.pan.on')) $('.pan.on .x').click();
     else if (meas) setMeas(false);
     else if (!$('#card').hidden) select(null);
     else if (st.walk) setWalk(false);
@@ -846,6 +848,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 function tap(x, y) {
+  if (st.bus) return;
   asks++;
   if (!meas && !painted()) {
     const spot=names_.hit(x,y);
@@ -917,7 +920,7 @@ async function select(t, id, at) {
   if (units > 0) rows.push(['Homes on lot', units.toLocaleString()]);
   rows.push(['Height', `${ft(hgt)} feet (${hgt.toFixed(1)} m) to its ${src === 2 ? 'highest surveyed point, spires and masts included' : src === 3 ? 'highest point' : 'highest roof'}`]); rows.push(['Ground', `${ft(base + gr)} feet above sea level`]); if (wet.id) { const w = await wetWalls(t, i); if (!sel || sel.t !== t || sel.id !== id) return; if (w) rows.push(w); } if (fl) rows.push(['Floors', String(fl)]); if (mt && !/determin/i.test(mt)) rows.push(['Material', mt.replace(/;.*/, '').toLowerCase().replace(/^./, c => c.toUpperCase()) + ', per the city’s landmarks file']); if (arch && !/determin/i.test(arch)) rows.push(['Architect', arch]); if (towerAddresses[I.bin[i]]) rows.push(['Also known as',towerAddresses[I.bin[i]].map(a=>ord(tc(a))).join(', ')]); if (tower) rows.push(['Walls', tower[1] + ' (illustrated)']); else if (t.info.mat[i] > 15 && !mt) rows.push(['Walls', wallText(t.info.mat[i])]); if (style && !/determin/i.test(style)) rows.push(['Style',style]);
   const lms = D.about?.l[i] || []; if (lms.length) rows.push(['Landmark', `${lms[0][0]}, designated ${designated(lms[0][1])}${hd && !/individual/i.test(hd) ? '. ' + hd : ''}`]); else if (hd) rows.push(['Landmark',hd]); if (lms[0]?.[3] && !(arch && !/determin/i.test(arch))) rows.push(['Architect and style', lms[0][3].replace(' · ', '. ')]); rows.unshift(...placeRows(D.about?.p[i]));
-  { const l = !past() && spires_.row(I.bin[i]); if (l) rows.push(l); }
+  { const l = !past() && spires_.row(I.bin[i]); if (l) rows.push(l); const q = !past() && floodRow(I.bin[i]); if (q) rows.push(q); }
   if (I.bin[i] < 6e6) rows.push(['Building ID',String(I.bin[i])]);
   { const e = main ? t.yard?.known?.get(I.bin[i]) : null; if (e != null) rows.push(['Fire escape', e ? 'Mentioned in a city housing violation. Its position is approximate' : 'Estimated from the building’s type, height and age']); }
   if (I.tank[i]) rows.push(['Water tanks', `${I.tank[i]} on file with the city. The model draws a tank only where the laser scan shows one`]); if ((I.bin[i] === 3347224 || I.bin[i] === 3326898) && !ridesOpen(st.day)) rows.push(['Season', 'Closed for the season. The model runs the ride from late March to late October']); if (BAD.has(I.bin[i])) rows.push(['Year built', 'Not shown. The recorded year can’t be right']); else if (yr > 1700 && yr < 1950 && +bbl !== 2026050040) rows.push(['Year on file', `${yr}${main ? '' : ' for the whole lot'}. City records are very unreliable before the mid-20th century`]); if (bbl === '2026050040' || +bbl === 2026050040) rows.push(['Year built', yr > 1700 ? String(yr) : 'Not shown. The city’s file dates nearly every building on Rikers Island to 1933, but its jails opened over decades, starting in 1932']);
@@ -1045,11 +1048,11 @@ async function landing(x, y) {
   const s = await sign.nearest(x, y, (a, b) => !wetFoot(a, b)); if (!s || !wet_ && s.d > 250) return null;
   p = await folk.spot(s.x, s.y, 45, ok); const q = p || s; return { x: q.x, y: q.y, az: along(q.a), n: wet_ ? s.n : '' };
 }
-async function ashore() { await getShore(); if (!st.walk || st.pz != null || !wetFoot(st.ex, st.ey)) return; const s = await landing(st.ex, st.ey); if (!s || !st.walk || st.pz != null || !wetFoot(st.ex, st.ey)) return; [st.ex, st.ey] = [s.x, s.y]; st.az = s.az; st.go = null; st.wz = undefined; clipAt.forEach(a => { a.dirty = 1; }); shDirty = [2, 2]; hashSoon(); poke(); }
+async function ashore() { await getShore(); if (!st.walk || st.bus || st.pz != null || !wetFoot(st.ex, st.ey)) return; const s = await landing(st.ex, st.ey); if (!s || !st.walk || st.pz != null || !wetFoot(st.ex, st.ey)) return; [st.ex, st.ey] = [s.x, s.y]; st.az = s.az; st.go = null; st.wz = undefined; clipAt.forEach(a => { a.dirty = 1; }); shDirty = [2, 2]; hashSoon(); poke(); }
 function outdoors(x, y) { if (!occ(x, y)) return [x, y]; for (let r = 2; r < 90; r += 1.5) for (let a = 0; a < 6.28; a += .3) { const p = x + Math.cos(a) * r, q = y + Math.sin(a) * r; if (!occ(p, q) && !occ(p + 1.5, q) && !occ(p - 1.5, q) && !occ(p, q + 1.5) && !occ(p, q - 1.5)) return faceOpen(p, q), [p, q]; } return [x, y]; }
 // moved out of a building: turn toward the longest clear view
 function faceOpen(x, y) { let best = 0, az = st.az; for (let i = 0; i < 36; i++) { const a = (st.az + i * 10) * RAD; let r = 2; while (r < 160 && !occ(x + Math.sin(a) * r, y + Math.cos(a) * r)) r += 2; if (r > best + 6) { best = r; az = (st.az + i * 10) % 360; } } st.az = az; }
-function setWalk(on, at) { if (on === st.walk) return; if (on) { st.fol=null; const h = at || { x: st.x, y: st.y }; st.pz = at?.z ?? null; [st.ex, st.ey] = st.pz != null || at?.exact ? [h.x, h.y] : outdoors(h.x, h.y); st.look = 6; st.wz = undefined; st.walk = true; } else { st.x = st.ex; st.y = st.ey; st.d = Math.max(st.d > 900 ? 420 : st.d, 200); st.tilt = Math.max(st.tilt, 28); if (st.pz != null) { st.d = clamp((st.pz - groundZ(st.ex, st.ey)) * 3.2, 220, 1500); st.tilt = 38; } st.pz = null; st.pinfo = null; st.walk = false; st.go = null; lim(); } $('#bWalk').setAttribute('aria-pressed', on); $('#bWalk span').textContent = on ? 'Fly' : 'Walk'; $('#wh').hidden = !on; document.body.classList.toggle('walking',on); tool.say(); shDirty = [2, 2]; clipAt.forEach(a => { a.dirty = 1; }); hashSoon(); poke(); }
+function setWalk(on, at) { if (on === st.walk) return; busGone(); if (on) { st.fol=null; const h = at || { x: st.x, y: st.y }; st.pz = at?.z ?? null; [st.ex, st.ey] = st.pz != null || at?.exact ? [h.x, h.y] : outdoors(h.x, h.y); st.look = 6; st.wz = undefined; st.walk = true; } else { st.x = st.ex; st.y = st.ey; st.d = Math.max(st.d > 900 ? 420 : st.d, 200); st.tilt = Math.max(st.tilt, 28); if (st.pz != null) { st.d = clamp((st.pz - groundZ(st.ex, st.ey)) * 3.2, 220, 1500); st.tilt = 38; } st.pz = null; st.pinfo = null; st.walk = false; st.go = null; lim(); } $('#bWalk').setAttribute('aria-pressed', on); $('#bWalk span').textContent = on ? 'Fly' : 'Walk'; $('#wh').hidden = !on; document.body.classList.toggle('walking',on); tool.say(); shDirty = [2, 2]; clipAt.forEach(a => { a.dirty = 1; }); hashSoon(); poke(); }
 let stepping = false; $('#bWalk').onclick = () => { closeMenus(); setMeas(false); select(null); if (st.walk) return setWalk(false); if (stepping) return; stepping = true; const { x, y } = st;
   landing(x, y).catch(() => null).then(s => { stepping = false; if (st.walk || Math.hypot(st.x - x, st.y - y) > 30) return; const on = () => { setWalk(true, s ? { x: s.x, y: s.y, exact: true } : undefined); if (s?.n) notify(`Nothing to walk on there. This is the nearest street: ${s.n}`); };
     if (s && (Math.hypot(s.x - x, s.y - y) > 150 || st.d > 420)) flyTo({ x: s.x, y: s.y, az: s.az, d: 200, tilt: 32, then: on }, Math.hypot(s.x - x, s.y - y) > 600 ? undefined : 1300); else if (st.d > 420) flyTo({ d: 260, tilt: 32, then: on }, 1300); else { if (s) st.az = s.az; on(); } }); };
@@ -1257,12 +1260,12 @@ function ocard(o) {
   $('#card .x').onclick=()=>select(null);
 }
 function vcard(v) { select(null); vsel = { v, key: '' }; vtick(); poke(); }
-const vwhere = v => v.life ? lives.where(v.life) : v.ship ? fleet_.where(v.ship,st.min*60) : v.rider ? roads.rider(v.rider) : v.air ? air.where(v.air) : v.rt ? (lr.trains.has(v.rt.id) ? lr.where(v.rt) : null) : v.live ? (live.good() ? live.where(v.live) : null) : mv.where(v.s, v.q, v.off, st.min * 60), vhead = (v, w) => (v.live || v.ship || v.air || v.rider || v.life ? Math.PI / 2 - w.h : mv.heading(v.s, w.p, w.d)) / RAD;
+const vwhere = v => v.life ? lives.where(v.life) : v.ship ? fleet_.where(v.ship,st.min*60) : v.rider ? roads.rider(v.rider) : v.air ? air.where(v.air) : v.rt ? (lr.trains.has(v.rt.id) ? lr.where(v.rt) : null) : v.live ? (live.good() ? mv.told(v.live) : null) : mv.where(v.s, v.q, v.off, st.min * 60), vhead = (v, w) => (v.live || v.ship || v.air || v.rider || v.life ? Math.PI / 2 - w.h : mv.heading(v.s, w.p, w.d)) / RAD;
 const KEEP = { gw: 'GW', lga: 'LGA', jfk: 'JFK', wtc: 'WTC', les: 'LES', si: 'SI', nypd: 'NYPD', qns: 'Queens', bklyn: 'Brooklyn' }, tidy = s => String(s).toLowerCase().replace(/^select bus /, '').replace(/[a-z0-9']+/g, (q, i) => KEEP[q] || (i && /^(via|to|and|of|at|the)$/.test(q) ? q : q[0].toUpperCase() + q.slice(1))), busName = r => /-SBS$/.test(r) ? r.replace('-SBS', ' Select Bus') : r + ' bus';
 function lcard(v) { // a bus from the MTA's live feed
   const b = v.live, w = vwhere(v); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const ago = Math.max(0, Math.round((Date.now() - b.stamp) / 10000) * 10), key = [b.stamp, ago, b.stop, !!st.fol].join(); if (key === vsel.key) return; vsel.key = key; const due = Date.parse(b.when), rows = [];
   if (b.stop) rows.push(['Next stop', tidy(b.stop) + (due ? ', ' + hm(nyNow(new Date(due)).min) : '')]); if (b.riders !== undefined) rows.push(['Aboard', `About ${b.riders} ${b.riders === 1 ? 'rider' : 'riders'}, by the bus’s own counter`]); rows.push(['Reported', ago < 100 ? `${ago} seconds ago` : `${Math.round(ago / 60)} minutes ago`]);
-  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(busName(b.route))}</h2><p class="sub">To ${esc(tidy(b.to))}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">A live position from the MTA. ${b.free ? 'It’s off its usual route line, so it’s drawn where it was reported.' : 'It’s moved onto its route line and glides between reports, so it runs a little behind the real bus.'}</p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button></p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(busName(b.route))}</h2><p class="sub">To ${esc(tidy(b.to))}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">A live position from the MTA. ${b.free ? 'It’s off its usual route line, so it’s drawn where it was reported.' : 'It’s moved onto its route line and glides between reports, so it runs a little behind the real bus.'}</p><p class="links"><button id="goOn">Ride this bus</button><button id="fo">${st.fol ? 'Stop following' : 'Follow from above'}</button></p>`; $('#goOn').onclick = () => busOn(v); $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); };
 }
 function rcard(v) { // a simulated delivery rider
   const c = v.rider, w = vwhere(v); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; const T = c.trip, at = c.off, food = c.home?.name, out = !T || T.out, key = [at, out, food, T?.o.name, !!st.fol].join(); if (key === vsel.key) return; vsel.key = key; const miles = T && T.d / 1609.34, far = miles ? `, about ${miles < .15 ? '0.1 mile' : miles.toFixed(1) + ' miles'} by street` : '';
@@ -1369,8 +1372,37 @@ function vtick() {
   if (vsel.v.ship) return shipcard(vsel.v); if (vsel.v.air) return acard(vsel.v); if (vsel.v.rider) return rcard(vsel.v); if (vsel.v.live) return lcard(vsel.v); if (vsel.v.rt) return rtcard(vsel.v); if (vsel.v.s?.kind === 2) return tcard(vsel.v); const { v } = vsel, s = v.s, w = mv.where(s, v.q, v.off, st.min * 60 + (vsel.wrap || 0)); if (!w) { vsel = null; st.fol = null; $('#card').hidden = true; return; } vsel.w = w; if (s.kind === 1) gauge(w); const a = s.po[w.p], last = w.k >= w.n - 1, nx = Math.min(w.k + 1, w.n - 1), T0 = (s.ts[v.q] - v.off) / 60, r = s.h.routes[s.pr[w.p]], key = [w.k, w.kd, Math.round(w.z), !!st.fol].join(); if (key === vsel.key) return; vsel.key = key;
   const when = m => hm(((m % 1440) + 1440) % 1440), name = s.kind === 1 ? (r[0] === 'SI' ? 'Staten Island Railway train' : /S$|^H$/.test(r[0]) ? cap(r[2]) : r[0].replace('X', '') + (r[0].endsWith('X') ? ' express' : '') + ' train') : s.kind ? r[1].replace(/ ferry$/i, '') + (r[0] === 'SIF' ? ' Ferry' : ' ferry') : busName(r[0]), g = groundZ(w.x, w.y), up = ft(Math.abs(w.z - g)), rows = [['Next stop', last ? 'Last stop' : `${stopName(s, s.ps[a + nx])}, ${when(T0 + s.pa[a + nx] * w.du / 60)}`], ['Started', `${stopName(s, s.ps[a])}, ${when(T0)}`], ['Ends', `${stopName(s, s.ps[a + w.n - 1])}, ${when(T0 + w.du / 60)}`]];
   if (s.kind === 1) rows.push(['Speed', mphOf(w)], ['Track', w.kd === 0 ? `In a tunnel, drawn ${up} feet below the ground. That depth is an estimate` : w.kd === 2 ? `On a structure, ${up} feet above the ground` : 'In the open, at ground level']); else if (!s.kind && w.kd === 1) rows.push(['Road', `On a bridge or ramp, ${up} feet above what’s below`]);
-  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2><p class="sub">To ${esc(s.heads[s.ph[w.p]].replace(/^Select Bus /, ''))}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">${s.kind === 3 ? 'The ferry’s published timetable and route line set its place.' : 'The MTA timetable sets its place'}${s.kind === 3 ? '' : s.kind ? ', on the MTA’s own track map.' : ', on the MTA’s route line, moved to the right side of the street.'} It isn’t a live report.</p><p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow it'}</button>${s.kind === 1 ? '<button id="goIn">See inside</button>' : ''}</p>`; $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); }; if ($('#goIn')) $('#goIn').onclick = () => rideIn({ v });
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(name)}</h2><p class="sub">To ${esc(s.heads[s.ph[w.p]].replace(/^Select Bus /, ''))}</p><dl>${rows.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl><p class="how">${s.kind === 3 ? 'The ferry’s published timetable and route line set its place.' : 'The MTA timetable sets its place'}${s.kind === 3 ? '' : s.kind ? ', on the MTA’s own track map.' : ', on the MTA’s route line, moved to the right side of the street.'} It isn’t a live report.</p><p class="links">${s.kind ? '' : '<button id="goOn">Ride this bus</button>'}<button id="fo">${st.fol ? 'Stop following' : s.kind ? 'Follow it' : 'Follow from above'}</button>${s.kind === 1 ? '<button id="goIn">See inside</button>' : ''}</p>`; $('#card').hidden = false; if ($('#goOn')) $('#goOn').onclick = () => busOn(v); $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); }; if ($('#goIn')) $('#goIn').onclick = () => rideIn({ v });
 }
+// ---------- aboard a bus: the view through its front window, or from just behind it. It uses the street view's camera, carried along by the bus.
+const sameBus = (a, v) => v.live ? a.live === v.live : !a.live && a.s === v.s && a.q === v.q && a.off === v.off;
+function busOn(v) {
+  if (vsel?.v !== v) vcard(v); const w = vsel && vwhere(v); if (!w) return notify('That bus has finished its trip.');
+  closeMenus(); if (mv.xOn) $('#bSub').click(); if (st.rate !== 1 && !st.now) { st.rate = 1; sunUI(); } fly = null; if (st.walk) setWalk(false);
+  setWalk(true, { x: w.x, y: w.y, exact: true }); const h = vhead(v, w); st.bus = { v, behind: false, h, x: 0, y: 0, z: w.z + 2.15, was: null, text: '' }; st.fol = v; st.az = h; st.look = -3; $('#board').hidden = false; document.body.classList.add('aboard'); busEye(0); $('#busOff').focus({ preventScroll: true });
+}
+function busEye(el) {
+  const b = st.bus, w = vwhere(b.v); if (!w || !vsel) { st.fol = null; return; }
+  // the bus is drawn in its lane and clear of the traffic, a little off the route line
+  const e = b.was && mv.vis.find(q => sameBus(q, b.v)); if (e) { const ex = e.x - b.was.x, ey = e.y - b.was.y, k = b.set ? Math.min(1, el * 5) : 1; if (Math.hypot(ex, ey) < 9) { b.x += (ex - b.x) * k; b.y += (ey - b.y) * k; b.set = true; } } b.was = { x: w.x, y: w.y };
+  const turn = ((vhead(b.v, w) - b.h + 540) % 360 + 360) % 360 - 180, t = turn * (el ? Math.min(1, el * 4) : 1); b.h += t; st.az = (st.az + t + 360) % 360;
+  const a = b.h * RAD, f = b.behind ? -16 : 6.6; st.ex = w.x + b.x + Math.sin(a) * f; st.ey = w.y + b.y + Math.cos(a) * f; st.x = st.ex; st.y = st.ey; const z = Math.max(w.z, groundZ(w.x, w.y) - .5) + (b.behind ? 5.4 : 2.15); b.z = el ? mix(b.z, z, Math.min(1, el * 6)) : z;
+  const dd = [...$('#card').querySelectorAll('dt')].find(q => q.textContent === 'Next stop')?.nextElementSibling?.textContent, text = [$('#card h2')?.textContent, $('#card .sub')?.textContent, dd, b.behind].join('|');
+  if (text !== b.text) { b.text = text; $('#board h2').textContent = $('#card h2').textContent; $('#busTo').textContent = $('#card .sub').textContent; $('#busNext').textContent = dd ? (dd === 'Last stop' ? 'This is the last stop' : 'Next stop: ' + dd) : ''; $('#busLook').textContent = b.behind ? 'Front window' : 'See it from behind'; $('#busSrc').textContent = b.v.live ? 'A live position from the MTA.' : 'It runs on the MTA timetable.'; }
+  poke();
+}
+function busGone() { if (!st.bus) return; st.bus = null; $('#board').hidden = true; document.body.classList.remove('aboard'); }
+function busOff(why) { st.fol = null; if (st.walk) setWalk(false); st.az = (st.az + 360) % 360; vbtn(); if (why) notify(why); poke(); }
+async function busAny() {
+  const ask = ++trainRequest; leaveTools(); only.clear(); if (tool.past) tool.year(0); if (st.mode) setMode(0); if (!mv.showBus) $('#ck').click(); if (mv.xOn) $('#bSub').click(); if (st.walk) setWalk(false); if (!st.rate && !st.now) { st.rate = 1; sunUI(); }
+  // the nearest one with a few minutes left to go
+  const find = () => mv.vis.filter(v => v.s?.kind === 0 && v.kd < 2 && Math.hypot(v.x - st.x, v.y - st.y) < 2500 && (v.live || v.s.td[v.q] - (st.min * 60 + v.off - v.s.ts[v.q]) > 300)).sort((a, b) => Math.hypot(a.x - st.x, a.y - st.y) - Math.hypot(b.x - st.x, b.y - st.y))[0];
+  const wait = async () => { for (let i = 0; i < 12; i++) { const v = find(); if (v || ask !== trainRequest) return v; await new Promise(r => setTimeout(r, 500)); } };
+  if (st.d > 1500) flyTo({ d: 900, tilt: 34 }); let v = await wait(); if (ask !== trainRequest) return;
+  if (!v) { const p = PJ(-73.9857, 40.7497); flyTo({ x: p.x, y: p.y, d: 800, tilt: 34 }); v = await wait(); if (ask !== trainRequest) return; }
+  if (!v) return notify('No bus is close by right now. Try again in a minute.'); busOn(v);
+}
+$('#busOff').onclick = () => busOff(); $('#busLook').onclick = () => { const b = st.bus; if (!b) return; b.behind = !b.behind; st.az = b.h; st.look = b.behind ? -10 : -3; busEye(0); };
 // ---------- inside the subway
 let under_ = null; const rideOn = () => !!under_?.on;
 async function rideIn(o) { // o: { v } a train's card, { at: gtfs ids, dir } a platform, { life } someone on their way
@@ -1428,7 +1460,7 @@ const tags = new Map(); function lifeTags() { const T = $('#lifeTags'), sel = vs
 const lifeHit = (x, y, far) => { if (!lives.ready || !lives.on || mv.xOn || tool.past) return null; let best = null, bd = 18; for (const p of lives.people) if (p.xy && p.xy[2] < far * 1.03 + 6) { const d = Math.min(Math.hypot(p.xy[0] - x, p.xy[1] - y), tags.get(p)?.hidden === false ? Math.hypot((p.xy[0] - x) * .5, p.xy[1] - y - 26) : 99); if (d < bd) { bd = d; best = p; } } return best; };
 const vbtn = () => { if (vsel) { vsel.key = ''; vtick(); } };
 function follow() { if (st.walk) setWalk(false); const { v, w } = vsel; if ((v.s?.kind === 1 || v.s?.kind === 2) && w.kd === 0 && !mv.xOn && !only.trains) $('#bSub').click(); if (st.rate > 10) { st.rate = 10; st.now = false; sunUI(); } const tr = v.air || v.s?.kind === 1 || v.s?.kind === 2, hd = vhead(v, w), off = tr ? 24 : 6; flyTo({ x: w.x, y: w.y, d: v.ship ? shipRange(v.ship, true) : v.rider ? 85 : v.life ? lifeView(w) : v.air ? clamp(air.span(v.air) * 9, 120, 480) : tr ? 300 : 170, az: hd + off, tilt: v.ship && w.v < .5 ? 58 : tr ? 26 : v.life ? 40 : 34, then: () => { if (vsel?.v !== v) return; st.fol = v; st.fz = st.az; st.fo = off; } }, 1200); }
-function ride(el) { if (st.fol?.life) lifeZoom(el); if (!vsel || !st.fol) { st.fol = null; return; } const w = vwhere(st.fol); if (!w) { st.fol = null; return; } st.x = w.x; st.y = w.y; st.z += (w.z - st.z) * .2; if (st.fz !== null) { if (Math.abs(((st.az - st.fz + 540) % 360) - 180) > .01) st.fz = null; else { const g = vhead(st.fol, w) + st.fo; st.az += (((g - st.az + 900) % 360) - 180) * Math.min(1, el * 1.4); st.fz = st.az; } } poke(); }
+function ride(el) { if (st.bus) return busEye(el); if (st.fol?.life) lifeZoom(el); if (!vsel || !st.fol) { st.fol = null; return; } const w = vwhere(st.fol); if (!w) { st.fol = null; return; } st.x = w.x; st.y = w.y; st.z += (w.z - st.z) * .2; if (st.fz !== null) { if (Math.abs(((st.az - st.fz + 540) % 360) - 180) > .01) st.fz = null; else { const g = vhead(st.fol, w) + st.fo; st.az += (((g - st.az + 900) % 360) - 180) * Math.min(1, el * 1.4); st.fz = st.az; } } poke(); }
 // ---------- stations, named while the subway shows
 const stationDots = document.createElementNS('http://www.w3.org/2000/svg','path');
 $('#lab').prepend(stationDots);
@@ -1883,7 +1915,7 @@ function introOpen() { closeMenus(); slim(false); select(); $('#intro').hidden =
 const train=()=>mv.vis.filter(v=>v.s?.kind===1 && v.z-groundZ(v.x,v.y)>4).map(v=>[Math.hypot(v.x-30600,v.y-28100),v]).filter(q=>q[0]<2600).sort((a,b)=>a[0]-b[0])[0]?.[1]; // along the 7 line in Queens
 for(const source of [$('#intro'),$('#shortcuts')]) {
   source.onclick=async e=>{
-    const what=e.target.closest('[data-try]')?.dataset.try; if(!what) return; if (what === 'subway') { $('#tour').close(); return rideAny(); }
+    const what=e.target.closest('[data-try]')?.dataset.try; if(!what) return; if (what === 'subway') { $('#tour').close(); return rideAny(); } if (what === 'bus') { $('#intro').hidden = true; if ($('#tour').open) $('#tour').close(); return busAny(); }
     $('#intro').hidden = true;
     if ($('#tour').open) $('#tour').close();
     if(what==='lives') return lifeOpen();

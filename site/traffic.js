@@ -219,6 +219,8 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
   }
   // ---- buses drive in the simulated traffic. Each is moved over to the right-hand lane, a little at a time.
   const buses = new Map(); let bn = 0;
+  api.inside = (x, y) => radius > 0 && F.time !== null && (x - cx) ** 2 + (y - cy) ** 2 < (radius + 20) ** 2;
+  api.ahead = (x, y, z, h, id, t) => F.ahead(x, y, z, h, t, buses.get(id));
   api.nudge = (id, x, y, z, h) => {
     if (!radius || (x - cx) ** 2 + (y - cy) ** 2 > (radius + 60) ** 2) return null; const q = F.locate(x, y, z, h); let b = buses.get(id); if (!q && !b) return null; if (!b) buses.set(id, b = { dx: q.x - x, dy: q.y - y, s: 0, road: null, v: 0, t: F.time });
     const t = api.clock, dt = Math.abs(t - b.t), k = b.last === undefined ? 1 : Math.min(1, dt * .7); b.last = t; b.dx += ((q ? q.x - x : 0) - b.dx) * k; b.dy += ((q ? q.y - y : 0) - b.dy) * k;

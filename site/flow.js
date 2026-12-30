@@ -440,6 +440,14 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
     if (best && !plain) for (const o of best.road.dp) { const d = o.s - best.s; if (o.lane !== best.lane || d < -14 - o.len / 2 || d > 24 + o.len / 2) continue; const at = laneAt(best.r, 9), to = best.r.lanes > 1 ? laneAt(best.r, best.r.lanes - 2) : o.pass - .35; if (best.r.lanes > 1) best.lane = best.r.lanes - 2; best.x += best.dy * (to - at); best.y -= best.dx * (to - at); break; } // buses go around stopped vehicles too
     return best;
   };
+  // what a bus of 12.2 meters at x, y is coming up to: the next stop line and its signal, and the vehicle in front. All distances from its front bumper
+  me.ahead = (x, y, z, h, t, self) => {
+    const q = me.locate(x, y, z, h); if (!q) return null; const R = q.road, o = { line: null, light: -1, stop: false, m: null, busy: null, gap: 1e3, v: 0 }, nose = q.s + BUS / 2;
+    for (const m of R.marks) { const g = m.s - m.back - nose; if (g < -2) continue; if (g > 70) break; if (m.off < 0 && !m.stop) continue; const k = me.held(m.node, t, m.g, m.n, m.off); o.line = g; o.m = m; o.stop = m.stop; if (m.off >= 0) o.light = k >= 0 ? k : light(m.g, m.n, m.off, t); else { const n = nodes.get(m.node); o.busy = () => !!n && through(R, m, n, 4.4); } break; }
+    for (const c of R.lanes[q.lane] || []) if (c.s > q.s) { const g = c.s - c.len / 2 - nose; if (g > -4 && g < o.gap) { o.gap = g; o.v = c.v; } }
+    for (const b of R.bus[q.lane] || []) if (b !== self && b.s > q.s + 1) { const g = b.s - BUS / 2 - nose; if (g > -9 && g < o.gap) { o.gap = g; o.v = b.v; } }
+    return o;
+  };
   me.buses = list => { for (const road of roads.values()) road.bus.length = 0; for (const u of list) { const a = u.road.bus[u.lane] || (u.road.bus[u.lane] = []); a.push(u); } };
   // every vehicle, with its place
   const V = { x: 0, y: 0, z: 0, h: 0, slope: 0, c: null, r: null };

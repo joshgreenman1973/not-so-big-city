@@ -146,12 +146,18 @@ function buildings(g, S /* metres per xy unit */, far, shed, ox, oy) {
   }
   // buildings the survey modelled as free-form triangles
   const mi = g.get('mi') || g.get('mi2'), mv = g.get('mv'), mc = g.get('mc'); // mc: a plain painted surface (copper, steel, marble) where it isn't 0
+  // Dark glass drawn by hand (paint 31) comes as loose pieces: triangles that follow each other and touch. Each pane-sized piece gets a number, so it can be lit on its own after dark. Clock hands and thin bars stay 0.
+  const pane = mc && !far ? new Int16Array(mc.length) : null; if (pane) for (let a = 0, num = 0; a < mc.length;) {
+    if (mc[a] !== 31) { a++; continue; } let e = a, L = [1e9, 1e9, 1e9], H = [-1e9, -1e9, -1e9]; const near = t => [0, 1, 2].every(k => { let lo = 1e9, hi = -1e9; for (let j = 0; j < 3; j++) { const v = k === 2 ? (mv[t * 9 + j * 3 + 2] & W) / 100 : mv[t * 9 + j * 3 + k] * S; lo = Math.min(lo, v); hi = Math.max(hi, v); } return lo <= H[k] + .02 && hi >= L[k] - .02; });
+    const take = t => { for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) { const v = k === 2 ? (mv[t * 9 + j * 3 + 2] & W) / 100 : mv[t * 9 + j * 3 + k] * S; L[k] = Math.min(L[k], v); H[k] = Math.max(H[k], v); } };
+    take(e++); while (e < mc.length && mc[e] === 31 && near(e)) take(e++); num = num % 32000 + 1; if (Math.hypot(H[0] - L[0], H[1] - L[1]) > .5 && H[2] - L[2] > .6) pane.fill(num, a, e); a = e;
+  }
   if (mi) for (let q = 0, t = 0; q < mi.length; q += 2) {
     const id = mi[q] & W, c = mi[q + 1] & W; M.room(c, c);
     for (let i = 0; i < c; i += 3, t += 3) {
       const a = t * 3, x = [mv[a], mv[a + 3], mv[a + 6]], y = [mv[a + 1], mv[a + 4], mv[a + 7]], z = [mv[a + 2] & W, mv[a + 5] & W, mv[a + 8] & W];
       const ux = (x[1] - x[0]) * S, uy = (y[1] - y[0]) * S, uz = (z[1] - z[0]) / 100, wx = (x[2] - x[0]) * S, wy = (y[2] - y[0]) * S, wz = (z[2] - z[0]) / 100; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz); if (l < 1e-5) continue; nx /= l; ny /= l; nz /= l;
-      const pc = mc ? mc[t / 3] : 0, kd = pc ? 4 : Math.abs(nz) < .2 ? 1 : 3, s = M.v, U = [0, 1, 2].map(j => (y[j] * nx - x[j] * ny) * S), U0 = Math.min(...U), WU = Math.max(...U) - U0, H = Math.max(...z); if (!far && (kd === 3 || kd === 4 && Math.min(z[0], z[1], z[2]) < 250 && Math.abs(nz) > .2)) foot.push([[x[0], y[0], x[1], y[1], x[2], y[2]]]); for (let j = 0; j < 3; j++) { pc > 31 && nz * nz < .04 ? M.vert(x[j], y[j], z[j] - 32768, id, nx, ny, nz, kd, pc, (U[j] - U0) * 20, WU * 50, H * .5) : M.vert(x[j], y[j], z[j] - 32768, id, nx, ny, nz, kd, pc); if (z[j] / 100 > top[id]) top[id] = z[j] / 100; } M.tri(s, s + 1, s + 2);
+      const pc = mc ? mc[t / 3] : 0, kd = pc ? 4 : Math.abs(nz) < .2 ? 1 : 3, s = M.v, U = [0, 1, 2].map(j => (y[j] * nx - x[j] * ny) * S), U0 = Math.min(...U), WU = Math.max(...U) - U0, H = Math.max(...z); if (!far && (kd === 3 || kd === 4 && Math.min(z[0], z[1], z[2]) < 250 && Math.abs(nz) > .2)) foot.push([[x[0], y[0], x[1], y[1], x[2], y[2]]]); for (let j = 0; j < 3; j++) { pc > 31 && nz * nz < .04 ? M.vert(x[j], y[j], z[j] - 32768, id, nx, ny, nz, kd, pc, (U[j] - U0) * 20, WU * 50, H * .5) : M.vert(x[j], y[j], z[j] - 32768, id, nx, ny, nz, kd, pc, pane ? pane[t / 3] : 0); if (z[j] / 100 > top[id]) top[id] = z[j] / 100; } M.tri(s, s + 1, s + 2);
     }
   }
   const under = {}; if (shed) { const bin = g.get('bin'); for (let i = 0; i < n; i++) { const s = shed.by.get(bin[i]); if (!s) continue; under[i] = [s.first, s.exp]; shedMesh(M, i, s.bays, base[i] / 20, ox, oy); } }

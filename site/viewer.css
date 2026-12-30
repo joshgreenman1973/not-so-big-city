@@ -588,3 +588,13 @@ canvas#c.overName:not(:active){cursor:pointer}
 body.riding>*:not(#ride):not(#rideP):not(#rideW):not(#c):not(dialog):not(script):not(style){visibility:hidden}
 @media(max-width:760px){#ride{left:8px;right:8px;top:auto;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;padding:12px 14px}#shortcuts [data-try=future]{grid-column:auto}}
 @media(min-width:761px){#shortcuts{grid-template-columns:repeat(3,1fr)}}
+#board{position:fixed;z-index:42;left:16px;top:16px;width:320px;box-sizing:border-box;padding:16px 18px;background:#111311;color:#fff}
+#board[hidden]{display:none}
+#board h2{margin:0;font-size:20px;line-height:1.15}
+#board p{margin:5px 0 0;font-size:14px;line-height:1.35}
+#board #busNext{font-weight:700}
+#board .how{color:#b9beb9;font-size:12.5px}
+#board .links{display:flex;gap:8px 18px;margin-top:8px}
+#board .links button{background:none;border:0;padding:8px 0;color:#fff;font-weight:700;font-size:14px;font-family:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+body.aboard>*:not(#board):not(#c):not(#toast):not(dialog):not(script):not(style){visibility:hidden}
+@media(max-width:760px){#board{left:8px;right:8px;top:auto;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;padding:12px 14px}}
