@@ -99,7 +99,7 @@ function tree(sp,r,h,season,v){const n=sp.toLowerCase(),kind=/pine|spruce|cedar|
   else{for(let i=0;i<9;i++){const a=i/9*6.283+q()*.5;B.push([cx+Math.cos(a)*r*.62,cy+Math.sin(a)*ry*.58,r*(.3+q()*.12)])}for(let i=0;i<7;i++){const a=q()*6.28,m=q()*.42;B.push([cx+Math.cos(a)*r*m,cy+Math.sin(a)*ry*m-2,r*(.28+q()*.14)])}}
   B.sort((a,b)=>a[1]-b[1]);const im=g.getImageData(0,0,W,H),P=pal.map(rgb),D=rgb(tone(pal[0],-.4)),T=new Int8Array(W*H).fill(-1);
   for(const[bx,by,br]of B)for(let y=Math.max(0,by-br|0);y<Math.min(H,by+br+1);y++)for(let x=Math.max(0,bx-br|0);x<Math.min(W,bx+br+1);x++){const dx=(x-bx)/br,dy=(y-by)/br,m=dx*dx+dy*dy;if(m>1-(q()<.3?.14:0))continue;let l=-dx*.42-dy*.72+(cy-y)/ry*.45+((x+y&1)?.13:-.13)+(q()-.5)*.22;T[y*W+x]=l<-.32?0:l<.22?1:l<.78?2:3}
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(T[i]<0)continue;const e=x<1||y<1||x>W-2||y>H-2||T[i-1]<0||T[i+1]<0||T[i-W]<0||T[i+W]<0,k=e?D:P[T[i]];im.data.set([k[0],k[1],k[2],255],i*4);if(season==='winter'&&T[i]>1&&y%5<2)im.data.set([232,240,248,255],i*4)}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(T[i]<0)continue;const e=x<1||y<1||x>W-2||y>H-2||T[i-1]<0||T[i+1]<0||T[i-W]<0||T[i+W]<0,k=e?D:P[T[i]];const f=season==='winter'&&T[i]>1&&y%5<2,p=i*4;im.data[p]=f?232:k[0];im.data[p+1]=f?240:k[1];im.data[p+2]=f?248:k[2];im.data[p+3]=255}
   g.putImageData(im,0,0);return _tr[key]=c}
 
 // ---------- walls. A flat drawing of one side of a building, w by h; wins collects the panes to light at night

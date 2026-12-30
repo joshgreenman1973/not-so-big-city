@@ -1,9 +1,13 @@
-"""A few blocks of one neighborhood, turned to run square with their own street grid -> pixel/<place>.json. Test only; nothing in site/ reads it.
-Usage: bake.py slope|midtown|village"""
+"""A few blocks of one neighborhood, turned to run square with their own street grid -> pixel/<place>.json. Run pixel/pack.py to include the result in the standalone page.
+Usage: bake.py slope|midtown|village|jackson"""
 import sys,json,gzip,pickle,glob; sys.path.insert(0,'bake')
 import numpy as np,pandas as pd,shapely as sh
 from collections import defaultdict
-PL=sys.argv[1]; cx,cy,W,H,T=dict(slope=(23905.,20385.,400,300,-27.5),midtown=(24030.,28716.,440,320,-29.5),village=(21842.,26690.,400,300,11.))[PL]; C=np.array([cx,cy]); T=np.radians(T); U=np.array([np.cos(T),np.sin(T)]); V=np.array([-U[1],U[0]]); O=C-U*(W/2+(48 if PL=='slope' else 0))-V*H/2
+PL=sys.argv[1]
+place=json.load(open('pixel/places.json'))[PL]
+cx,cy,W,H,T=place['grid']
+C=np.array([cx,cy]); T=np.radians(T); U=np.array([np.cos(T),np.sin(T)]); V=np.array([-U[1],U[0]])
+O=C-U*(W/2+place.get('offset',0))-V*H/2
 def loc(p): p=np.atleast_2d(np.asarray(p,float))-O; return np.c_[p@U,p@V]
 def ang(a): return np.asarray(a)-T
 R=lambda v,n=2:[round(float(x),n) for x in np.ravel(v)]
@@ -154,6 +158,8 @@ for name,code in (('openspace',3),('park',4),('parking',5),('plaza',6),('sidewal
             for h in P.interiors: dm.polygon([(x*RES,y*RES) for x,y in h.coords],fill=0)
             im.paste(code,(0,0),mask); n+=1
     print(name,n)
+from pathlib import Path
+Path('outputs/tools/shots').mkdir(parents=True,exist_ok=True)
 im.point(lambda v:v*40).save(f'outputs/tools/shots/ground-{PL}.png')
 A=np.asarray(im); rows=[]; f=A.ravel(); cut=np.r_[0,np.flatnonzero(np.diff(f))+1,len(f)]; rle=[int(x) for k in range(len(cut)-1) for x in (f[cut[k]],cut[k+1]-cut[k])]
 A=np.asarray(im); bt=sh.STRtree([sh.Polygon(np.array(b['p']+b['p'][:2]).reshape(-1,2)) for b in B]); bg=bt.geometries

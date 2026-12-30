@@ -11,6 +11,18 @@ function header(data) {
 }
 const [keys, raw] = header(gunzipSync(read('only.bin')));
 const man = JSON.parse(read('manifest.json'));
+// worker.js can apply a table only if it covers the entire tile in order.
+// A monument appended to a tile must have a row even when the value is 0.
+const tables=['facade','mixed'].map(name=>{
+  const [index,bytes]=header(gunzipSync(read(name+'.bin')));
+  let end=0;
+  for(const [key,[offset,count]] of Object.entries(index)){
+    assert.equal(offset,end,name+' offset at '+key);
+    end+=count;
+  }
+  assert.equal(end,bytes.length,name+' length');
+  return {name,index};
+});
 const tags = new Uint16Array(raw.buffer,raw.byteOffset,keys.size);
 assert.equal(raw.length,keys.size*2+4096**2);
 const places = new Map();
@@ -29,6 +41,10 @@ for (const key of man.tiles) {
   if (!s.bin) continue;
   const [base,n]=s.bin;
   verify(key,n);
+  for(const {name,index} of tables){
+    if(name==='mixed'&&!index[key])continue; // tiles without any stores are omitted
+    assert.equal(index[key]?.[1],n,name+' building count at '+key);
+  }
   for (let i=0;i<n;i++) {
     const bin=body.readUInt32LE(base+4*i), value=tags[keys[key]+i];
     assert.equal(value&8199,body[s.fc[0]+i]===1 ? 0 : places.get(bin)||0);

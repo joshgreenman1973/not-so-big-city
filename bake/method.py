@@ -272,8 +272,9 @@ An outline and a height can't describe these, so each was drawn on its own from 
 - **Not shown.** Other towers still under construction near the canal are left out. So are the city's sewage tank sites.
 
 ## The city in 16 bits
-- **What it is.** A hidden page redraws three neighborhoods as pixel art: north Park Slope, the blocks around Grand Central Terminal and the streets around Sheridan Square. Its streets, building outlines, shop names, trees, street furniture and signs come from this model.
+- **What it is.** A hidden page draws four neighborhoods in pixel art. Walk around north Park Slope, Grand Central Terminal, Sheridan Square or the 82nd Street stop in Jackson Heights. Its streets, building outlines, shop names, trees, street furniture and signs come from this model.
 - **Heights and shadows.** The street view squeezes the upper floors of tall towers so they fit on the screen, so they show fewer floors than the real ones. The overhead view uses the model's heights to cast shadows. It places the sun for one typical date in each season.
+- **The 7 train.** The stop comes from the subway model. The tracks and platforms follow Roosevelt Avenue. The girders and canopies are drawn by hand, with [city photographs of the intersection](https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/eas/18dcp045q-eas.pdf#page=97) for reference. The two trains run on a short loop with invented times.
 - **What is invented.** People, traffic, animals and the rooms you see inside buildings are made up. So are most details of windows, doors and roofs. Grand Central Terminal's front, the Chrysler Building's crown and the MetLife Building's sign are drawn by hand.
 
 ## The Unisphere and the Queens Museum
@@ -484,7 +485,7 @@ With the clock at the current time, the model shows the kind of weather in the N
 
 Tidal water rises and falls with [NOAA's gauge at the Battery](https://tidesandcurrents.noaa.gov/stationhome.html?id=8518750), read every six minutes. The same level is used everywhere, though high tide comes at different times around the city. The shoreline doesn't move, and the live tide is off whenever a flood map is showing.
 
-At any other time, or when another button is pressed, weather is a choice and the tide stands still. Weather changes the light, the haze and what lies on the ground, and nothing else: rain doesn't cause flooding here, and traffic keeps its usual pace in snow. Some people carry umbrellas. Where water would stand is a separate choice, under Flood.
+At any other time, or when another button is pressed, weather is a choice and the tide stands still. Weather changes the light, the haze and what lies on the ground, and nothing else: rain doesn't cause flooding here, and traffic keeps its usual pace in snow. Light, regular and heavy snow change the falling flakes and the haze. The covering on the ground is an illustration and does not measure accumulation. Some people carry umbrellas. Where water would stand is a separate choice, under Flood.
 
 ## Color
 

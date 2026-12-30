@@ -15,6 +15,9 @@ for k,v in PAL.items(): AT[k]=np.arange(len(COL),len(COL)+len(v)); COL+=v
 assert len(COL)<=60; 
 def extra(b):
     "a stand-in for the few buildings newer than the city's outlines, or whose landmark material was a mistake"
+    # The Prison Ship Martyrs’ Monument is outside the footprint file.
+    # Preserve the granite designation (the same code as attributes.mat).
+    if int(b)==3388338: return 4
     r=np.random.default_rng(int(b)%2**32).random(); g='glass' if r<.3 else 'red' if r<.6 else 'tan' if r<.75 else 'conc' if r<.87 else 'gray'; return 16+int(AT[g][int(r*997)%len(AT[g])])
 def lab(c):
     c=np.atleast_2d(c)/255; c=np.where(c>.04045,((c+.055)/1.055)**2.4,c/12.92)@np.array([[.4124,.2126,.0193],[.3576,.7152,.1192],[.1805,.0722,.9505]])/[.9505,1,1.089]; f=np.where(c>.008856,np.cbrt(c),7.787*c+16/116); return np.c_[116*f[:,1]-16,500*(f[:,0]-f[:,1]),200*(f[:,1]-f[:,2])]

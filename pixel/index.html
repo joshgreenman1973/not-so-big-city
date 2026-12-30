@@ -1,27 +1,136 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>The (not so) big city in 16 bits</title><meta name="robots" content="noindex"><meta name="description" content="Three New York City neighborhoods as pixel art, drawn from the 3D model.">
-<style>@font-face{font-family:Dots;src:url(data:font/ttf;base64,@FONT@)}
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#181828;touch-action:none;-webkit-user-select:none;user-select:none}
-body,button{font:18px/22px Dots,monospace;color:#f8f4e8}#view{position:fixed;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated;cursor:pointer;touch-action:none}
-.box{position:fixed;background:#203078;border:2px solid #f8f4e8;outline:2px solid #181028;box-shadow:inset 0 0 0 2px #181028,inset 0 -22px 0 2px #182460;padding:12px 14px}
-#head{left:14px;top:calc(14px + env(safe-area-inset-top));}#head h1{font-size:18px;line-height:22px;margin:0;font-weight:400}#head p{margin:4px 0 0;color:#f8d868;font-size:18px;line-height:22px}
-#go{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#go button[aria-pressed=true]{background:#f8d868;color:#181028;border-color:#f8d868}@media(max-width:360px){#go button{padding-left:5px;padding-right:5px}}#load[hidden]{display:none}
-#more{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;margin:4px 0 -8px!important}#more a,#more button{font-size:15px;line-height:20px;color:#f8d868;background:none;border:0;padding:8px 0;min-height:36px;text-decoration:underline;text-underline-offset:3px}a:focus-visible{outline:2px solid #f8d868}#facts{z-index:3;left:14px;top:calc(14px + env(safe-area-inset-top));width:min(440px,calc(100vw - 28px));max-height:calc(100vh - 28px);overflow:auto;box-shadow:inset 0 0 0 2px #181028;touch-action:pan-y}#facts[hidden]{display:none}#facts b{font-weight:400;color:#f8d868}#facts p{margin:8px 0;font-size:15px;line-height:20px}#facts a{color:#f8d868}
-#bar{left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;width:max-content;max-width:calc(100vw - 28px)}
-button{background:#101848;border:2px solid #8898d8;padding:7px 10px 5px;cursor:pointer;min-height:40px;border-radius:0;white-space:nowrap}button:hover{border-color:#f8d868}button:focus-visible,input:focus-visible{outline:2px solid #f8d868;outline-offset:1px}
-#time{min-width:104px;color:#f8d868}input[type=range]{-webkit-appearance:none;appearance:none;width:150px;height:32px;background:transparent;margin:0}input::-webkit-slider-runnable-track{height:6px;background:#101848;border:1px solid #8898d8}input::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:22px;margin-top:-9px;background:#f8d868;border:2px solid #181028}
-#card{right:14px;top:calc(14px + env(safe-area-inset-top));max-width:min(360px,calc(100vw - 28px))}#card[hidden]{display:none}#card b{font-weight:400;display:block;color:#f8d868}#card span{display:block;font-size:15px;line-height:19px;margin-top:4px}
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The (not so) big city in 16 bits</title>
+<meta name="robots" content="noindex"><meta name="description" content="Walk through New York City in pixel art, drawn from the 3D model.">
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Dots;src:url(data:font/ttf;base64,@FONT@)}
+*{box-sizing:border-box}
+:root{--paper:#fff8df;--gold:#ffdb65;--blue:#202e70;--ink:#121329;--line:#869cdc;--gap:14px;--left:max(var(--gap),env(safe-area-inset-left));--right:max(var(--gap),env(safe-area-inset-right));--bottom:calc(var(--gap) + env(safe-area-inset-bottom));--above:calc(var(--gap) + env(safe-area-inset-top))}
+html,body{margin:0;height:100%;overflow:hidden;background:#181828;-webkit-user-select:none;user-select:none}
+body,button,select{font:18px/22px Dots,monospace;color:var(--paper)}
+#view{position:fixed;left:0;top:0;image-rendering:pixelated;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}
+#view:active{cursor:grabbing}
+.box{position:fixed;background:var(--blue);border:2px solid var(--paper);outline:2px solid var(--ink);box-shadow:inset 0 0 0 2px #111838,0 5px 0 1px #121329a8;padding:10px;max-width:calc(100vw - var(--left) - var(--right))}
+button,select{background:#111d50;border:2px solid var(--line);padding:6px 9px;cursor:pointer;min-height:40px;border-radius:0;white-space:nowrap;box-shadow:inset 0 -3px #0b1236;touch-action:manipulation}
+button:hover,select:hover{border-color:var(--gold)}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+a,.plain{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
+a:hover,.plain:hover{color:white}
+.plain{background:none;border:none;box-shadow:none;padding:0;min-height:32px;font-size:inherit}
+#head{left:var(--left);top:var(--above);padding:8px 10px 10px}
+.title,#go,#more,#tools,#clock,#bar,.pair{display:flex;align-items:center;gap:6px}
+h1{font-size:18px;margin:0 auto 0 0;font-weight:400}
+.title{gap:12px}
+#more{gap:14px;font-size:15px}
+#go{margin-top:5px}
+#go button[aria-pressed=true],#place{background:var(--gold);color:var(--ink);border-color:#fff0a0;box-shadow:inset 0 -3px #e39b39}
+#place{display:none}
+#head canvas{image-rendering:pixelated;width:46px;height:30px}
+#bar{left:50%;transform:translateX(-50%);bottom:var(--bottom);width:max-content;gap:10px}
+#bar button{min-width:38px}
+#bar .square,#show{padding:5px;display:grid;place-items:center;min-width:40px}
+svg{display:block;width:22px;height:22px;fill:currentColor;shape-rendering:crispEdges}
+#locate svg{color:var(--gold)}
+#play .start,#play.paused .pause{display:none}
+#play.paused .start{display:block}
+#time{min-width:96px;color:var(--gold);text-align:center}
+#season,#weather{display:flex;align-items:center;justify-content:center;gap:6px}
+button canvas{width:24px;height:24px;image-rendering:pixelated}
+input[type=range]{-webkit-appearance:none;appearance:none;width:clamp(72px,11vw,160px);height:38px;background:transparent;margin:0;touch-action:none}
+input::-webkit-slider-runnable-track{height:8px;background:#111838;border:1px solid var(--line)}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margin-top:-9px;background:var(--gold);border:2px solid var(--ink);box-shadow:inset 2px 2px #fff0ac}
+#card{right:var(--right);top:var(--above);width:max-content;max-width:min(354px,calc(100vw - var(--left) - var(--right)));padding:12px 44px 12px 14px}
+#card b,#facts b{display:block;font-weight:400;color:var(--gold)}
+#card span,#card a,#facts p{font-size:15px;line-height:20px}
+#card span:not(:empty){display:block;margin-top:5px}
+#card a:not([hidden]){display:inline-block;margin:8px 0 1px}
+#dismiss{position:absolute;top:2px;right:2px;min-width:36px;height:36px;line-height:30px;font-size:20px;text-decoration:none}
+#facts{margin:auto;width:min(470px,calc(100vw - 32px));max-height:calc(100dvh - 40px);padding:18px;overscroll-behavior:contain;color:var(--paper)}
+#facts::backdrop{background:#101028aa}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:#181828}
-@media(max-width:700px){#head{padding:8px 10px}#head h1,#head p{font-size:15px;line-height:18px}#card{top:auto;right:14px;left:14px;bottom:calc(178px + env(safe-area-inset-bottom))}#bar{gap:6px;padding:10px 8px;width:calc(100vw - 28px)}button{font-size:15px;padding:6px 8px;min-height:40px}#time{font-size:15px;min-width:80px}input[type=range]{width:130px}}</style></head>
-<body><canvas id="view" aria-label="Pixel-art New York. Use the arrow keys to walk."></canvas>
-<div id="head" class="box"><h1>The (not so) big city</h1><div id="go" role="group" aria-label="Neighborhood"><button data-p="slope">Park Slope</button><button data-p="midtown">Midtown</button><button data-p="village">The Village</button></div><p id="more"><a id="back" href="../">Back to 3D</a><button id="about" aria-expanded="false" aria-controls="facts">About</button><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p></div>
-<div id="facts" class="box" hidden><b>What is real here</b><p>The streets, building outlines, shop names, trees, bus stops and street signs come from the 3D city. So do the building heights, but the street view squeezes tall towers to fit. The overhead view keeps buildings and streets to scale.</p><p>The people, traffic, animals and rooms are invented, and so are most details of windows and roofs.</p><p>Map data comes in part from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. <a id="how" href="../method.html">How the city was made</a></p><button id="shut">Close</button></div>
-<div id="card" class="box" hidden role="status"><b></b><span></span></div>
-<div id="bar" class="box"><span id="time"></span><input id="hour" type="range" min="0" max="1439" step="10" aria-label="Time of day"><button id="play"></button><button id="season" aria-label="Change season"></button><button id="weather" aria-label="Change weather"></button><button id="turn">Turn</button><button id="top"></button><button id="out" aria-label="Zoom out">-</button><button id="in" aria-label="Zoom in">+</button></div>
-<div id="load">Drawing the blocks</div>
-<script>const PLACES=@DATA@;
+#show{position:fixed;bottom:var(--bottom);right:var(--right);opacity:.8}
+[hidden],.quiet #head,.quiet #bar,body:not(.quiet) #show{display:none!important}
+@media(max-width:1060px),(max-height:560px){
+  :root{--gap:9px}#bar,.pair,#clock,#tools{gap:5px}#bar{padding:7px}
+  button,select{font-size:15px;line-height:18px;padding:5px 8px}
+  #head{padding:5px 7px}#head canvas{width:38px;height:25px}
+  #go,h1,#credit{display:none}#place{display:block;max-width:44vw}
+  #more,.title{gap:10px}#time{font-size:15px;min-width:82px}
+}
+@media(max-width:940px),(max-height:560px){
+  #weather span,#season span{display:none}
+  #bar button{padding:5px;min-width:38px}
+}
+@media(max-width:730px){
+  #head{right:var(--right)}#place{margin-right:auto;min-width:0;max-width:none;width:0;flex:1}
+  #bar{width:390px;flex-direction:column}#tools,#clock{width:100%}#top,#turn,input[type=range]{flex:1}
+  #card{top:auto;right:auto;left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 112px);padding:10px 40px 10px 12px}
+  #card b{font-size:16px;line-height:19px}
+  #card.tip span{display:none}
+}
+@media(max-width:390px){#head canvas{display:none}#bar button{min-width:34px;padding:4px}#more,.title{gap:8px}#bar,#tools,#clock{gap:4px}#bar #turn{flex:0 0 auto}}
+@media(max-width:345px){#bar button{min-width:31px;font-size:14px}#bar #top,#bar #turn{padding:2px}#more{font-size:14px}#place{padding:4px}#bar{padding:5px}}
+@media(max-height:560px){#head{width:max-content;right:auto}#place{width:auto;flex:none}#card{top:var(--above);right:var(--right);left:auto;transform:none;bottom:auto;max-width:calc(100vw - 390px);padding:9px 36px 9px 11px}#card.tip span{display:none}}
+@media(max-height:560px) and (max-width:730px){#card{top:auto;bottom:calc(var(--bottom) + 112px);max-width:310px}#card.tip{display:none}}
+@media(max-height:560px) and (max-width:369px){#head{width:calc(100vw - 18px)}#place{width:0;flex:1}}
+</style></head><body>
+<canvas id="view" role="img" aria-label="Pixel-art New York. Tap the street or use the arrow keys to walk. Drag to look around."></canvas>
+<header id="head" class="box">
+  <div class="title"><canvas id="crest" width="23" height="15" aria-hidden="true"></canvas><h1>The (not so) big city</h1>
+    <select id="place" aria-label="Neighborhood"></select>
+    <nav id="more"><a id="back" href="../">Back to 3D</a><button id="about" class="plain" aria-haspopup="dialog">About</button><a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></nav>
+  </div>
+  <div id="go" role="group" aria-label="Neighborhood"></div>
+</header>
+<dialog id="facts" class="box" aria-label="About the city in 16 bits">
+  <b>Explore the city in 16 bits</b>
+  <p>Tap the ground to walk. Drag to look around. Pinch to zoom. Use the crosshair to find yourself again. Tap buildings, trees, bus stops and subway entrances for details.</p>
+  <p>Walk with the arrow keys or WASD. Hold Shift to run. Press C to center the view, T to turn, V to change views or H to hide the controls. Escape cancels a walk.</p>
+  <b>What is real here</b><p>Streets, building outlines, shop names, trees, bus stops and signs come from the 3D city. Street view compresses tall towers. Overhead view keeps the scale and moves shadows with the sun.</p>
+  <p>People, traffic, train movements, animals and rooms are invented, as are most details of windows and roofs. The clock changes daylight. Life on the street continues when you pause it.</p>
+  <p>Map data comes in part from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. <a id="how" href="../method.html">How the city was made</a></p><button id="shut" autofocus>Close</button>
+</dialog>
+<div id="card" class="box" hidden><div role="status"><b></b><span></span></div><a id="model" hidden>See in 3D</a><button class="plain" id="dismiss" aria-label="Dismiss">x</button></div>
+<div id="bar" class="box">
+  <div id="clock"><button id="play" class="square"><svg viewBox="0 0 12 12"><path class="pause" d="M2 1h3v10H2zm5 0h3v10H7z"/><path class="start" d="M2 1l9 5-9 5z"/></svg></button>
+    <span id="time"></span><input id="hour" type="range" min="0" max="1430" step="10" aria-label="Time of day">
+    <button id="season"><canvas width="12" height="12"></canvas><span></span></button>
+    <button id="weather"><canvas width="12" height="12"></canvas><span></span></button>
+  </div>
+  <div id="tools"><button id="turn" title="Turn 90 degrees (T)">Turn</button><button id="top"></button>
+    <button id="locate" class="square" aria-label="Find me" title="Find me (C)"><svg viewBox="0 0 11 11"><path d="M5 0h1v2H5zm0 9h1v2H5zM0 5h2v1H0zm9 0h2v1H9zM4 4h3v3H4z"/><path fill="none" stroke="currentColor" d="M2.5 2.5h6v6h-6z"/></svg></button>
+    <div class="pair"><button id="out" aria-label="Zoom out">-</button><button id="in" aria-label="Zoom in">+</button></div>
+    <button id="hide" class="square" aria-label="Hide controls" title="Hide controls (H)"><svg viewBox="0 0 12 12"><path d="M1 1h4v1H2v3H1zm6 0h4v4h-1V2H7zM1 7h1v3h3v1H1zm9 0h1v4H7v-1h3z"/></svg></button>
+  </div>
+</div>
+<button id="show" aria-label="Show controls" title="Show controls (H)"><svg viewBox="0 0 11 11"><path d="M1 2h9v1H1zm0 3h9v1H1zm0 3h9v1H1z"/></svg></button>
+<div id="load" role="status">Drawing the blocks</div>
+<script>
+const PLACES=@DATA@;
+let RUN=0,KEEP={},FIRST=1,AC;
+const $=s=>document.querySelector(s),home=location.protocol==='file:'?'https://joshgreenman1973.github.io/not-so-big-city/':new URL('../',location.href).href;
+for(const [id,place] of Object.entries(PLACES)){
+  const b=document.createElement('button');b.dataset.p=id;b.textContent=place.name;$('#go').append(b);
+  $('#place').add(new Option(place.name,id));
+}
+$('#about').onclick=()=>$('#facts').showModal();
+$('#shut').onclick=()=>$('#facts').close();
+$('#facts').onclick=e=>{
+  const r=e.currentTarget.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.currentTarget.close();
+};
+$('#back').href=home;$('#how').href=home+'method.html';
+$('#back').onclick=e=>{if(!e.metaKey&&!e.ctrlKey&&document.referrer.startsWith(home)&&history.length>1){e.preventDefault();history.back()}};
+function play(PL){
+ const HOOD=PLACES[PL],ME=++RUN;
+ if(AC)AC.abort();AC=new AbortController();const SIG={signal:AC.signal};
 @ART@
 @TOWER@
-let RUN=0,KEEP={},FIRST=1,AC;function play(PL){const HOOD=PLACES[PL],ME=++RUN;if(AC)AC.abort();AC=new AbortController();const SIG={signal:AC.signal};
-@GAME@}
-{const q=s=>document.querySelector(s),f=(v)=>{q('#facts').hidden=!v;q('#about').setAttribute('aria-expanded',!!v);(v?q('#shut'):q('#about')).focus()};q('#about').onclick=()=>f(1);q('#shut').onclick=()=>f(0);addEventListener('keydown',e=>{if(e.key==='Escape'&&!q('#facts').hidden)f(0)});const home='https://joshgreenman1973.github.io/not-so-big-city/';if(location.protocol==='file:'){q('#back').href=home;q('#how').href=home+'method.html'}else q('#back').onclick=e=>{if(document.referrer.startsWith(new URL('../',location.href).href)&&history.length>1){e.preventDefault();history.back()}}}
-play(PLACES[new URLSearchParams(location.hash.slice(1)).get('place')]?new URLSearchParams(location.hash.slice(1)).get('place'):'slope');</script></body></html>
+@GAME@
+}
+const initial=new URLSearchParams(location.hash.slice(1)).get('place');
+play(Object.hasOwn(PLACES,initial)?initial:'slope');
+</script></body></html>

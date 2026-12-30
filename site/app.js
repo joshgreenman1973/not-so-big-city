@@ -60,7 +60,7 @@ const man = await (await get('manifest.json?v=89897110')).json();
 // ---------- workers
 const W = [...Array(clamp((navigator.hardwareConcurrency || 4) - 2, 2, small ? 2 : 5))].map(() => {
   const w = { n: 0, up: false, tries: 0 }, start = () => { // a worker whose code didn't arrive is started again with its jobs
-    const k = w.k = new Worker('./worker.js?v=57f6836c', { type: 'module' });
+    const k = w.k = new Worker('./worker.js?v=71e38d06', { type: 'module' });
     k.onmessage = e => { if (e.data.up) { w.up = true; return; } const j = jobs.get(e.data.id); if (!j) return; jobs.delete(e.data.id); w.n--; e.data.e ? j.no(new Error(e.data.e)) : j.ok(e.data.r); };
     k.onerror = () => { if (w.up) return; k.terminate(); const mine = [...jobs.values()].filter(j => j.w === w); if (++w.tries > 5) { for (const j of mine) { jobs.delete(j.m.id); w.n--; j.no(new Error('worker')); } w.n = 1e6; return; } setTimeout(() => { start(); for (const j of [...jobs.values()].filter(j => j.w === w)) w.k.postMessage(j.m); }, 200 * 2 ** w.tries); };
   }; start(); return w;
@@ -1523,7 +1523,18 @@ places.push(...[['Bronx Zoo','Bronx',32347,39480,72,335,46],['Central Park Zoo',
 setTimeout(() => pools().then(L => { for (const [n, , a, r] of L) if (!/Wading|Diving/.test(n)) { const X = r[0].filter((_, i) => !(i % 2)), Y = r[0].filter((_, i) => i % 2), m = v => (Math.min(...v) + Math.max(...v)) / 20; places.push({ name: n, meta: 'Outdoor pool', match: normalize(n + ' swimming outdoor'), x: m(X), y: m(Y), d: a > 900 ? 230 : 120, az: 20, t: 50, secret: 1 }); } }), 6000);
 places.push({name:'The city in 16 bits',meta:'Pixel art',match:'16 bit 16bit sixteen bit pixel art pixels retro arcade video game',pix:1,secret:1});
 // the pixel city: found by searching, three quick taps on the title or an old cheat code. It opens in the nearest of its neighborhoods
-function pixels(){ const n=[['slope',23905,20385],['midtown',24030,28716],['village',21842,26690]].sort((a,b)=>Math.hypot(a[1]-st.x,a[2]-st.y)-Math.hypot(b[1]-st.x,b[2]-st.y))[0][0],d=st.day; location.href=`16-bit/#place=${n}&hour=${(st.min/60).toFixed(2)}&season=${d<60||d>=335?'winter':d<152?'spring':d<258?'summer':'fall'}`; }
+function pixels(){
+  const {x,y}=focus(),d=st.day;
+  const places=[['slope',23905,20385],['midtown',24030,28716],['village',21842,26690],['jackson',31822,28249]];
+  const place=places.sort((a,b)=>Math.hypot(a[1]-x,a[2]-y)-Math.hypot(b[1]-x,b[2]-y))[0][0];
+  const season=sky.id==='snow'?'winter':d<60||d>=335?'winter':d<152?'spring':d<258?'summer':'fall';
+  const params=new URLSearchParams({place,hour:(st.min/60).toFixed(4),season,day:d,year:YEAR});
+  if(sky.id==='rain'||sky.id==='snow'){
+    params.set('wet','1');params.set('strength',sky.amt.toFixed(2));
+    params.set('precip',sky.id);
+  }
+  location.href='16-bit/#'+params;
+}
 { let n=0,t=0; $('#head h1').addEventListener('click',()=>{ const k=performance.now(); n=k-t<700?n+1:1; t=k; if(n===3){ n=0; getSelection()?.removeAllRanges(); pixels(); } });
   const code=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a']; let i=0; addEventListener('keydown',e=>{ if(e.target.matches?.('input,textarea')) return; const k=e.key.length===1?e.key.toLowerCase():e.key; i=k===code[i]?i+1:k===code[0]?(i===2?2:1):0; if(i===code.length){ i=0; pixels(); } },true); }
 places.push({name:'The Panorama',meta:'Queens Museum',match:'panorama of the city of new york queens museum',film:1,secret:1});
@@ -1643,7 +1654,7 @@ let ht;
 const optKey=i=>i>10?'d':i>9?'v':String(i);
 function viewHash(snapshot=false) {
   const f=focus(), live=st.now&&!snapshot;
-  const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+(live&&!wxPick?'':sky.id==='rain'?sky.amt<.42?'i':sky.amt>.8?'m':'r':sky.w.key||(live?'u':''))+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+(ahead?.on||aheadWant?'x':'')+
+  const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+(live&&!wxPick?'':sky.id==='rain'||sky.id==='snow'?(sky.id==='snow'?'n':'')+(sky.amt<.42?'i':sky.amt>.8?'m':sky.id==='rain'?'r':''):sky.w.key||(live?'u':''))+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+(ahead?.on||aheadWant?'x':'')+
     roads.options.map((id,i)=>$('#'+id).checked?'':optKey(i)).join('')+($('#wild').checked?'':'z')+($('#boats').checked?'':'j')+($('#names1').checked?'':'N')+(tool.past?'y'+Math.floor(tool.past):'')+(st.walk&&st.pz!=null?'p'+Math.round(st.pz*10):'')+(wet.want||(aheadWant&&aheadCode())?'~'+wet.want:'')+(aheadWant&&aheadCode()?'~'+aheadCode():'');
   const round=x=>Math.round(x*10)/10;
   const fields=[round(f.x),round(f.y),round(st.d),round(st.az),round(st.walk?st.look:st.tilt),st.mode,
@@ -1683,7 +1694,7 @@ function fromHash() {
   mv.xOn=a[8].includes('s'); $('#bSub').setAttribute('aria-pressed',mv.xOn);
   U.uFloors.value=+($('#fl').checked=a[8].includes('l'));
   mv.showBus=mv.showSub=$('#ck').checked=!a[8].includes('h');
-  fleet_.on=$('#boats').checked=!a[8].includes('j'); air.on=$('#planes').checked=!a[8].includes('a'); U.uShed.value=+($('#shedOn').checked=!a[8].includes('k')); shopOn=$('#shopOn').checked=!a[8].includes('b'); { const lvl=a[8].includes('i')?.25:a[8].includes('m')?1:.6, k=lvl!==.6?'rain':Object.keys(WX).find(k=>WX[k].key&&a[8].includes(WX[k].key)); wxPick=!!k||a[8].includes('u'); sky.auto=false; setWeather(k||'clear',lvl); nowUI(); }
+  fleet_.on=$('#boats').checked=!a[8].includes('j'); air.on=$('#planes').checked=!a[8].includes('a'); U.uShed.value=+($('#shedOn').checked=!a[8].includes('k')); shopOn=$('#shopOn').checked=!a[8].includes('b'); { const lvl=a[8].includes('i')?.25:a[8].includes('m')?1:.6, k=lvl!==.6?(a[8].includes('n')?'snow':'rain'):Object.keys(WX).find(k=>WX[k].key&&a[8].includes(WX[k].key)); wxPick=!!k||a[8].includes('u'); sky.auto=false; setWeather(k||'clear',lvl); nowUI(); }
   U.uElev.value=+($('#elev').checked=a[8].includes('e')); $('#elevLeg').hidden=!U.uElev.value; if(a[8].includes('q')) $('#sensors').click(); wet.want=flood||'';
   aheadSet=fut||'0'; setAhead(a[8].includes('x')); roads.options.forEach((id,i)=>$('#'+id).checked=!a[8].includes(optKey(i))); $('#wild').checked=!a[8].includes('z'); $('#names1').checked=!a[8].includes('N');
   if(a[8].startsWith('w')) {

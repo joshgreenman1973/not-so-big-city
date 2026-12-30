@@ -1,0 +1,53 @@
+// node pixel/check.mjs. Check the production HTML and exercise the same
+// collision mask and path finder as the browser without a DOM or network.
+import { readFileSync } from 'node:fs';
+import { runInNewContext, Script } from 'node:vm';
+import assert from 'node:assert/strict';
+
+const file=name=>readFileSync(new URL(name,import.meta.url),'utf8');
+const page=file('../site/16-bit/index.html');
+const code=page.split('<script>')[1].split('</script>')[0];
+new Script(code);
+const maps=JSON.parse(code.split('const PLACES=')[1].split(';\n')[0]);
+const places=JSON.parse(file('places.json'));
+assert.deepEqual(Object.keys(maps),Object.keys(places));
+const section=(a,b)=>{
+  const i=code.indexOf(a),j=code.indexOf(b,i);
+  assert(i>=0&&j>i);
+  return code.slice(i,j)
+};
+for(const f of ['art','tower','walk','ui','details','top'])assert(code.includes(file(f+'.js')),f+' needs repacking');
+const engine=[
+  section('const span=','const fillP='),
+  section('const GCT=','const wallOf='),
+  section('let SY=7;','const st='),
+  section('const SOLID=','const near='),
+  section('const DX=','for(const s of D.shops)'),
+  section('const DIRW=','function crowd()'),
+  'const me={x:D.start[0],y:D.start[1],key:{},f:0,told:1},st={view:0};',
+  'const T=(x,y)=>[x*8,(HH-y)*7], TI=(x,y)=>[x/8,HH-y/7];',
+  file('walk.js'),
+  '({free,me,route,walk,solid})'
+].join('\n');
+let count=0;
+for(const [id,d] of Object.entries(maps)){
+  const source=JSON.parse(file(id+'.json'));
+  for(const key of Object.keys(source))assert.deepEqual(d[key],source[key],id+' / '+key);
+  for(const key of Object.keys(places[id]))assert.deepEqual(d[key],places[id][key]);
+  assert.equal(d.ground.reduce((a,n,i)=>i%2?a+n:a,0),d.W*d.H*d.RES**2);
+  if(d.elevated)assert(d.station[3]>d.station[4]&&d.entr.some(e=>e[4]===d.station[0]));
+  const {free,me,route,walk,solid}=runInNewContext(engine,{HOOD:d});
+  assert(free(...d.start),id+' starts in a wall');
+  assert(!route(-10,-10));
+  for(const [x,y] of d.corners.filter(q=>free(...q)).slice(0,7)){
+    [me.x,me.y]=d.start;
+    assert(route(x,y),id+' has an unreachable corner');
+    for(let i=0;i<4000&&me.go;i++){
+      walk(.05);
+      assert(!solid(me.x,me.y),id+' walked through a wall');
+    }
+    assert(Math.hypot(me.x-x,me.y-y)<.1,id+' missed a corner');
+    count++;
+  }
+}
+console.log('Verified',Object.keys(maps).length,'packed neighborhoods and',count,'walks.');

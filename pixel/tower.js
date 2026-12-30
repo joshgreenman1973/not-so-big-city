@@ -22,7 +22,7 @@ function faceT(b,w,h,o){const[c,g]=cv(w,h),wins=[],r=rng(b.bin*3+o.dir*17+w+h),b
 // Grand Central's 42nd Street front
 function faceGC(b,w,h,o){const[c,g]=cv(w,h),wins=[],S='#c8baa0',li='#e8dcc4',d='#a09078',dk='#685c50',r=rng(5);R(g,0,0,w,h,S);for(let y=2;y<h;y+=6){R(g,0,y,w,1,tone(S,-.08));for(let x=(y%12)*2;x<w;x+=24)R(g,x,y,1,6,tone(S,-.08))}
   R(g,0,0,w,4,li);R(g,0,4,w,2,d);R(g,0,16,w,3,li);R(g,0,19,w,2,dk);for(let x=2;x<w;x+=6)R(g,x,21,3,2,d);
-  const gate=o.dir===3&&w>300,y1=h-34;if(gate){const m=w/2,aw=66,gap=112;const s='GRAND CENTRAL TERMINAL';txt(g,s,m-tw(s)/2|0,8,'#504438');
+  const gate=o.dir===3&&w>300,y1=h-34;if(gate){const m=w/2,aw=66,gap=112;const s='GRAND CENTRAL TERMINAL';txt(g,s,m-tw(s)/2|0,10,'#504438');
     for(const k of[-1,0,1]){const x=m+k*gap-aw/2|0,top=34;R(g,x-6,top-2,aw+12,y1-top+2,li);for(let y=top;y<y1;y++){const q=y-top<aw/2?Math.sqrt(Math.max(0,1-((aw/2-(y-top))/(aw/2))**2))*aw/2|0:aw/2;R(g,m+k*gap-q,y,q*2,1,'#304860')}for(let i=0;i<6;i++)R(g,x+i*(aw/5)-1,top+(i===0||i===5?30:6),2,y1-top-(i===0||i===5?30:6),'#506858');for(let y=top+18;y<y1;y+=12)R(g,x+2,y,aw-4,1,'#506858');for(let y=top+3;y<y1-3;y+=7){const u=y-top<aw/2?Math.sqrt(Math.max(0,1-((aw/2-(y-top))/(aw/2))**2))*aw/2|0:aw/2-3;if(u>4)for(const e of[-1,0,1]){const a=Math.max(-u+2,e*20-9),z=Math.min(u-2,e*20+9);if(z-a>3)wins.push([m+k*gap+a|0,y,z-a|0,5,.02,5])}}}
     for(const k of[-1.5,-.5,.5,1.5])for(const e of[-9,3]){const x=m+k*gap+e|0;R(g,x,28,8,y1-28,li);R(g,x+5,28,3,y1-28,d);R(g,x+2,30,1,y1-32,'#fff4dc');R(g,x-1,25,10,4,li);R(g,x-1,y1-4,10,4,d)}
     for(const e of[0,w-120|0])for(let i=0;i<4;i++)for(let j=0;j<3;j++){const x=e+14+i*26,y=32+j*32;R(g,x-2,y-3,14,3,li);R(g,x,y,10,18,'#384c64');R(g,x,y,10,2,'#1c2838');R(g,x+5,y,1,18,'#605040');wins.push([x,y,10,18,.2+r()*.5,0])}}
@@ -32,7 +32,44 @@ function faceGC(b,w,h,o){const[c,g]=cv(w,h),wins=[],S='#c8baa0',li='#e8dcc4',d='
 function deck(w,d,h,front,label){const[c,g]=cv(w,d+h),win=0;R(g,0,0,w,d,'#58585f');for(let i=0;i<w*d/30;i++)R(g,N1(i,w)*w,N1(i,d)*d,2,1,i%2?'#50505a':'#64646c');for(const s of front?[[0,0,5,d],[w-5,0,5,d]]:[[0,0,w,5],[0,d-5,w,5]])R(g,...s,'#b8ac98');if(front){R(g,(w>>1)-1,0,1,d,'#e0b040');R(g,(w>>1)+1,0,1,d,'#e0b040');for(let y=2;y<d;y+=8)for(const x of[1,w-3])R(g,x,y,2,3,'#7c7468')}else{R(g,0,(d>>1)-1,w,1,'#e0b040');R(g,0,(d>>1)+1,w,1,'#e0b040')}
   R(g,0,d,w,h,'#48584c');R(g,0,d,w,3,'#90a490');R(g,0,d+3,w,2,'#304038');for(let x=0;x<w;x++){const u=Math.abs(x/w-.5)*2,t=8+u*u*(h-14)|0;g.clearRect(x,d+t,1,h-t);R(g,x,d+t-2,1,2,'#7c9480')}if(label){const s='PERSHING SQUARE';R(g,w/2-tw(s)/2-3,d+3,tw(s)+6,8,'#284038');txt(g,s,w/2-tw(s)/2|0,d+5,'#f0e8d0')}return c}
 // Mercury, Hercules, Minerva and the clock
-function mercury(){const[c,g]=cv(120,54),a='#d8ccb4',b='#a89c84',l='#f0e8d4';R(g,10,46,100,8,a);R(g,10,46,100,2,l);for(const[x,y,w,h]of[[22,34,26,12],[18,28,12,10],[72,34,26,12],[90,28,12,10],[46,26,28,20]])R(g,x,y,w,h,a);R(g,56,8,8,20,a);R(g,57,2,6,7,l);R(g,62,10,12,3,a);R(g,72,4,3,8,a);R(g,50,12,7,3,b);R(g,56,8,2,20,l);R(g,20,22,7,7,l);R(g,93,22,7,7,l);R(g,22,40,26,2,b);R(g,72,40,26,2,b);for(let y=-9;y<=9;y++){const q=Math.sqrt(81-y*y)|0;R(g,60-q,40+y,q*2,1,y<-7?'#806838':'#f0d8a0')}for(let y=-6;y<=6;y++){const q=Math.sqrt(36-y*y)|0;R(g,60-q,40+y,q*2,1,'#f8f8f0')}R(g,60,35,1,6,INK);R(g,60,40,4,1,INK);return outline(c)}
+function mercury(){
+  const [c,g]=cv(120,54),light='#fff0d4',stone='#d9cdb4',mid='#b8a990',shade='#89775e';
+  const stroke=(x,y,X,Y,w,col)=>{
+    const n=Math.max(Math.abs(X-x),Math.abs(Y-y),1);
+    for(let i=0;i<=n;i++)R(g,Math.round(x+(X-x)*i/n),Math.round(y+(Y-y)*i/n),w,w,col)
+  };
+  function limb(x,y,u,v,r){
+    stroke(x,y,u,v,r,shade);stroke(x,y,u,v,r-1,stone);stroke(x,y,u,v,1,light)
+  }
+  for(const side of [0,1]){
+    g.save();if(side){g.translate(120,0);g.scale(-1,1)}
+    // Drapery and seated figures flanking the dial.
+    for(let i=0;i<8;i++){
+      R(g,11+i*3,44-i*2,36-i*2,5,mid);
+      R(g,12+i*3,44-i*2,28-i*2,1,light)
+    }
+    limb(25,33,24,24,9);limb(27,34,37,34,7);limb(38,34,44,43,5);
+    limb(23,26,19,35,4);limb(19,35,12,42,4);
+    limb(30,25,34,30,4);limb(34,30,42,27,4);
+    disc(g,28,21,5,mid);R(g,25,18,6,6,stone);R(g,30,21,3,2,stone);
+    R(g,25,18,6,2,light);R(g,29,20,2,1,shade);
+    if(side){limb(24,16,29,15,4);stroke(24,14,20,20,2,mid);limb(42,23,32,24,3)}
+    else {R(g,27,24,4,3,mid);limb(16,34,14,46,3)}
+    for(let i=0;i<4;i++)stroke(27+i*3,37,22+i*5,45,1,shade);
+    // The central figure stands above the glass clock.
+    limb(58,20,53,30,5);limb(54,31,49,35,4);
+    g.restore()
+  }
+  limb(56,11,56,21,8);limb(55,11,46,17,4);limb(46,17,38,15,3);
+  limb(62,11,70,16,4);limb(70,16,74,10,3);
+  stroke(73,6,74,26,2,mid);stroke(70,5,76,10,1,light);stroke(76,5,70,10,1,stone);
+  disc(g,60,7,4,stone);R(g,57,4,6,2,light);R(g,57,7,3,1,shade);
+  for(const s of [-1,1])for(let j=0;j<3;j++)stroke(59+s*3,5+j,59+s*(7-j),1+j,1,light);
+  R(g,9,46,102,7,mid);R(g,9,46,102,2,light);R(g,9,51,102,1,shade);
+  disc(g,60,40,13,shade);disc(g,60,39,12,light);disc(g,60,40,10,'#a97531');
+  disc(g,60,40,9,'#f6d27a');disc(g,60,40,8,'#584435');
+  return outline(c)
+}
 function crown(W){const n=7,st=17,H=n*st+62,[c,g]=cv(W+28,H+92),cx=(W+28)/2|0,S='#b8c4d0',li='#f4f8fc',d='#7c8898',dd='#505c70',wins=[],by=H+92,top=by-(n-1)*st-40;
   for(let y=0;y<100;y++){const q=Math.max(1,(100-y)/13|0);R(g,cx-q,top+8-y,q*2+1,1,S);R(g,cx-q,top+8-y,1,1,li);R(g,cx+q,top+8-y,1,1,d)}
   for(let k=n-1;k>=0;k--){const w=W*(1-k*.128),t=by-k*st,h=k===n-1?46:52+(n-k)*2;for(let y=0;y<h;y++){const q=Math.sqrt(1-(y/h)**2)*w/2|0;if(q<1)continue;R(g,cx-q,t-y,q*2,1,S);R(g,cx-q,t-y,2,1,li);R(g,cx-q+2,t-y,1,1,dd);R(g,cx+q-2,t-y,2,1,d);R(g,cx+q-3,t-y,1,1,dd)}
