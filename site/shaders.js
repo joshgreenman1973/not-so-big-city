@@ -154,7 +154,7 @@ export const PAL_N = 28;
 // plain surfaces on monuments: weathered copper, gold leaf, white steel, marble, red steel, bronzed steel, concrete, gray steel, planting, yellow, dark bronze, pale blue
 const PAINT = 'const vec3 uPaint[32]=vec3[32](vec3(.6),vec3(.53,.70,.62),vec3(.86,.68,.27),vec3(.90,.91,.90),vec3(.82,.79,.72),vec3(.72,.20,.17),vec3(.64,.39,.28),vec3(.68,.67,.64),vec3(.55,.58,.60),vec3(.40,.53,.29),vec3(.86,.74,.36),vec3(.27,.31,.27),vec3(.62,.72,.80),vec3(.37,.26,.20),vec3(.40,.245,.175),vec3(.42,.47,.24),vec3(.13,.15,.17),vec3(.17,.125,.10),vec3(.36,.62,.90),vec3(.956,.942,.895),vec3(.5),vec3(.5),vec3(.5),vec3(.5),vec3(.91,.108,.055),vec3(1.,.76,.32),vec3(.29,.30,.33),vec3(.57,.30,.21),vec3(.50,.25,.195),vec3(.49,.34,.27),vec3(.70,.58,.40),vec3(.21,.26,.31));';
 export const solidVS = far => COMMON + ALBEDO + FLOODV + `
-in vec4 aPos, aNrm; ${far ? '' : `in vec2 aWal, aTB; ${PAINT} flat out vec2 vTB;`} uniform sampler2D uTab; uniform float uS, uDeck, uShed; uniform vec2 uBlock;
+in vec4 aPos, aNrm; ${far ? '' : `in vec2 aWal, aTB; uniform highp sampler2D uFac; ${PAINT} flat out vec2 vTB;`} uniform sampler2D uTab; uniform float uS, uDeck, uShed; uniform vec2 uBlock;
 out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge, vLot, vFl; flat out int vKey;
 void main(){
   vMt=-1.; vAge=.45; vLot=-1.;
@@ -174,7 +174,7 @@ void main(){
       if(style<=3) vUse=-1.;
     }
     if(uDeck<.5 && uMode<.5 && aNrm.w>2.5 && aNrm.w<3.5 && (flags>>19)>1 && (flags>>19)<4) c=vec3(.66,.64,.60); // sloped seating in the two ballparks
-    if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); bool made=k>31; if(!DATA&&!(made&&FLAT)) c=k==58?uPaint[7]:k==59?uPaint[3]:made?vec3(.6):uPaint[k]; vP=k==31?vec2(aWal.y,vUse):vec2(0.); if(!made) vUse=-1.; vMt=k>13&&(k<26||k>30)?-float(k):-1.; vLot=-1.; if(k>=60&&k<96) vF.xy-=float((flags>>8)&2047)*.05; if(made) vP=aWal*vec2(1.,.05); vAge=.1; }`}
+    if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); bool made=k>31; if(!DATA&&!(made&&FLAT)) c=k==58?uPaint[7]:k==59?uPaint[3]:k>=256?texelFetch(uFac,ivec2(0,k-96),0).rgb:made?vec3(.6):uPaint[k]; vP=k==31?vec2(aWal.y,vUse):vec2(0.); if(!made) vUse=-1.; vMt=k>13&&(k<26||k>30)?-float(k):-1.; vLot=-1.; if(k>=60&&k<96) vF.xy-=float((flags>>8)&2047)*.05; if(made) vP=aWal*vec2(1.,.05); vAge=.1; }`}
   ${far ? '' : `if(uDeck<.5&&aNrm.w>4.5){ if(uShed<.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z-=20.; vF.x-=20.; int k=int(aWal.x+.5); vLot=-1.; c=DATA?vec3(.5):k==0?vec3(.13,.31,.20):k==1?vec3(.46,.40,.32):k==2?vec3(.30,.27,.23):k==3?vec3(.42,.45,.47):vec3(.9,.88,.8); vUse=-1.; vP=vec2(0.); }`}
   ${far ? `int l=int(B.w+.5); vFade=texelFetch(uMask,ivec2(uBlock)+ivec2(l&3,l>>2),0).r; if(vFade>.996){gl_Position=vec4(2.,2.,2.,0.);return;}` : `vFade=0.;`}
   #ifdef ONLY

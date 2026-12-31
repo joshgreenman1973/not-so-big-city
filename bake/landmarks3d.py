@@ -570,5 +570,105 @@ def carnegiehouse(s): # Babb, Cook & Willard, 1902: Andrew Carnegie's house, now
     D=-12.5; gl=s.plain([.60,.70,.70]); q=y1+.2; s.window('n',D,q,2.6,2.3,6.6,k=s.plain([.12,.12,.12]),trim=.6); [block(s,'n',D-2.2,D+2.2,q,0,1.2+.35*(3-i),0.,2.4+.12*(i+1)-.1,hi) for i in range(3)]
     for r,z in ((3.4,6.7),(2.9,7.05),(2.2,7.35),(1.3,7.55)): s.solid(sh.Point(D,q).buffer(r,12)&sh.box(D-9,q,D+9,q+9),z-.14,z+.22,gl)
     s.solid((sh.Point(D,q).buffer(3.55,12)-sh.Point(D,q).buffer(3.3,12))&sh.box(D-9,q,D+9,q+9),6.25,6.75,cop)
+GLYPH={'L':[[(0,1),(0,0),(.55,0)]],'O':[[(.15,0),(0,.2),(0,.8),(.15,1),(.5,1),(.65,.8),(.65,.2),(.5,0),(.15,0)]],'U':[[(0,1),(0,.2),(.15,0),(.5,0),(.65,.2),(.65,1)]],'I':[[(0,0),(0,1)]],'S':[[(.6,.85),(.45,1),(.15,1),(0,.85),(0,.62),(.6,.4),(.6,.15),(.45,0),(.15,0),(0,.15)]],'A':[[(0,0),(.35,1),(.7,0)],[(.13,.35),(.57,.35)]],'R':[[(0,0),(0,1),(.45,1),(.6,.85),(.6,.6),(.45,.48),(0,.48)],[(.3,.48),(.62,0)]],'M':[[(0,0),(0,1),(.4,.35),(.8,1),(.8,0)]],'T':[[(0,1),(.7,1)],[(.35,1),(.35,0)]],'N':[[(0,0),(0,1),(.6,0),(.6,1)]],'G':[[(.62,.82),(.47,1),(.15,1),(0,.8),(0,.2),(.15,0),(.47,0),(.62,.2),(.62,.48),(.38,.48)]],'D':[[(0,0),(0,1),(.4,1),(.62,.75),(.62,.25),(.4,0),(0,0)]]}
+def sign(s,side,text,t0,t1,p,z,h,k,w=.13,out=.35):
+    "raised letters spread evenly along a wall; they read left to right for someone facing it"
+    n=len(text); W=[0 if c==' ' else max(x for l in GLYPH[c] for x,_ in l)*h for c in text]; f=1 if side in 'se' else -1
+    for i,c in enumerate(text):
+        if c!=' ': t=t0+(t1-t0)*(i+.5)/n-W[i]/2; g=sh.unary_union([sh.LineString([((t+x*h)*f,z+y*h) for x,y in l]).buffer(w,cap_style=2,join_style=2) for l in GLYPH[c]]); s.plate(side,g,p,k,.14,out)
+def op_walls(P,z0,z1):
+    import osmparts as op
+    return op.walls(sh.geometry.polygon.orient(P if hasattr(P,'geom_type') else sh.box(*P)),z0,z1)
+def tenniscourt(s,x,y,z,d,L,W,green,blue,line):
+    "a hard court on its apron, long side along the direction d"
+    d=np.asarray(d,float); d=d/np.hypot(*d); e=np.array([d[1],-d[0]]); q=lambda a0,b0,a1,b1:sh.Polygon([np.array((x,y))+d*a+e*b for a,b in ((a0,b0),(a1,b0),(a1,b1),(a0,b1))])
+    s.solid(q(-L/2,-W/2,L/2,W/2)-q(-11.89,-5.49,11.89,5.49),z-.5,z,green); s.solid(q(-11.89,-5.49,11.89,5.49),z-.5,z,blue)
+    for b in (-5.49,-4.12,4.12,5.49): s.solid(q(-11.89,b-.07,11.89,b+.07),z,z+.13,line)
+    for a,w in ((-11.89,5.49),(11.89,5.49),(-6.4,4.12),(6.4,4.12)): s.solid(q(a-.07,-w,a+.07,w),z,z+.13,line)
+    s.solid(q(-6.4,-.07,6.4,.07),z,z+.13,line); s.solid(q(-.05,-6.4,.05,6.4),z,z+1.,DARK); s.solid(q(-.07,-6.4,.07,6.4),z+.95,z+1.05,line)
+def armstrong(s):   # Rossetti, 2018: terra cotta louvers north and south, a roof of two sliding fabric panels, drawn open
+    s.color=[.30,.19,.17]; clad=s.plain([.29,.19,.17]); low=s.wall([.27,.19,.17],[.27,.19,.17],5.,(.74,.62),3,8.6,1.2); lou=s.plain([.60,.36,.25]); post=s.plain([.30,.29,.30]); w=s.plain([.86,.87,.87]); gray=s.plain([.62,.63,.64]); memb=s.plain([.94,.95,.95]); seam=s.plain([.80,.82,.83])
+    seat=s.plain([.13,.19,.33]); aisle=s.plain([.62,.62,.60]); og=s.plain([.72,.38,.22]); green=s.plain([.36,.56,.30]); blue=s.plain([.16,.32,.58]); wall=s.plain([.10,.20,.42]); scr=s.plain([.16,.42,.70])
+    X=56.; y0,y1=-48.,41.; cy=(y0+y1)/2; TOP=30.7
+    R=lambda hx,hy,z:np.array([[hx,cy-hy,z],[hx,cy+hy,z],[-hx,cy+hy,z],[-hx,cy-hy,z]])
+    # the bowl: court, two decks of seats, the concourse between them
+    tenniscourt(s,0,cy,4.2,(0,1),41.,22.,green,blue,WHITE)
+    s.put(op_walls((-X,y0,X,y1),-1.5,9.4),low); s.mass((-31,y1-1,-17,48),12.,clad,clip=False)
+    s.put(skin([R(11.2,20.7,4.1),R(11.2,20.7,5.2)],'in'),wall); s.put(skin([R(11.2,20.7,5.2),R(33.,38.,12.4)],'up'),seat); s.put(skin([R(33.,38.,12.4),R(X-.1,44.4,12.4)],'up'),gray); s.put(skin([R(33.,38.,11.6),R(X-.1,44.4,11.6)],'down'),gray)
+    def rake(x,a,b,za,zb,k,way='up',t=.0):      # a slope of seats on one long side
+        for o in (-1,1): s.put(facing([[[o*x[0],a,za+t],[o*x[1],a,zb+t],[o*x[1],b,zb+t]],[[o*x[0],a,za+t],[o*x[1],b,zb+t],[o*x[0],b,za+t]]],way),k)
+    a,b=cy-37.,cy+37.; rake((30.5,53.5),a,b,15.8,28.4,seat); rake((30.5,53.5),a,b,15.,27.4,gray,'down')
+    for o in (-1,1):
+        s.solid((min(o*30.2,o*30.6),a,max(o*30.2,o*30.6),b),15.,16.9,wall)
+        for y in np.linspace(a+4,b-4,9): rake((30.7,53.4),y-.5,y+.5,15.86,28.4,aisle,t=.12); rake((11.4,32.9),cy+(y-cy)*.62-.45,cy+(y-cy)*.62+.45,5.3,12.35,aisle,t=.12)
+    # north and south: dark corners, a band with the name, terra cotta louvers between
+    for side,yo,o in (('s',y0,1),('n',y1,-1)):
+        A=lambda d0,d1:sorted((yo+o*d0,yo+o*d1)); B=lambda x0,x1,d0,d1,z0,z1,k:s.solid((x0,A(d0,d1)[0],x1,A(d0,d1)[1]),z0,z1,k); full=side=='s'
+        for e in (-1,1): xa,xb=sorted((e*38.5,e*(X+.05))); B(xa,xb,-.05,9.,9.3,TOP+.2 if full else 17.,clad)
+        B(-38.5,38.5,-.05,1.,8.,11.4,clad); sign(s,side,'LOUIS ARMSTRONG STADIUM',-33.,33.,yo,11.6,1.7,w)
+        n=24
+        for i in range(n): z=12.6+(TOP-13.)*i/(n-1); B(-38.5,38.5,.05,.4,z-.19,z+.19,lou)
+        for x in np.linspace(-38.4,38.4,28): B(x-.07,x+.07,-.12,.05,11.4,TOP,post)
+        for x in np.linspace(-38.5,38.5,7): B(x-.35,x+.35,1.3,2.,9.4,TOP-.6,w)
+        B(-38.5 if full else -X,38.5 if full else X,.0,2.2,TOP-.9,TOP+.5,w)
+        c=yo+o*3.; B(-13.,13.,3.,5.5,17.5,24.,og); s.plate('n' if side=='s' else 's',sh.box(-6.2,18.,6.2,23.6),yo+o*5.5,scr,.15)
+        for x0,x1 in ((-38.,-13.3),(13.3,38.)): B(x0,x1,2.6,2.9,12.4,TOP-6.,og)
+    s.plate('s',sh.box(-X+4,17.,-X+15,24.),y0,scr,.3)      # the screen over the plaza
+    # east and west: dark below, open steel above
+    for e in (-1,1):
+        x0,x1=sorted((e*(X+.05),e*(X-1.))); s.solid((x0,y0+9,x1,y1-9),9.3,13.6,clad); Y=np.linspace(y0+9 if e<0 else y0+9,y1-1,8)
+        for y in Y: s.box(e*(X-.6),y,.7,.7,13.5,TOP-.4,w)
+        for i in range(7):
+            q=(Y[i],Y[i+1]) if i%2 else (Y[i+1],Y[i]); s.put(beam([e*(X-.6),q[0],13.6],[e*(X-.6),q[1],TOP-.6],.4),w)
+        for y in Y: s.put(beam([e*(X-.8),y,TOP-.8],[e*30.,y,TOP-.8],.45),w)
+        # the fixed roof and one fabric panel parked on it
+        x0,x1=sorted((e*27.5,e*(X+.4))); s.solid((x0,y0-.2,x1,y1+.2),TOP-.3,TOP+.5,gray)
+        zc=lambda t:TOP+.9+7.05*(1-abs(t)**2.4); T=np.linspace(-1,1,17); y=lambda t:cy-.5+t*43.; a_,b_=e*28.,e*51.5
+        for t,u in zip(T,T[1:]): s.put(facing([[[a_,y(t),zc(t)],[b_,y(t),zc(t)],[b_,y(u),zc(u)]],[[a_,y(t),zc(t)],[b_,y(u),zc(u)],[a_,y(u),zc(u)]]],'up'),memb)
+        for x in np.linspace(a_,b_,6):
+            for t,u in zip(T,T[1:]): s.put(beam([x,y(t),zc(t)+.05],[x,y(u),zc(u)+.05],.22),seam)
+        for t in T[::2]: s.put(beam([a_,y(t),zc(t)+.05],[b_,y(t),zc(t)+.05],.3),seam)
+        for x in (a_,b_):
+            foot=lambda t:max(TOP+.6,zc(t)-3.2)
+            for i,(t,u) in enumerate(zip(T,T[1:])):
+                s.put(beam([x,y(t),zc(t)],[x,y(u),zc(u)],.5),w); s.put(beam([x,y(t),foot(t)],[x,y(u),foot(u)],.4),w)
+                if zc(t)-foot(t)>.4 or zc(u)-foot(u)>.4: s.put(beam([x,y(t),(foot if i%2 else zc)(t)],[x,y(u),(zc if i%2 else foot)(u)],.28),w)
+def grandstand(s):  # Rossetti, 2016: a sunken bowl under a ring of fabric, with a skin of twisted fabric strips
+    s.color=[.85,.85,.82]; fab=s.plain([.90,.90,.86]); fab2=s.plain([.80,.80,.76]); w=s.plain([.84,.85,.85]); steel=s.plain([.55,.57,.59]); deck=s.plain([.66,.65,.62]); br=s.plain([.38,.34,.31]); seat=s.plain([.14,.21,.36]); aisle=s.plain([.62,.62,.60]); wall=s.plain([.10,.20,.42])
+    green=s.plain([.36,.56,.30]); blue=s.plain([.16,.32,.58]); dark=s.plain([.20,.20,.22]); shop=s.wall([.24,.23,.24],[.24,.23,.24],4.4,(.8,.62),2,4.2,.6); scr=s.plain([.16,.42,.70]); lamp=s.plain([.95,.95,.92])
+    r0=48.6; Z=-4.7; d=np.array([.328,.945]); e=np.array([d[1],-d[0]]); O=np.array([1.5,0.]); N=72; th=np.arange(N)*2*np.pi/N; U=np.c_[np.cos(th),np.sin(th)]
+    def inner(k,z):     # the court's apron, a rectangle, as N points in the same directions as the outline
+        a,b=abs(U@d),abs(U@e); t=np.minimum(20.6/np.maximum(a,1e-6),11.2/np.maximum(b,1e-6)); return np.c_[O+U*(t*k)[:,None],np.full(N,z)]
+    ring=lambda r,z:np.c_[U*r,np.broadcast_to(z,N)]
+    tenniscourt(s,*O,Z+.05,d,41.,22.,green,blue,WHITE)
+    s.put(skin([inner(1,Z),inner(1,Z+1.2)],'in'),wall); s.put(skin([inner(1,Z+1.2),ring(36.,2.4)],'up'),seat); s.put(skin([ring(36.,2.4),ring(r0-1.,2.4)],'up'),deck)
+    I,Q=inner(1.02,Z+1.3),ring(35.8,2.5)
+    for i in range(0,N,3):
+        n=np.array([-U[i][1],U[i][0],0])*.5; A,B=I[i]+[0,0,.1],Q[i]+[0,0,.1]; s.put(facing([[A-n,A+n,B+n],[A-n,B+n,B-n]],'up'),aisle)
+    top=lambda x:9.9-.063*x      # the ring's height above the ground, as scanned: 13 meters on the southwest, 8 at its two ends
+    S0,S1=np.radians(57),np.radians(303); at=lambda a,r,z:np.array([r*np.cos(a),r*np.sin(a),z]); zt=lambda a:top(r0*np.cos(a))
+    M=60; An=np.linspace(S0,S1,M+1); inr=lambda a:r0-4.-9.5*np.sin(np.clip((a-S0)/(S1-S0),0,1)*np.pi)**.45
+    for a,b in zip(An,An[1:]):
+        p=[at(a,inr(a),zt(a)+.5),at(b,inr(b),zt(b)+.5),at(b,r0-1.6,zt(b)-.1),at(a,r0-1.6,zt(a)-.1)]; s.put(facing([[p[0],p[1],p[2]],[p[0],p[2],p[3]]],'up'),fab); g=[q-[0,0,.35] for q in p]; s.put(facing([[g[0],g[1],g[2]],[g[0],g[2],g[3]]],'down'),fab2); s.put(beam(p[0],p[1],.5),w)
+    for a in An[::3]: s.put(beam(at(a,inr(a),zt(a)+.2),at(a,r0-1.4,zt(a)-.5),.35),w); s.spin(*(at(a,39.5,0)[:2]),[(.38,-1.),(.38,zt(a)-.2)],w,6); s.put(beam(at(a,43.,-.5),at(a,r0-1.2,zt(a)*.62),.4),w)
+    # the skin: three rows of strips, each leaning and twisting, on steel pipes
+    PR=((0.,.965),(.34,.995),(.66,1.),(.86,.915)); lev=lambda a,f:zt(a)*(1-f)+.25; K=150; D=(S1-S0)/K; lean=D*.62
+    for a,b in zip(An,An[1:]):
+        for f,r in PR: s.put(beam(at(a,r0*r,lev(a,f)),at(b,r0*r,lev(b,f)),.24),steel)
+    for (f0,q0),(f1,q1) in zip(PR,PR[1:]):
+        for i in range(K):
+            a=S0+D*(i+.12); A=[]
+            for h in (0,.5,1): f=f0+(f1-f0)*h; m=a-lean*(3*h*h-2*h**3); r=r0*(q0+(q1-q0)*h); tw=.45*np.sin(np.pi*h); A.append((at(m,r+.12-tw,lev(m,f)),at(m+D*.74,r+.12+tw,lev(m+D*.74,f))))
+            for (c,g),(c2,g2) in zip(A,A[1:]): s.put(facing([[c,g,g2],[c,g2,c2]],'out'),fab)
+    # the foot, and shops and a lower open edge toward the plaza
+    P=sh.Polygon(U*(r0*.93)); s.put(op_walls(P,-1.5,2.3),br); s.put(skin([ring(36.,2.3),ring(r0*.93,2.3)],'down'),deck)
+    F=np.linspace(S1-2*np.pi,S0,19); arc=sh.Polygon([at(a,r0,0)[:2] for a in F]+[at(a,r0-6.,0)[:2] for a in F[::-1]]); s.mass(arc,2.6,shop,clip=False,cap=deck)
+    for a,b in zip(F,F[1:]): s.put(op_walls(sh.Polygon([at(a,r0+.3,0)[:2],at(b,r0+.3,0)[:2],at(b,r0-.2,0)[:2],at(a,r0-.2,0)[:2]]),2.2,3.7),dark)
+    for a in (S0-.1,S1-2*np.pi+.1): q=at(a,r0-4.,0); s.box(q[0],q[1],5.5,5.5,2.,8.6,dark); s.box(q[0],q[1],5.7,3.8,5.,8.2,scr)
+    q=(48.9,-1.6); s.spin(*q,[(.45,-1.),(.3,28.)],steel,6)      # the scanned light mast, and the three others in photographs
+    for a in (np.radians(100),np.radians(180),np.radians(260)): s.spin(*(at(a,r0+1.4,0)[:2]),[(.45,-1.),(.3,28.)],steel,6)
+    for x,y in (q,*[tuple(at(np.radians(a),r0+1.4,0)[:2]) for a in (100,180,260)]):
+        c=np.array((x,y)); n=-c/np.hypot(*c); t=np.array([-n[1],n[0]])
+        for z in (27.6,28.8,30.,31.): s.solid(sh.Polygon([c+t*1.9+n*.2,c+t*1.9+n*.7,c-t*1.9+n*.7,c-t*1.9+n*.2]),z-.35,z+.35,lamp)
 S={'brooklyn':(3029667,brooklyn),'nypl':(1034194,nypl),'met':(1083810,met),'grandcentral':(1035381,grandcentral),'cityhall':(1079147,cityhall),'federalhall':(1001020,federalhall),'nyse':(1078981,nyse),'customhouse':(1000042,customhouse),'metopera':(1081022,metopera),'dakota':(1028637,dakota),'plaza':(1035253,plaza),'stjohn':(1082706,stjohn),'riverside':(1081792,riverside),
- 'lowlibrary':(1084472,lowlibrary),'farley':(1084820,farley),'cloisters':(1064383,cloisters),'newmuseum':(1005709,newmuseum),'whitney':(1089239,whitney),'carnegie':(1023449,carnegie),'borohall':(3000256,borohall),'library':(3029665,library),'tweed':(1079146,tweed),'surrogate':(1001670,surrogate),'jefferson':(1082668,jefferson),'radiocity':(1083862,radiocity),'naturalhistory':(1083846,naturalhistory),'geffen':(1081023,geffen),'plaza47':(3024627,plaza47),'flatiron':(1016278,flatiron),'macys':(1015219,macys),'bam':(3059185,bam),'nycourt':(1085748,nycourt),'bxcourt':(2002869,bxcourt),'ellis':(1085964,ellis),'ashe':(4467715,ashe),'gracie':(1085796,gracie),'mcny':(1074157,mcny),'cooper':(1046980,carnegiehouse)}
+ 'lowlibrary':(1084472,lowlibrary),'farley':(1084820,farley),'cloisters':(1064383,cloisters),'newmuseum':(1005709,newmuseum),'whitney':(1089239,whitney),'carnegie':(1023449,carnegie),'borohall':(3000256,borohall),'library':(3029665,library),'tweed':(1079146,tweed),'surrogate':(1001670,surrogate),'jefferson':(1082668,jefferson),'radiocity':(1083862,radiocity),'naturalhistory':(1083846,naturalhistory),'geffen':(1081023,geffen),'plaza47':(3024627,plaza47),'flatiron':(1016278,flatiron),'macys':(1015219,macys),'bam':(3059185,bam),'nycourt':(1085748,nycourt),'bxcourt':(2002869,bxcourt),'ellis':(1085964,ellis),'ashe':(4467715,ashe),'gracie':(1085796,gracie),'mcny':(1074157,mcny),'cooper':(1046980,carnegiehouse),'armstrong':(4615049,armstrong),'grandstand':(4595628,grandstand)}
