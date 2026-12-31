@@ -670,3 +670,52 @@ body.aboard>*:not(#board):not(#c):not(#toast):not(dialog):not(script):not(style)
 #q:placeholder-shown+#clearSearch{display:none}
 #q:not(:placeholder-shown){padding-right:0}
 #q::-webkit-search-cancel-button{appearance:none;display:none}
+
+/* The sliders scrub through a day or year. The two fields land on an exact minute. */
+#clockFields{display:grid;grid-template-columns:minmax(0,1.13fr) minmax(0,1fr);gap:8px}
+#sun #clockFields label{margin:0;min-width:0}
+#clockFields input{display:block;box-sizing:border-box;min-width:0;width:100%;height:42px;margin:5px 0 7px;padding:0 7px;background:transparent;color:#fff;color-scheme:dark;border:1px solid #ffffff59;border-radius:0;font-size:16px;font-variant-numeric:tabular-nums}
+#clockFields input:focus{outline:2px solid var(--sun);outline-offset:-2px}
+#hours small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#hours button{min-height:46px;padding-inline:2px}
+#bSun.paused #sky{color:var(--sun)}
+#bSun.paused[aria-expanded=true] #sky{color:#b2370f}
+#bSun.paused #time:before{content:"";display:inline-block;height:9px;width:7px;border-inline:2px solid currentColor;box-sizing:border-box;margin-right:4px}
+#bSun.paused:not([aria-expanded=true]) #time{color:var(--sun)}
+@media(max-width:760px) and (min-height:541px){
+  body:has(.pan.on) #head:not(.slim) h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  body:has(.pan.on) #head:not(.slim) #find{margin-top:0}
+  body:has(.pan.on) #wh,body:has(.pan.on.expanded) #sign{display:none}
+  body:has(#head.slim) #sign{top:calc(var(--top) + 65px)}
+  body:has(#head.slim) #toast{top:calc(var(--top) + 70px)}
+  body.walking:has(#head.slim) #toast{top:calc(var(--top) + 140px)}
+  .pan.on:not(.expanded),#traffic.on:not(.expanded){max-height:min(49dvh,100dvh - var(--above) - var(--top) - 164px)}
+  #bar #bSun{gap:3px}
+  #bar #bSun span{display:flex;flex-direction:column;align-items:center;gap:2px}
+  #bar #date{display:block;font-size:0}
+  #bar #date:after{content:attr(data-short);font-size:clamp(10px,2.85vw,12px)}
+  #bar #bSun.paused #time:before{height:8px;width:6px;margin-right:2px}
+}
+@media(max-width:355px){
+  #clockFields{gap:4px}
+  #clockFields input{padding-inline:2px}
+  #hours small{font-size:11px}
+  #bar #bSun{flex-grow:1.35}
+}
+
+/* Preserve a way into the city even without a 3D context. */
+#recovery{visibility:visible!important;opacity:1!important;pointer-events:auto!important;width:min(380px,92vw);border-top:5px solid #ff4d1f;padding:23px;max-height:90dvh}
+#recovery h2{font-size:24px;line-height:1.12;margin:0 0 12px}
+#recovery p{margin:0 0 18px;color:var(--muted)}
+#recovery button,#recovery a{display:flex;align-items:center;min-height:46px;font-size:15px;font-weight:700}
+#recovery button{background:#fff;color:#111311;padding:10px 14px;width:100%;justify-content:center;margin-bottom:6px}
+#recovery button:focus-visible{outline:2px solid #111311;outline-offset:-5px}
+#recovery a{border-bottom:1px solid var(--line);text-decoration:none;justify-content:space-between}
+#recovery a:after{content:'→'}
+#recovery a:hover{color:var(--sun)}
+#recovery::backdrop{background:#060706a8}
+button[aria-busy=true]{cursor:progress;text-decoration:underline;text-underline-offset:4px}
+#load{z-index:3;pointer-events:none;font-variant-numeric:tabular-nums}
+@media(max-width:760px) and (min-height:541px){
+  body:has(#intro:not([hidden])) #load{top:calc(var(--top) + 178px)}
+}

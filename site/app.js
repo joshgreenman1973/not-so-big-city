@@ -24,8 +24,8 @@ import { shops } from './shops.js';
 import * as Y from './yards.js';
 import * as FR from './fronts.js';
 import { boogie } from './boogie.js';
-import { icon } from './start.js';
-import { nyNow, daysIn, crossing, utcOffset } from './time.js';
+import { icon, controlsReady } from './start.js';
+import { nyNow, daysIn, crossing, utcOffset, dateValue, clockValue, dayNumber } from './time.js';
 import { search, normalize, PJ } from './search.js';
 import { mapMatches } from './mapplaces.js';
 import { labels } from './labels.js';
@@ -935,6 +935,7 @@ async function select(t, id, at) {
   const g = at && LL(at.x, at.y), more = g ? `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${g[0]},${g[1]}" target="_blank" rel="noopener">Street View</a><a href="https://joshgreenman1973.github.io/nyc-everything-map/#${g[0]},${g[1]}" target="_blank" rel="noopener">What’s around it</a><a href="https://nyc-building-age.vercel.app/#c=${(+g[1]).toFixed(5)},${(+g[0]).toFixed(5)}&z=17" target="_blank" rel="noopener">See it in Every Building</a>` : '';
   $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(T)}</h2><p class="sub">${esc(sub)}</p>${addr && I.fc[i] !== 1 ? `<p class="one"><a class="ap" href="address.html?t=${t.k}&b=${I.bin[i]}">Sun, flooding, people and districts at this address</a></p>` : ''}<dl>${rows.map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl><p class="how">${how}${how2} ${chk}</p>${I.bin[i] === ESB ? '<p class="one"><a href="https://www.esbnyc.com/about/tower-lights/calendar" target="_blank" rel="noopener">See the building’s light calendar ↗</a></p>' : ''}${tower ? `<p class="one"><a href="${esc(tower[2])}" target="_blank" rel="noopener">See construction photos on New York YIMBY ↗</a></p>` : ''}${folks ? `<p class="how">The number of people is an estimate. ${fk === 1 ? 'It multiplies the building’s homes by the people per home nearby in the 2020 census.' : 'The 2020 census counts people by block, and this model shares each block’s count among its buildings, mostly by number of homes.'} <a href="method.html#residents">How it works</a></p>` : ''}<p class="links">${bbl ? `<a href="https://zola.planning.nyc.gov/bbl/${bbl}" target="_blank" rel="noopener">City property record</a>` : ''}${lms[0]?.[2] ? `<a href="${esc(lms[0][2])}" target="_blank" rel="noopener">Landmark designation report</a>` : ''}${g && yr > 1700 && yr <= 1940 ? `<a href="https://1940s.nyc/map#18/${(+g[0]).toFixed(5)}/${(+g[1]).toFixed(5)}" target="_blank" rel="noopener">This block in 1940s tax photos</a>` : ''}${more}<a href="${url}" target="_blank" rel="noopener">Report an error</a></p>`; if (at?.n) { $('#card dl').insertAdjacentHTML('beforebegin', `<p class="acts"><button>${at.n.z > .6 ? 'View from this roof' : 'View from this window'}</button></p>`); $('#card .acts button').onclick = () => tool.perch(at, { tile: t, id }); } if (I.bin[i] === QM) { let p = $('#card .acts'); if (!p) { $('#card dl').insertAdjacentHTML('beforebegin', '<p class="acts"></p>'); p = $('#card .acts'); } const b = document.createElement('button'); b.textContent = 'Look inside'; b.onclick = () => backOut(5.6); p.append(b); } $('#card').hidden = false; $('#card').scrollTop=0; $('#card .x').onclick = () => select(null);
   sel.cardReady=true;
+  addressTime();
   if(t.front?.doors?.length && t.b && fronts.on && !st.mode) loadNumbers(t);
   entranceLink();
   refreshShops();
@@ -1057,9 +1058,16 @@ async function ashore() { await getShore(); if (!st.walk || st.bus || st.pz != n
 function outdoors(x, y) { if (!occ(x, y)) return [x, y]; for (let r = 2; r < 90; r += 1.5) for (let a = 0; a < 6.28; a += .3) { const p = x + Math.cos(a) * r, q = y + Math.sin(a) * r; if (!occ(p, q) && !occ(p + 1.5, q) && !occ(p - 1.5, q) && !occ(p, q + 1.5) && !occ(p, q - 1.5)) return faceOpen(p, q), [p, q]; } return [x, y]; }
 // moved out of a building: turn toward the longest clear view
 function faceOpen(x, y) { let best = 0, az = st.az; for (let i = 0; i < 36; i++) { const a = (st.az + i * 10) * RAD; let r = 2; while (r < 160 && !occ(x + Math.sin(a) * r, y + Math.cos(a) * r)) r += 2; if (r > best + 6) { best = r; az = (st.az + i * 10) % 360; } } st.az = az; }
-function setWalk(on, at) { if (on === st.walk) return; busGone(); if (on) { st.fol=null; const h = at || { x: st.x, y: st.y }; st.pz = at?.z ?? null; [st.ex, st.ey] = st.pz != null || at?.exact ? [h.x, h.y] : outdoors(h.x, h.y); st.look = 6; st.wz = undefined; st.walk = true; } else { st.x = st.ex; st.y = st.ey; st.d = Math.max(st.d > 900 ? 420 : st.d, 200); st.tilt = Math.max(st.tilt, 28); if (st.pz != null) { st.d = clamp((st.pz - groundZ(st.ex, st.ey)) * 3.2, 220, 1500); st.tilt = 38; } st.pz = null; st.pinfo = null; st.walk = false; st.go = null; lim(); } $('#bWalk').setAttribute('aria-pressed', on); $('#bWalk span').textContent = on ? 'Fly' : 'Walk'; $('#wh').hidden = !on; document.body.classList.toggle('walking',on); tool.say(); shDirty = [2, 2]; clipAt.forEach(a => { a.dirty = 1; }); hashSoon(); poke(); }
-let stepping = false; $('#bWalk').onclick = () => { closeMenus(); setMeas(false); select(null); if (st.walk) return setWalk(false); if (stepping) return; stepping = true; const { x, y } = st;
-  landing(x, y).catch(() => null).then(s => { stepping = false; if (st.walk || Math.hypot(st.x - x, st.y - y) > 30) return; const on = () => { setWalk(true, s ? { x: s.x, y: s.y, exact: true } : undefined); if (s?.n) notify(`Nothing to walk on there. This is the nearest street: ${s.n}`); };
+let walkHeader = false;
+function setWalk(on, at) { if (on === st.walk) return; busGone(); if (on) { st.fol=null; const h = at || { x: st.x, y: st.y }; st.pz = at?.z ?? null; [st.ex, st.ey] = st.pz != null || at?.exact ? [h.x, h.y] : outdoors(h.x, h.y); st.look = 6; st.wz = undefined; st.walk = true; } else { st.x = st.ex; st.y = st.ey; st.d = Math.max(st.d > 900 ? 420 : st.d, 200); st.tilt = Math.max(st.tilt, 28); if (st.pz != null) { st.d = clamp((st.pz - groundZ(st.ex, st.ey)) * 3.2, 220, 1500); st.tilt = 38; } st.pz = null; st.pinfo = null; st.walk = false; st.go = null; if (walkHeader) { walkHeader=false; slim(false); } lim(); } $('#bWalk').setAttribute('aria-pressed', on); $('#bWalk span').textContent = on ? 'Fly' : 'Walk'; $('#wh').hidden = !on; document.body.classList.toggle('walking',on); tool.say(); shDirty = [2, 2]; clipAt.forEach(a => { a.dirty = 1; }); hashSoon(); poke(); }
+let stepping = false;
+$('#bWalk').onclick = () => {
+  closeMenus(); setMeas(false); select(null);
+  if (st.walk) return setWalk(false);
+  if (stepping) return;
+  stepping = true;
+  const request = ++seeing, { x, y } = st;
+  landing(x, y).catch(() => null).then(s => { stepping = false; if (request !== seeing || st.walk || Math.hypot(st.x - x, st.y - y) > 30) return; const on = () => { if (request !== seeing) return; if (W_ <= 760 && !$('#head').classList.contains('slim')) { walkHeader=true; slim(true); } setWalk(true, s ? { x: s.x, y: s.y, exact: true } : undefined); if (s?.n) notify(`Nothing to walk on there. This is the nearest street: ${s.n}`); };
     if (s && (Math.hypot(s.x - x, s.y - y) > 150 || st.d > 420)) flyTo({ x: s.x, y: s.y, az: s.az, d: 200, tilt: 32, then: on }, Math.hypot(s.x - x, s.y - y) > 600 ? undefined : 1300); else if (st.d > 420) flyTo({ d: 260, tilt: 32, then: on }, 1300); else { if (s) st.az = s.az; on(); } }); };
 $('#bMeas').onclick = () => { closeMenus(); if(st.walk) setWalk(false); fly=null; setMeas(!meas); }; $('#rx').onclick = () => setMeas(false);
 // ---------- views
@@ -1135,6 +1143,16 @@ $('#fl').onchange = e => { U.uFloors.value = +e.target.checked; hashSoon(); poke
 // ---------- sun controls
 const MO = ['Jan.', 'Feb.', 'March', 'April', 'May', 'June', 'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.'];
 let YEAR = nyNow().year; const hm = m => { m = Math.floor(m + 1e-6); const h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'a.m.' : 'p.m.'}`; }, WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+// Carry a chosen daytime view to the nearest sample in the address chart.
+function addressTime() {
+  const link = $('#card .ap');
+  if (!link) return;
+  const url = new URL(link.href);
+  const sample = Math.round(st.min/3)*3;
+  if (st.now || sample<285 || sample>1272) url.searchParams.delete('light');
+  else url.searchParams.set('light',dateValue(YEAR,st.day)+'T'+clockValue(sample));
+  if (link.href!==url.href) link.href=url.href;
+}
 let skyDay = '';
 function sunUI(ticking) {
   const d = new Date(YEAR, 0, st.day);
@@ -1143,28 +1161,41 @@ function sunUI(ticking) {
   const date = `${WD[d.getDay()]}, ${MO[d.getMonth()]} ${d.getDate()}, ${YEAR}`;
   $('#sm').setAttribute('aria-valuetext',hm(st.min));
   $('#sd').setAttribute('aria-valuetext',date);
-  if (skyDay !== date) {
+  if (sel?.cardReady) addressTime();
+  const changedDay = skyDay !== date;
+  if (document.activeElement !== $('#clockDate')) $('#clockDate').value = dateValue(YEAR, st.day);
+  if (document.activeElement !== $('#clockTime')) $('#clockTime').value = clockValue(st.shown);
+  if (changedDay) {
+    $('#clockWeekday').textContent = WD[d.getDay()];
+    const note = $('#dateNote');
+    note.hidden = YEAR === nyNow().year;
+    if (!note.hidden) note.textContent = 'This date sets the light and day of the week. Buildings and transit use the model’s usual data.';
     skyDay = date;
     for (const [id, pm] of [['dawn',false],['dusk',true]]) {
       const m = crossing(m=>sun(m).alt, pm);
       $('#sm').style.setProperty('--'+id, (100*m/1440)+'%');
       $('#'+id).title = hm(m);
+      $('#'+id+' small').textContent = hm(m).replaceAll('.', '');
     }
   }
-  $('#sl').textContent = date + ' · ' + hm(st.min);
   const time = hm(st.min);
   $('#time').textContent = time;
   $('#time').dataset.short = time.replace(/ ([ap])\.m\./,'$1');
   updateTraffic();
+  $('#date').dataset.short = MO[d.getMonth()].slice(0,3)+' '+d.getDate();
   $('#date').textContent = WD[d.getDay()].slice(0,3)+', '+MO[d.getMonth()].slice(0,3)+' '+d.getDate();
-  $('#bSun').setAttribute('aria-label','Time and weather, '+$('#sl').textContent+', '+sky.w.name.toLowerCase());
+  const paused = !st.now && !st.rate;
+  const summary = date+' · '+time+' · '+sky.w.name+(paused?' · Paused':'');
+  $('#bSun').setAttribute('aria-label','Time and weather, '+summary);
+  $('#bSun').title = summary;
+  $('#bSun').classList.toggle('paused',paused);
   if (!ticking) light();
   icon($('#sky'), sky.w.icon || (st.sun.alt < 0 ? 'moon':'sun'));
-  if (ticking) return;
+  if (ticking && !changedDay) return;
   $('#nw').setAttribute('aria-pressed', st.now);
   for (const b of $('#seasons').children) b.setAttribute('aria-pressed', !st.now && st.day === dayOf(b));
   $('#pp').textContent = st.rate || st.now ? 'Pause' : 'Play';
-  $('#sp').value = st.now ? '1' : String(st.rate || st.was || 60);
+  $('#sp').value = st.now ? '1' : String(st.rate || st.was || 1);
   poke();
 }
 for (const [id, value] of [['dawn',false],['noon',720],['dusk',true],['night',1320]]) {
@@ -1196,16 +1227,39 @@ $('#watchSunset').onclick = async e => {
   } catch { notify('The sunset view couldn’t load.'); }
   finally { button.disabled = false; }
 };
-const setT = () => { st.now = false; sunUI(); hashSoon(); };
+const setT = () => {
+  if (st.now) {
+    // Keep the scene when pausing, but stop attributing it to a live report.
+    if (sky.auto) wxPick = true;
+    st.now = false;
+    nowUI();
+  }
+  sunUI(); hashSoon();
+};
+const clockDate = $('#clockDate'), clockTime = $('#clockTime');
+clockDate.onchange = () => {
+  if (!clockDate.validity.valid) return;
+  const [year,month,day] = clockDate.value.split('-').map(Number);
+  YEAR = year;
+  st.day = dayNumber(year,month,day);
+  pauseAt(Math.floor(st.min));
+};
+clockTime.onchange = () => {
+  if (!clockTime.validity.valid) return;
+  const [h,m] = clockTime.value.split(':').map(Number);
+  pauseAt(h*60+m);
+};
+clockDate.onblur = () => { clockDate.value = dateValue(YEAR,st.day); };
+clockTime.onblur = () => { clockTime.value = clockValue(st.min); };
 // a sample day in each season, at the same place and hour. Snow doesn't follow you out of winter
-const dayOf = b => { const [m, d] = b.dataset.md.split('-'); return Math.round((new Date(YEAR, m - 1, +d) - new Date(YEAR, 0, 0)) / 864e5); };
+const dayOf = b => { const [m, d] = b.dataset.md.split('-'); return dayNumber(YEAR,+m,+d); };
 $('#seasons').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  st.day = dayOf(b); setT(); nowUI();
+  st.day = dayOf(b); setT();
   if (sky.id === 'snow' && b.dataset.md !== '1-20') { wxPick = true; setWeather('clear'); nowUI(); sunUI(); hashSoon(); }
 };
 $('#sd').oninput = e => { st.day = +e.target.value; setT(); }; $('#sm').oninput = e => { st.min = +e.target.value; setT(); };
-$('#pp').onclick = () => { if (st.now || st.rate) { st.was = st.now ? 1 : st.rate; st.rate = 0; } else st.rate = st.was || 60; setT(); }; $('#sp').onchange = e => { st.rate = +e.target.value; setT(); }; $('#nw').onclick = () => { st.now = true; wxPick = false; st.rate = 1; tick(0); nowUI(); sunUI(); hashSoon(); };
+$('#pp').onclick = () => { if (st.now || st.rate) { st.was = st.now ? 1 : st.rate; st.rate = 0; } else st.rate = st.was || 1; setT(); }; $('#sp').onchange = e => { st.rate = +e.target.value; setT(); }; $('#nw').onclick = () => { st.now = true; wxPick = false; st.rate = 1; tick(0); nowUI(); sunUI(); hashSoon(); };
 $('#ck').onchange = e => { mv.showBus = mv.showSub = e.target.checked; if (!e.target.checked && vsel) select(null); hashSoon(); poke(); };
 // the weather and tide as they are, while the clock is on now. Picking another kind of weather by hand turns the weather part off
 const cast = nowcast({ wanted: () => st.now && performance.now() - seenAt < 18e5, changed: () => nowUI() }); let wxPick = false;
@@ -1705,13 +1759,13 @@ function futureCard(a) {
   $('#card').hidden = false; $('#card').scrollTop = 0; $('#card .x').onclick = () => select(null);
 }
 // ---------- three ways to pick a time: now, a moment that changes with each press, and 20 years on
-const weekday = d => { while ([0, 6].includes(new Date(YEAR, 0, d).getDay())) d = d % 365 + 1; return d; };
+const weekday = d => { while ([0, 6].includes(new Date(YEAR, 0, d).getDay())) d = d % daysIn(YEAR) + 1; return d; };
 const THENS = [['Summer day', 'See a summer day', () => [196, 840, 'clear']], ['After midnight', 'See the city after midnight', d => [d, 75, 'clear']], ['Fall day', 'See a fall day', () => [303, 900, 'clear']], ['Snowy day', 'See a snowy day', () => [20, 600, 'snow']], ['Rush hour', 'See rush hour', d => [weekday(d), 1050, 'clear']], ['Spring day', 'See a spring day', () => [120, 660, 'clear']], ['Rainy night', 'See a rainy night', d => [d, 1260, 'rain']]];
 let then = 0, moment = null;
 function whenUI() { splitUI(); if (moment && (st.now || !wxPick || st.day !== moment[0] || sky.id !== moment[1] || tool.past)) { moment = null; then = (then + 1) % THENS.length; } const now = st.now && !aheadWant && !tool.past, b = $('#wNow'); if (b.ariaPressed !== String(now)) b.setAttribute('aria-pressed', now); const t = THENS[then], next = THENS[(then + 1) % THENS.length], face = t[0] + (moment ? ' ›' : ''); if ($('#wThen').textContent !== face) { $('#wThen').textContent = face; $('#wThen').setAttribute('aria-pressed', !!moment); $('#wThen').title = moment ? `Next: ${next[0].toLowerCase()}` : t[1]; $('#wThen').setAttribute('aria-label', moment ? `${t[0]}, showing now. Press for the next one, ${next[0].toLowerCase()}` : t[1]); const q = $('[data-try=then]'); if (q) q.querySelector('span').textContent = t[1]; } }
 function plainCity() { seeing++; chase = null; leaveTools(); if (tool.past) tool.year(0); if (st.mode && st.mode < 6) setMode(0); }
 function cityNow() { plainCity(); closeMenus(); if (aheadWant) setAhead(false); if (wet.want) { $('#flood').value = ''; $('#flood').onchange({ target: $('#flood') }); } $('#nw').click(); whenUI(); }
-function cityThen() { plainCity(); closeMenus(); if (moment) then = (then + 1) % THENS.length; const [name, , f] = THENS[then], [day, min, wx] = f(nyNow().day); st.day = day; st.min = min; st.rate = 1; wxPick = true; sky.auto = false; sky.wind(null); setT(); setWeather(wx, .6); nowUI(); sunUI(); hashSoon(); moment = [st.day, sky.id]; whenUI(); notify(`${name}: ${new Date(YEAR, 0, day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, ${hm(min)} Press again for ${THENS[(then + 1) % THENS.length][0].toLowerCase()}, or Now to come back.`); }
+function cityThen() { plainCity(); closeMenus(); if (moment) then = (then + 1) % THENS.length; const local = nyNow(); YEAR = local.year; const [name, , f] = THENS[then], [day, min, wx] = f(local.day); st.day = day; st.min = min; st.rate = 1; wxPick = true; sky.auto = false; sky.wind(null); setT(); setWeather(wx, .6); nowUI(); sunUI(); hashSoon(); moment = [st.day, sky.id]; whenUI(); notify(`${name}: ${new Date(YEAR, 0, day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, ${hm(min)} Press again for ${THENS[(then + 1) % THENS.length][0].toLowerCase()}, or Now to come back.`); }
 $('#wNow').onclick = cityNow; $('#wThen').onclick = cityThen;
 // ---------- places and search
 const areas = ['Manhattan','Manhattan','East River','Manhattan','Brooklyn','Brooklyn','Queens','Queens','Bronx','Bronx','Staten Island','Brooklyn','The Narrows','New York Harbor'];
@@ -2105,7 +2159,7 @@ function go(hash) {
   if(!fromHash()) { history.replaceState(history.state,'',old); return; }
   // A saved camera replaces both the painting and its return flight.
   if (before) { before = null; painting(false); }
-  if(st.now) { st.rate=1; Object.assign(st,nyNow()); }
+  if(st.now) { st.rate=1; const local=nyNow(); YEAR=local.year; Object.assign(st,local); }
   st.z=groundZ(st.x,st.y); sunUI(); setMode(st.mode); applyCam(); shDirty=[2,2];
   trySelectBin();
   const f=$('#flood'); f.value=wet.want; if(f.value!==wet.want) f.value=wet.want=''; wet.set(wet.want).then(waterUI); poke();
@@ -2222,7 +2276,7 @@ for (const button of document.querySelectorAll('#modes button,#bSub,#bWalk,#cb,#
 }
 if(!fromHash()) Object.assign(st,start(),arrive());
 size();
-if(st.now) Object.assign(st,nyNow());
+if(st.now) { const local=nyNow(); YEAR=local.year; Object.assign(st,local); }
 sunUI(); setMode(st.mode); applyCam();
 // ---------- sound, off until asked for: what is near the point being looked at, or near the walker
 const quiet = sound({ button: $('#sound'), look: () => {
@@ -2240,6 +2294,17 @@ async function startMap() {
   requestAnimationFrame(frame); plan(); drawn = true; if (shown) reveal();
   edge().catch(()=>notify('City boundary unavailable.')); apron().catch(e => console.error("apron", e));
 }
+// Show only has its own button in the top box, and ?show-only opens straight to it
+function showOnly(open = !$('#view').classList.contains('on') || !$('#onlyPanel').open) {
+  if (!open) return closeMenus();
+  if (!$('#view').classList.contains('on')) $('#bView').click();
+  $('#onlyPanel').open = true; $('#view').scrollTop = 0; $('#intro').hidden = true;
+}
+$('#isolate').onclick = e => { showOnly(); if (!e.detail && $('#view').classList.contains('on')) $('#onlyPanel summary').focus({preventScroll:true}); };
+{ const see = () => $('#isolate').setAttribute('aria-expanded', $('#view').classList.contains('on') && $('#onlyPanel').open); new MutationObserver(see).observe($('#view'), {attributes:true, attributeFilter:['class']}); $('#onlyPanel').addEventListener('toggle', see); }
+{ const q = new URLSearchParams(location.search); if (q.has('show-only')) { q.delete('show-only'); history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+location.hash); showOnly(true); } }
+whenUI(); setInterval(whenUI, 400);
+controlsReady();
 await Promise.all([loadCity(), startMap()]);
 const schedules = mv.load();
 $('#load').hidden=true; reveal();
@@ -2253,16 +2318,5 @@ roads.load().then(updateTraffic).catch(()=>{notify('Street details couldn’t lo
 await schedules;
 if(!mv.sub) { $('#bSub').disabled=true; mv.xOn=false; $('#bSub').setAttribute('aria-pressed',false); }
 if(!mv.sub || !mv.bus || !mv.fer) notify('Some transit schedules couldn’t load.');
-// Show only has its own button in the top box, and ?show-only opens straight to it
-function showOnly(open = !$('#view').classList.contains('on') || !$('#onlyPanel').open) {
-  if (!open) return closeMenus();
-  if (!$('#view').classList.contains('on')) $('#bView').click();
-  $('#onlyPanel').open = true; $('#view').scrollTop = 0; $('#intro').hidden = true;
-}
-$('#isolate').onclick = e => { showOnly(); if (!e.detail && $('#view').classList.contains('on')) $('#onlyPanel summary').focus({preventScroll:true}); };
-{ const see = () => $('#isolate').setAttribute('aria-expanded', $('#view').classList.contains('on') && $('#onlyPanel').open); new MutationObserver(see).observe($('#view'), {attributes:true, attributeFilter:['class']}); $('#onlyPanel').addEventListener('toggle', see); }
-{ const q = new URLSearchParams(location.search); if (q.has('show-only')) { q.delete('show-only'); history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+location.hash); showOnly(true); } }
 { const q=new URLSearchParams(location.search); if(q.has('panorama')) { q.delete('panorama'); history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+location.hash); const free=()=>document.documentElement.classList.remove('hold'); setTimeout(free,60000); backOut(0,free).then(()=>{ if(!film?.on) free(); }); } }
 poke();
-
-whenUI(); setInterval(whenUI, 400);

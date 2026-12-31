@@ -1,22 +1,8 @@
 // One catalogue for label placement, tapping a label and text search.
-import { normalize } from './search.js';
+import { normalize, nicknames } from './search.js';
 import { burialPlaces } from './graves.js';
 
 const types = {B:'Borough',h:'Neighborhood',p:'Park',i:'Island',b:'Bridge',l:'Landmark',w:'Water'};
-const nicknames = {
-  'Bedford-Stuyvesant':['bed stuy','bedstuy'], 'Upper East Side':['ues'],
-  'Upper West Side':['uws'], 'Long Island City':['lic'], 'Lower East Side':['les'],
-  'Financial District':['fidi'], 'The Bronx':['bronx'], 'Hell’s Kitchen':['hells kitchen'],
-  'Verrazzano-Narrows Bridge':['verrazano bridge','verrazzano bridge'],
-  'RFK Bridge':['triborough bridge','robert f kennedy bridge'],
-  'George Washington Bridge':['gwb'], 'Queensboro Bridge':['59th street bridge'],
-  'Met Museum':['metropolitan museum of art','the met','met museum of art'], 'Museum of Modern Art':['moma'],
-  'Empire State Building':['empire','empire state','esb'], 'Chrysler Building':['chrysler'],
-  'Madison Square Garden':['msg','madison sq garden'], 'Grand Central Terminal':['grand central','grand central station','gct'],
-  'One World Trade Center':['one wtc','1 wtc','freedom tower'], 'United Nations':['un headquarters'],
-  'Guggenheim Museum':['guggenheim','the guggenheim'], 'Radio City Music Hall':['radio city'],
-  'Barclays Center':['barclays'], 'Arthur Ashe Stadium':['arthur ashe']
-};
 const ranges = {B:36500, h:2200, p:1900, i:2750, b:2400, w:6700};
 let catalogue;
 export function mapPlaces() {

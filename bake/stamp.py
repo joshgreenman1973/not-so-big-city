@@ -21,4 +21,12 @@ stamp('future.js',['future.bin','climate.bin']); stamp('tools.js',['tour.json'])
 J=sorted(os.path.relpath(f,'site') for f in glob.glob('site/*.js')+glob.glob('site/vendor/*.js'))
 s=open('site/index.html').read(); s,n=re.subn(r'<script type="importmap">.*?</script>',lambda m:'<script type="importmap">'+json.dumps({'imports':{'./'+f:f'./{f}?v={mark(f)}' for f in J}},separators=(',',':'))+'</script>',s); assert n==1; open('site/index.html','w').write(s)
 s=re.sub(r'(<link rel="modulepreload" href=")([\w./]+?)(?:\?v=\w+)?"',lambda m:f'{m[1]}{m[2]}?v={mark(m[2])}"',s); s=re.sub(r'((?:href|src)=")(viewer\.css|start\.js)(?:\?v=\w+)?"',lambda m:f'{m[1]}{m[2]}?v={mark(m[2])}"',s); open('site/index.html','w').write(s)
+# The standalone address page imports shared search, clock and building data helpers.
+stamp('address.html',['address.css','address.js'])
+address_modules=['names.js','search.js','time.js','towers.js']
+s=open('site/address.html').read()
+imports={'./'+f:f'./{f}?v={mark(f)}' for f in address_modules}
+s,n=re.subn(r'<script type="importmap">.*?</script>','<script type="importmap">'+json.dumps({'imports':imports},separators=(',',':'))+'</script>',s)
+assert n==1
+open('site/address.html','w').write(s)
 print(len(J),'scripts marked')

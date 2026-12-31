@@ -20,6 +20,21 @@ export function normalize(s) {
     .replace(/\b([imj])\s*(?:h\s*)?s\s*0*(\d+)\b/g,'$1s $2')
     .split(' ').map(w=>Object.hasOwn(aliases,w)?aliases[w]:w).join(' ');
 }
+// Shared by the map and address pages so a short name finds the same building.
+export const nicknames = {
+  'Bedford-Stuyvesant':['bed stuy','bedstuy'], 'Upper East Side':['ues'],
+  'Upper West Side':['uws'], 'Long Island City':['lic'], 'Lower East Side':['les'],
+  'Financial District':['fidi'], 'The Bronx':['bronx'], 'Hell’s Kitchen':['hells kitchen'],
+  'Verrazzano-Narrows Bridge':['verrazano bridge','verrazzano bridge'],
+  'RFK Bridge':['triborough bridge','robert f kennedy bridge'],
+  'George Washington Bridge':['gwb'], 'Queensboro Bridge':['59th street bridge'],
+  'Met Museum':['metropolitan museum of art','the metropolitan museum of art','the met','met museum of art'], 'Museum of Modern Art':['moma','museum of modern art moma'],
+  'Empire State Building':['empire','empire state','esb'], 'Chrysler Building':['chrysler'],
+  'Madison Square Garden':['msg','madison sq garden'], 'Grand Central Terminal':['grand central','grand central station','gct'],
+  'One World Trade Center':['one wtc','1 wtc','freedom tower'], 'United Nations':['un headquarters'],
+  'Guggenheim Museum':['guggenheim','the guggenheim'], 'Radio City Music Hall':['radio city'],
+  'Barclays Center':['barclays'], 'Arthur Ashe Stadium':['arthur ashe']
+};
 // A numbered school often has a longer official name between its number
 // and borough, e.g. “P.S. 321 William Penn” for “ps321 brooklyn”.
 export function schoolQuery(term) {

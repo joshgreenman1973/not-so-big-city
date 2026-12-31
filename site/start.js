@@ -52,18 +52,67 @@ for (const dialog of document.querySelectorAll('dialog')) {
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
   });
 }
+// Controls are already visible while the module graph and manifest load.
+// Keep one current intent. Never let an early Enter submit a blank form.
+const startup = new AbortController(), initial = {signal:startup.signal,capture:true};
+const form = document.querySelector('#find'), query = form.querySelector('#q');
+let earlyAction;
+const cancelAction = () => {
+  if (earlyAction?.button) earlyAction.button.removeAttribute('aria-busy');
+  earlyAction = null;
+};
+document.addEventListener('pointerdown',cancelAction,initial);
+document.addEventListener('keydown',cancelAction,initial);
+query.addEventListener('input',cancelAction,initial);
+form.addEventListener('submit', e=>{
+  e.preventDefault();
+  if (query.value.trim()) earlyAction={value:query.value};
+},initial);
+document.addEventListener('click',e=>{
+  if (e.target.closest('#clearSearch')) {
+    query.value=''; query.focus();
+    return;
+  }
+  const button=e.target.closest('#intro button, #when button, #explore, #isolate, #share, #bar button, #maptools button');
+  if (!button) return;
+  e.preventDefault(); e.stopPropagation();
+  cancelAction();
+  earlyAction={button};
+  button.setAttribute('aria-busy','true');
+},initial);
+export function controlsReady(){
+  startup.abort();
+  const pending=earlyAction;
+  cancelAction();
+  if (pending?.button) return pending.button.click();
+  if (document.activeElement===query || pending?.value===query.value) {
+    if (document.activeElement!==query) query.focus();
+    else query.dispatchEvent(new Event('input'));
+    document.querySelector('#intro').hidden=true;
+    if (pending?.value===query.value) form.requestSubmit();
+  }
+}
+
 function failure(message) {
   document.documentElement.classList.remove('hold');
-  const el = document.querySelector('#load');
-  el.hidden = false;
-  el.textContent = message + ' ';
-  const retry = document.createElement('a');
-  retry.href = location.href;
-  retry.onclick = e => { e.preventDefault(); location.reload(); };
-  retry.textContent = 'Reload';
-  el.append(retry);
+  document.querySelector('#load').hidden=true;
+  const recovery=document.querySelector('#recovery');
+  recovery.querySelector('p').textContent=message;
+  if(!recovery.open) recovery.showModal();
 }
-document.querySelector('#c').addEventListener('webglcontextlost', () => failure('The graphics connection was interrupted.'));
+const recovery=document.createElement('dialog');
+recovery.id='recovery';
+recovery.setAttribute('aria-labelledby','recoveryTitle');
+recovery.innerHTML=`<h2 id="recoveryTitle">The 3D view is unavailable</h2><p></p>
+  <button type="button" autofocus>Reload the map</button>
+  <a href="16-bit/">Explore the city in 16 bits</a>
+  <a href="address.html">Look up an address</a>
+  <a href="method.html">Read about the model</a>`;
+recovery.querySelector('button').onclick=()=>location.reload();
+recovery.oncancel=e=>e.preventDefault();
+document.body.append(recovery);
+document.querySelector('#c').addEventListener('webglcontextlost', () => failure('The graphics connection was interrupted. Reload to return to this view.'));
+document.querySelector('#c').addEventListener('webglcontextrestored', () => recovery.close());
 // On a retry, warm the cache a few files at a time to help connections
 // that dropped a request. A normal visit can load the module graph directly.
 const files = ['app.js', 'vendor/three.module.min.js', 'vendor/three.core.min.js', 'vendor/earcut.js', 'shaders.js', 'worker.js', 'traffic.js', 'flow.js', 'props.js', 'move.js', 'live.js', 'trees.js', 'search.js', 'time.js'];
