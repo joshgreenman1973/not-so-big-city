@@ -39,6 +39,7 @@ import { blockView } from './blocks.js';
 import { weather, WX, RAINS } from './weather.js';
 import { heavens, julian } from './sky.js';
 import { people } from './people.js';
+import { bumps, railings, off } from './bump.js';
 import { wild } from './wild.js';
 import { sea, seaUniforms } from './sea.js';
 import { tools } from './tools.js';
@@ -588,7 +589,7 @@ const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roa
 roads.skirt = q => { for (const b of roads.beds(q.x, q.y, true)) { const X = q.x - b[0], Y = q.y - b[1], end = Math.abs(X * b[3] + Y * b[4]) - b[7], v = X * b[5] + Y * b[6], to = b[8] + .34; if (end > 1.5 || v >= to || v < -b[8] - .1) continue; const k = (to - v) * Math.min(1, (1.5 - end) / 1.1); q.x += b[5] * k; q.y += b[6] * k; } };
 { let bx = 1e9, by = 1e9, bn = -1, bw = null, beds = []; roads.beds = (x, y, kept) => { if (kept) return beds; const W = U.uWay.value, C = U.uWayC.value; if (Math.hypot(x - bx, y - by) < 12 && bn === near.size && bw === C.x + C.y * 7 + stats.tiles) return beds; bx = x; by = y; bn = near.size; bw = C.x + C.y * 7 + stats.tiles; beds = []; if (!C.w) return beds; const q = W.image.data, fr = v => v - Math.floor(v);
   for (const t of near.values()) { if (!t.trp || Math.abs(t.i * 500 + 250 - x) > 340 || Math.abs(t.j * 500 + 250 - y) > 340) continue; const P = t.trp.p, Q = t.trp.q; for (let i = 0; i < P.length; i += 4) { const tx = P[i] + t.x, ty = P[i + 1] + t.y; if (Math.abs(tx - x) > 90 || Math.abs(ty - y) > 90 || (Q[i + 1] & 3) === 2 && Q[i + 2] > 254) continue; const c = Math.floor(((tx - C0 - C.x) / C.z + .5) * 256), d = Math.floor(((ty - C0 - C.y) / C.z + .5) * 256); if (c < 0 || d < 0 || c > 255 || d > 255) continue; const n = (d * 256 + c) * 4, a = q[n]; if (a < -9) continue;
-    const ux = Math.cos(a), uy = Math.sin(a), g = (tx - C0 - q[n + 1]) * -uy + (ty - C0 - q[n + 2]) * ux < 0 ? -1 : 1, vx = -uy * g, vy = ux * g, r = fr(Q[i + 3] / 255 * 57.3), L = r < .25 ? 1.5 : r < .6 ? 1.9 : r < .85 ? 2.4 : 3.1, D = r < .4 ? 1.2 : 1.5, m = D / 2 - .32; beds.push([tx + vx * m, ty + vy * m, P[i + 2], ux, uy, vx, vy, L / 2, D / 2]); } } return beds; }; }
+    const ux = Math.cos(a), uy = Math.sin(a), g = (tx - C0 - q[n + 1]) * -uy + (ty - C0 - q[n + 2]) * ux < 0 ? -1 : 1, vx = -uy * g, vy = ux * g, r = fr(Q[i + 3] / 255 * 57.3), L = r < .25 ? 1.5 : r < .6 ? 1.9 : r < .85 ? 2.4 : 3.1, D = r < .4 ? 1.2 : 1.5, m = D / 2 - .32; beds.push([tx + vx * m, ty + vy * m, P[i + 2], ux, uy, vx, vy, L / 2, D / 2, fr(Q[i + 3] / 255 * 31.83 + .13) <= .78 && P[i + 3] >= 2]); } } return beds; }; }
 const shop = shops({ U, R, inst }); kinds.sign.color.uniforms.uGlyph = U.uGlyph; shop.ready.then(() => poke()).catch(() => { $('#shopOn').disabled = true; });
 const folk = people({ R, U, work, cam, poke, small: small || touch, roads, blocked: (x, y) => occ(x, y) || $('#statues').checked && roads.statues.at(x, y), on: () => $('#walkers').checked && !mv.xOn && !mv.x && U.uYr.value > 2500, weather: () => sky.id, wet: () => sky.amt }); roads.sim.walkers = folk.sim.busy; roads.occ = (x, y) => occ(x, y); roads.tables = (x, y) => roads.sim.life?.tables(x, y, occ) || []; roads.weather = () => sky.id;
 const parks_ = gardens({ add, inst, trees, treeBatch, small: small || touch, poke, dirty: () => { shDirty = [2, 2]; } }); roads.more = parks_.draw;
@@ -769,7 +770,13 @@ const lim = () => { st.x = clamp(st.x, 200, 47600); st.y = clamp(st.y, -1200, 47
 let fly = null; const keys = new Set();
 function flyTo(o, ms) { const a = { ...st }; const dx = (o.x ?? st.x) - st.x, dy = (o.y ?? st.y) - st.y, far_ = Math.hypot(dx, dy), d1 = o.d ?? st.d; let da = (o.az ?? st.az) - st.az; da = ((da + 540) % 360) - 180; const up = Math.max(Math.max(st.d, d1), Math.min(26000, far_ * .9)); fly = { a, dx, dy, da, d1, t1: o.tilt ?? st.tilt, up, t0: performance.now(), ms: matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : ms ?? clamp(900 + far_ * .12, 900, 3400), then: o.then, bin: o.bin }; }
 function occ(x, y) { const t = near.get((x / 500 | 0) + '-' + (y / 500 | 0)); if (!t || !t.info || !t.info.occ) return false; const i = Math.floor(x - t.i * 500), j = Math.floor(y - t.j * 500), k = j * 500 + i; return (t.info.occ[k >> 3] >> (k & 7)) & 1; }
-function step(dx, dy) { if (st.pz != null || st.bus) return; const n = Math.ceil(Math.hypot(dx, dy) / .5) || 1; for (let i = 0; i < n; i++) { const x = dx / n, y = dy / n, inn = occ(st.ex, st.ey) || wetFoot(st.ex, st.ey), occ_ = (a, b) => occ(a, b) || wetFoot(a, b); if (inn || !occ_(st.ex + x * 1.6, st.ey + y * 1.6)) { st.ex += x; st.ey += y; } else if (!occ_(st.ex + x * 1.6, st.ey)) st.ex += x; else if (!occ_(st.ex, st.ey + y * 1.6)) st.ey += y; } hashSoon(); poke(); }
+const bump = bumps({ near, ground: groundZ, beds: (x, y) => roads.beds(x, y), tables: (x, y) => $('#carts').checked ? roads.tables(x, y) : [], street: (x, y, r) => roads.solids(x, y, r), shows: () => { const now = U.uYr.value > 2500; return { trees: true, fences: now && yard.on, stoops: now && fronts.on }; } });
+function step(dx, dy) {
+  if (st.pz != null || st.bus) return;
+  const n = Math.ceil(Math.hypot(dx, dy) / .25) || 1, shut = (a, b) => occ(a, b) || wetFoot(a, b);
+  for (let i = 0; i < n; i++) { const [x, y] = bump.move(st.ex, st.ey, dx / n, dy / n, shut); if (x === st.ex && y === st.ey) break; st.ex = x; st.ey = y; }
+  hashSoon(); poke();
+}
 // Hold to take a continuous, pedestrian-paced walk without needing a keyboard.
 // Pointer capture keeps steering local to the button when a finger slides off it.
 const stride = $('#stride');
@@ -1098,36 +1105,8 @@ const along = a => { const q = (90 - a / RAD + 360) % 360; return Math.abs(((q -
 // The building mask stops at the wall. Include the front yards and railings
 // drawn in the loaded street tiles when picking a clear place to enter Walk.
 function entryRoom(x, y, radius) {
-  const edges = [], reach = radius + 10;
-  function edge(X,Y,U,V) {
-    if (Math.min(X,U)>x+reach || Math.max(X,U)<x-reach || Math.min(Y,V)>y+reach || Math.max(Y,V)<y-reach) return;
-    const u=U-X, v=V-Y;
-    edges.push({X,Y,u,v,n:1/(u*u+v*v || 1)});
-  }
-  if (U.uYr.value > 2500) for (const t of near.values()) {
-    if (Math.abs(x-t.x)>reach+320 || Math.abs(y-t.y)>reach+320) continue;
-    const fence = yard.on && t.yard?.fence?.attributes.aA.array;
-    if (fence) for (let i=0;i<fence.length;i+=4)
-      edge(t.x+fence[i]*.01,t.y+fence[i+1]*.01,t.x+fence[i+2]*.01,t.y+fence[i+3]*.01);
-    const stairs = fronts.on && t.front?.stoops?.attributes;
-    if (!stairs) continue;
-    const A=stairs.aA.array, G=stairs.aG.array;
-    for (let i=0;i<A.length;i+=4) {
-      const X=t.x+A[i], Y=t.y+A[i+1], d=G[i+1];
-      if (d<=1.3 || Math.abs(X-x)>reach+20 || Math.abs(Y-y)>reach+20) continue;
-      const u=Math.cos(A[i+3]), v=Math.sin(A[i+3]), a=G[i+2], b=G[i+3];
-      edge(X+u*d+v*a,Y+v*d-u*a,X+u*d-v*b,Y+v*d+u*b);
-      for (const l of [-a,b]) edge(X-v*l,Y+u*l,X+u*d-v*l,Y+v*d+u*l);
-    }
-  }
-  return (a,b) => {
-    if (wetFoot(a,b) || occ(a,b)) return false;
-    for (const e of edges) {
-      const dx=a-e.X, dy=b-e.Y, k=clamp((dx*e.u+dy*e.v)*e.n,0,1);
-      if ((dx-e.u*k)**2+(dy-e.v*k)**2<.18) return false;
-    }
-    return true;
-  };
+  const edges = U.uYr.value > 2500 ? railings(near.values(), x, y, radius + 10, yard.on, fronts.on) : [];
+  return (a,b) => !wetFoot(a,b) && !occ(a,b) && !edges.some(e => off(e,a,b) < .424);
 }
 // the nearest dry sidewalk, or null when the spot itself will do
 async function landing(x, y) {
@@ -2367,7 +2346,7 @@ const quiet = sound({ button: $('#sound'), look: () => {
   return { ear, speed: st.now ? 1 : st.rate, busy: Math.min(1, (roads.level || .5) / 1.7), rain: sky.id === 'rain' ? .2 + sky.amt : 0, snow: sky.id === 'snow', cars: pick(roads.moving), siren: !still && s, gulls: !still && ear.z < 500 && g && [...g.values()].some(q => q && /gull/i.test(q.name || q.birds?.[0]?.name || '')),
     moving: pick(mv.vis).map(v => ({ id: v.s.kind + ':' + v.q, x: v.x, y: v.y, z: v.z, train: v.s.kind === 1 || v.s.kind === 2, boat: v.s.kind === 3 })), planes: pick(air.vis).map(v => v.s) };
 } });
-window.__m = { lives, lr, rideIn, rideOut, rideAny, idsAt, stations, get under() { return under_; }, lifeGo, lifeOpen, get vsel() { return vsel; }, names: names_, cutMat, CUTS, sky, get ahead() { return ahead; }, setAhead, aheadSee,  quiet, wetWalls, gz: groundZ,  boards: boards_, signs: signs_, PJ, fleet: fleet_, roads, occ, fauna, shop, sign, tool, go, folk, wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
+window.__m = { bump, lives, lr, rideIn, rideOut, rideAny, idsAt, stations, get under() { return under_; }, lifeGo, lifeOpen, get vsel() { return vsel; }, names: names_, cutMat, CUTS, sky, get ahead() { return ahead; }, setAhead, aheadSee,  quiet, wetWalls, gz: groundZ,  boards: boards_, signs: signs_, PJ, fleet: fleet_, roads, occ, fauna, shop, sign, tool, go, folk, wet, air, st, near, blocks, stats, pick, flyTo, setWalk, U, R, THREE, scene, kinds, mv, roads, bench, sunUI, poke, select, clipAt, shAt, cam };
 // The base meshes can download and decode while the ground textures load.
 // Start painting as soon as the textures are ready, as before.
 async function startMap() {
