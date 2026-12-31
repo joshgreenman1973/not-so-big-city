@@ -1,4 +1,4 @@
-// What a visitor in Walk can't pass through: vehicles, tree trunks, railings around tree beds, stoops, fences, poles, carts and tables.
+// What a visitor in Walk can't pass through: vehicles, tree trunks, railings around tree beds, stoops, fences, poles, carts, tables, shelters, subway entrances and other people.
 // Each is a box, a circle or a line on the ground. depth() says how far inside one a spot is, in meters, so someone who
 // starts inside (or has a car pull up on them) can always step out.
 // LENS is the room the camera needs: any nearer and the face of a car or a trunk is cut away and you see through it.
@@ -30,11 +30,11 @@ export function railings(tiles, x, y, reach, fences, stoops, least = 1.3) {
 export const off = (e, a, b) => { const dx = a-e.X, dy = b-e.Y, k = Math.max(0, Math.min(1, (dx*e.u+dy*e.v)*e.n)); return Math.hypot(dx-e.u*k, dy-e.v*k); };
 
 // `street(x, y, r)` gives boxes [x, y, z, along x, along y, half length, half width] and circles [x, y, z, radius] near a spot
-export function bumps({ near, beds, tables, street, ground, shows }) {
-  let bx = 1e9, by = 1e9, at = 0, boxes = [], rounds = [], lines = [];
+export function bumps({ near, beds, tables, street, ground, shows, folk }) {
+  let bx = 1e9, by = 1e9, at = 0, boxes = [], rounds = [], lines = [], z0 = 0, crowd = [], still = 0;
   function gather(x, y) {
     const now = performance.now(); if (Math.hypot(x-bx, y-by) < 3 && now-at < 200) return; bx = x; by = y; at = now;
-    boxes = []; rounds = []; lines = []; const z = ground(x, y), level = q => Math.abs(q-z) < 2.6, show = shows(), here = (X, Y, r) => Math.abs(X-x) < r && Math.abs(Y-y) < r;
+    boxes = []; rounds = []; lines = []; const z = z0 = ground(x, y), level = q => Math.abs(q-z) < 2.6, show = shows(), here = (X, Y, r) => Math.abs(X-x) < r && Math.abs(Y-y) < r;
     const S = street(x, y, 24); for (const b of S.boxes) if (level(b[2])) boxes.push([b[0], b[1], b[3], b[4], b[5]+LENS, b[6]+LENS]);
     for (const c of S.rounds) if (level(c[2])) rounds.push([c[0], c[1], c[3]]);
     for (const b of tables(x, y)) if (here(b[0], b[1], NEAR+3) && level(b[2])) boxes.push([b[0], b[1], b[3], b[4], b[7]+BODY-.1, b[8]+BODY-.1]);
@@ -51,6 +51,9 @@ export function bumps({ near, beds, tables, street, ground, shows }) {
     gather(x, y); let d = 0; me.round = false;
     for (const b of boxes) { const dx = x-b[0], dy = y-b[1], e = Math.min(b[4]-Math.abs(dx*b[2]+dy*b[3]), b[5]-Math.abs(dy*b[2]-dx*b[3])); if (e > d) { d = e; me.round = false; } }
     for (const c of rounds) { const e = c[2]-Math.hypot(x-c[0], y-c[1]); if (e > d) { d = e; me.round = true; } }
+    // people move, so they're looked up again for every frame
+    { const now = performance.now(); if (now-still > 12 || !crowd.at || Math.hypot(crowd.at[0]-x, crowd.at[1]-y) > 1) { still = now; crowd = folk(x, y, 3); crowd.at = [x, y]; } }
+    for (const c of crowd) { if (Math.abs(c[2]-z0) > 1.5) continue; const e = c[3]-Math.hypot(x-c[0], y-c[1]); if (e > d) { d = e; me.round = true; } }
     for (const l of lines) { const e = BODY-off(l, x, y); if (e > d) { d = e; me.round = false; } }
     return d;
   };
@@ -64,6 +67,12 @@ export function bumps({ near, beds, tables, street, ground, shows }) {
     // only a shoulder caught on a corner: ease to that side and carry on
     const l = Math.hypot(dx, dy) || 1, ux = dx/l, uy = dy/l, open = (a, b) => !shut(x+a, y+b) && me.depth(x+a, y+b) < .001;
     for (const w of [.15, .3, .45]) for (const s of [1, -1]) if (open(-uy*w*s, ux*w*s) && open(ux*.35-uy*w*s, uy*.35+ux*w*s)) { const m = Math.min(l*.6, w)*s; if (free(-uy*m, ux*m)) return [x-uy*m, y+ux*m]; }
+    return [x, y];
+  };
+  // the nearest clear spot to one that's inside something
+  me.clear = (x, y, shut) => {
+    if (me.depth(x, y) < .001) return [x, y];
+    for (let r = .5; r < 7; r += .5) for (let k = 0; k < 16; k++) { const a = k*Math.PI/8, X = x+Math.cos(a)*r, Y = y+Math.sin(a)*r; if (!shut(X, Y) && me.depth(X, Y) < .001) return [X, Y]; }
     return [x, y];
   };
   return me;

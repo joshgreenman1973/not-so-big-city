@@ -160,8 +160,25 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
         const dx = q.x-X, dy = q.y-Y, a_ = dx*ux+dy*uy; if (a_ > 4.2 || a_ < -1.4 || Math.abs(p.z-q.z) > 1.2) continue; const l = dy*ux-dx*uy, r = q.clearance+.06; if (Math.abs(l) >= r) continue; const k = soft_(a_ > 0 ? (4.2-a_)/3.4 : (1.4+a_)/1.2); let d = l > 0 ? l-r : l+r; if (d*(sy*ux-sx*uy) < -.02) d = d > 0 ? d-2*r : d+2*r; if (blocked(X-uy*d*1.4, Y+ux*d*1.4)) d = d > 0 ? d-2*r : d+2*r; if (Math.abs(d*k) > best) { best = Math.abs(d*k); m = d*k; } } } sx -= uy*m; sy += ux*m; }
     W2[0] = cx+sx; W2[1] = cy+sy; return W2;
   }
+  // someone looking around in Walk takes up room on the sidewalk too, so people step around them
+  let guest = null, cellOf = 0;
+  function visitor() {
+    const v = me.visitor?.(), O = roads.obstacles, l = guest && O.get(cellOf);
+    if (l) { const i = l.indexOf(guest); if (i >= 0) l.splice(i, 1); }
+    guest = v && { x: v[0], y: v[1], z: v[2], clearance: .8, visitor: true }; if (!guest) return;
+    cellOf = Math.floor(v[0]/2)*32768+Math.floor(v[1]/2); const c = O.get(cellOf); if (c) c.push(guest); else O.set(cellOf, [guest]);
+  }
+  // everyone near a spot, as circles: [x, y, z, radius]. A stroller is a second circle out in front
+  me.bodies = (x, y, r) => {
+    const out = []; if (!me.on || !R0) return out;
+    for (const c of roads.carts.folk.length || roads.fares.length ? sim.folks.concat(roads.carts.folk, roads.fares) : sim.folks) {
+      const X = c.x+(c.ox||0), Y = c.y+(c.oy||0); if (Math.abs(X-x) > r || Math.abs(Y-y) > r) continue;
+      out.push([X, Y, c.z, c.kid ? .42 : .52]); if (c.pram) out.push([X+Math.cos(c.h)*.85, Y+Math.sin(c.h)*.85, c.z, .6]);
+    }
+    return out;
+  };
   function spacing(dt) {
-    grid.clear(); local.length = 0;
+    grid.clear(); local.length = 0; visitor();
     const x = C0 + cam.position.x, y = C0 + cam.position.y; strips(x, y);
     for (const p of sim.folks) {
       if ((p.x-x)**2 + (p.y-y)**2 + (p.z-cam.position.z)**2 > 3600) { if (p.own) { p.own = false; p.rx = null; p.dx = p.dy = 0; } continue; }
@@ -256,8 +273,8 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
       const d2 = (c.x - ex) ** 2 + (c.y - ey) ** 2 + (c.z - ez) ** 2;
       // Use the head's actual position. Distance to the shoes never gets below
       // 1.68 m at eye level, even when the camera is inside someone's coat.
-      if (d2 < 16 && ez - c.z > -.2 && ez - c.z < 2.35 && (c.x + (c.ox || 0) - ex) ** 2 + (c.y + (c.oy || 0) - ey) ** 2 < .56) continue;
-      if (d2 < .8 || !seen(c.x, c.y, c.z + 1) || !c.still && blocked(c.x, c.y)) continue; if (!c.still && !c.lead && !c.with && !c.guest && me.bot?.(c, d2)) continue; if (d2 >= 3600 && d2 < 40000 && !c.still) { const q = roads.carts.around(c.x, c.y), k = .12; c.ox = (c.ox || 0) + ((q ? q[0] : 0) - (c.ox || 0)) * k; c.oy = (c.oy || 0) + ((q ? q[1] : 0) - (c.oy || 0)) * k; } const k = c.k * 9973, a = k % 1, b = k * 7.31 % 1, e = k * 3.77 % 1, g = k * 11.9 % 1, child = !!c.kid, tall = c.tall ? c.tall : child ? .5 + .2 * e : b < .05 ? .84 + .08 * e : .92 + .15 * e;
+      if (d2 < 16 && ez - c.z > -.2 && ez - c.z < 2.35 && (c.x + (c.ox || 0) - ex) ** 2 + (c.y + (c.oy || 0) - ey) ** 2 < .16) continue;
+      if (!seen(c.x, c.y, c.z + 1) || !c.still && blocked(c.x, c.y)) continue; if (!c.still && !c.lead && !c.with && !c.guest && me.bot?.(c, d2)) continue; if (d2 >= 3600 && d2 < 40000 && !c.still) { const q = roads.carts.around(c.x, c.y), k = .12; c.ox = (c.ox || 0) + ((q ? q[0] : 0) - (c.ox || 0)) * k; c.oy = (c.oy || 0) + ((q ? q[1] : 0) - (c.oy || 0)) * k; } const k = c.k * 9973, a = k % 1, b = k * 7.31 % 1, e = k * 3.77 % 1, g = k * 11.9 % 1, child = !!c.kid, tall = c.tall ? c.tall : child ? .5 + .2 * e : b < .05 ? .84 + .08 * e : .92 + .15 * e;
       // who has a stroller or a dog is settled out of view, so nobody's vanishes as the hour changes
       if (near_ && !c.still && !c.lead && (c.pr === undefined || d2 > 90000)) { if (c.pr === undefined) { c.pr = k * 5.13 % 1 / Math.max(1e-6, local_('kids', c.x, c.y)); c.dr = k * 6.37 % 1 / Math.max(1e-6, local_('dogs', c.x, c.y)); } c.pram = !child && c.pr < out; c.dog = !child && !c.pram && c.dr < walkies; }
       const pram = c.pram && d2 < 62500, pup = c.dog && d2 < 62500, held = !pram && share && g * 1.7 % 1 < share && !child && d2 < 62500 && !c.still;

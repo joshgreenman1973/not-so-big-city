@@ -150,7 +150,9 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
   // is there a parked car, a pole or street dining at this point? Turning drivers steer clear of them
   F.solid = (x, y) => { for (const r of W.list) { const dx = x - r.x, dy = y - r.y; if (dx * dx + dy * dy < 9) return true; } for (let i = Math.floor(x / 6) - 1, a = i; a < i + 3; a++) for (let j = Math.floor(y / 6) - 1, b = j; b < j + 3; b++) for (const p of parkedAt.get(a * 32768 + b) || []) { const dx = x - p.x, dy = y - p.y, c = Math.cos(p.angle), s = Math.sin(p.angle); if (Math.abs(dx * c + dy * s) < 2.4 && Math.abs(dy * c - dx * s) < 1) return true; } for (let i = Math.floor(x / 2) - 1, a = i; a < i + 3; a++) for (let j = Math.floor(y / 2) - 1, b = j; b < j + 3; b++) for (const p of obstacles.get(a * 32768 + b) || []) if ((p.x - x) ** 2 + (p.y - y) ** 2 < .12) return true; return !!F.life?.dining?.(x, y, .1); };
   // everything on the street that a person on foot can't walk through, for Walk
-  const bodies = [], extras = new Map(), GIRTH = { docks: .42, benches: .5, phones: .5, alarms: .25, newsstands: 1.2, fountains: .35 };
+  const bodies = [], extras = new Map(), GIRTH = { docks: .42, benches: .5, phones: .5, alarms: .25, fountains: .35 };
+  // [forward, left, length, width] of the walls and seat of a bus shelter, and of a newsstand
+  const PARTS = { shelters: [[-.6, 0, .06, 3.9], [-.04, 1.95, 1.1, .16], [-.32, -.35, .4, 2.3], [.52, -1.95, .07, .07], [.52, 1.95, .07, .07]], newsstands: [[-.15, 0, 1.95, 3.4]] };
   api.solids = (x, y, r) => {
     const boxes = [], rounds = []; if (!radius) return { boxes, rounds };
     const on = q => $(q).checked, box = (X, Y, z, h, long, wide) => { if (Math.abs(X - x) < r && Math.abs(Y - y) < r) boxes.push([X, Y, z, Math.cos(h), Math.sin(h), long / 2, wide / 2]); };
@@ -158,8 +160,9 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     for (const b of buses.values()) if (b.X !== undefined && b.seen >= bn - 1) box(b.X, b.Y, b.Z, b.H, 14.3, 2.6);
     if (on('parked')) for (let i = Math.floor((x - r) / 6); i <= (x + r) / 6; i++) for (let j = Math.floor((y - r) / 6); j <= (y + r) / 6; j++) for (const p of parkedAt.get(i * 32768 + j) || []) { if (carts.taken(p.x, p.y) || life.taken(p.x, p.y) || W.moved(p)) continue; const k = kindOf(p.id); box(p.x, p.y, p.z, p.angle, k === 'moto' ? 2.1 : k === 'van' ? 6.1 : k === 'pickup' ? 5.75 : 4.88, k === 'moto' ? .8 : 1.95); }
     if (on('carts')) for (const v of carts.list) box(v.x, v.y, v.z, v.a, v.truck ? 6.8 : 1.3, v.truck ? 2.3 : 2.1);
-    if (on('fixtures')) for (let i = Math.floor((x - r) / 2); i <= (x + r) / 2; i++) for (let j = Math.floor((y - r) / 2); j <= (y + r) / 2; j++) for (const p of obstacles.get(i * 32768 + j) || []) rounds.push([p.x, p.y, p.z, p.clearance - .03]);
-    if (on('fixtures')) for (let i = Math.floor((x - r) / 8); i <= (x + r) / 8; i++) for (let j = Math.floor((y - r) / 8); j <= (y + r) / 8; j++) for (const p of extras.get(i * 32768 + j) || []) rounds.push([p.x, p.y, p.z, GIRTH[p.field] + .25]);
+    if (on('fixtures')) for (let i = Math.floor((x - r) / 2); i <= (x + r) / 2; i++) for (let j = Math.floor((y - r) / 2); j <= (y + r) / 2; j++) for (const p of obstacles.get(i * 32768 + j) || []) if (!p.visitor) rounds.push([p.x, p.y, p.z, p.clearance - .03]);
+    if (on('fixtures')) for (let i = Math.floor((x - r) / 8); i <= (x + r) / 8; i++) for (let j = Math.floor((y - r) / 8); j <= (y + r) / 8; j++) for (const p of extras.get(i * 32768 + j) || []) { const parts = PARTS[p.field]; if (!parts) { rounds.push([p.x, p.y, p.z, GIRTH[p.field] + .25]); continue; } const c = Math.cos(p.angle), s = Math.sin(p.angle); for (const [u, v, l, w] of parts) box(p.x + c * u - s * v, p.y + s * u + c * v, p.z, p.angle, l, w); }
+    if (on('fixtures')) { const E = stairs.solids(x, y, r); for (const b of E.boxes) box(...b); for (const p of E.posts) rounds.push([p[0], p[1], p[2], p[3] + .4]); }
     if (on('carts')) for (const c of life.bays) box(c.x, c.y, c.z, c.a, c.half * 2, 6);
     return { boxes, rounds };
   };
@@ -215,7 +218,7 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     for(const p of points) {
       const r=radii[p.field];
       if(r) reserve(p,r);
-      if(GIRTH[p.field]) { const k=Math.floor(p.x/8)*32768+Math.floor(p.y/8), l=extras.get(k); if(l) l.push(p); else extras.set(k,[p]); }
+      if(GIRTH[p.field]||PARTS[p.field]) { const k=Math.floor(p.x/8)*32768+Math.floor(p.y/8), l=extras.get(k); if(l) l.push(p); else extras.set(k,[p]); }
     }
   }
   const matrix = new THREE.Matrix4();
