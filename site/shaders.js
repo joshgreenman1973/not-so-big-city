@@ -1049,7 +1049,7 @@ void main(){
 export const streetFS = COMMON + LIGHT + HID + `
 uniform float uDusk,uBlink; in vec3 vW,vN,vC,vQ; flat in float vPart,vOn; layout(location=0) out vec4 o;
 #ifdef TRAIN
-uniform sampler2D uSym;
+uniform sampler2D uSym,uBus;
 #endif
 #ifdef FIXTURE
 uniform sampler2D uSheet; // digits, hand, walking person and kiosk screens, drawn by site/sheet.js
@@ -1125,6 +1125,13 @@ void main(){
   }
 #endif
   if(part==23) light+=vec3(1.,.92,.76)*uNight*min(vOn,1.)*(.62+.2*sin(floor(vQ.x*.75)*7.));
+#ifdef TRAIN
+  if(part==21&&vC.b>999.5){ // a bus's own route and destination, in rows of small amber lights
+    vec2 q=vQ.x>6.?vec2(vQ.y/1.75+.5,(vQ.z-2.84)/.25+.5):vQ.x<-6.?vec2(.5-vQ.y/.92,(vQ.z-2.86)/.23+.5):vec2((vQ.x-2.2)/1.7,(vQ.z-2.62)/.24); bool rear=vQ.x<-6.; q=clamp(q,.01,.99);
+    float i=floor(vC.b-999.5); vec2 u=vec2(mod(i,2.)*528.+(rear?336.+q.x*192.:q.x*336.),(floor(i/2.)+1.-q.y)*48.)/vec2(1056.,1536.); float ink=texture(uBus,u).r;
+    vec2 g=q*(rear?vec2(80.,20.):vec2(140.,20.)), e=fract(g)-.5; float dots=mix(1.-smoothstep(.10,.30,dot(e,e)),.72,smoothstep(.2,.7,fwidth(g.y))); light+=vec3(2.3,.95,.14)*ink*dots*(.75+.55*uNight); }
+  else
+#endif
   if(part==21){ vec2 g=vec2(vQ.x+vQ.y,vQ.z)*vec2(14.,23.), q=fract(g); float t=step(.42,ign(floor(g)*7.+3.))*step(.15,fract(g.x/6.)); float far=smoothstep(.3,1.2,fwidth(vQ.z)*23.); light+=vec3(1.6,.62,.08)*mix(t*step(.18,q.x)*step(.18,q.y),.45,far)*(.35+.65*uNight); }
   light+=glow;
   if(part==31) light+=vec3(1.3,1.22,.85)*uNight*min(vOn,1.);

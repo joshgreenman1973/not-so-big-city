@@ -77,15 +77,46 @@ function crown(W){const n=7,st=17,H=n*st+62,[c,g]=cv(W+28,H+92),cx=(W+28)/2|0,S=
     const m=Math.max(3,11-k);for(let i=0;i<m;i++){const a=(i+.5)/m*Math.PI,x=cx+Math.cos(a)*(w/2-11)|0,y=t-Math.sin(a)*(h-12)|0;if(y>t-5)continue;for(let j=0;j<7;j++)R(g,x-(j>>1),y-3+j,(j>>1)*2+1,1,'#283850');wins.push([x-2,y,5,4,.1,4]);wins.push([x-1,y-3,3,3,.1,4])}}
   for(const s of[-1,1]){const x=cx+s*(W/2);R(g,s>0?x:x-12,by-8,12,4,li);R(g,s>0?x:x-12,by-4,12,2,d);R(g,s>0?x+9:x-13,by-11,4,5,S)}return[outline(c),wins]}
 
+// ---------- schools: classrooms with blackboards, a library, a lunchroom and an art room
+const isSchool=b=>/^W/.test(b.c)&&!/Comfort Station/i.test(b.n||'')&&b.bin!==4619850;
+// How full a school is: classes, then after-school programs, then nobody. Closed on weekends and in summer
+function schoolFull(){const h=st.min/60,d=st.day?new Date(st.year||2026,0,st.day).getDay():1;if(st.season==='summer'||d===0||d===6)return 0;return h>=8+1/3&&h<14+2/3?1:h>=14+2/3&&h<18?.35:0}
+function classrooms(g,b,P,{x0,x1,y0,y1,ox,oy,r,full}){
+  const old=/^W[5-7]/.test(b.c),RW=138,RH=118,ok=(x,y,w,h)=>[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].every(([a,q])=>{const X=span(P,q);for(let i=0;i+1<X.length;i+=2)if(a>X[i]+4&&a<X[i+1]-4)return 1;return 0}),
+    at=(p,d,x,y,pose)=>g.drawImage(person(p,d,0,0,pose),x+ox-12|0,y+oy-(pose?26:30)|0),kid=(x,y,d,pose)=>at(who(b.bin%9999+x*7+y|0,{hat:0,bag:0,...old?{}:{kid:1,beard:0}}),d,x,y,pose),teacher=(x,y)=>at(who(b.bin%9999+x*5+y|0,{hat:0,bag:0}),0,x,y,''),
+    box=(x,y,w,h,c)=>R(g,x+ox|0,y+oy|0,w,h,c),desk=(x,y)=>{box(x,y,20,7,'#d8a860');box(x,y,20,2,'#f0cc88');box(x,y+7,2,5,'#8890a0');box(x+18,y+7,2,5,'#8890a0');box(x+4,y+2,7,4,'#f8f8f0');box(x+13,y+3,4,1,pick(TOPS,r()))},
+    shelf=(x,y)=>{box(x,y,24,19,'#805030');for(const v of[2,11])for(let i=0;i<7;i++)box(x+2+i*3,y+v,2,6,pick(TOPS,r()));box(x,y+8,24,2,'#a87848')};
+  const cols=Math.max(1,Math.round((x1-x0-8)/RW)),rows=Math.max(1,Math.round((y1-y0-10)/RH)),w=(x1-x0-8)/cols,h=(y1-y0-10)/rows;let n=0;
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const X=Math.round(x0+4+i*w),Y=Math.round(y0+4+j*h),mx=Math.round(X+w/2);if(!ok(mx-8,Y+h/2-8,16,16))continue;
+    // the wall between rooms, with a doorway, and the wall at the front that holds the blackboard
+    if(j)for(let x=X;x<X+w;x++)if(ok(x,Y-12,1,14)){box(x,Y-14,1,14,'#c8d0b0');box(x,Y-14,1,2,'#f0f0dc');box(x,Y-2,1,2,'#98a080')}
+    if(i)for(let y=Y;y<Y+h-34;y++)if(ok(X-1,y,3,1)){box(X-1,y-8,3,9,'#a8b090');box(X-1,y-8,3,1,'#f0f0dc')}
+    const k=n++,kind=k%7===2?'library':k%7===4?'lunch':k%7===5?'art':'class',on=q=>r()<q*full;
+    const front=(d=0)=>ok(mx-34,Y+4,68,8)&&!d;
+    if(kind==='class'&&w>84){
+      if(front()){box(mx-33,Y-13,66,13,'#805030');box(mx-31,Y-11,62,9,'#285040');txt(g,pick(old?['MIDTERM FRI','CHAPTER 6','QUIZ TODAY']:['ABC 123','1 2 3 4 5','READ PG 12','HELLO','CAT HAT BAT','MAPS TODAY','QUIZ FRI'],(k*3%7+.5)/7),mx+ox-26|0,Y+oy-10|0,'#e8f0e0');box(mx-31,Y-2,62,1,'#d8a860')}
+      box(mx+18,Y+15,26,9,'#905830');box(mx+18,Y+15,26,2,'#b88048');box(mx+22,Y+11,5,5,'#d83838');box(mx+36,Y+9,6,6,'#4888c0');box(mx+38,Y+11,2,2,'#58a048');if(full)teacher(mx-6,Y+32);
+      for(let y=Y+42;y<Y+h-24;y+=30)for(let x=X+12;x<X+w-24;x+=28){if(!ok(x,y,22,24))continue;desk(x,y);if(on(.88))kid(x+10,y+24,2,'sit');else box(x+5,y+13,10,6,'#4878a8')}
+    }else if(kind==='library'){
+      for(let x=X+8;x<X+w-28;x+=26)if(ok(x,Y+2,24,18))shelf(x,Y+1);const a=mx-34,c=Y+26,H=ok(a,c,68,40)?40:28;if(ok(a,c,68,H)){box(a,c,68,H,'#b84848');box(a+3,c+3,62,H-6,'#e0a850');box(a+7,c+7,54,H-14,'#4878a8');if(full)teacher(mx,c+16);for(let q=0;q<5;q++)if(on(.9))kid(a+8+q*13,c+H+(q%2)*3,2,'sit')}
+    }else if(kind==='lunch'){
+      for(let y=Y+20;y<Y+h-30;y+=40)if(ok(X+14,y,w-32,26)){for(let x=X+20;x<X+w-24;x+=20)if(on(.7))kid(x+4,y+4,0,'sit');box(X+14,y,w-32,9,'#e8e4d8');box(X+14,y+9,w-32,2,'#a8a498');for(let x=X+20;x<X+w-28;x+=20){box(x,y+3,10,4,pick(['#d86048','#58a048','#e0b040'],r()));box(x+11,y+2,2,4,'#f8f8f8')}for(let x=X+24;x<X+w-24;x+=20)if(on(.6))kid(x+4,y+26,2,'sit')}
+    }else if(kind==='art'){
+      for(let y=Y+20;y<Y+h-34;y+=38)for(let x=X+14;x<X+w-26;x+=36){if(!ok(x,y,22,30))continue;box(x+2,y+14,2,9,'#805030');box(x+16,y+14,2,9,'#805030');box(x,y-2,20,17,'#a87848');box(x+2,y,16,13,'#f8f8f0');const c=pick(TOPS,r());box(x+4,y+6,12,5,c);box(x+10,y+2,4,4,'#f0c038');if(on(.8))kid(x+10,y+36,2,'')}
+    }
+    if(ok(X+6,Y+h-32,12,24)&&kind!=='lunch'){box(X+7,Y+h-20,8,8,'#a86848');box(X+4,Y+h-32,14,12,'#488848');box(X+6,Y+h-31,5,4,'#70b060')}
+  }}
+
 // ---------- a building with its upper floors lifted off
-function inside(b,P,o){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}const wh=17,[c,g]=cv(x1-x0+8,y1-y0+wh+14),ox=4-x0,oy=wh+6-y0,r=rng(b.bin+3),n=x1-x0,sh=b.shops[0],cl=b.c,home=/^[ABCDRSZ]/.test(cl)&&!/^R[BCK]/.test(cl),kd=b.bin===GCT?'gct':/^M/.test(cl)?'church':sh&&n<420?'shop':home?'home':'office',kk=sh?KIND[sh[5]]:'';
-  const fl={gct:'#d8ccb0',church:'#a87850',shop:pick(['#c8a878','#d0c8b8','#a87850','#b8b0a8'],r()),home:pick(['#b88858','#a87848','#c89868'],r()),office:pick(['#b8b8bc','#8898a0','#a8a090','#c0b8a8'],r())}[kd],wl=kd==='home'?pick(['#d8c8a8','#b8c8b8','#c8b0a8','#a8b8c8'],r()):kd==='shop'?pick(['#e8dcc8','#b86050','#508078','#d8b060'],r()):'#d8d4cc';
+function inside(b,P,o){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of P){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}const wh=17,[c,g]=cv(x1-x0+8,y1-y0+wh+14),ox=4-x0,oy=wh+6-y0,r=rng(b.bin+3),n=x1-x0,sh=b.shops[0],cl=b.c,home=/^[ABCDRSZ]/.test(cl)&&!/^R[BCK]/.test(cl),kd=b.bin===GCT?'gct':/^M/.test(cl)?'church':isSchool(b)?'school':sh&&n<420?'shop':home?'home':'office',kk=sh?KIND[sh[5]]:'';
+  const fl={school:'#d0bc90',gct:'#d8ccb0',church:'#a87850',shop:pick(['#c8a878','#d0c8b8','#a87850','#b8b0a8'],r()),home:pick(['#b88858','#a87848','#c89868'],r()),office:pick(['#b8b8bc','#8898a0','#a8a090','#c0b8a8'],r())}[kd],wl=kd==='home'?pick(['#d8c8a8','#b8c8b8','#c8b0a8','#a8b8c8'],r()):kd==='shop'?pick(['#e8dcc8','#b86050','#508078','#d8b060'],r()):'#d8d4cc';
   fillP(g,P,fl,ox,oy);const wood=kd==='home'||kd==='church';for(let y=Math.round(y0)+2;y<y1-1;y+=wood?5:12){const X=span(P,y+.5);for(let i=0;i+1<X.length;i+=2){R(g,X[i]+ox,y+oy,X[i+1]-X[i],1,tone(fl,-.13));if(wood)for(let x=X[i]+(y*7%23);x<X[i+1]-1;x+=23)R(g,x+ox,y+oy,1,5,tone(fl,-.13))}}if(!wood)for(let x=Math.ceil(x0/12)*12;x<x1;x+=12)for(let y=Math.round(y0);y<y1;y++){const X=span(P,y+.5);for(let i=0;i+1<X.length;i+=2)if(x>X[i]&&x<X[i+1])R(g,x+ox,y+oy,1,1,tone(fl,-.1))}
   // the far wall, seen from inside, and a low edge all round
   const tp=new Float32Array(n+1).fill(1e9),pr=new Float32Array(n+1).fill(-1e9);P.forEach((a,i)=>{const q=P[(i+1)%P.length];if(a[0]===q[0]){for(let y=Math.min(a[1],q[1]);y<Math.max(a[1],q[1]);y++){R(g,a[0]+ox-(q[1]>a[1]?2:0),y+oy-6,3,7,tone(wl,-.35));R(g,a[0]+ox-(q[1]>a[1]?2:0),y+oy-6,3,1,tone(wl,.3))}return}const lo=Math.min(a[0],q[0]),hi=Math.max(a[0],q[0]);for(let x=lo;x<hi;x++){const y=a[1]+(x+.5-a[0])*(q[1]-a[1])/(q[0]-a[0]),k=x-x0|0;tp[k]=Math.min(tp[k],y);pr[k]=Math.max(pr[k],y)}});
   for(let i=0;i<n;i++){const y=Math.round(tp[i])+oy;R(g,i+4,y-wh,1,wh+1,wl);R(g,i+4,y-wh,1,2,tone(wl,.5));R(g,i+4,y-2,1,2,tone(wl,-.35));if(i%46>30&&i%46<40&&kd!=='gct'){R(g,i+4,y-13,1,8,i%46===31||i%46===39?'#604830':pick(['#5888a8','#c87850','#68a068'],N1(i/46|0,b.bin)))}}
   const ok=(x,y,w,h)=>[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].every(([a,q])=>{const X=span(P,q);for(let i=0;i+1<X.length;i+=2)if(a>X[i]+4&&a<X[i+1]-4)return 1;return 0}),put=(q,x,y)=>g.drawImage(q,x+ox|0,y+oy|0),sit=(x,y,d=0)=>put(person(who(b.bin%9999+x*7+y|0,{hat:0,bag:0}),d,0,0,'sit'),x-12,y-26),stand=(x,y,d=0)=>put(person(who(b.bin%9999+x*5+y|0),d,0,0),x-12,y-30);
   if(kd==='gct'){const mx=(x0+x1)/2,my=y1-150;for(let y=-26;y<=26;y++){const q=Math.sqrt(676-y*y)|0;R(g,mx-q+ox,my+y*.7+oy,q*2,2,'#c8b890')}R(g,mx-14+ox,my-12+oy,28,18,INK);R(g,mx-13+ox,my-11+oy,26,16,'#c09848');R(g,mx-13+ox,my-11+oy,26,3,'#f0d088');R(g,mx-11+ox,my-6+oy,22,6,'#304860');R(g,mx-2+ox,my-22+oy,4,11,'#c09848');R(g,mx-5+ox,my-31+oy,10,10,'#f0d088');R(g,mx-3+ox,my-29+oy,6,6,'#f8f8f0');R(g,mx+ox,my-28+oy,1,3,INK);for(let i=0;i<90;i++){const x=x0+20+r()*(n-40),y=y0+20+r()*(y1-y0-40);if(ok(x-6,y-4,12,6)&&Math.hypot(x-mx,y-my)>34)stand(x|0,y|0,r()*4|0)}}
+  else if(kd==='school')classrooms(g,b,P,{x0,x1,y0,y1,ox,oy,r,full:o.full??1});
   else{const sx=kd==='office'?34:30,sy=kd==='church'?22:32;let lift=0;for(let y=Math.round(y0)+12;y<y1-24;y+=sy)for(let x=Math.round(x0)+8;x<x1-24;x+=sx){if(!ok(x,y,26,22)||r()<.16)continue;const X=x+ox,Y=y+oy,q=r();
     if(kd==='church'){R(g,X,Y+8,28,6,'#704020');R(g,X,Y+8,28,2,'#986038');if(q<.2)sit(x+14,y+9,2)}
     else if(kd==='office'){if(!lift&&y>y0+(y1-y0)*.35){lift=1;for(let i=0;i<3;i++){R(g,X+i*11,Y-6,10,18,'#586068');R(g,X+i*11+1,Y-3,8,15,'#a8b0b8');R(g,X+i*11+5,Y-3,1,15,'#586068')}continue}if(q<.7){R(g,X+2,Y+8,22,8,'#b08858');R(g,X+2,Y+8,22,2,'#d0a878');R(g,X+2,Y+16,22,3,'#705030');R(g,X+9,Y+1,8,7,INK);R(g,X+10,Y+2,6,5,'#68b0d8');if(q<.42)sit(x+13,y+6)}else if(q<.8){R(g,X+8,Y+10,7,8,'#a86848');R(g,X+5,Y,13,11,'#488848');R(g,X+7,Y+1,5,4,'#70b060')}else if(q<.9){R(g,X+2,Y+4,20,12,'#4870a0');R(g,X+2,Y+4,20,3,'#6890c0');R(g,X+2,Y+13,20,3,'#305078')}else stand(x+13,y+18,r()*4|0)}

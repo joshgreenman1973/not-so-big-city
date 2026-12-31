@@ -252,7 +252,7 @@ if(seaside){
 }
 fitView();
 const a=performance.now();redo(1);
-window.__p={builds:()=>builds,LIGHTS,lanes,st,me,cars,folk,ft,D,T,items:()=>items,ms:()=>performance.now()-a,built:performance.now()-a,redo,zoom,tap,center,step,route,free,city};
+window.__p={builds:()=>builds,inside,isSchool,LIGHTS,lanes,st,me,cars,folk,ft,D,T,items:()=>items,ms:()=>performance.now()-a,built:performance.now()-a,redo,zoom,tap,center,step,route,free,city};
 const run=st.run;st.run=0;for(let i=0;i<60;i++)step(.05);st.run=run;
 center();clock();$('#load').hidden=true;
 $('#place').value=D.id;$('#place').onchange=e=>{e.target.blur();switchPlace(e.target.value)};
