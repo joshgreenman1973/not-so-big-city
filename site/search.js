@@ -79,7 +79,9 @@ export function search({places, stations, work, format, visit, focus, vessels, m
   window.visualViewport?.addEventListener('resize',fitResults);
   window.visualViewport?.addEventListener('scroll',fitResults);
   const results = form.querySelector('#res'), feedback = form.querySelector('#feedback');
-  let hits = [], current = -1, generation = 0, submitted = -1, timer, remote;
+  // Keep only chosen destinations, in memory for this page. Never store typed queries.
+  const recent = [], forget = form.querySelector('#forgetPlaces');
+  let hits = [], current = -1, generation = 0, submitted = -1, pending = false, timer, remote;
   const cache = new Map();
   function shard(key) {
     if (!cache.has(key)) {
@@ -106,7 +108,8 @@ export function search({places, stations, work, format, visit, focus, vessels, m
     el.scrollIntoView({block:'nearest'});
     q.setAttribute('aria-activedescendant',el.id);
   }
-  function draw(groups, note='') {
+  function draw(groups, note='', partial=false) {
+    pending=partial;
     const active=hits[current];
     hits=[]; results.replaceChildren();
     for (const [title,rows] of groups) {
@@ -122,11 +125,20 @@ export function search({places, stations, work, format, visit, focus, vessels, m
     highlight(hits.indexOf(active)); feedback.textContent=note;
     // Enter can beat the compressed local index or the address service.
     // A later edit or closing the list invalidates that submission.
-    if(submitted===generation && hits.length) choose(hits[0]);
+    if(!partial && submitted===generation && hits.length) choose(hits[0]);
   }
   function cancel() { generation++; clearTimeout(timer); remote?.abort(); }
   function close() { cancel(); form.classList.remove('on'); q.setAttribute('aria-expanded','false'); highlight(-1); }
-  function choose(hit) { close(); q.value=hit.name; q.blur(); visit(hit); }
+  function choose(hit) {
+    close();
+    if(!hit.ship && !hit.pix && !hit.film && !hit.distance){
+      const i=recent.findIndex(r=>r.name===hit.name && r.meta===hit.meta && r.bin===hit.bin);
+      if(i>=0) recent.splice(i,1);
+      recent.unshift(hit);
+      if(recent.length>5) recent.pop();
+    }
+    q.value=hit.name; q.blur(); visit(hit);
+  }
   async function find() {
     cancel(); current=-1;
     const id=generation, value=q.value.trim(), term=normalize(value);
@@ -135,11 +147,14 @@ export function search({places, stations, work, format, visit, focus, vessels, m
       q.setAttribute('aria-expanded','true');
       fitResults();
     }
-    drop.scrollTop=0;
+    drop.scrollTop=0; forget.hidden=true;
     if(!term) {
-      const explore=['Explore the city',places.filter(p=>!p.secret)];
+      const explore=['Explore the city',places.filter(p=>!p.secret && !recent.includes(p))];
       const request=nearby?.();
-      if (!request) return draw([explore]);
+      if (!request) {
+        forget.hidden=!recent.length;
+        return draw([['Recent places',recent],explore]);
+      }
       draw([],'Looking near the center of the map…');
       try {
         const list=await request;
@@ -158,7 +173,7 @@ export function search({places, stations, work, format, visit, focus, vessels, m
     const ships=term.length>=3 && /[a-z]/.test(term) ? vessels?.(term) || [] : [];
     const groups=[['Places',local],['Stations',train]];
     if(term.length<2) return draw(groups);
-    draw(groups,'Searching…');
+    draw(groups,'Searching…',true);
     const mapped=mapMatches ? mapMatches(term,focus(),local).catch(()=>[]) : [];
     let failed=false;
     const school=schoolQuery(term);
@@ -184,7 +199,11 @@ export function search({places, stations, work, format, visit, focus, vessels, m
     const near=focus(), dist=r=>(r.x-near.x)**2+(r.y-near.y)**2, rank=r=>r.match===term?0:r.match.startsWith(term)?1:2, known=groups.flatMap(g=>g[1]);
     civic=civic.filter(r=>!known.some(h=>h.bin&&h.bin===r.bin&&(h.match.startsWith(r.match)||r.match===normalize(h.name)))).sort((a,b)=>rank(a)-rank(b)||dist(a)-dist(b)).slice(0,5);
     businesses=businesses.filter(s=>!civic.some(r=>r.bin===s.bin&&businessName(r.name)===s.match));
-    areas=areas.filter(p=>!known.some(q=>q.bin && q.bin===p.bin && normalize(q.name)===p.match));
+    // Keep a landmark's aliases and ranking when the building index has the
+    // same record. A generic building row would lose both.
+    const buildings=groups.find(g=>g[0]==='Buildings');
+    if(buildings) buildings[1]=buildings[1].filter(q=>!areas.some(p=>p.bin && p.bin===q.bin && normalize(q.name)===p.match));
+    areas=areas.filter(p=>!local.some(q=>q.bin && q.bin===p.bin));
     if (areas.length) groups.push(['On the map',areas]);
     groups.splice(number?2:1,0,['Schools, worship, culture and health',civic],['Storefronts',businesses]);
     if(ships.length) groups.splice(ships[0].rank===0?1:groups.length,0,['Ships in the recording',ships]);
@@ -235,9 +254,18 @@ export function search({places, stations, work, format, visit, focus, vessels, m
   };
   form.onsubmit=e=>{
     e.preventDefault();
-    if(hits.length) choose(hits[Math.max(0,current)]);
+    if(hits.length && (!pending || current>=0)) choose(hits[Math.max(0,current)]);
     else if(q.value.trim()) submitted=generation;
   };
+  const clear=form.querySelector('#clearSearch');
+  clear.onmousedown=e=>e.preventDefault();
+  clear.onclick=()=>{
+    q.value='';
+    if(document.activeElement===q) find();
+    else q.focus();
+  };
+  forget.onmousedown=e=>e.preventDefault();
+  forget.onclick=()=>{recent.length=0;if(document.activeElement===q)find();else q.focus()};
   results.onmousedown=e=>e.preventDefault();
   form.onfocusout=e=>{if(!form.contains(e.relatedTarget))close();};
   document.addEventListener('pointerdown',e=>{if(!form.contains(e.target))close();});

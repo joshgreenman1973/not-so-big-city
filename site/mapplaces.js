@@ -10,7 +10,12 @@ const nicknames = {
   'Verrazzano-Narrows Bridge':['verrazano bridge','verrazzano bridge'],
   'RFK Bridge':['triborough bridge','robert f kennedy bridge'],
   'George Washington Bridge':['gwb'], 'Queensboro Bridge':['59th street bridge'],
-  'Met Museum':['metropolitan museum of art'], 'Museum of Modern Art':['moma']
+  'Met Museum':['metropolitan museum of art','the met','met museum of art'], 'Museum of Modern Art':['moma'],
+  'Empire State Building':['empire','empire state','esb'], 'Chrysler Building':['chrysler'],
+  'Madison Square Garden':['msg','madison sq garden'], 'Grand Central Terminal':['grand central','grand central station','gct'],
+  'One World Trade Center':['one wtc','1 wtc','freedom tower'], 'United Nations':['un headquarters'],
+  'Guggenheim Museum':['guggenheim','the guggenheim'], 'Radio City Music Hall':['radio city'],
+  'Barclays Center':['barclays'], 'Arthur Ashe Stadium':['arthur ashe']
 };
 const ranges = {B:36500, h:2200, p:1900, i:2750, b:2400, w:6700};
 let catalogue;

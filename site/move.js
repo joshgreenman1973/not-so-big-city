@@ -137,7 +137,33 @@ export function movers({ R, U, work, cam, small }) {
     drv.sweep(T); tg.instanceCount = tn; ta.clearUpdateRanges(); if (tn) ta.addUpdateRange(0, tn * 4); ta.needsUpdate = true; mv.n = n; g.instanceCount = n; for (const a of A) { a.clearUpdateRanges(); if (n) a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
     for (const t in full) { const F = full[t]; F.q.visible = F.n > 0; if (!F.n) continue; F.G.instanceCount = F.n; for (const a of F.v) { a.clearUpdateRanges(); a.addUpdateRange(0, F.n * 4); a.needsUpdate = true; } }
   };
-  mv.at = at; mv.full = full; mv.car = CAR; mv.where = (s, q, off, T) => { const p = s.tp[q], t = T + off - s.ts[q]; if (t < 0 || t > s.td[q]) return null; const v = s.kind === 1 || s.kind === 2 ? speedOf(s, p, t / s.td[q], s.td[q]) : 0, d = s.kind ? along(s, p, t / s.td[q], s.td[q]) : drv.all.get(q * 2 + (off ? 1 : 0))?.d ?? ride(s, q, p, t, s.td[q]), k = s.k; at(s, s.pp[p], d); return { v, x: P[0], y: P[1], z: P[2], kd: P[3], d, k, p, t, du: s.td[q], n: s.pn[p] }; };
+  mv.at = at; mv.full = full; mv.car = CAR;
+  mv.where = (s, q, off, T) => {
+    const p = s.tp[q], t = T + off - s.ts[q], du = s.td[q], n = s.pn[p];
+    if (t < 0 || t > du) return null;
+    const v = s.kind === 1 || s.kind === 2 ? speedOf(s, p, t / du, du) : 0;
+    const bus = !s.kind && drv.all.get(q * 2 + (off ? 1 : 0));
+    let d, k;
+    if (bus && bus.p === p) {
+      // A bus in traffic may be ahead of or behind its timetable. Its cached
+      // position bypasses ride(), so s.k here could belong to any other bus.
+      d = bus.d;
+      settle(s, p);
+      const a = s.po[p];
+      let hi = n - 1;
+      k = 0;
+      while (k < hi) {
+        const mid = (k + hi + 1) >> 1;
+        if (s.pd[a + mid] <= d + .5) k = mid;
+        else hi = mid - 1;
+      }
+    } else {
+      d = s.kind ? along(s, p, t / du, du) : ride(s, q, p, t, du);
+      k = s.k;
+    }
+    at(s, s.pp[p], d);
+    return { v, x: P[0], y: P[1], z: P[2], kd: P[3], d, k, p, t, du, n };
+  };
   mv.heading = (s, p, d) => { at(s, s.pp[p], d + 8); const a = P[0], b = P[1]; at(s, s.pp[p], d - 8); return Math.atan2(a - P[0], b - P[1]); };
   mv.draw = (depth, nf, W, H, dt) => { const goal = mv.xOn ? 1 : 0; mv.x += Math.sign(goal - mv.x) * Math.min(Math.abs(goal - mv.x), dt * 2.6); D.uD.value = depth; D.uNF.value.copy(nf); u.uX.value = mv.x > .5 || mv.onlyTrains ? 1 : 0; const hi = Math.min(1, cam.position.z / 26000); u.uMinPx.value = mv.only ? 3.5 : mv.x > .5 ? 2.6 : (small ? 1.6 : 1.8) - .75 * hi; lu.uView.value.set(W / 2, H / 2); lu.uA.value = mv.onlyTrains ? 1 : mv.x; if ((mv.onlyTrains || mv.x > .01) && mv.sub) R.render(lines, cam); if (n) R.render(scene, cam); if (mv.x < .5) R.render(near, cam); if (tn) { tu.uView.value.set(W / 2, H / 2); tu.uR.value = R.getPixelRatio(); R.render(over, cam); } };
   // nearest vehicle to a tap

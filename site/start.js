@@ -8,6 +8,8 @@ if (!location.hash && !new URLSearchParams(location.search).has('at') && !docume
   document.querySelector('#intro').hidden = menu;
 }
 const icons = {
+  previous: '<path d="M20 12H4m7-7-7 7 7 7"/>',
+  next: '<path d="M4 12h16m-7-7 7 7-7 7"/>',
   search: '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
   help: '<circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.3c-1.5 1-2 1.3-2 2.7m0 3v.1"/>',
   share: '<path d="m4 12 16-9-5 18-4-7-7-2Zm7 2 9-11"/>',
@@ -45,7 +47,9 @@ document.querySelector('#help').onclick = () => guide.showModal();
 for (const dialog of document.querySelectorAll('dialog')) {
   dialog.querySelector('.x').onclick = () => dialog.close();
   dialog.addEventListener('click', e => {
-    if (e.target === dialog && !dialog.matches(':hover')) dialog.close();
+    if (e.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
   });
 }
 function failure(message) {

@@ -767,7 +767,7 @@ function planeHit(px, py, z) { const v = v3((px + .5) / W_ * 2 - 1, 1 - (py + .5
 // ---------- moving about
 const lim = () => { st.x = clamp(st.x, 200, 47600); st.y = clamp(st.y, -1200, 47000); st.d = clamp(st.d, 45, 92000); st.tilt = clamp(st.tilt, 4, 90); st.az = (st.az % 360 + 360) % 360; const z = groundZ(st.x, st.y); st.z += (z - st.z) * (st.d < 400 ? .5 : 1); hashSoon(); poke(); };
 let fly = null; const keys = new Set();
-function flyTo(o, ms) { const a = { ...st }; const dx = (o.x ?? st.x) - st.x, dy = (o.y ?? st.y) - st.y, far_ = Math.hypot(dx, dy), d1 = o.d ?? st.d; let da = (o.az ?? st.az) - st.az; da = ((da + 540) % 360) - 180; const up = Math.max(Math.max(st.d, d1), Math.min(26000, far_ * .9)); fly = { a, dx, dy, da, d1, t1: o.tilt ?? st.tilt, up, t0: performance.now(), ms: matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : ms ?? clamp(900 + far_ * .12, 900, 3400), then: o.then }; }
+function flyTo(o, ms) { const a = { ...st }; const dx = (o.x ?? st.x) - st.x, dy = (o.y ?? st.y) - st.y, far_ = Math.hypot(dx, dy), d1 = o.d ?? st.d; let da = (o.az ?? st.az) - st.az; da = ((da + 540) % 360) - 180; const up = Math.max(Math.max(st.d, d1), Math.min(26000, far_ * .9)); fly = { a, dx, dy, da, d1, t1: o.tilt ?? st.tilt, up, t0: performance.now(), ms: matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : ms ?? clamp(900 + far_ * .12, 900, 3400), then: o.then, bin: o.bin }; }
 function occ(x, y) { const t = near.get((x / 500 | 0) + '-' + (y / 500 | 0)); if (!t || !t.info || !t.info.occ) return false; const i = Math.floor(x - t.i * 500), j = Math.floor(y - t.j * 500), k = j * 500 + i; return (t.info.occ[k >> 3] >> (k & 7)) & 1; }
 function step(dx, dy) { if (st.pz != null || st.bus) return; const n = Math.ceil(Math.hypot(dx, dy) / .5) || 1; for (let i = 0; i < n; i++) { const x = dx / n, y = dy / n, inn = occ(st.ex, st.ey) || wetFoot(st.ex, st.ey), occ_ = (a, b) => occ(a, b) || wetFoot(a, b); if (inn || !occ_(st.ex + x * 1.6, st.ey + y * 1.6)) { st.ex += x; st.ey += y; } else if (!occ_(st.ex + x * 1.6, st.ey)) st.ex += x; else if (!occ_(st.ex, st.ey + y * 1.6)) st.ey += y; } hashSoon(); poke(); }
 function move(dt, t) {
@@ -837,6 +837,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (e.target.matches('input,select,textarea,[role=slider]') || e.target.closest('.pan,#card') && e.key.startsWith('Arrow')) return;
+  if (st.bus || rideOn()) return;
   if (e.key === '/') { e.preventDefault(); $('#q').focus(); return; }
   if (e.key === '?') return $('#help').click();
   if (e.code === 'KeyH') return $('#home').click();
@@ -908,8 +909,10 @@ const OPENED_IN = { 4615049: [2018, 'Terra cotta louvers and panels, drawn from 
 const BAD = new Set([1023728, 1025451, 1090495, 4003487, 3329438, 1043902, 1028714, 1082634, 1000811, 1016046, 1085493, 1022577, 1043853, 1035406, 1023455, 1085588, 1081693, 1085695, 3000250, 3392981, 1087080, 1013572]);
 let SHED = null; const sheds = () => SHED ??= fetch('https://joshgreenman1973.github.io/nyc-sidewalk-sheds/data/sheds.json').then(r => r.ok ? r.json() : []).then(a => new Map(a.map(x => [+x.bin, x]))).catch(() => new Map()), apd = s => { const [y, m, d] = s.split('-').map(Number); return `${MO[m - 1]} ${d}, ${y}`; };
 function LL(x, y) { let o = -73.95, a = 40.7; for (let i = 0; i < 6; i++) { const p = PJ(o, a), k = 111120; o += (x - p.x) / (k * Math.cos(a * RAD)); a += (y - p.y) / k; } return [a.toFixed(6), o.toFixed(6)]; } // model metres to latitude and longitude
+let expandCard;
 async function select(t, id, at) {
   if (vsel?.playing && !st.now && st.rate === 60) pauseAt(st.min);
+  if ($('#card').classList.contains('folded')) expandCard();
   vsel = null; st.fol = null; pendBin = 0; wet.pick = null; hashSoon(); if (sel && sel.t.b) sel.t.b.set.uSel = -9; if (sel?.t.shop?.uni) sel.t.shop.uni.uSel = -9; poke(); if (!t) { sel = null; $('#card').hidden = true; return; } sel = { t, id, at }; if (t.b) t.b.set.uSel = id; if (t.shop?.uni) t.shop.uni.uSel = id; const I = t.info, i = id; let D = det.get(t.k); if (!D) { try {
     const near = work({ t: 'json', url: `about/${t.k}.bin` }).catch(() => null); D = await details(t); D.about = await near;
     if(det.size >= 24) det.delete(det.keys().next().value);
@@ -1389,6 +1392,9 @@ function busEye(el) {
   const e = b.was && mv.vis.find(q => sameBus(q, b.v)); if (e) { const ex = e.x - b.was.x, ey = e.y - b.was.y, k = b.set ? Math.min(1, el * 5) : 1; if (Math.hypot(ex, ey) < 9) { b.x += (ex - b.x) * k; b.y += (ey - b.y) * k; b.set = true; } } b.was = { x: w.x, y: w.y };
   const turn = ((vhead(b.v, w) - b.h + 540) % 360 + 360) % 360 - 180, t = turn * (el ? Math.min(1, el * 4) : 1); b.h += t; st.az = (st.az + t + 360) % 360;
   const a = b.h * RAD, f = b.behind ? -16 : 6.6; st.ex = w.x + b.x + Math.sin(a) * f; st.ey = w.y + b.y + Math.cos(a) * f; st.x = st.ex; st.y = st.ey; const z = Math.max(w.z, groundZ(w.x, w.y) - .5) + (b.behind ? 5.4 : 2.15); b.z = el ? mix(b.z, z, Math.min(1, el * 6)) : z;
+  const key = vsel.key + '|' + b.behind;
+  if (b.cardKey === key) { poke(); return; }
+  b.cardKey = key;
   const dd = [...$('#card').querySelectorAll('dt')].find(q => q.textContent === 'Next stop')?.nextElementSibling?.textContent, text = [$('#card h2')?.textContent, $('#card .sub')?.textContent, dd, b.behind].join('|');
   if (text !== b.text) { b.text = text; $('#board h2').textContent = $('#card h2').textContent; $('#busTo').textContent = $('#card .sub').textContent; $('#busNext').textContent = dd ? (dd === 'Last stop' ? 'This is the last stop' : 'Next stop: ' + dd) : ''; $('#busLook').textContent = b.behind ? 'Front window' : 'See it from behind'; $('#busSrc').textContent = b.v.live ? 'A live position from the MTA.' : 'It runs on the MTA timetable.'; }
   poke();
@@ -1400,8 +1406,19 @@ async function busAny() {
   // the nearest one with a few minutes left to go
   const find = () => mv.vis.filter(v => v.s?.kind === 0 && v.kd < 2 && Math.hypot(v.x - st.x, v.y - st.y) < 2500 && (v.live || v.s.td[v.q] - (st.min * 60 + v.off - v.s.ts[v.q]) > 300)).sort((a, b) => Math.hypot(a.x - st.x, a.y - st.y) - Math.hypot(b.x - st.x, b.y - st.y))[0];
   const wait = async () => { for (let i = 0; i < 12; i++) { const v = find(); if (v || ask !== trainRequest) return v; await new Promise(r => setTimeout(r, 500)); } };
-  if (st.d > 1500) flyTo({ d: 900, tilt: 34 }); let v = await wait(); if (ask !== trainRequest) return;
-  if (!v) { const p = PJ(-73.9857, 40.7497); flyTo({ x: p.x, y: p.y, d: 800, tilt: 34 }); v = await wait(); if (ask !== trainRequest) return; }
+  if (st.d > 1500) flyTo({ d: 900, tilt: 34 });
+  const progress = loadingNotice(ask, 'Looking for a bus nearby…');
+  let v = await wait();
+  progress();
+  if (ask !== trainRequest) return;
+  if (!v) {
+    const p = PJ(-73.9857, 40.7497);
+    const midtown = loadingNotice(ask, 'Trying Midtown for a bus…');
+    flyTo({ x: p.x, y: p.y, d: 800, tilt: 34 });
+    v = await wait();
+    midtown();
+    if (ask !== trainRequest) return;
+  }
   if (!v) return notify('No bus is close by right now. Try again in a minute.'); busOn(v);
 }
 $('#busOff').onclick = () => busOff(); $('#busLook').onclick = () => { const b = st.bus; if (!b) return; b.behind = !b.behind; st.az = b.h; st.look = b.behind ? -10 : -3; busEye(0); };
@@ -1409,12 +1426,25 @@ $('#busOff').onclick = () => busOff(); $('#busLook').onclick = () => { const b =
 let under_ = null; const rideOn = () => !!under_?.on;
 async function rideIn(o) { // o: { v } a train's card, { at: gtfs ids, dir } a platform, { life } someone on their way
   if (!mv.sub) return notify('The subway is still loading. Try again in a moment.'); closeMenus(); for (const d of document.querySelectorAll('dialog[open]')) d.close();
-  try { if (!under_) { const { subway } = await import('./subway.js'); under_ = subway({ R, mv, work, small }); } await under_.load(); } catch (e) { console.error(e); return notify('The subway car couldn’t load. Try again in a minute.'); }
-  const u = under_, T = st.min * 60, day = dayType(0), yest = dayType(-1); u.who = null; u.live = null; u.life = null; u.gap = 300; u.later = null; if (tool.past) tool.year(0); if (st.rate !== 1 && !st.now) { st.rate = 1; sunUI(); }
+  const request = ++trainRequest;
+  const progress = loadingNotice(request, 'Opening the subway…');
+  try {
+    if (!under_) {
+      const { subway } = await import('./subway.js');
+      if (request !== trainRequest) return;
+      under_ = subway({ R, mv, work, small });
+    }
+    await under_.load();
+  } catch (e) {
+    if (request === trainRequest) notify('The subway car couldn’t load. Try again in a minute.');
+    return;
+  } finally { progress(); }
+  if (request !== trainRequest) return;
+  const u = under_, T = st.min * 60, day = dayType(0), yest = dayType(-1); u.who = null; u.live = null; u.life = null; u.at = null; u.gap = 300; u.later = null; if (tool.past) tool.year(0); if (st.rate !== 1 && !st.now) { st.rate = 1; sunUI(); }
   if (o.life) { u.life = o.life; if (!rideLife(T)) { u.life = null; return notify(`${o.life.name} isn’t taking the subway right now.`); } }
   else if (o.v) { u.view = 'car'; if (o.v.rt) { u.live = o.v.rt; u.trip = u.reported(o.v.rt, T - Date.now() / 1000); } else u.trip = u.planned(o.v.s, o.v.q, o.v.off); if (!u.trip) return notify('There’s no report on that train right now.'); }
   else { u.view = 'plat'; u.at = o.at; u.dir = o.dir ?? 0; if (!ridePlat(T, day, yest)) { u.dir = 1 - u.dir; if (!ridePlat(T, day, yest)) return notify('No trains stop here at this hour.'); } }
-  u.on = true; u.key = ''; u.look(); document.body.classList.add('riding'); $('#ride').hidden = $('#rideP').hidden = false; poke(); setTimeout(() => $('#rideL button')?.focus({ preventScroll: true }), 50);
+  u.on = true; u.key = ''; u.panel = ''; u.look(); document.body.classList.add('riding'); $('#ride').hidden = $('#rideP').hidden = false; poke(); setTimeout(() => $('#rideL button')?.focus({ preventScroll: true }), 50);
 }
 function rideLife(T) { const u = under_, p = u.life, n = lives.now(p, T), s = n.stage; if (!s || !s.r || s.r.s !== mv.sub || s.how !== 'ride' && s.how !== 'wait') return false; const r = s.r; if (u.legOf !== r || !u.on) { u.legOf = r; u.trip = u.planned(r.s, r.q, r.off); u.who = { i: r.i, j: r.j, k: p.k, p, wait: 90 }; } const was = u.view; u.k = r.i; if (s.how === 'wait' && T < u.trip.arr[r.i] + 1) u.view = 'plat'; else if (was === 'plat' && T > u.trip.dep[r.i] + 1 || !u.on) u.view = 'car'; if (was !== u.view && u.on) u.look(); return true; }
 function ridePlat(T, day, yest) { const u = under_, N = u.next(u.at, u.dir, T, day, yest); if (!N) return false; if (!u.trip || u.trip.seed !== N.t.seed || u.k !== N.k) { u.trip = N.t; u.k = N.k; } u.gap = N.gap; u.later = N.later; return true; }
@@ -1428,13 +1458,22 @@ function rideDraw(el) {
   const where = u.view === 'plat' ? (left > 0 ? `Next train in ${left < 60 ? Math.ceil(left / 5) * 5 + ' seconds' : Math.round(left / 60) + (Math.round(left / 60) === 1 ? ' minute' : ' minutes')}` : T < t.dep[u.k] ? 'Train in the station' : 'Train leaving') : s.in ? (s.k === t.n - 1 ? `Last stop, ${nm(s.k)}` : `At ${nm(s.k)}`) : `Next stop: ${nm(s.k + 1)}, ${hm(((t.arr[s.k + 1] / 60) % 1440 + 1440) % 1440)}`;
   const note = u.view === 'plat' ? (nEnt ? `About ${nEnt.toLocaleString('en-US')} people an hour come into this station at this time on ${['an ordinary weekday', 'a Saturday', 'a Sunday'][day]}.` : 'The MTA doesn’t publish an hourly count for this station.') : `${aboard} ${aboard === 1 ? 'person' : 'people'} in this car.`;
   const name = R0[0] === 'SI' ? 'Staten Island Railway' : /S$|^H$/.test(R0[0]) ? cap(R0[2]) : `${R0[0].replace('X', '')}${R0[0].endsWith('X') ? ' express' : ''} train`, title = u.view === 'plat' ? nm(u.k) : `${name} to ${t.to}`, key = [t.r, title, where, note, u.view, u.at, u.life?.id, u.stay].join('|');
-  if (key !== u.key) { const fresh = u.panel !== [t.r, u.view, u.life?.id, !!u.at].join(); u.key = key; $('#ride h2').textContent = title; $('#rideN').textContent = (u.life ? `${lifeNow(u.life)}. ${where}.` : u.view === 'plat' ? `${name} to ${t.to}. ${where}.` : where + '.').replace(/\.\./g, '.'); $('#rideC').textContent = note; if (fresh) { u.panel = [t.r, u.view, u.life?.id, !!u.at].join(); const g = $('#rideB').getContext('2d'); g.clearRect(0, 0, 96, 96); u.symbol(g, R0[0], 48, 48, 46); const B = []; if (u.view === 'plat') { if (!u.life) B.push(['Other direction', () => { const d = u.dir; u.dir = 1 - d; if (!ridePlat(T, day, yest)) { u.dir = d; notify('Trains leave from here one way only.'); } }]); if (!u.life) B.push(['Get on this train', () => { const go = Math.min(T, t.dep[u.k] - 1); u.at = null; u.view = 'car'; u.look(); if (T < t.arr[u.k] - 45 && !st.now) { st.min = (t.arr[u.k] - 12) / 60; setT(); } }]); } else { B.push([u.view === 'car' ? 'Stand inside' : 'Cut it open', () => { u.view = u.view === 'car' ? 'seat' : 'car'; u.look(); }]); if (!u.life) B.push(['Get off at the next stop', () => { const q = u.st, i = q.in ? q.k : Math.min(t.n - 1, q.k + 1); const id = t.ids[i], w = u.way([id]); u.live = null; u.dir = 0; u.at = [id]; const dir = i < t.n - 1 ? w(t.p, i) : 0; u.dir = dir; u.view = 'plat'; if (!ridePlat(T, day, yest)) { u.dir = 1 - dir; ridePlat(T, day, yest); } u.look(); }]); } B.push(['Back to the city', () => { const v = u.life; rideOut(); if (v) lifeGo(v); }]); $('#rideL').replaceChildren(...B.map(([a, f]) => { const b = document.createElement('button'); b.textContent = a; b.onclick = () => { f(); u.key = ''; u.panel = ''; }; return b; })); } }
+  if (key !== u.key) { const fresh = u.panel !== [t.r, u.view, u.life?.id, !!u.at].join(); u.key = key; $('#ride h2').textContent = title; $('#rideN').textContent = (u.life ? `${lifeNow(u.life)}. ${where}.` : u.view === 'plat' ? `${name} to ${t.to}. ${where}.` : where + '.').replace(/\.\./g, '.'); $('#rideC').textContent = note; if (fresh) { u.panel = [t.r, u.view, u.life?.id, !!u.at].join(); const g = $('#rideB').getContext('2d'); g.clearRect(0, 0, 96, 96); u.symbol(g, R0[0], 48, 48, 46); const B = []; if (u.view === 'plat') { if (!u.life) B.push(['Other direction', () => { const d = u.dir; u.dir = 1 - d; if (!ridePlat(st.min * 60, dayType(0), dayType(-1))) { u.dir = d; notify('Trains leave from here one way only.'); } }]); if (!u.life) B.push(['Get on this train', () => { const t = u.trip, T = st.min * 60; u.at = null; u.view = 'car'; u.look(); if (T < t.arr[u.k] - 45 && !st.now) { st.min = (t.arr[u.k] - 12) / 60; setT(); } }]); } else { B.push([u.view === 'car' ? 'Stand inside' : 'Cutaway view', () => { u.view = u.view === 'car' ? 'seat' : 'car'; u.look(); }]); if (!u.life) B.push(['Get off at the next stop', () => { const t = u.trip, q = u.st, i = q.in ? q.k : Math.min(t.n - 1, q.k + 1); const id = t.ids[i], w = u.way([id]); u.live = null; u.dir = 0; u.at = [id]; const dir = i < t.n - 1 ? w(t.p, i) : 0; u.dir = dir; u.view = 'plat'; if (!ridePlat(st.min * 60, dayType(0), dayType(-1))) { u.dir = 1 - dir; ridePlat(st.min * 60, dayType(0), dayType(-1)); } u.look(); }]); } B.push(['Back to the city', () => { const v = u.life; rideOut(); if (v) lifeGo(v); }]); const links = $('#rideL'), active = Array.from(links.children).indexOf(document.activeElement); links.replaceChildren(...B.map(([a, f]) => { const b = document.createElement('button'); b.textContent = a; b.onclick = () => { f(); u.key = ''; u.panel = ''; }; return b; })); if (active >= 0) links.children[Math.min(active, B.length - 1)]?.focus({preventScroll:true}); } }
   const W = $('#rideW'); W.hidden = !u.life || !u.tag; if (!W.hidden) { W.textContent = u.life.name; W.style.transform = `translate(${Math.round(u.tag[0])}px,${Math.round(u.tag[1])}px) translate(-50%,-100%)`; }
 }
 { const P = new Map(), e = $('#rideP'); let gap = 0; e.onpointerdown = q => { e.setPointerCapture(q.pointerId); P.set(q.pointerId, [q.clientX, q.clientY]); gap = 0; }; e.onpointermove = q => { const a = P.get(q.pointerId), u = under_; if (!a) return; const dx = q.clientX - a[0], dy = q.clientY - a[1]; P.set(q.pointerId, [q.clientX, q.clientY]); if (P.size === 2) { const [m, n] = [...P.values()], g = Math.hypot(m[0] - n[0], m[1] - n[1]); if (gap) u.dist = clamp(u.dist * gap / g, 7, 70); gap = g; return; } const s = u.view === 'seat' ? .16 : -.28; u.az += dx * s; u.tilt = clamp(u.tilt + dy * (u.view === 'seat' ? -.12 : .22), u.view === 'seat' ? -35 : 3, u.view === 'seat' ? 50 : 82); }; e.onpointerup = e.onpointercancel = q => { P.delete(q.pointerId); gap = 0; }; e.addEventListener('wheel', q => { q.preventDefault(); under_.dist = clamp(under_.dist * Math.exp(q.deltaY * .0012), 7, 70); }, { passive: false });
   addEventListener('keydown', q => { if (!rideOn()) return; if (q.key === 'Escape') { q.preventDefault(); q.stopPropagation(); const p = under_.life; rideOut(); if (p) lifeGo(p); } else if (/^Arrow/.test(q.key)) { q.preventDefault(); q.stopPropagation(); if (q.key === 'ArrowLeft') under_.az -= 4; if (q.key === 'ArrowRight') under_.az += 4; if (q.key === 'ArrowUp') under_.tilt = clamp(under_.tilt + 3, -35, 82); if (q.key === 'ArrowDown') under_.tilt = clamp(under_.tilt - 3, under_.view === 'seat' ? -35 : 3, 82); } }, { capture: true }); }
 // a train under way to step into, one with some distance still to go
-function rideAny() { const s = mv.sub, T = st.min * 60, day = dayType(0), yest = dayType(-1), L = []; if (!s) return notify('The subway is still loading. Try again in a moment.'); for (let q = 0; q < s.ts.length; q++) for (const off of [0, 86400]) { if (s.tk[q] !== (off ? yest : day)) continue; const t = T + off - s.ts[q]; if (t > 240 && t < s.td[q] * .6 && s.td[q] > 1500 && s.h.routes[s.pr[s.tp[q]]][0] !== 'SI') L.push({ s, q, off }); } if (!L.length) return notify('No trains are running right now.'); rideIn({ v: L[Math.floor(Math.random() * L.length)] }); }
+async function rideAny() {
+  if (!mv.sub) {
+    const request = ++trainRequest;
+    const progress = loadingNotice(request, 'Loading subway schedules…');
+    for (let i=0; i<40 && !mv.sub && request===trainRequest; i++)
+      await new Promise(resolve=>setTimeout(resolve,200));
+    progress();
+    if (request !== trainRequest) return;
+  }
+  const s = mv.sub, T = st.min * 60, day = dayType(0), yest = dayType(-1), L = []; if (!s) return notify('The subway is still loading. Try again in a moment.'); for (let q = 0; q < s.ts.length; q++) for (const off of [0, 86400]) { if (s.tk[q] !== (off ? yest : day)) continue; const t = T + off - s.ts[q]; if (t > 240 && t < s.td[q] * .6 && s.td[q] > 1500 && s.h.routes[s.pr[s.tp[q]]][0] !== 'SI') L.push({ s, q, off }); } if (!L.length) return notify('No trains are running right now.'); rideIn({ v: L[Math.floor(Math.random() * L.length)] }); }
 const idsAt = s => { const S = mv.sub, h = S.h, at = new Map(); for (let p = 0; p < S.pn.length; p++) for (let i = 0; i < S.pn[p]; i++) { const id = h.stops[S.ps[S.po[p] + i]]; if (h.stopname[id] === s.n && !at.has(id)) { const w = mv.pose(S, S.pp[p], S.pd[S.po[p] + i]); at.set(id, [w.x, w.y]); } } return [...at].filter(([, a]) => Math.hypot(a[0] - s.x, a[1] - s.y) < 420).map(a => a[0]); };
 // ---------- the 50 made-up New Yorkers
 const lifeView = w => w.how === 'ride' ? w.r.s.kind === 1 ? 420 : w.r.s.kind === 3 ? 380 : 190 : w.how === 'drive' || w.how === 'bike' ? 110 : w.how === 'in' && !w.out ? 170 : 46;
@@ -1448,15 +1487,91 @@ function lifeNow(p) { // what they're up to, in a few words
 function lifecard(v) {
   const p = v.life, w = vwhere(v); if (!w) return select(null); vsel.w = w; mv.keep = w.how === 'ride' ? w.r : null; const n = w.n, line = lifeNow(p), L = lives.today(p), key = [line, L.length, !!st.fol, mv.xOn, w.under].join(); if (key === vsel.key) return; vsel.key = key;
   const rows = L.map(q => `<li${n.trip === q ? ' aria-current="true"' : ''}><b>${lifeMin(q.t0)}</b> ${esc(`${lifeHow(q)} ${dest(q)}${q.lead ? ` with ${q.lead.name}` : q.t.with ? ` with ${q.t.with.map(id => lives.people.find(a => a.id === id).name).join(' and ')}` : ''}`)}</li>`).join(''), under = w.under && !mv.xOn ? ' The train is underground here, so the name marks the spot on the street above.' : '';
-  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(p.name)}, ${p.age}</h2><p class="sub">${esc(p.who)}, ${esc(p.area)}</p><p class="lifeNow">${esc(line.replace(/\.$/, ''))}.${under}</p>${rows ? `<h3>Today</h3><ol class="lifeDay">${rows}</ol>` : '<p>Staying in today.</p>'}<p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow ' + esc(p.name)}</button>${n.trip || !L.length ? '' : '<button id="lifeNext">Skip to the next trip</button>'}${n.stage?.r?.s === mv.sub && mv.sub && /ride|wait/.test(n.stage.how) ? `<button id="goIn">${n.stage.how === 'ride' ? 'See inside the train' : 'See the platform'}</button>` : ''}<button id="lifeElse">Someone else</button></p><p class="how">${esc(p.name)} is made up, and so is this schedule. The streets, buildings and timetables are real. <a href="method.html#fifty-new-yorkers">How it works</a></p>`;
+  $('#card').innerHTML = `<button class="x" aria-label="Close">Close</button><h2>${esc(p.name)}, ${p.age}</h2><p class="sub">${esc(p.who)}, ${esc(p.area)}</p><p class="lifeNow">${esc(line.replace(/\.$/, ''))}.${under}</p>${rows ? `<h3>Today</h3><ol class="lifeDay">${rows}</ol>` : '<p>Staying in today.</p>'}<p class="links"><button id="fo">${st.fol ? 'Stop following' : 'Follow ' + esc(p.name)}</button>${n.trip ? '' : '<button id="lifeNext">Skip to the next trip</button>'}${n.stage?.r?.s === mv.sub && mv.sub && /ride|wait/.test(n.stage.how) ? `<button id="goIn">${n.stage.how === 'ride' ? 'See inside the train' : 'See the platform'}</button>` : ''}<button id="lifeElse">Someone else</button></p><p class="how">${esc(p.name)} is made up, and so is this schedule. The streets, buildings and timetables are real. <a href="method.html#fifty-new-yorkers">How it works</a></p>`;
   $('#card').hidden = false; $('#card .x').onclick = () => { st.fol = null; select(null); }; $('#fo').onclick = () => { if (st.fol) st.fol = null; else follow(); vsel.key = ''; vtick(); poke(); }; $('#lifeElse').onclick = lifeOpen; if ($('#goIn')) $('#goIn').onclick = () => rideIn({ life: p }); if ($('#lifeNext')) $('#lifeNext').onclick = () => lifeSkip(p); }
-// ahead to the next time they leave, tomorrow if today is done
-function lifeSkip(p) { const n = lives.now(p); let q = n.next; if (!q) { st.day = st.day >= daysIn(YEAR) ? 1 : st.day + 1; lives.clock(0, dayType(0), new Date(YEAR, 0, st.day)); q = lives.today(p)[0]; if (!q) return notify(`${p.name} is staying in tomorrow.`); } st.min = (q.t0 - 4) / 60; st.rate = 1; setT(); lives.clock(st.min * 60, dayType(0), new Date(YEAR, 0, st.day)); lifeGo(p); }
+// Look ahead over weekends and holidays without moving the city clock on a miss.
+function upcomingTrip(people) {
+  try {
+    for (let offset = 0; offset <= 7; offset++) {
+      if (offset) lives.clock(0, dayType(offset), new Date(YEAR, 0, st.day + offset));
+      let first;
+      for (const p of people) {
+        const q = offset ? lives.today(p)[0] : lives.now(p).next;
+        if (q && (!first || q.t0 < first.q.t0)) first = { p, q, offset };
+      }
+      if (first) return first;
+    }
+  } finally {
+    lives.clock(st.min * 60, dayType(0), new Date(YEAR, 0, st.day));
+  }
+}
+function lifeSkip(p, trip = upcomingTrip([p])) {
+  if (!trip) return notify(p.name + ' has no trips scheduled this week.');
+  const {q, offset: ahead} = trip;
+  const date = new Date(YEAR, 0, st.day + ahead);
+  st.day += ahead;
+  if (date.getFullYear() !== YEAR) { st.day -= daysIn(YEAR); YEAR = date.getFullYear(); }
+  st.min = Math.max(0, q.t0 - 4) / 60;
+  st.rate = 1;
+  setT();
+  lives.clock(st.min * 60, dayType(0), date);
+  lifeGo(p);
+}
 function lifeGo(p) { if ($('#lives').open) $('#lives').close(); leaveTools(); if (only.on) only.clear(); if (tool.past) tool.year(0); if (st.mode) setMode(0); if (mv.xOn) $('#bSub').click(); vcard({ life: p }); if (!vsel) return; follow(); vsel.key = ''; vtick(); poke(); }
-function lifeRows() { const b = +$('#lifeB').value, P = lives.people.filter(p => !b || p.boro === b).map(p => [p, lives.now(p)]).sort((a, c) => !!c[1].trip - !!a[1].trip || a[0].name.localeCompare(c[0].name)); $('#lifeList').innerHTML = P.map(([p, n]) => `<button data-life="${p.id}"><b>${esc(p.name)}, ${p.age}</b><span>${esc(p.who)}, ${esc(p.area)}</span><span class="${n.trip ? 'out' : ''}">${esc(lifeNow(p))}</span></button>`).join(''); }
-async function lifeOpen() { closeMenus(); if (!lives.ready) try { await lives.load(); } catch { return notify('The list couldn’t load. Try again in a minute.'); } lives.clock(st.min * 60, dayType(0), new Date(YEAR, 0, st.day)); lifeRows(); $('#lives').showModal(); $('#lives').scrollTop = 0; }
-$('#lifeB').onchange = lifeRows; $('#lives .x').onclick = () => $('#lives').close(); $('#lifeList').onclick = e => { const id = e.target.closest('[data-life]')?.dataset.life; if (id) lifeGo(lives.people.find(p => p.id === id)); };
-$('#lifeAny').onclick = () => { const out = lives.people.filter(p => { const n = lives.now(p); return n.trip && !n.lead && n.trip.t1 - lives.T > 90; }); if (out.length) return lifeGo(out[Math.floor(Math.random() * out.length)]); const soon = lives.people.filter(p => lives.now(p).next && !p.lead).sort((a, b) => lives.now(a).next.t0 - lives.now(b).next.t0)[0]; if (!soon) return notify('Everyone’s in for the night. Pick a name to skip to their next trip.'); notify(`Nobody’s out right now. ${soon.name} leaves next.`); lifeSkip(soon); };
+function lifePool() {
+  const b = +$('#lifeB').value;
+  return lives.people.filter(p => !b || p.boro === b).map(p => [p, lives.now(p)]);
+}
+function lifeRows() {
+  const all = lifePool(), moving = all.filter(([, n]) => n.trip);
+  const P = ($('#lifeMoving').checked ? moving : all).sort((a,c) =>
+    !!c[1].trip - !!a[1].trip || a[0].name.localeCompare(c[0].name));
+  $('#lifeCount').textContent = moving.length + ' of ' + all.length + ' traveling';
+  $('#lifeAny').textContent = moving.length ? 'Pick someone who’s out now' : 'Jump to the next trip';
+  $('#lifeList').innerHTML = P.map(([p, n]) => `<button data-life="${p.id}"><b>${esc(p.name)}, ${p.age}</b><span>${esc(p.who)}, ${esc(p.area)}</span><span class="${n.trip ? 'out' : ''}">${esc(lifeNow(p))}</span></button>`).join('');
+  if (!P.length) $('#lifeList').innerHTML = '<p>Nobody here is traveling right now. Uncheck “On the move” to see everyone.</p>';
+}
+async function lifeOpen() {
+  closeMenus();
+  if (!lives.ready) {
+    const request = ++trainRequest;
+    const progress = loadingNotice(request, 'Loading New Yorkers and their routes…');
+    try { await lives.load(); }
+    catch {
+      if (request === trainRequest) notify('The list couldn’t load. Try again in a minute.');
+      return;
+    } finally { progress(); }
+    if (request !== trainRequest) return;
+  }
+  lives.clock(st.min * 60, dayType(0), new Date(YEAR, 0, st.day));
+  lifeRows();
+  $('#lives').showModal();
+  $('#lives').scrollTop = 0;
+}
+$('#lifeB').onchange = $('#lifeMoving').onchange = lifeRows;
+$('#lives .x').onclick = () => $('#lives').close();
+$('#lifeList').onclick = e => {
+  const id = e.target.closest('[data-life]')?.dataset.life;
+  const p = lives.people.find(p => p.id === id);
+  if (p) { rememberView(p.name); lifeGo(p); }
+};
+$('#lifeAny').onclick = () => {
+  const all = lifePool(), moving = all.filter(([, n]) => n.trip);
+  const longer = moving.filter(([, n]) => !n.lead && n.trip.t1 - lives.T > 90);
+  const choices = longer.length ? longer : moving;
+  if (choices.length) {
+    const [p] = choices[Math.floor(Math.random() * choices.length)];
+    rememberView(p.name);
+    return lifeGo(p);
+  }
+  const soon = upcomingTrip(all.map(([p]) => p));
+  if (!soon) {
+    $('#lifeCount').textContent = 'No trips scheduled this week.';
+    return;
+  }
+  rememberView(soon.p.name);
+  lifeSkip(soon.p, soon);
+};
 // names over the ones in view
 const tags = new Map(); function lifeTags() { const T = $('#lifeTags'), sel = vsel?.v.life; if (!sel) mv.keep = null; const show = lives.ready && lives.on && !tool.past && !painted() && !data() && (sel || st.d < 900 && !mv.xOn); T.hidden = !show; if (!show) return; for (const p of lives.people) { let t = tags.get(p); let at = null; if (p === sel || p.shown && Math.hypot(p.c.x - st.x, p.c.y - st.y) < 350 || p.run && p.at && Math.hypot(p.at.x - st.x, p.at.y - st.y) < 350) { const w = p === sel ? vsel.w || lives.where(p) : lives.where(p); at = w && mv.project(w.x, w.y, w.z + w.tall, W_, H_); p.xy = at && mv.project(w.x, w.y, w.z + w.tall * .5, W_, H_); } else p.xy = null; if (!at || at[0] < -80 || at[0] > W_ + 80 || at[1] < 0 || at[1] > H_ + 20) { if (t) t.hidden = true; continue; } if (!t) { t = document.createElement('b'); t.textContent = p.name; T.append(t); tags.set(p, t); } t.hidden = false; t.className = p === sel ? 'on' : ''; t.style.transform = `translate(${Math.round(at[0])}px,${Math.round(at[1])}px) translate(-50%,-100%)`; } }
 const lifeHit = (x, y, far) => { if (!lives.ready || !lives.on || mv.xOn || tool.past) return null; let best = null, bd = 18; for (const p of lives.people) if (p.xy && p.xy[2] < far * 1.03 + 6) { const d = Math.min(Math.hypot(p.xy[0] - x, p.xy[1] - y), tags.get(p)?.hidden === false ? Math.hypot((p.xy[0] - x) * .5, p.xy[1] - y - 26) : 99); if (d < bd) { bd = d; best = p; } } return best; };
@@ -1608,6 +1723,7 @@ function leaveTools() {
   if(st.walk) setWalk(false);
 }
 function visit(hit) {
+  if(!hit.pix && !hit.film) rememberView(hit.name);
   if ((!hit.d || hit.seaside || hit.monument || hit.zoo || hit.film || hit.pix || hit.store || hit.ship) && !only.includes(hit)) only.clear();
   if (hit.pix) return pixels();
   if (hit.film) return backOut();
@@ -1660,7 +1776,7 @@ function visit(hit) {
     if (st.mode===7) setMode(0);
     const point=hit.coords ? PJ(...hit.coords) : hit.coordsXY || {x:hit.x,y:hit.y};
     const d=clamp((hit.h||0)*1.39,310,2400);
-    flyTo({...point,d,tilt:38,then:()=>{
+    flyTo({...point,d,tilt:38,bin:hit.bin,then:()=>{
       if(hit.bin) {pendBin=hit.bin;pendAt=point;trySelectBin();}
     }});
   }
@@ -1732,6 +1848,46 @@ places.splice(3,0,
   {name:'The Unisphere',meta:'Flushing Meadows Corona Park',match:'unisphere flushing meadows corona park worlds world’s fair globe queens',x:35115,y:28116,d:250,az:293,t:19},
   {name:'One World Trade Center',meta:'Manhattan',match:'one world trade center 1 world trade center freedom tower wtc',x:20909,y:24397,h:1408,bin:1088469},
   {name:'Prospect Park',meta:'Brooklyn',match:'prospect park brooklyn',...PJ(-73.968,40.66),d:1530,az:11,t:42});
+// Mobile cards share a single fold button. Keep the map and the selection
+// visible together, even when real-time updates rebuild a vehicle's card.
+{
+  const card = $('#card'), fold = document.createElement('button');
+  const compact = matchMedia('(max-width:900px), (max-height:540px)');
+  fold.id = 'cardFold';
+  fold.innerHTML = '<svg class="icon" aria-hidden="true"></svg>';
+  icon(fold.firstChild, 'chevron');
+  let returnHeader = false;
+  function details(open) {
+    if (!open && innerHeight < 710 && !$('#head').classList.contains('slim')) {
+      returnHeader = true;
+      slim(true);
+    } else if (open && returnHeader) {
+      returnHeader = false;
+      slim(false);
+    }
+    card.classList.toggle('folded', !open);
+    fold.setAttribute('aria-expanded', open);
+    fold.title = open ? 'Minimize details' : 'Show details';
+    fold.setAttribute('aria-label', fold.title);
+    card.scrollTop = 0;
+  }
+  expandCard = () => details(true);
+  fold.onclick = () => details(card.classList.contains('folded'));
+  card.addEventListener('click', e => {
+    if (card.classList.contains('folded') && e.target.closest('h2')) details(true);
+  });
+  function placeFold() {
+    if (card.hidden || !compact.matches) {
+      if (card.classList.contains('folded')) details(true);
+      return;
+    }
+    if (!fold.isConnected) card.querySelector('.x')?.after(fold);
+  }
+  details(true);
+  compact.addEventListener('change', placeFold);
+  new MutationObserver(placeFold).observe(card, {childList:true, attributes:true, attributeFilter:['hidden']});
+  placeFold();
+}
 const finder = search({places,stations,work,focus,mapMatches,nearby:()=>only.nearby(focus,stations),vessels:term=>fleet_.find(term,st.min*60,hm),format:s=>ord(tc(s)),visit});
 $('#q').addEventListener('focus',()=>{closeMenus();keys.clear();});
 for(const [button, panel] of Object.entries(menus)) {
@@ -1767,6 +1923,15 @@ $('#streetDemo').onclick=()=>{
 };
 // ---------- camera controls and locator
 let toastTimer;
+function loadingNotice(request, message) {
+  const timer = setTimeout(()=>{
+    if (request === trainRequest) notify(message);
+  }, 350);
+  return () => {
+    clearTimeout(timer);
+    if ($('#toast').textContent === message) $('#toast').hidden = true;
+  };
+}
 function notify(message) {
   clearTimeout(toastTimer);
   const toast = $('#evening output') || $('#toast');
@@ -1807,6 +1972,7 @@ document.addEventListener('fullscreenchange',()=>{
 $('#locator').onclick=e=>{
   finder.clear();
   if(e.detail===0) return only.on ? $('#onlyCity').click() : visit(places[0]);
+  rememberView('Overview map');
   const rect=$('#locator').getBoundingClientRect();
   leaveTools();
   flyTo({x:(e.clientX-rect.left)/rect.width*48000,y:(rect.bottom-e.clientY)/rect.height*48000,d:3200,tilt:38});
@@ -1837,21 +2003,56 @@ function updateCameraUI() {
 let ht;
 // Keep the original 0-9, v (carts) and d (parks) links readable.
 const optKey=i=>'0123456789vdSM'[i];
-function viewHash(snapshot=false) {
-  const f=focus(), live=st.now&&!snapshot;
+function viewHash(snapshot=false, flight=null) {
+  const f=flight ? {x:flight.a.x+flight.dx, y:flight.a.y+flight.dy, d:flight.d1,
+                    az:flight.a.az+flight.da, tilt:flight.t1} : st.walk ? {x:st.ex, y:st.ey, d:st.d, az:st.az} : st;
+  const live=st.now&&!snapshot;
   const flags=(st.walk?'w':'f')+(mv.xOn?'s':'')+($('#fl').checked?'l':'')+($('#ck').checked?'':'h')+($('#planes').checked?'':'a')+(U.uShed.value?'':'k')+(shopOn?'':'b')+(live&&!wxPick?'':sky.id==='rain'||sky.id==='snow'?(sky.id==='snow'?'n':'')+(sky.amt<.42?'i':sky.amt>.8?'m':sky.id==='rain'?'r':''):sky.w.key||(live?'u':''))+(U.uElev.value?'e':'')+(wet.showSensors?'q':'')+(ahead?.on||aheadWant?'x':'')+
     roads.options.map((id,i)=>$('#'+id).checked?'':optKey(i)).join('')+($('#wild').checked?'':'z')+($('#boats').checked?'':'j')+($('#names1').checked?'':'N')+(tool.past?'y'+Math.floor(tool.past):'')+(st.walk&&st.pz!=null?'p'+Math.round(st.pz*10):'')+(wet.want||(aheadWant&&aheadCode())?'~'+wet.want:'')+(aheadWant&&aheadCode()?'~'+aheadCode():'');
   const round=x=>Math.round(x*10)/10;
-  const fields=[round(f.x),round(f.y),round(st.d),round(st.az),round(st.walk?st.look:st.tilt),st.mode,
+  const fields=[round(f.x),round(f.y),round(f.d),round(f.az),round(st.walk?st.look:f.tilt),st.mode,
     live?'now':st.day,live?0:Math.floor(st.min*1000)/1000,flags, YEAR, snapshot?0:st.rate];
-  if (sel?.at) fields.push(sel.t.info.bin[sel.id],round(sel.at.x),round(sel.at.y));
+  if (flight?.bin) fields.push(flight.bin,round(f.x),round(f.y));
+  else if (sel?.at) fields.push(sel.t.info.bin[sel.id],round(sel.at.x),round(sel.at.y));
   else if(pendBin && pendAt) fields.push(pendBin,round(pendAt.x),round(pendAt.y));
   return '#'+fields.join(',')+only.code;
 }
+// Only deliberate jumps add a history entry. Dragging, zooming and changing
+// the time update that entry so Back returns to the view the visitor left.
+function navigationButtons() {
+  const entry=history.state?.city;
+  for (const [id, label, name] of [['previousView','Back',entry?.prev],['nextView','Forward',entry?.next]]) {
+    const b=$('#'+id);
+    b.hidden=!name;
+    b.title=name ? label+' to '+name : label;
+    b.setAttribute('aria-label',b.title);
+  }
+  $('#q').placeholder=entry?.prev||entry?.next?'Search New York':'Address, shop, place or station';
+}
+function rememberView(name) {
+  clearTimeout(ht);
+  if ($('#q').value !== name) finder.clear();
+  const state=history.state||{}, prior=state.city||{name:'previous view'};
+  const here=viewHash(), next=name||'next view';
+  history.replaceState({...state,city:{...prior,next}},'',here);
+  history.pushState({city:{name:next,prev:prior.name}},'',here);
+  navigationButtons();
+  // If Back interrupts a long flight, Forward should still reach the
+  // destination. Save its endpoint once the click handler has set the camera.
+  const priorFlight=fly, entry=history.state;
+  setTimeout(()=>{
+    if (history.state===entry && fly && fly!==priorFlight && !st.walk)
+      history.replaceState(entry,'',viewHash(false,fly));
+  },0);
+  hashSoon();
+}
+$('#previousView').onclick=()=>history.back();
+$('#nextView').onclick=()=>history.forward();
+navigationButtons();
 function hashSoon() {
   if (evening) return;
   clearTimeout(ht);
-  ht=setTimeout(()=>history.replaceState(null,'',viewHash()),400);
+  ht=setTimeout(()=>history.replaceState(history.state,'',viewHash()),400);
 }
 $('#share').onclick=async()=>{
   const link=new URL(location.href);
@@ -1863,6 +2064,7 @@ $('#share').onclick=async()=>{
     $('#copy input').value=link.href; $('#copy').showModal(); $('#copy input').select();
   }
 };
+let yearRequest=0;
 function fromHash() {
   const [view, filter] = location.hash.slice(1).split('!');
   const a=view.split(',');
@@ -1880,7 +2082,7 @@ function fromHash() {
   U.uFloors.value=+($('#fl').checked=a[8].includes('l'));
   mv.showBus=mv.showSub=$('#ck').checked=!a[8].includes('h');
   fleet_.on=$('#boats').checked=!a[8].includes('j'); air.on=$('#planes').checked=!a[8].includes('a'); U.uShed.value=+($('#shedOn').checked=!a[8].includes('k')); shopOn=$('#shopOn').checked=!a[8].includes('b'); { const lvl=a[8].includes('i')?.25:a[8].includes('m')?1:.6, k=lvl!==.6?(a[8].includes('n')?'snow':'rain'):Object.keys(WX).find(k=>WX[k].key&&a[8].includes(WX[k].key)); wxPick=!!k||a[8].includes('u'); sky.auto=false; setWeather(k||'clear',lvl); nowUI(); }
-  U.uElev.value=+($('#elev').checked=a[8].includes('e')); $('#elevLeg').hidden=!U.uElev.value; if(a[8].includes('q')) $('#sensors').click(); wet.want=flood||'';
+  U.uElev.value=+($('#elev').checked=a[8].includes('e')); $('#elevLeg').hidden=!U.uElev.value; if(a[8].includes('q')!==$('#sensors').checked) $('#sensors').click(); wet.want=flood||'';
   aheadSet=fut||'0'; setAhead(a[8].includes('x')); roads.options.forEach((id,i)=>$('#'+id).checked=!a[8].includes(optKey(i))); $('#wild').checked=!a[8].includes('z'); $('#names1').checked=!a[8].includes('N');
   if(a[8].startsWith('w')) {
     const az=st.az; st.tilt=30; setWalk(true,{x:st.x,y:st.y,exact:true,...(high?{z:+high[1]/10}:{})}); st.az=az; st.look=clamp(+a[4],-80,80); if(!high) setTimeout(ashore);
@@ -1889,21 +2091,37 @@ function fromHash() {
     pendBin=+a[11]; pendAt={x:+a[12],y:+a[13]};
   }
   only.read(/^\d{1,4}\.\d{1,3}$/.test(filter) ? filter : '');
-  if(year) tool.loadYears().catch(()=>{}).then(()=>tool.year(+year[1]));
+  const request=++yearRequest;
+  if(year) tool.loadYears().catch(()=>{}).then(()=>{if(request===yearRequest)tool.year(+year[1])});
   return true;
 }
 // open a saved view without reloading the page
 function go(hash) {
-  evening?.close();
-  leaveTools(); finder.clear(); tool.year(0); const old=location.href; history.replaceState(null,'',hash);
-  if(!fromHash()) { history.replaceState(null,'',old); return; }
+  evening?.close(); rideOut(); trainRequest++; seeing++; chase=null; keys.clear();
+  for(const d of document.querySelectorAll('dialog[open]')) d.close();
+  $('#intro').hidden=true;
+  leaveTools(); finder.clear(); tool.year(0); const old=location.href;
+  if(location.hash!==hash) history.replaceState(history.state,'',hash);
+  if(!fromHash()) { history.replaceState(history.state,'',old); return; }
   // A saved camera replaces both the painting and its return flight.
   if (before) { before = null; painting(false); }
   if(st.now) { st.rate=1; Object.assign(st,nyNow()); }
   st.z=groundZ(st.x,st.y); sunUI(); setMode(st.mode); applyCam(); shDirty=[2,2];
+  trySelectBin();
   const f=$('#flood'); f.value=wet.want; if(f.value!==wet.want) f.value=wet.want=''; wet.set(wet.want).then(waterUI); poke();
 }
-addEventListener('hashchange',()=>go(location.hash));
+// Popstate precedes hashchange on a traversal. A quick Back during a
+// flight can also leave the hash unchanged, so handle that event directly.
+let restoredURL;
+addEventListener('popstate',()=>{
+  navigationButtons();
+  restoredURL=location.href;
+  if(location.hash) go(location.hash);
+});
+addEventListener('hashchange',e=>{
+  if(e.newURL!==restoredURL && location.hash) go(location.hash);
+  restoredURL=null;
+});
 // ---------- a first visit: a line about the model and a few things to try
 {
   const box=$('#intro'), done=()=>{ box.hidden=true; };
@@ -1923,7 +2141,7 @@ for(const source of [$('#intro'),$('#shortcuts')]) {
     if(what==='lives') return lifeOpen();
     if(what==='street') return $('#streetDemo').click();
     if(what==='find') $('#q').focus();
-    if(what==='paint') { leaveTools(); setMode(7); }
+    if(what==='paint') { leaveTools(); only.clear(); setMode(7); }
     if(what==='now') cityNow();
     if(what==='then') cityThen();
     if(what==='future') {
@@ -1940,7 +2158,7 @@ for(const source of [$('#intro'),$('#shortcuts')]) {
       if (st.mode) setMode(0);
       if (!$('#ck').checked) $('#ck').click();
       let v=train();
-      if(!v) { flyTo({x:30400,y:28050,d:1300,az:284,tilt:24}); for(let i=0;i<14&&!v;i++) { await new Promise(r=>setTimeout(r,500)); if (request!==trainRequest) return; v=train(); } }
+      if(!v) { notify('Looking for an elevated train…'); flyTo({x:30400,y:28050,d:1300,az:284,tilt:24}); for(let i=0;i<14&&!v;i++) { await new Promise(r=>setTimeout(r,500)); if (request!==trainRequest) return; v=train(); } }
       if(!v) return notify('No train is above ground nearby right now. Try again in a minute.');
       vcard(v); follow(); vsel.key=''; vtick(); poke();
     }
@@ -1961,6 +2179,7 @@ $('#onlyNear').onclick = () => {
   $('#q').focus({preventScroll:true});
 };
 $('#onlyCity').onclick = () => {
+  rememberView('All five boroughs');
   leaveTools();
   flyTo({x:24000,y:W_<H_ ? 30900 : 21000,d:92000,az:0,tilt:90});
 };
@@ -1986,7 +2205,19 @@ setupOnly((error,restoring) => {
   only.refreshPlaces(finder.institutions,names_.shift);
   shDirty=[2,2]; splitUI(); hashSoon(); poke();
 });
-for (const button of document.querySelectorAll('#modes button,#bSub,#bWalk,#cb,#home,#yrGo,#bFuture,#bWater,#bTraffic,#streetDemo,#wNow,#stops,#shortcuts')) {
+// Save the filters before the destination clears them.
+for (const [id,label] of [['home','starting view'],['streetDemo','street view']]) {
+  $('#'+id).addEventListener('click',()=>rememberView(label),true);
+}
+$('#stops').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-i]');
+  if(b&&!b.classList.contains('wide1')) rememberView(b.querySelector('b').textContent);
+},true);
+for(const source of [$('#intro'),$('#shortcuts')]) source.addEventListener('click',e=>{
+  const b=e.target.closest('[data-try]');
+  if(b && ['flood','train','paint','future','bus'].includes(b.dataset.try)) rememberView(b.textContent.trim());
+},true);
+for (const button of document.querySelectorAll('#modes button,#bSub,#bWalk,#cb,#home,#yrGo,#bFuture,#bWater,#bTraffic,#streetDemo,#wNow,#stops')) {
   button.addEventListener('click',()=>only.clear(),true);
 }
 if(!fromHash()) Object.assign(st,start(),arrive());

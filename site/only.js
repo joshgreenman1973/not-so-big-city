@@ -143,7 +143,7 @@ export const only = {
       return all.map(p=>[Math.hypot(p.x-from.x,p.y-from.y),p])
         .sort((a,b)=>a[0]-b[0]).slice(0,10).map(([d,p])=>{
           const distance=d<160 ? Math.round(d/.3048/10)*10+' ft' : (d/1609.344).toFixed(1)+' mi';
-          return {...p,meta:distance+' · '+p.meta};
+          return {...p,distance,meta:distance+' · '+p.meta};
         });
     });
   },
