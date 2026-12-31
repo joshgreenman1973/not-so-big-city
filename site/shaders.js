@@ -1,5 +1,6 @@
 import { highRise } from './towers.js';
 import { FLOODV, FLOODF } from './floods.js';
+import { COURTV, COURTF } from './nightplay.js';
 // All drawing code for the GPU. One lighting model, three passes: color, depth (shadows), pick.
 export const COMMON = `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
@@ -153,7 +154,7 @@ export const PAL_N = 28;
 
 // plain surfaces on monuments: weathered copper, gold leaf, white steel, marble, red steel, bronzed steel, concrete, gray steel, planting, yellow, dark bronze, pale blue
 const PAINT = 'const vec3 uPaint[32]=vec3[32](vec3(.6),vec3(.53,.70,.62),vec3(.86,.68,.27),vec3(.90,.91,.90),vec3(.82,.79,.72),vec3(.72,.20,.17),vec3(.64,.39,.28),vec3(.68,.67,.64),vec3(.55,.58,.60),vec3(.40,.53,.29),vec3(.86,.74,.36),vec3(.27,.31,.27),vec3(.62,.72,.80),vec3(.37,.26,.20),vec3(.40,.245,.175),vec3(.42,.47,.24),vec3(.13,.15,.17),vec3(.17,.125,.10),vec3(.36,.62,.90),vec3(.956,.942,.895),vec3(.5),vec3(.5),vec3(.5),vec3(.5),vec3(.91,.108,.055),vec3(1.,.76,.32),vec3(.29,.30,.33),vec3(.57,.30,.21),vec3(.50,.25,.195),vec3(.49,.34,.27),vec3(.70,.58,.40),vec3(.21,.26,.31));';
-export const solidVS = far => COMMON + ALBEDO + FLOODV + `
+export const solidVS = far => COMMON + ALBEDO + FLOODV + COURTV + `
 in vec4 aPos, aNrm; ${far ? '' : `in vec2 aWal, aTB; uniform highp sampler2D uFac; ${PAINT} flat out vec2 vTB;`} uniform sampler2D uTab; uniform float uS, uDeck, uShed; uniform vec2 uBlock;
 out vec3 vW,vN,vC; out vec4 vF; out vec2 vP; flat out float vId, vFade, vUse, vMt, vAge, vLot, vFl; flat out int vKey;
 void main(){
@@ -180,7 +181,7 @@ void main(){
   #ifdef ONLY
   if(uDeck<.5 && ((aNrm.w>3.5${far ? '' : ' && !(aNrm.w<4.5 && aWal.x>31.5)'}) || !category(int(id+.5),c))) { gl_Position=vec4(2.,2.,2.,1.); return; }
   #endif
-  vN=aNrm.xyz/127.; vC=c; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; vFl=uDeck<.5?floodOf(vW.xy):-1.; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.));
+  vN=aNrm.xyz/127.; vC=c; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; vFl=uDeck<.5?floodOf(vW.xy):-1.; if(uDeck<.5&&vFl<0.&&uMode<.5&&byCourts(vW.xy)) vFl=100.; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.));
 }`;
 // the Queens Museum with its roof drawn back, for the hidden opening: x runs along the building, uCut.y is how far each half has slid
 export const OPENED = 'if(uCut.x>-1.&&abs(vId-uCut.x)<.5){ vec2 d=vW.xy-vec2(10965.9,4057.8), q=vec2(d.x*.38175-d.y*.92426,d.x*.92426+d.y*.38175); if(abs(q.x)<uCut.y&&(n.z>.2||abs(q.y)<25.8&&abs(q.x)<63.5)) discard; }';
@@ -515,7 +516,7 @@ vec3 crowns(vec3 n,float h){
   return vec3(0.);
 }
 `;
-export const solidFS = far => COMMON + LIGHT + NIGHT + GRAIN + FLOODF + `
+export const solidFS = far => COMMON + LIGHT + NIGHT + GRAIN + FLOODF + COURTF + `
 ${far ? '' : 'flat in vec2 vTB;'} in vec3 vW,vN,vC; in vec4 vF; in vec2 vP; flat in float vId, vFade, vUse, vMt, vAge, vLot, vFl; flat in int vKey; uniform vec3 uUses[7];
 #define KEY (vKey&16777215)
  ${far?'':TRIM+FACADE}
@@ -549,9 +550,9 @@ void main(){
   if((vMt<-31.5&&vMt>-57.5||vMt<-95.5)&&uMode<.5&&uDeck<.5&&abs(n.z)<.3&&abs(vId-uSel)>.5) L=facade(n,s);
   if(vMt<=-21. && vMt>=-23. && abs(n.z)<.28 && abs(vId-uSel)>.5) L=arenaFront(int(.5-vMt),L,n,s);
   if(uMode<.5&&vMt<-13.5){ int k=int(.5-vMt); if(k==24||k==25) L+=lin(c)*(.18+1.92*uNight); if(k==19) L+=lin(c)*uNight*vec3(.23,.205,.165)*(.35+.65*exp(-abs(vF.x-13.)*.15)); if(k==18) L+=lin(vC)*mix(.12,1.5,uNight); if(k==16){ vec3 v=normalize(vW-uCam),r=reflect(v,n); vec2 a=vec2(dot(vW.xy,vec2(-n.y,n.x)),vF.x)/vec2(1.8,3.); L+=lin(skyc(vec3(r.xy,max(r.z,.02))))*(.04+.26*pow(1.-abs(dot(n,v)),4.))*(vF.x<9.?.45:1.)+vec3(1.,.72,.42)*(.03+uNight*.42)*(.55+.45*spot(floor(a))); } if(k==17&&n.z<-.5) L+=lin(vC)*vec3(1.,.8,.55)*uNight*.5; }`}
-  if(vFl>=0.&&uDusk>0.) L+=lin(c)*flood(vFl,vW,n,vF.x);
+  if(vFl>=0.&&uDusk>0.) L+=vFl>50.?courts(vW,n,vF.x,c):lin(c)*flood(vFl,vW,n,vF.x);
   ${far ? '' : `if(vMt<-30.5&&vMt>-31.5&&vP.x>.5&&uDusk>0.&&uMode<.5&&abs(n.z)<.5){ // a pane drawn by hand: lit or dark for the evening on the same hours as other buildings of its use, and more often where the building is lit up outside
-    vec3 r=rnd(ivec3(int(vP.x+.5),KEY,int(uSeed)+700+(uClk>25.5?17:0))); float use=vP.y, share=max(chance(use),vFl>=0.?.6*(1.-smoothstep(23.,26.,uClk)):0.); if(use>-.5&&r.x<share&&r.y<uDusk*1.2) L+=tint(use,r.z)*mix(.42,.85,r.y)*(vFl>=0.?.8:1.); }`}
+    vec3 r=rnd(ivec3(int(vP.x+.5),KEY,int(uSeed)+700+(uClk>25.5?17:0))); float use=vP.y, share=max(chance(use),vFl>=0.&&vFl<50.?.6*(1.-smoothstep(23.,26.,uClk)):0.); if(use>-.5&&r.x<share&&r.y<uDusk*1.2) L+=tint(use,r.z)*mix(.42,.85,r.y)*(vFl>=0.&&vFl<50.?.8:1.); }`}
   if(uMode<.5&&uDusk+uWin>0.){ if(uDusk>0.) L+=lin(c)*street(vW.xy,vF.x)*(vF.w>1.5?.5:n.z>.5?.05:.62)*pooled(vW); ${far ? '' : 'if(vUse>6.5&&vUse<7.5){ if(vF.w>.5&&vF.w<1.5&&abs(n.z)<.3) { bool k=vP.y<.01; L=nave(n,s,L,k?dot(vW.xy,vec2(-n.y,n.x))+30000.:vP.x,k?60000.:vP.y,vTB.x>0.?vTB.x:vF.y,max(vTB.y,0.),fract(vLot*53.7)); } } else '}if(vUse>-.5&&vF.w>.5&&vF.w<1.5&&vF.x>.6&&abs(n.z)<.3){ vec2 q;
     float fh=vUse>2.5&&vUse<4.5?3.9:3.1; ${far ? `q=vec2(dot(vW.xy,vec2(-n.y,n.x))/3.+5000.,vF.x/fh); int key=int(floor(dot(vW.xy,n.xy)/12.));` : `${WALLGRID}`}
     if(${far ? '' : 'cut||'}vUse<1.5&&vF.z<2.75&&q.y>=2.95){} else { vec3 v=normalize(vW-uCam); float fc=abs(dot(n,v)), w=distance(vW,uCam);
@@ -726,7 +727,7 @@ vec3 walk(vec3 c, vec2 x, vec4 W, float k){
   return c;
 }
 `;
-export const terrainFS = far => COMMON + LIGHT + NIGHT + GRAIN + (far ? '' : WALK) + `
+export const terrainFS = far => COMMON + LIGHT + NIGHT + GRAIN + COURTV + COURTF + (far ? '' : WALK) + `
 in vec3 vW,vN; in float vD; uniform float uFade; uniform vec3 uShal,uDeep; uniform float uDepthK; uniform vec2 uSwim; uniform vec3 uShut[3]; uniform sampler2D uAll; uniform sampler2D uWet; uniform float uWetOn,uWNear,uElev; uniform vec3 uPav; uniform highp sampler2D uWay; uniform vec4 uWayC; uniform vec2 uWFar; uniform vec3 uWc[3]; layout(location=0) out vec4 o;
 vec3 hyp(float h){ const float s[8]=float[8](0.,5.,10.,20.,40.,80.,160.,400.); const vec3 k[8]=vec3[8](vec3(.18,.42,.50),vec3(.27,.58,.56),vec3(.47,.70,.52),vec3(.71,.78,.50),vec3(.89,.78,.45),vec3(.87,.59,.33),vec3(.70,.37,.25),vec3(.45,.20,.20)); vec3 c=k[0]; for(int i=0;i<7;i++) c=mix(c,k[i+1],clamp((h-s[i])/(s[i+1]-s[i]),0.,1.)); return c; }
 ${far ? `uniform sampler2D uImg; uniform vec3 uImgB; uniform vec2 uBlock; uniform float uHas; float near(vec2 t){ return (t.x<0.||t.y<0.||t.x>=96.||t.y>=96.)?0.:texelFetch(uMask,ivec2(floor(t)),0).r; }` : `uniform sampler2D uC0,uC1,uC2; uniform vec4 uCB0,uCB1,uCB2;`}
@@ -810,7 +811,8 @@ void main(){
   if(uElev>0.&&wt<.5){ float h=vW.z/.3048, q=h/10., w=max(fwidth(q),1e-4), l=abs(fract(q-.5)-.5)/w; vec3 e=hyp(h)*mix(1.,clamp(dot(c,vec3(.3,.59,.11))/.62,.55,1.25),.4); e*=mix(mix(.74,1.,smoothstep(.5,1.5,l)),1.,smoothstep(.18,.5,w)); c=mix(c,e,uElev*.94); }
   if(uWetOn>0.){ vec2 u=(x+24000.)/48000.; vec3 q=texture(uWet,vec2(u.x,1.-u.y)).rgb; float a=smoothstep(.05,.42,q.r)*uWetOn*mix(1.,smoothstep(uWFar.x,uWFar.y,distance(vW,uCam)),uWNear)*(1.-wt); vec2 k=clamp(q.gb/max(q.r,.01),0.,1.); c=mix(c,mix(mix(uWc[0],uWc[1],k.x),uWc[2],k.y),a*.92); }
   float s=uNight<.999?shadow(vW,n):1.; vec3 L=lit(c,n,vW,mix(s,1.,wt*.55)); if(FLAT) L+=vec3(1.,.58,.16)*way*uNight*.30; if(uDusk>0.&&uMode<.5){ float lu=dot(clean,vec3(.3,.59,.11)), sat=max(max(clean.r,clean.g),clean.b)-min(min(clean.r,clean.g),clean.b), road=max(1.-smoothstep(.57,.70,lu),.8*smoothstep(.77,.82,lu))*(1.-smoothstep(.05,.10,sat)); vec2 ua=(x+vec2(24000.,26000.))/vec2(48000.,50000.); vec3 cw=textureLod(uAll,vec2(ua.x,1.-ua.y),3.5).rgb; road*=mix(.22,1.,smoothstep(.585,.66,dot(cw,vec3(.3,.59,.11)))); // wide paving, such as runways, isn't lit like a street
-  L+=street(vW.xy,0.)*(1.-wt*.985)*mix(.03,.34,road)*(1.+min(distance(vW,uCam)/9000.,1.6))*pooled(vW); }
+  vec3 lamps_=street(vW.xy,0.)*(1.-wt*.985)*mix(.03,.34,road)*(1.+min(distance(vW,uCam)/9000.,1.6))*pooled(vW); float most_=max(lamps_.r,max(lamps_.g,lamps_.b)); L+=lamps_*(most_>.3?(.3+.2*(1.-exp(-(most_-.3)/.2)))/most_:1.); // where path lamps crowd together the paving stops short of white
+  if(byCourts(vW.xy)){ ctGround=1.; L+=courts(vW,vec3(0.,0.,1.),0.,c*.7)*(1.-wt); } }
   if(uRain>0.&&!FLAT){ float f=pow(1.-max(normalize(uCam-vW).z,0.),4.); L=mix(L,uSky*1.15+street(vW.xy,0.)*.35,uRain*(1.-wt)*(.02+.4*f)*mix(.45,1.,pave)); }
   if(DATA) L+=wt*uSunCol*.03*pow(1.-max(normalize(uCam-vW).z,0.),4.);
   o=finish(L,vW); o.a=1.-max(wt,pf*.5)*uSkyOn; // how much of this pixel is water, for the ripples drawn over it
