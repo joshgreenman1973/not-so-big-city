@@ -33,7 +33,8 @@ export const nicknames = {
   'Madison Square Garden':['msg','madison sq garden'], 'Grand Central Terminal':['grand central','grand central station','gct'],
   'One World Trade Center':['one wtc','1 wtc','freedom tower'], 'United Nations':['un headquarters'],
   'Guggenheim Museum':['guggenheim','the guggenheim'], 'Radio City Music Hall':['radio city'],
-  'Barclays Center':['barclays'], 'Arthur Ashe Stadium':['arthur ashe']
+  'Barclays Center':['barclays'], 'Arthur Ashe Stadium':['arthur ashe'],
+  'National Tennis Center':['us open','us open tennis','usta','billie jean king national tennis center','usta billie jean king national tennis center']
 };
 // A numbered school often has a longer official name between its number
 // and borough, e.g. “P.S. 321 William Penn” for “ps321 brooklyn”.

@@ -620,7 +620,7 @@ async function backOut(from = 0, open) {
     wake: () => { if (had) { [mv.showBus, mv.showSub, air.on] = had; had = null; } if (wx && wx !== 'clear') { sky.hold = true; setWeather(wx); } wx = ''; }, roof: () => { if (sky.hold) { sky.hold = false; poke(); } } }); __m.film = film; } } catch { return notify('That view couldn’t load.'); }
   leaveTools(); finder.clear(); if (mv.xOn) $('#bSub').click(); tool.year(0); setMode(0); await film.run(typeof from === 'number' ? from : 0, open);
 }
-const sign = signs({ U, poke, streetsReady: () => { if (!only.on && st.d<1500) names_.shift(); } });
+const sign = signs({ U, poke, near, streetsReady: () => { if (!only.on && st.d<1500) names_.shift(); } });
 const tool = tools({ R, U, st, scene, objs, Lw, pass, lodBoxes, applyCam, groundZ, setWalk: (a, b) => setWalk(a, b), select: (...a) => select(...a), notify, hashSoon: () => hashSoon(), closeMenus: () => closeMenus(), poke, esc: s => esc(s), ft: m => ft(m), hm: m => hm(m), sunOn: (d, m) => sun(m, d), YEAR: () => YEAR, clock: { today: () => st.now }, canvas, small, go: h => go(h), film: () => backOut(), leave: () => { leaveTools(); if (mv.xOn) $('#bSub').click(); }, show: dt => show(dt), redraw: () => { shDirty = [2, 2]; }, pastMode: on => { U.uShed.value = on ? 0 : +$('#shedOn').checked; if (vsel) select(null); } });
 const lives = life({ work, mv, roads, folk, groundZ: (x, y) => groundZ(x, y), poke });
 function streetNote() { $('#wildNote').textContent = fauna.on ? fauna.note(focus()) : ''; const f = focus(), r = folk.on ? folk.range(f) : 0, n = r ? folk.sim.expect() : 0, k = n < 100 ? Math.round(n) : n < 1000 ? Math.round(n / 10) * 10 : Math.round(n / 100) * 100; $('#walkNote').textContent = !r ? 'Zoom in to see people on the sidewalks.' : `About ${k.toLocaleString()} people are on foot around here at this hour, by an estimate built on MIT’s model.`; { const D = roads.delivery, n = D.info && D.on && roads.range(f) ? Math.round(D.want) : 0; $('#riderNote').textContent = n > 1 ? `About ${n < 20 ? n : Math.round(n / 10) * 10} delivery riders are out near here, going by the city’s count of app orders.` : ''; } $('#sirenNote').textContent = !roads.sim.urgent || !roads.range(f) ? '' : roads.sirens ? `${roads.sirens} emergency ${roads.sirens === 1 ? 'vehicle is' : 'vehicles are'} on an urgent call nearby.` : 'No emergency vehicles are on an urgent call nearby.'; }
@@ -770,14 +770,60 @@ let fly = null; const keys = new Set();
 function flyTo(o, ms) { const a = { ...st }; const dx = (o.x ?? st.x) - st.x, dy = (o.y ?? st.y) - st.y, far_ = Math.hypot(dx, dy), d1 = o.d ?? st.d; let da = (o.az ?? st.az) - st.az; da = ((da + 540) % 360) - 180; const up = Math.max(Math.max(st.d, d1), Math.min(26000, far_ * .9)); fly = { a, dx, dy, da, d1, t1: o.tilt ?? st.tilt, up, t0: performance.now(), ms: matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : ms ?? clamp(900 + far_ * .12, 900, 3400), then: o.then, bin: o.bin }; }
 function occ(x, y) { const t = near.get((x / 500 | 0) + '-' + (y / 500 | 0)); if (!t || !t.info || !t.info.occ) return false; const i = Math.floor(x - t.i * 500), j = Math.floor(y - t.j * 500), k = j * 500 + i; return (t.info.occ[k >> 3] >> (k & 7)) & 1; }
 function step(dx, dy) { if (st.pz != null || st.bus) return; const n = Math.ceil(Math.hypot(dx, dy) / .5) || 1; for (let i = 0; i < n; i++) { const x = dx / n, y = dy / n, inn = occ(st.ex, st.ey) || wetFoot(st.ex, st.ey), occ_ = (a, b) => occ(a, b) || wetFoot(a, b); if (inn || !occ_(st.ex + x * 1.6, st.ey + y * 1.6)) { st.ex += x; st.ey += y; } else if (!occ_(st.ex + x * 1.6, st.ey)) st.ex += x; else if (!occ_(st.ex, st.ey + y * 1.6)) st.ey += y; } hashSoon(); poke(); }
+// Hold to take a continuous, pedestrian-paced walk without needing a keyboard.
+// Pointer capture keeps steering local to the button when a finger slides off it.
+const stride = $('#stride');
+let stroll = null;
+const onFoot = () => st.walk && !st.bus && st.pz == null;
+function walkAhead(d) {
+  const a = st.az * RAD;
+  st.go = null;
+  step(Math.sin(a)*d, Math.cos(a)*d);
+}
+function stopStroll() {
+  if (!stroll) return;
+  stroll = null;
+  stride.classList.remove('moving');
+}
+stride.addEventListener('pointerdown', e => {
+  if (!onFoot() || e.button !== 0 || stroll) return;
+  stride.setPointerCapture(e.pointerId);
+  st.go = null;
+  stroll = { id:e.pointerId, start:e.clientX, turn:0, since:performance.now() };
+  stride.classList.add('moving');
+});
+stride.addEventListener('pointermove', e => {
+  if (stroll?.id !== e.pointerId) return;
+  const dx = e.clientX-stroll.start;
+  stroll.turn = Math.sign(dx)*clamp((Math.abs(dx)-9)/48,0,1);
+});
+stride.addEventListener('pointerup', e => {
+  if (stroll?.id !== e.pointerId) return;
+  if (onFoot() && performance.now()-stroll.since < 180) walkAhead(.82);
+  stopStroll();
+});
+for (const type of ['pointercancel','lostpointercapture']) stride.addEventListener(type, e => {
+  if (stroll?.id === e.pointerId) stopStroll();
+});
+stride.addEventListener('contextmenu', e => e.preventDefault());
+stride.addEventListener('click', e => { if (e.detail===0 && onFoot()) walkAhead(.82); });
+addEventListener('blur', stopStroll);
+document.addEventListener('visibilitychange', stopStroll);
 function move(dt, t) {
   twoFingers();
   // Panning or zooming can cancel the camera flight before its callback runs.
   if (turnFlight && fly !== turnFlight) turnFlight.then();
   if (fly) { const u = clamp((t - fly.t0) / fly.ms, 0, 1), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, a = fly.a; st.x = a.x + fly.dx * e; st.y = a.y + fly.dy * e; const l = mix(Math.log(a.d), Math.log(fly.d1), e), hump = Math.sin(Math.PI * u) ** 2 * Math.max(0, Math.log(fly.up) - Math.max(Math.log(a.d), Math.log(fly.d1))); st.d = Math.exp(l + hump); st.az = a.az + fly.da * e; st.tilt = mix(a.tilt, fly.t1, e); lim(); if (u >= 1) { const f = fly.then; fly = null; f && f(); } }
-  if (st.go) { const dx = st.go.x - st.ex, dy = st.go.y - st.ey, l = Math.hypot(dx, dy), s = Math.min(l, dt * clamp(l * 1.6, 3, 40)), x = st.ex, y = st.ey; if (l < .4) st.go = null; else { step(dx / l * s, dy / l * s); if (Math.hypot(st.ex - x, st.ey - y) < s * .2) st.go = null; } }
+  if (stroll) {
+    if (!onFoot() || !stride.getClientRects().length || keys.size) stopStroll();
+    else if (t-stroll.since >= 180) {
+      st.az = (st.az+stroll.turn*65*dt+360)%360;
+      walkAhead(dt*1.55);
+    }
+  }
+  if (st.go) { const dx = st.go.x - st.ex, dy = st.go.y - st.ey, l = Math.hypot(dx, dy), s = Math.min(l, dt * clamp(l * 1.18, 1.7, 24)), x = st.ex, y = st.ey; if (l < .4) st.go = null; else { step(dx / l * s, dy / l * s); if (Math.hypot(st.ex - x, st.ey - y) < s * .2) st.go = null; } }
   if (!keys.size) return; const k = c => keys.has(c), f = (k('ArrowUp') || k('KeyW') ? 1 : 0) - (k('ArrowDown') || k('KeyS') ? 1 : 0), s = (k('ArrowRight') || k('KeyD') ? 1 : 0) - (k('ArrowLeft') || k('KeyA') ? 1 : 0), r = (k('KeyE') ? 1 : 0) - (k('KeyQ') ? 1 : 0), a = st.az * RAD;
-  if (st.walk) { const v = (k('ShiftLeft') || k('ShiftRight') ? 22 : 6) * dt; if (r) { st.az = (st.az + r * 80 * dt + 360) % 360; hashSoon(); poke(); } if (f || s) { st.go = null; step((Math.sin(a) * f + Math.cos(a) * s) * v, (Math.cos(a) * f - Math.sin(a) * s) * v); } }
+  if (st.walk) { const v = (k('ShiftLeft') || k('ShiftRight') ? 22 : 6) * dt / Math.max(1,Math.hypot(f,s)); if (r) { st.az = (st.az + r * 80 * dt + 360) % 360; hashSoon(); poke(); } if (f || s) { st.go = null; step((Math.sin(a) * f + Math.cos(a) * s) * v, (Math.cos(a) * f - Math.sin(a) * s) * v); } }
   else { const v = st.d * .75 * dt; if (f || s || r) { fly = null; if (f || s) st.fol = null; st.x += (Math.sin(a) * f + Math.cos(a) * s) * v; st.y += (Math.cos(a) * f - Math.sin(a) * s) * v; st.az += r * 60 * dt; } if (k('Equal') || k('Minus')) st.d *= Math.exp((k('Minus') ? 1 : -1) * dt * 1.4); lim(); }
 }
 const pts = new Map(); let g0 = null, moved = 0, lastTap = null;
@@ -815,14 +861,14 @@ canvas.addEventListener('gesturestart', e => { e.preventDefault(); twist = { s: 
 canvas.addEventListener('gestureend', e => { e.preventDefault(); twist = null; });
 canvas.addEventListener('gesturechange', e => { e.preventDefault(); if (!twist || pts.size || film?.on) return; if (!twist.on && Math.abs(e.rotation) > 5) { twist.on = true; twist.r = e.rotation; } const turn = twist.on ? e.rotation - twist.r : 0, k = twist.s / e.scale; if (twist.on) twist.r = e.rotation; twist.s = e.scale; fly = null; if (st.walk) { st.az = (st.az - turn + 360) % 360; hashSoon(); poke(); } else about({ x: e.clientX, y: e.clientY }, { x: e.clientX, y: e.clientY }, k, turn); });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
-canvas.addEventListener('pointerdown', e => { if (film?.on) return film.stop(); canvas.setPointerCapture(e.pointerId); canvas.classList.add('held'); canvas.focus({ preventScroll: true }); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); fly = null; pendBin = 0; if (pts.size === 1) { moved = 0; g0 = { rot: e.button === 2 || e.ctrlKey || e.shiftKey || e.metaKey || e.button === 1, t: performance.now() }; if (!st.walk && !g0.rot) { applyCam(); g0.w = planeHit(e.clientX, e.clientY, st.z); } } else g0 = null; closeMenus(); });
+canvas.addEventListener('pointerdown', e => { if (film?.on) return film.stop(); if (st.walk) { st.go = null; stopStroll(); } canvas.setPointerCapture(e.pointerId); canvas.classList.add('held'); canvas.focus({ preventScroll: true }); pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); fly = null; pendBin = 0; if (pts.size === 1) { moved = 0; g0 = { rot: e.button === 2 || e.ctrlKey || e.shiftKey || e.metaKey || e.button === 1, t: performance.now() }; if (!st.walk && !g0.rot) { applyCam(); g0.w = planeHit(e.clientX, e.clientY, st.z); } } else g0 = null; closeMenus(); });
 canvas.addEventListener('pointermove', e => {
   const p = pts.get(e.pointerId); if (!p) { if (meas) hoverMeas(e); return; } const dx = e.clientX - p.x, dy = e.clientY - p.y;
   if (pts.size === 1) { moved += Math.abs(dx) + Math.abs(dy); if (moved > 5 && g0) { if (st.walk) { st.az -= dx * .16; st.look = clamp(st.look + dy * .14, -80, 80); st.az = (st.az + 360) % 360; hashSoon(); poke(); } else if (g0.rot) { st.az += dx * .28; st.tilt += dy * .22; lim(); } else { if (st.fol) { st.fol = null; vbtn(); } applyCam(); const h = g0.w && planeHit(e.clientX, e.clientY, st.z); if (h) { const mx = clamp(g0.w.x - h.x, -st.d, st.d), my = clamp(g0.w.y - h.y, -st.d, st.d); st.x += mx; st.y += my; } else { const a = st.az * RAD, k = st.d / U.uPx.value; st.x -= (Math.cos(a) * dx + Math.sin(a) * -dy * 1.5) * k; st.y -= (-Math.sin(a) * dx + Math.cos(a) * -dy * 1.5) * k; } const z = st.z; lim(); st.z = z; } } p.x = e.clientX; p.y = e.clientY; }
   else if (pts.size === 2) { p.x = e.clientX; p.y = e.clientY; moved += 9; }
 });
 const up = e => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (p && !pts.size && moved <= 6 && e.type === 'pointerup' && g0 && !g0.rot) tap(e.clientX, e.clientY); if (!pts.size) g0 = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', e => { e.preventDefault(); if (film?.on) return; if (sideways(e)) return; if (st.walk && st.pz != null) { const n = performance.now(); if (n - (st.pt || 0) > 160 && Math.abs(e.deltaY) > 3) { st.pt = n; tool.height(e.deltaY < 0 ? 1 : -1); } return; } if (st.walk) { const a = st.az * RAD, v = -clamp(e.deltaY, -120, 120) * .04; step(Math.sin(a) * v, Math.cos(a) * v); return; } fly = null; applyCam(); const k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? .009 : .0016)), h = planeHit(e.clientX, e.clientY, st.z), d = st.d; st.d = clamp(d * k, 45, 92000); const q = 1 - st.d / d; if (h) { st.x += (h.x - st.x) * q; st.y += (h.y - st.y) * q; } lim(); }, { passive: false });
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (film?.on) return; if (sideways(e)) return; if (st.walk && st.pz != null) { const n = performance.now(); if (n - (st.pt || 0) > 160 && Math.abs(e.deltaY) > 3) { st.pt = n; tool.height(e.deltaY < 0 ? 1 : -1); } return; } if (st.walk) { st.go = null; const a = st.az * RAD, v = -clamp(e.deltaY, -120, 120) * .04; step(Math.sin(a) * v, Math.cos(a) * v); return; } fly = null; applyCam(); const k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 18 : 1), -240, 240) * (e.ctrlKey ? .009 : .0016)), h = planeHit(e.clientX, e.clientY, st.z), d = st.d; st.d = clamp(d * k, 45, 92000); const q = 1 - st.d / d; if (h) { st.x += (h.x - st.x) * q; st.y += (h.y - st.y) * q; } lim(); }, { passive: false });
 addEventListener('keydown', () => canvas.classList.remove('held'), true);
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || $('dialog[open]')) return;
@@ -1049,19 +1095,53 @@ let damp = null, shore = null; const PLANE = 4500000, sq8 = (x, y, o) => { const
 const wetFoot = (x, y) => !!damp && (x < 0 || y < 0 || x >= 48000 || y >= 48000 || sq8(x, y, 0)), inPark = (x, y) => !!damp && !wetFoot(x, y) && sq8(x, y, PLANE);
 const getShore = () => shore ??= fetch('./drymask.bin').then(r => { if (!r.ok) throw new Error('drymask'); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }).then(b => { damp = new Uint8Array(b); }).catch(() => { shore = null; });
 const along = a => { const q = (90 - a / RAD + 360) % 360; return Math.abs(((q - st.az + 540) % 360) - 180) > 90 ? (q + 180) % 360 : q; }; // face the way the street runs, whichever end is closer to the current view
+// The building mask stops at the wall. Include the front yards and railings
+// drawn in the loaded street tiles when picking a clear place to enter Walk.
+function entryRoom(x, y, radius) {
+  const edges = [], reach = radius + 10;
+  function edge(X,Y,U,V) {
+    if (Math.min(X,U)>x+reach || Math.max(X,U)<x-reach || Math.min(Y,V)>y+reach || Math.max(Y,V)<y-reach) return;
+    const u=U-X, v=V-Y;
+    edges.push({X,Y,u,v,n:1/(u*u+v*v || 1)});
+  }
+  if (U.uYr.value > 2500) for (const t of near.values()) {
+    if (Math.abs(x-t.x)>reach+320 || Math.abs(y-t.y)>reach+320) continue;
+    const fence = yard.on && t.yard?.fence?.attributes.aA.array;
+    if (fence) for (let i=0;i<fence.length;i+=4)
+      edge(t.x+fence[i]*.01,t.y+fence[i+1]*.01,t.x+fence[i+2]*.01,t.y+fence[i+3]*.01);
+    const stairs = fronts.on && t.front?.stoops?.attributes;
+    if (!stairs) continue;
+    const A=stairs.aA.array, G=stairs.aG.array;
+    for (let i=0;i<A.length;i+=4) {
+      const X=t.x+A[i], Y=t.y+A[i+1], d=G[i+1];
+      if (d<=1.3 || Math.abs(X-x)>reach+20 || Math.abs(Y-y)>reach+20) continue;
+      const u=Math.cos(A[i+3]), v=Math.sin(A[i+3]), a=G[i+2], b=G[i+3];
+      edge(X+u*d+v*a,Y+v*d-u*a,X+u*d-v*b,Y+v*d+u*b);
+      for (const l of [-a,b]) edge(X-v*l,Y+u*l,X+u*d-v*l,Y+v*d+u*l);
+    }
+  }
+  return (a,b) => {
+    if (wetFoot(a,b) || occ(a,b)) return false;
+    for (const e of edges) {
+      const dx=a-e.X, dy=b-e.Y, k=clamp((dx*e.u+dy*e.v)*e.n,0,1);
+      if ((dx-e.u*k)**2+(dy-e.v*k)**2<.18) return false;
+    }
+    return true;
+  };
+}
 // the nearest dry sidewalk, or null when the spot itself will do
 async function landing(x, y) {
-  await getShore(); const wet_ = wetFoot(x, y), ok = (a, b) => !wetFoot(a, b) && !occ(a, b); if (!wet_ && inPark(x, y) && !occ(x, y)) return null;
-  let p = wet_ ? null : await folk.spot(x, y, 120, ok); if (p) return { x: p.x, y: p.y, az: along(p.a) };
+  await getShore(); const wet_ = wetFoot(x, y); if (!wet_ && inPark(x, y) && !occ(x, y)) return null;
+  let p = wet_ ? null : await folk.spot(x, y, 120, entryRoom(x,y,120), st.az); if (p) return { x: p.x, y: p.y, az: along(p.a) };
   const s = await sign.nearest(x, y, (a, b) => !wetFoot(a, b)); if (!s || !wet_ && s.d > 250) return null;
-  p = await folk.spot(s.x, s.y, 45, ok); const q = p || s; return { x: q.x, y: q.y, az: along(q.a), n: wet_ ? s.n : '' };
+  p = await folk.spot(s.x, s.y, 45, entryRoom(s.x,s.y,45), st.az); const q = p || s; return { x: q.x, y: q.y, az: along(q.a), n: wet_ ? s.n : '' };
 }
 async function ashore() { await getShore(); if (!st.walk || st.bus || st.pz != null || !wetFoot(st.ex, st.ey)) return; const s = await landing(st.ex, st.ey); if (!s || !st.walk || st.pz != null || !wetFoot(st.ex, st.ey)) return; [st.ex, st.ey] = [s.x, s.y]; st.az = s.az; st.go = null; st.wz = undefined; clipAt.forEach(a => { a.dirty = 1; }); shDirty = [2, 2]; hashSoon(); poke(); }
 function outdoors(x, y) { if (!occ(x, y)) return [x, y]; for (let r = 2; r < 90; r += 1.5) for (let a = 0; a < 6.28; a += .3) { const p = x + Math.cos(a) * r, q = y + Math.sin(a) * r; if (!occ(p, q) && !occ(p + 1.5, q) && !occ(p - 1.5, q) && !occ(p, q + 1.5) && !occ(p, q - 1.5)) return faceOpen(p, q), [p, q]; } return [x, y]; }
 // moved out of a building: turn toward the longest clear view
 function faceOpen(x, y) { let best = 0, az = st.az; for (let i = 0; i < 36; i++) { const a = (st.az + i * 10) * RAD; let r = 2; while (r < 160 && !occ(x + Math.sin(a) * r, y + Math.cos(a) * r)) r += 2; if (r > best + 6) { best = r; az = (st.az + i * 10) % 360; } } st.az = az; }
 let walkHeader = false;
-function setWalk(on, at) { if (on === st.walk) return; busGone(); if (on) { st.fol=null; const h = at || { x: st.x, y: st.y }; st.pz = at?.z ?? null; [st.ex, st.ey] = st.pz != null || at?.exact ? [h.x, h.y] : outdoors(h.x, h.y); st.look = 6; st.wz = undefined; st.walk = true; } else { st.x = st.ex; st.y = st.ey; st.d = Math.max(st.d > 900 ? 420 : st.d, 200); st.tilt = Math.max(st.tilt, 28); if (st.pz != null) { st.d = clamp((st.pz - groundZ(st.ex, st.ey)) * 3.2, 220, 1500); st.tilt = 38; } st.pz = null; st.pinfo = null; st.walk = false; st.go = null; if (walkHeader) { walkHeader=false; slim(false); } lim(); } $('#bWalk').setAttribute('aria-pressed', on); $('#bWalk span').textContent = on ? 'Fly' : 'Walk'; $('#wh').hidden = !on; document.body.classList.toggle('walking',on); tool.say(); shDirty = [2, 2]; clipAt.forEach(a => { a.dirty = 1; }); hashSoon(); poke(); }
+function setWalk(on, at) { if (on === st.walk) return; stopStroll(); busGone(); if (on) { st.fol=null; const h = at || { x: st.x, y: st.y }; st.pz = at?.z ?? null; [st.ex, st.ey] = st.pz != null || at?.exact ? [h.x, h.y] : outdoors(h.x, h.y); st.look = 6; st.wz = undefined; st.walk = true; } else { st.x = st.ex; st.y = st.ey; st.d = Math.max(st.d > 900 ? 420 : st.d, 200); st.tilt = Math.max(st.tilt, 28); if (st.pz != null) { st.d = clamp((st.pz - groundZ(st.ex, st.ey)) * 3.2, 220, 1500); st.tilt = 38; } st.pz = null; st.pinfo = null; st.walk = false; st.go = null; if (walkHeader) { walkHeader=false; slim(false); } lim(); } $('#bWalk').setAttribute('aria-pressed', on); $('#bWalk span').textContent = on ? 'Fly' : 'Walk'; $('#wh').hidden = !on; document.body.classList.toggle('walking',on); tool.say(); shDirty = [2, 2]; clipAt.forEach(a => { a.dirty = 1; }); hashSoon(); poke(); }
 let stepping = false;
 $('#bWalk').onclick = () => {
   closeMenus(); setMeas(false); select(null);

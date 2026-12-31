@@ -17,6 +17,7 @@ stamp('boards.js',['boards.json'])
 stamp('mapplaces.js',['labels.json'])
 stamp('graves.js',['graves.json','buried.json'])
 stamp('only.js',['only.bin'])
+stamp('signs.js',['scorecard.bin'])
 stamp('future.js',['future.bin','climate.bin']); stamp('tools.js',['tour.json'])      # first, because the marks below depend on these
 J=sorted(os.path.relpath(f,'site') for f in glob.glob('site/*.js')+glob.glob('site/vendor/*.js'))
 s=open('site/index.html').read(); s,n=re.subn(r'<script type="importmap">.*?</script>',lambda m:'<script type="importmap">'+json.dumps({'imports':{'./'+f:f'./{f}?v={mark(f)}' for f in J}},separators=(',',':'))+'</script>',s); assert n==1; open('site/index.html','w').write(s)

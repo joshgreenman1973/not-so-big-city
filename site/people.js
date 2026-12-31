@@ -113,21 +113,31 @@ function dog() {
   return o;
 }
 export function people({ R, U, work, cam, poke, small, blocked, roads, on, weather, wet = () => .6 }) {
-  const C0 = 24000, scene = new THREE.Scene(), depth = { value: null }, nf = { value: null }, mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, uD: depth, uNF: nf }, vertexShader: folkVS, fragmentShader: folkFS, side: THREE.DoubleSide }), sim = walkers(), cache = new Map(), loading = new Set(), bad = new Map(), MAX = small ? 2600 : 11000;
+  const C0 = 24000, scene = new THREE.Scene(), depth = { value: null }, nf = { value: null }, mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, uD: depth, uNF: nf }, vertexShader: folkVS, fragmentShader: folkFS, side: THREE.DoubleSide }), sim = walkers(), cache = new Map(), loading = new Map(), bad = new Map(), MAX = small ? 2600 : 11000;
   const batch = (g, max) => { const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; const a = ['pose', 'look'].map(n => { const q = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, q); return q; }); scene.add(mesh); return { g, mesh, a, max, n: 0 }; };
   const close = batch(figure(true), small ? 260 : 900), far = batch(figure(false), MAX), cover = batch(brolly(), small ? 500 : 2200), prams = batch(stroller(), small ? 90 : 360), dogs = batch(dog(), small ? 90 : 360), all = [close, far, cover, prams, dogs]; let near_ = null; dogs.mesh.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: mat.uniforms, vertexShader: dogVS, fragmentShader: folkFS, side: THREE.DoubleSide }); let meta = null, tiles = null, last = '', list = [], stale = false, R0 = 0;
   const me = { sim, ready: false, drawn: 0, all, mat };
-  me.load = async () => { const r = await fetch('walk/index.json'); if (!r.ok) throw Error('walks'); meta = await r.json(); tiles = new Set(meta.blocks); me.ready = true; poke(); work({ t: 'json', url: 'walkwith.bin' }).then(k => { near_ = k; poke(); }).catch(() => { }); };
+  let startup;
+  me.load = () => startup ??= init();
+  async function init() { const r = await fetch('walk/index.json'); if (!r.ok) throw Error('walks'); meta = await r.json(); tiles = new Set(meta.blocks); me.ready = true; poke(); work({ t: 'json', url: 'walkwith.bin' }).then(k => { near_ = k; poke(); }).catch(() => { }); }
   // the share of people on foot by day who push a stroller or walk a dog here, from bake/walkwith.py
   const local_ = (w, x, y) => { const i = Math.floor(x / near_.s), j = Math.floor(y / near_.s), n = near_.n; return i < 0 || j < 0 || i >= n || j >= n ? 0 : (near_[w].q.charCodeAt(j * n + i) - 35) / 1000 * near_[w].k; };
   // how much each modeled hour counts at this time of day
   const mix = (weekend, seconds) => { const T = meta.hours[weekend ? 1 : 0], h = seconds / 3600 - .5, i = Math.floor(h), u = h - i, a = T[(i + 24) % 24], b = T[(i + 25) % 24]; return [weekend ? 1 : 0, ...a.map((v, k) => Math.round((v * (1 - u) + b[k] * u) * 50) / 50)]; };
   me.range = f => f.d > 1500 ? 0 : clamp(f.d * .5 + 270, 300, small ? 340 : 720);
+  // Walk and the crowd simulation share the same 1 km tiles, even during a flight in.
+  function loadWalk(q) {
+    if (!loading.has(q)) loading.set(q, work({ t: 'json', url: 'walk/' + q + '.bin' }).then(r => {
+      const d = unpackWalks(r, crowdAt); cache.set(q, d); return d;
+    }).catch(() => { bad.set(q, (bad.get(q) || 0) + 1); return []; })
+      .finally(() => { loading.delete(q); last = ''; poke(); }));
+    return loading.get(q);
+  }
   function plan(f, W) {
     const range = me.range(f), key = [Math.round(f.x / 35), Math.round(f.y / 35), Math.round(range / 60), cache.size].join(); if (key === last) return; last = key; R0 = range; list = []; stale = true; if (!range) return;
     const want = []; for (let i = Math.floor((f.x - range) / 1000); i <= (f.x + range) / 1000; i++) for (let j = Math.floor((f.y - range) / 1000); j <= (f.y + range) / 1000; j++) if (tiles.has(i + '_' + j)) want.push(i + '_' + j);
     for (const q of cache.keys()) if (cache.size > 16 && !want.includes(q)) cache.delete(q);
-    for (const q of want) { const d = cache.get(q); if (!d) { if (loading.has(q) || bad.get(q) > 2) continue; loading.add(q); work({ t: 'json', url: 'walk/' + q + '.bin' }).then(r => cache.set(q, unpackWalks(r, crowdAt))).catch(() => bad.set(q, (bad.get(q) || 0) + 1)).finally(() => { loading.delete(q); last = ''; poke(); }); continue; } for (const g of d) { const m = (g.x - f.x) ** 2 + (g.y - f.y) ** 2; if (m < range * range) { g.m = m; list.push(g); } } }
+    for (const q of want) { const d = cache.get(q); if (!d) { if (loading.has(q) || bad.get(q) > 2) continue; loadWalk(q); continue; } for (const g of d) { const m = (g.x - f.x) ** 2 + (g.y - f.y) ** 2; if (m < range * range) { g.m = m; list.push(g); } } }
     // busy places: keep the nearest blocks if everyone wouldn't fit
     let t = 0; const n = g => sim.count(g, W); for (const g of list) t += n(g); if (t > MAX * .9) { list.sort((a, b) => a.m - b.m); t = 0; let k = 0; while (k < list.length && (t += n(list[k])) < MAX * .9) k++; list.length = k; }
   }
@@ -243,7 +253,11 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
   me.draw = (month, tex, near) => {
     if (!me.on || !R0) return; M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); for (const b of all) b.n = 0; const ex = cam.position.x + C0, ey = cam.position.y + C0, ez = cam.position.z, T = COATS[month < 2 || month > 10 ? 0 : month > 4 && month < 9 ? 2 : 1], warm = month > 4 && month < 9, w = weather(), share = w === 'rain' ? .2 + .65 * Math.min(1, wet() * 1.25) : w === 'snow' ? .16 : 0, hr = me.hour, out = (hr < 6 ? .02 : hr < 8 ? .02 + .49 * (hr - 6) : hr < 18.5 ? 1 : hr < 21.5 ? 1 - .32 * (hr - 18.5) : .04) * (share ? .45 : 1), walkies = (hr < 5 ? .5 : hr < 6 ? .5 + 1.1 * (hr - 5) : hr < 9 ? 1.6 : hr < 10 ? 1.6 - .8 * (hr - 9) : hr < 16 ? .8 : hr < 18 ? .8 + .3 * (hr - 16) : hr < 23 ? 1.4 : 1.4 - .9 * (hr - 23)) * (share ? .6 : 1);
     for (const c of roads.carts.folk.length || roads.fares.length ? sim.folks.concat(roads.carts.folk, roads.fares) : sim.folks) {
-      const d2 = (c.x - ex) ** 2 + (c.y - ey) ** 2 + (c.z - ez) ** 2; if (d2 < .8 || !seen(c.x, c.y, c.z + 1) || !c.still && blocked(c.x, c.y)) continue; if (!c.still && !c.lead && !c.with && !c.guest && me.bot?.(c, d2)) continue; if (d2 >= 3600 && d2 < 40000 && !c.still) { const q = roads.carts.around(c.x, c.y), k = .12; c.ox = (c.ox || 0) + ((q ? q[0] : 0) - (c.ox || 0)) * k; c.oy = (c.oy || 0) + ((q ? q[1] : 0) - (c.oy || 0)) * k; } const k = c.k * 9973, a = k % 1, b = k * 7.31 % 1, e = k * 3.77 % 1, g = k * 11.9 % 1, child = !!c.kid, tall = c.tall ? c.tall : child ? .5 + .2 * e : b < .05 ? .84 + .08 * e : .92 + .15 * e;
+      const d2 = (c.x - ex) ** 2 + (c.y - ey) ** 2 + (c.z - ez) ** 2;
+      // Use the head's actual position. Distance to the shoes never gets below
+      // 1.68 m at eye level, even when the camera is inside someone's coat.
+      if (d2 < 16 && ez - c.z > -.2 && ez - c.z < 2.35 && (c.x + (c.ox || 0) - ex) ** 2 + (c.y + (c.oy || 0) - ey) ** 2 < .56) continue;
+      if (d2 < .8 || !seen(c.x, c.y, c.z + 1) || !c.still && blocked(c.x, c.y)) continue; if (!c.still && !c.lead && !c.with && !c.guest && me.bot?.(c, d2)) continue; if (d2 >= 3600 && d2 < 40000 && !c.still) { const q = roads.carts.around(c.x, c.y), k = .12; c.ox = (c.ox || 0) + ((q ? q[0] : 0) - (c.ox || 0)) * k; c.oy = (c.oy || 0) + ((q ? q[1] : 0) - (c.oy || 0)) * k; } const k = c.k * 9973, a = k % 1, b = k * 7.31 % 1, e = k * 3.77 % 1, g = k * 11.9 % 1, child = !!c.kid, tall = c.tall ? c.tall : child ? .5 + .2 * e : b < .05 ? .84 + .08 * e : .92 + .15 * e;
       // who has a stroller or a dog is settled out of view, so nobody's vanishes as the hour changes
       if (near_ && !c.still && !c.lead && (c.pr === undefined || d2 > 90000)) { if (c.pr === undefined) { c.pr = k * 5.13 % 1 / Math.max(1e-6, local_('kids', c.x, c.y)); c.dr = k * 6.37 % 1 / Math.max(1e-6, local_('dogs', c.x, c.y)); } c.pram = !child && c.pr < out; c.dog = !child && !c.pram && c.dr < walkies; }
       const pram = c.pram && d2 < 62500, pup = c.dog && d2 < 62500, held = !pram && share && g * 1.7 % 1 < share && !child && d2 < 62500 && !c.still;
@@ -263,11 +277,74 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
     depth.value = tex; nf.value = near; me.drawn = close.n + far.n; for (const b of all) { b.mesh.visible = b.n > 0; if (!b.n) continue; b.g.instanceCount = b.n; for (const q of b.a) { q.clearUpdateRanges(); q.addUpdateRange(0, b.n * 4); q.needsUpdate = true; } } R.render(scene, cam);
   };
   me.shadows = () => { if (!me.on || !R0) return; const ex = cam.position.x + C0, ey = cam.position.y + C0, ez = cam.position.z; for (const c of sim.folks) if ((c.x - ex) ** 2 + (c.y - ey) ** 2 + (c.z - ez) ** 2 < 4900) { roads.soft.push(c); if (c.dog && c.dl) { const C = Math.cos(c.h), S = Math.sin(c.h), l = .55 * c.dw, a = c.da + .05; roads.soft.push({ x: c.x + (c.ox || 0) + C * a - S * l, y: c.y + (c.oy || 0) + S * a + C * l, z: c.z, h: c.h, sl: 1.05 * c.dl, sw: .5 * c.dl, beast: 1 }); } } for (const c of roads.carts.folk) roads.soft.push(c); };
-  // people an hour passing the nearest walkway, at this hour
-  // the closest spot on a sidewalk (or a path, a little farther off counting as equal) within r meters. Reads its own map square, so it works with walkers switched off
-  me.spot = async (x, y, r, ok) => { if (!me.ready) return null; const sq = new Set(); for (const a of [-r, r]) for (const b of [-r, r]) { const q = Math.floor((x + a) / 500) + '-' + Math.floor((y + b) / 500); if (tiles.has(q)) sq.add(q); } let best = null, bd = r;
-    for (const q of sq) { let d = cache.get(q); if (!d) { try { d = unpackWalks(await work({ t: 'json', url: 'walk/' + q + '.bin' })); if (!cache.has(q)) cache.set(q, d); } catch { continue; } } for (const g of d) { if (g.kind === 1 || Math.hypot(g.x - x, g.y - y) > g.L + r) continue; const p = g.p; for (let j = 3; j < p.length; j += 3) { const dx = p[j] - p[j - 3], dy = p[j + 1] - p[j - 2], u = clamp(((x - p[j - 3]) * dx + (y - p[j - 2]) * dy) / (dx * dx + dy * dy || 1), 0, 1), X = p[j - 3] + dx * u, Y = p[j - 2] + dy * u, e = Math.hypot(x - X, y - Y) + (g.kind === 2 ? 6 : 0); if (e < bd && ok(X, Y)) { bd = e; best = { x: X, y: Y, a: Math.atan2(dy, dx) }; } } } }
-    return best; };
+  // Walk can be requested before the first crowd has loaded, or with people off.
+  // Segments live in the kilometre square of their midpoint, including at a seam.
+  me.spot = async (x, y, r, ok, az = 0) => {
+    if (!me.ready) { try { await me.load(); } catch { return null; } }
+    const sq = [], pad = r + 70;
+    for (let i = Math.floor((x - pad) / 1000); i <= (x + pad) / 1000; i++)
+      for (let j = Math.floor((y - pad) / 1000); j <= (y + pad) / 1000; j++) {
+        const q = i + '_' + j;
+        if (tiles.has(q)) sq.push(cache.get(q) || loadWalk(q));
+      }
+    const paths = [];
+    for (const d of await Promise.all(sq)) for (const g of d) {
+      if (g.kind === 1 || Math.hypot(g.x - x, g.y - y) > g.L + r) continue;
+      const p = g.p;
+      for (let j = 3; j < p.length; j += 3) {
+        const X = p[j-3], Y = p[j-2], dx = p[j]-X, dy = p[j+1]-Y, L = Math.hypot(dx,dy);
+        if (!L) continue;
+        const u = dx/L, v = dy/L, t = clamp((x-X)*u + (y-Y)*v, 0, L);
+        const dist = Math.hypot(x-X-u*t, y-Y-v*t);
+        if (dist < r) paths.push({ X, Y, u, v, t, L, dist, g });
+      }
+    }
+    paths.sort((a,b) => a.dist - b.dist);
+    let best = null, score = Infinity;
+    const hx = Math.sin(az*Math.PI/180), hy = Math.cos(az*Math.PI/180);
+    const crowd = me.on ? sim.folks.filter(p => Math.abs(p.x-x) < r+5 && Math.abs(p.y-y) < r+5) : [];
+    const clear = (a,b) => {
+      if (!ok(a,b) || blocked(a,b) || roads.sim.solid(a,b) || roads.carts.around(a,b)) return false;
+      for (const o of B.get(Math.floor(a/8)*65536+Math.floor(b/8)) || []) {
+        const dx = a-o.x, dy = b-o.y;
+        if (Math.abs(dx*o.ux+dy*o.uy) < o.L+.3 && Math.abs(dx*o.vx+dy*o.vy) < o.D+.3) return false;
+      }
+      return true;
+    };
+    // Try a few steps either way on the same pavement. Prefer a long view down
+    // the block, with room for shoulders and no one right in front of the lens.
+    if (paths.length) strips(paths[0].X + paths[0].t*paths[0].u, paths[0].Y + paths[0].t*paths[0].v);
+    for (const { X,Y,u,v,t,L,dist,g } of paths) {
+      if (dist > score + 1) break;
+      const facing = u*hx+v*hy, f = facing < 0 ? -1 : 1, w = Math.min(.8,g.hw*.64);
+      for (const move of [0,2,-2,5,-5]) {
+        const h = t + move;
+        if (h < 0 || h > L) continue;
+        for (const side of [0,w,-w]) {
+          const a = X + u*h - v*side, b = Y + v*h + u*side, d = Math.hypot(a-x,b-y);
+          if (d > r) continue;
+          let cost = d + Math.abs(side)*1.35 + (g.kind === 2 ? 6 : 0) + 2*(1-Math.abs(facing));
+          if (cost >= score || !clear(a,b)) continue;
+          // A one-metre footprint mask can miss a diagonal facade on a single
+          // ray. Check both sides of the route, especially at a dogleg.
+          if (L < 5) cost += 5-L;
+          for (const k of [0,1,2,3,4,5,7]) {
+            const A = a+u*k*f, D = b+v*k*f;
+            if (!clear(A,D) || !clear(A-v*.46,D+u*.46) || !clear(A+v*.46,D-u*.46)) { cost += 19 - k*2.35; break; }
+          }
+          if (!ok(a-v*1.25,b+u*1.25) || !ok(a+v*1.25,b-u*1.25)) cost += 3;
+          if (cost >= score) continue;
+          for (const p of crowd) {
+            const dx = p.x+(p.ox||0)-a, dy = p.y+(p.oy||0)-b, ahead = (dx*u+dy*v)*f;
+            if (ahead > -.6 && ahead < 2.6 && Math.abs(dx*v-dy*u) < .72) { cost += 6 - 1.8*ahead; break; }
+          }
+          if (cost < score) { score = cost; best = { x:a, y:b, a:Math.atan2(v,u) }; }
+        }
+      }
+    }
+    return best;
+  };
+  // People an hour passing the nearest walkway, at this hour.
   me.about = (x, y, weekend, seconds) => { if (!me.ready) return null; const W = mix(weekend, seconds); let best = null, bd = 9; for (const g of sim.segs.size ? sim.segs : []) { const D = Math.hypot(g.x - x, g.y - y); if (D > g.L + 12) continue; const p = g.p; for (let j = 3; j < p.length; j += 3) { const dx = p[j] - p[j - 3], dy = p[j + 1] - p[j - 2], u = clamp(((x - p[j - 3]) * dx + (y - p[j - 2]) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.max(0, Math.hypot(x - p[j - 3] - dx * u, y - p[j - 2] - dy * u) - g.hw); if (d < bd) { bd = d; best = g; } } } if (!best) return null; const v = best.v.slice(W[0] * 3, W[0] * 3 + 3); return { now: v[0] * W[1] + v[1] * W[2] + v[2] * W[3], peaks: v, kind: best.kind, peak: Math.max(W[1], W[2], W[3]) > .98 && [510, 780, 1050].some(m => Math.abs(m - seconds / 60) < 45) }; };
   me.flood = over => { sim.wet = over; sim.flood(); };
   return me;

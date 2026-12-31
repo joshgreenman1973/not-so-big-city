@@ -628,10 +628,90 @@ void main(){ vec3 p=vec3(aPos.xy*uS*1.0005,aPos.z*.05); vD=aPos.w*.05; if(vD>.05
   vN=aNrm.xyz/127.; vId=-1.; vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(p,1.)); }`;
 // A sidewalk the way it gets built: each stretch of frontage poured at its own time, with its own color, slab size and joints. W: the nearest street's direction, a point on it and how likely old bluestone is.
 const WALK = `
+uniform float uDay;
+uniform vec4 uPh[17];
+uniform vec3 uFc[17];
+// Fixed world cells. Moving the camera, changing the light or reloading a
+// street never reshuffles the paper. Only shade the very few occupied cells.
+vec4 scatter(vec2 cell){
+  uvec4 a=uvec4(ivec4(cell.xyyx))*uvec4(1597334677u,3812015801u,2798796415u,197830471u);
+  a=(a^a.yxwz^(a.zwxy>>8u))*2246822519u;
+  return vec4(a^(a>>16u))*(1./4294967296.);
+}
+vec2 swivel(vec2 d,float angle){
+  float h=cos(angle),s=sin(angle);
+  return mat2(h,s,-s,h)*d;
+}
+vec3 sweep(vec3 c,vec2 x,int bits,bool sidewalk,float gutter,float fade,float px){
+  float grade=float((bits>>(sidewalk?6:2))&15);
+  float chance=(sidewalk?.015:.0015)+gutter*.053;
+  vec2 q=x/.95;
+  vec4 h=scatter(floor(q));
+  if(h.x<chance*(.63+.105*grade)){
+    vec2 p=swivel((fract(q)-.5-.61*(h.yz-.5))*.95,h.w*6.283);
+    float t=fract(h.y*73.), r=fract(h.z*31.), d;
+    vec3 ink;
+    if(t<.24){
+      // A tipped paper cup, flared at the rim, with a dark opening.
+      float w=.036+.12*p.x;
+      d=max(abs(p.x)-.061,abs(p.y)-w);
+      ink=mix(vec3(.93,.90,.81),vec3(.24,.39,.52),1.-smoothstep(.018,.023,abs(p.x+.012)));
+      ink*=.96-.27*clamp(p.y/max(w,.02),-1.,1.);
+      float rim=length(vec2(2.6*(p.x-.06),p.y))-.043;
+      d=min(d,rim);
+      if(rim<0.) ink=mix(vec3(.28,.21,.15),vec3(.96,.93,.88),smoothstep(-.009,-.003,rim));
+    } else if(t<.53){
+      // A wrapper with a crimped foil end.
+      d=max(abs(p.x)-.075,abs(p.y+.007*sin(p.x*69.))-.037);
+      ink=r<.46?vec3(.68,.23,.13):r<.73?vec3(.18,.40,.53):vec3(.82,.57,.17);
+      if(abs(p.x)>.059) ink=vec3(.71,.69,.63);
+      else if(abs(p.x+.5*p.y)<.013) ink=vec3(.91,.82,.66);
+      ink*=.86+.16*sin(170.*p.y-60.*p.x);
+    } else {
+      // A creased receipt or torn scrap of paper, with a few lines of print.
+      p*=.86+.53*r;
+      d=max(abs(p.x)-.081+.008*sin(205.*p.y),abs(p.y-.19*p.x)-.046);
+      ink=mix(vec3(.74,.68,.54),vec3(.98,.96,.90),h.w);
+      ink*=p.x+p.y>.018?.78:1.;
+      if(abs(p.y)<.027 && p.x<.03 && px<.012) ink*=.88+.12*cos(450.*p.x);
+    }
+    c*=1.-.22*fade*(1.-smoothstep(.002,.011+px,d));
+    c=mix(c,ink,fade*(1.-smoothstep(-px,px,d)));
+  }
+  float canopy=float((bits>>10)&31)/31.;
+  if(canopy>0. && uDay>265. && uDay<365.){
+    int kd=(bits>>15)&31;
+    float since=uDay+(float(bits>>20)-7.5)-uPh[kd].y;
+    float fall=smoothstep(-28.,3.,since)*(1.-smoothstep(6.,35.,since));
+    q=(x+vec2(10.,-6.))/.315;
+    h=scatter(floor(q));
+    if(h.x<fall*canopy*((sidewalk?.31:.065)+.51*gutter)){
+      vec2 p=swivel((fract(q)-.5-.32*(h.yz-.5))*.315,h.w*6.283);
+      float size=(.045+.043*fract(h.z*237.))*(kd==2?.58:kd==1?1.14:1.);
+      vec2 a=p/size;
+      // The tree groups used for canopy color also suggest the blade.
+      float w=(.38+.21*h.z)*(1.-a.x*a.x);
+      float d=abs(a.y)-w;
+      if(kd==1 || kd==7 || kd==10){ // plane and maple
+        float lobe=cos(5.*atan(a.y,a.x+.001));
+        d=length(a)-.72-.22*lobe-.07*a.x;
+      } else if(kd==9){ // ginkgo fan
+        d=max(length(a+vec2(.60,0.))-1.29+.16*(1.-smoothstep(.0,.14,abs(a.y))),abs(a.y)-.91*(a.x+.60));
+      } else if(kd==3 || kd==11) d=abs(a.y)-w*(.93+.28*sin(15.*a.x+4.*abs(a.y)));
+      d=min(d,max(abs(a.x+.82)-.33,abs(a.y)-.035))*size;
+      vec3 leaf=mix(uFc[kd],vec3(.44,.26,.105),clamp(.45*h.z+since*.019,0.,.82));
+      leaf*=.86+.28*h.y+(a.y>.0?.06:-.07);
+      leaf+=.095*(1.-smoothstep(.02,.09,abs(a.y)));
+      c*=1.-.22*fade*(1.-smoothstep(.001,.009+px,d));
+      c=mix(c,leaf,fade*(1.-smoothstep(-px,px,d)));
+    }
+  }
+  return c;
+}
 float edge(float e, float w, float half_){ return (1.-smoothstep(half_,half_+w*1.1,e))*(1.-smoothstep(.14,.42,w)); }
 vec3 walk(vec3 c, vec2 x, vec4 W, float k){
   vec2 u=vec2(cos(W.x),sin(W.x)), v=vec2(-u.y,u.x), d=x-W.yz; float t=dot(d,u), s=dot(d,v), sd=s<0.?-1.:1., a=abs(s), wtx=abs(dot(dFdx(x),u))+abs(dot(dFdy(x),u)), wsx=abs(dot(dFdx(x),v))+abs(dot(dFdy(x),v));
-  vec2 id=floor(W.yz*3.)+sd*17.; float stone=W.w, L=stone>.5?13.4:26.8; float b=floor(t/L), h=spot(vec2(b,id.x+id.y*.37)), n=h<.38?1.:h<.8?2.:stone>.5?2.:4.; // one, two or four neighbors to a stretch
+  vec2 id=floor(W.yz*3.)+sd*17.; float stone=mod(W.w,4.), L=stone>.5?13.4:26.8; float b=floor(t/L), h=spot(vec2(b,id.x+id.y*.37)), n=h<.38?1.:h<.8?2.:stone>.5?2.:4.; // one, two or four neighbors to a stretch
   float t1=(t/L-b)*n, m=floor(t1); vec2 key=vec2(b*4.+m,id.x*.61+id.y); float f=t1-m, w0=L/n, r1=spot(key), r2=spot(key+3.1), r3=spot(key+7.7), r4=spot(key+11.3);
   float odds=stone>1.5?.42:stone>.5?.16:.012, tint=stone>1.5?.30:.05; bool blue=r1<odds, dark=!blue&&r1<odds+tint; float tt=f*w0, g=0., cut=0.; vec3 k0=c;
   float col=blue?1.35+.5*r2:r2<.62?1.524:r2<.82?1.22:1.83; // slab width out from the building line: 5 feet for most, 4 or 6 for some
@@ -704,7 +784,24 @@ void main(){
     if(k>0.&&side>.1){ vec2 gq=x/.42, gi=floor(gq), gf=fract(gq)-.5-.3*(vec2(spot(gi),spot(gi+3.))-.5)*2.; float gr=.008+.013*spot(gi+9.), gw=fwidth(gq.x); c*=1.-side*k*.26*step(spot(gi+5.),.10+.5*smoothstep(-.03,.12,bl))*(1.-smoothstep(gr/.42,gr/.42+gw+.01,length(gf)))*(1.-smoothstep(.08,.3,gw)); } // gum
     if(k>0.&&pave>.1&&side<.5){ vec2 pq=vec2(q.x*1.524/7.3,q.y*1.524/3.1), pi=floor(pq), pf=fract(pq); float r1=spot(pi+2.), r2=spot(pi+4.), r3=spot(pi+6.); // cuts and patches, cracks, drips
       vec2 h=vec2(.14+.30*r2,.16+.26*r3), e=h-abs(pf-.5), pw=fwidth(pq)+.002; float in_=smoothstep(-pw.x,pw.x,e.x)*smoothstep(-pw.y,pw.y,e.y), rim=in_*(1.-smoothstep(.0,.012+pw.x,e.x)*smoothstep(.0,.03+pw.y,e.y)); float on=step(r1,.15)*uPav.z*pave*(1.-wt)*k;
-      c*=1.-on*(in_*(r2>.45?.13:-.09)+rim*.14); float ck=abs(texture(uLeaves,vec3(x*.021,.35)).r+.35*texture(uLeaves,vec3(x*.09,.8)).r-.675); c*=1.-pave*(1.-wt)*k*.20*(1.-smoothstep(.006,.022,ck))*smoothstep(.0,.08,bl)*(1.-smoothstep(.1,.5,fwidth(x.x)*2.)); c*=1.-pave*(1.-wt)*nr*.08*smoothstep(.0,.17,bl); } float a=texture(uLeaves,vec3(x*.06,.2)).r-.5, b=texture(uLeaves,vec3(x*2.3,.7)).r-.5; c*=1.+(1.-side)*pave*(1.-wt)*nr*(.13*a+.16*b*k); }`}
+      c*=1.-on*(in_*(r2>.45?.13:-.09)+rim*.14); float ck=abs(texture(uLeaves,vec3(x*.021,.35)).r+.35*texture(uLeaves,vec3(x*.09,.8)).r-.675); c*=1.-pave*(1.-wt)*k*.20*(1.-smoothstep(.006,.022,ck))*smoothstep(.0,.08,bl)*(1.-smoothstep(.1,.5,fwidth(x.x)*2.)); c*=1.-pave*(1.-wt)*nr*.08*smoothstep(.0,.17,bl); } float a=texture(uLeaves,vec3(x*.06,.2)).r-.5, b=texture(uLeaves,vec3(x*2.3,.7)).r-.5; c*=1.+(1.-side)*pave*(1.-wt)*nr*(.13*a+.16*b*k);
+    if(dc<32. && uSnow<.75 && uWetOn<.5 && e0<.9 && (side>.55 || pave>.65) && wt<.02 && pl<.02){
+      vec4 W=textureLod(uWay,wt_+.5,0.);
+      vec2 v=vec2(-sin(W.x),cos(W.x));
+      float across=dot(x-W.yz,v);
+      if(W.x>-9. && abs(across)<24. && abs(across)>1.8 && max(abs(wt_.x),abs(wt_.y))<.5){
+        bool sw=side>.55;
+        // A short probe across the measured edge finds both sides of a curb.
+        vec2 probe=x+v*sign(across)*(sw?-.95:1.05);
+        vec4 g=textureLod(uC0,(probe-uCB0.xy)/uCB0.z*.5+.5,0.);
+        float lu2=dot(g.rgb,vec3(.3,.59,.11))/max(g.a,.01);
+        float curb=step(.5,g.a)*(sw?1.-smoothstep(.65,.75,lu2):smoothstep(.75,.82,lu2));
+        float px=clamp(.48*length(fwidth(x)),.001,.09);
+        float fade=(1.-smoothstep(14.,32.,dc))*(1.-smoothstep(.021,.08,px))*(1.-smoothstep(.02,.75,uSnow));
+        c=sweep(c,x,int(W.w),sw,curb,fade,px);
+      }
+    }
+  }`}
   if(uMode<.5) c=wx(c,vec3(0.,0.,1.),(1.-wt)*(1.-pf)*mix(1.,.3,pave));
   if(uMode<.5) c*=1.+.22*grain(vW)*(1.-wt);
   float way=0.; if(FLAT){ n=vec3(0.,0.,1.); float lu=dot(c,vec3(.3,.59,.11)), hi=max(max(c.r,c.g),c.b), g=smoothstep(.012,.045,c.g-max(c.r,c.b)), sa=smoothstep(.07,.13,c.r-c.b)*(1.-g); way=(1.-smoothstep(.60,.70,lu))*(1.-g)*(1.-sa)*(1.-wt);
