@@ -1,4 +1,5 @@
 // App-hailed cars and taxis stopping for riders. Where and when comes from counted trips (site/hail.json, from bake/hail.py); each stop, and how long it lasts, is made up.
+import { loadingEdge } from './flow.js';
 export const PACE = 1.35;
 const wave = (H, h) => { const i = Math.floor(h - .5), u = h - .5 - i; return H[(i + 24) % 24] * (1 - u) + H[(i + 25) % 24] * u; };
 export function hails(D) {
@@ -11,7 +12,7 @@ export function hails(D) {
 export function fares(F, { parked, blocked }) {
   const out = [];
   function route(road, o) {
-    const h = o.hail, p = F.pose(road, o.s, 0, 0); if (!p) return null; const { x, y, z, h: a } = p, c = Math.cos(a), s = Math.sin(a), edge = o.r.side + .38, at = (u, v, up) => [x + c * u + s * v, y + s * u - c * v, z + up], near = [];
+    const h = o.hail, p = F.pose(road, o.s, 0, 0); if (!p) return null; const { x, y, z, h: a } = p, c = Math.cos(a), s = Math.sin(a), edge = loadingEdge(o.r), at = (u, v, up) => [x + c * u + s * v, y + s * u - c * v, z + up], near = [];
     for (const q of parked()) { const dx = q.x - x, dy = q.y - y, u = dx * c + dy * s, v = dx * s - dy * c; if (Math.abs(u) < 12 && v > 0 && v < edge + 5) near.push(u); }
     let best = 0, score = -1e9; for (let u = -7; u <= 7; u += .25) { let room = 9; for (const q of near) room = Math.min(room, Math.abs(q - u)); const k = Math.min(room, 2.75) * 6 - Math.abs(u + .6); if (k > score) { score = k; best = u; } }
     const L = [at(-.6, o.lat + o.w / 2 + .22, 0), at(best, o.lat + o.w / 2 + .22, 0), at(best, edge + 2.5, .15)]; let v = edge + 2.9; for (; v < edge + 10; v += .4) { const q = at(best, v, 0); if (blocked(q[0], q[1])) break; } L.push(at(best, v + .3, .15));

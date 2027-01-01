@@ -118,7 +118,10 @@ def buslanes(d,lines):
 
 def section(d):
     """How each street's width is shared. Offsets are metres right of the centerline, facing the way traffic goes (or the way the line was drawn, on two-way streets)."""
-    W=d.streetwidth.to_numpy()*.3048; W=np.where(W<4,np.where(d.number_travel_lanes>1,7.,4.),W); half=W/2
+    # Use the same 7 m fallback as bikeways wherever it reserved space.
+    # Subtracting a two-way track from 4 m left negative motor widths.
+    reserved=(d.resR.to_numpy()+d.resL.to_numpy())>0
+    W=d.streetwidth.to_numpy()*.3048; W=np.where(W<4,np.where((d.number_travel_lanes>1)|reserved,7.,4.),W); half=W/2
     tw=(d.trafdir=='TW').to_numpy(); n=d.number_travel_lanes.fillna(0).to_numpy(); park=d.number_park_lanes.fillna(0).to_numpy()
     ok=((d.rw_type==1)&(d.from_level_code==13)&(d.to_level_code==13)&(d.streetwidth>=20)).to_numpy()&~d.free.to_numpy()
     resR,resL=d.resR.to_numpy(),d.resL.to_numpy(); need=np.where(tw,4.4,2.5); free=W-resR-resL; tf=(d.trafdir=='TF').to_numpy(); nearR=np.where(tf,d.curbB,d.curbA).astype(bool); nearL=tw&d.curbB.to_numpy(bool)      # nobody parks in a curbside bus lane

@@ -872,6 +872,13 @@ void main(){
   if(uRain>0.&&!FLAT){ float f=pow(1.-max(normalize(uCam-vW).z,0.),4.); L=mix(L,uSky*1.15+street(vW.xy,0.)*.35,uRain*(1.-wt)*(.02+.4*f)*mix(.45,1.,pave)); }
   if(DATA) L+=wt*uSunCol*.03*pow(1.-max(normalize(uCam-vW).z,0.),4.);
   o=finish(L,vW); o.a=1.-max(wt,pf*.5)*uSkyOn; // how much of this pixel is water, for the ripples drawn over it
+  ${far ? '' : `// Reserve two alpha codes in the sea pass's dry range. Only
+  // sidewalk concrete and asphalt get the wet reflection, never roofs or lawns.
+  if(uRain>0. && uMode<.5 && uElev<.5 && wt+pf<.01 && distance(vW,uCam)<92. && n.z>.94){
+    float chroma=max(max(clean.r,clean.g),clean.b)-min(min(clean.r,clean.g),clean.b);
+    if(pave>.5)o.a=250./255.;
+    else if(chroma<.06 && clean.g>.76)o.a=252./255.;
+  }`}
 }`;
 
 export const treeVS = (trunk, distant=false, spray=false) => COMMON + `
@@ -1421,7 +1428,14 @@ void main(){
   // Snow sticks unevenly on travelled pavement. Let the paint show through.
   float cover=uSnow*(.30+.43*wear(vW.xy*.41));
   float k=on*min(vA*1.35,1.)*smoothstep(.07,.16,vA)*(1.-cover)*(.71+.27*wear(vW.xy*1.7)); if(k<.01) discard;
-  vec3 n=vec3(0.,0.,1.); o=finish(wx(lit(tint,n,vW,shadow(vW,n)),n,vK>13.5&&vK<14.5?.12:.35),vW); o.a=k;
+  vec3 n=vec3(0.,0.,1.); o=finish(wx(lit(tint,n,vW,shadow(vW,n)),n,vK>13.5&&vK<14.5?.12:.35),vW);
+  // White road paint catches artificial light too. A dark stripe across a
+  // brightly lit intersection looks like a hole in the pavement.
+  if(vK<9.5 && uNight>0.){
+    float shine=uNight*(1.-smoothstep(42.,160.,a));
+    o.rgb=max(o.rgb,tint*vec3(.71,.655,.55)*shine*(1.-.13*uRain));
+  }
+  o.a=k*(1.-.22*uRain);
 }`;
 export const shadeFS = COMMON + HID + `
 in vec2 vP; layout(location=0) out vec4 o; void main(){ if(hid()) discard; vec2 e=1.-smoothstep(.62,1.,abs(vP)); o=vec4(vec3(1.-.55*e.x*e.y),0.); }`;
@@ -1489,7 +1503,47 @@ float glint(vec3 n, vec3 v, float rough){ vec3 h=normalize(v+uSunDir); float c=m
 export const seaVS = `precision highp float; in vec3 position; void main(){ gl_Position=vec4(position.xy,0.,1.); }`;
 export const seaFS = steps => COMMON + LIGHT + HID + RIPPLE + `
 uniform sampler2D uBeach; uniform vec3 uBeachBox;
-uniform mat4 uInvVP; uniform vec4 uBoat[6]; uniform vec2 uHull[6]; uniform int uBoats; layout(location=0) out vec4 o;
+uniform int uBursts; uniform vec4 uFlash[7]; uniform vec3 uFirelight[7];
+uniform mat4 uInvVP, uRainRay; uniform vec4 uBoat[6]; uniform vec2 uHull[6]; uniform int uBoats; layout(location=0) out vec4 o;
+// Rain on pavement. Trace the visible block in the existing depth buffer,
+// with a soft, broken reflection on asphalt and a sharper one in shallow pools.
+float drops(vec2 p,float time){
+  vec2 cell=floor(p);
+  vec3 h=fract(vec3(cell.xyx)*vec3(.1031,.1030,.0973));
+  h+=dot(h,h.yzx+33.33);
+  vec3 r=fract((h.xxy+h.yzz)*h.zyx);
+  vec2 d=fract(p)-.22-r.xy*.56;
+  float t=fract(time+r.z), a=length(d)-.21*t;
+  return (1.-smoothstep(.004,.023,abs(a)))*(1.-t)*step(r.y,.28+.7*uRain);
+}
+vec4 wetRoad(vec2 uv,float z,float road){
+  // Reconstruct the ray without the camera's large translation so that
+  // centimeter-scale drops stay fixed to the pavement when turning.
+  vec4 h=uRainRay*vec4(uv*2.-1.,z*2.-1.,1.);
+  vec3 P=uCam+h.xyz/h.w;
+  float d=length(h.xyz/h.w);
+  vec3 v=normalize(-h.xyz);
+  float view=(1.-smoothstep(48.,91.,d))*smoothstep(.008,.044,v.z);
+  if(view<.003)discard;
+  float rain=clamp((uRain-.4)/.6,0.,1.);
+  vec2 broad=textureLod(uWave,P.xy*.029,0.).rg-.5;
+  vec2 fine=textureLod(uWave,P.xy*.36,0.).rg-.5;
+  float hollow=broad.x+.43*broad.y+.28*fine.y;
+  float pool=smoothstep(.29,.38,hollow+.19*rain)*(.25+.75*rain);
+  float near=1.-smoothstep(5.,20.,d);
+  float ripple=0.;
+  if(near>0. && pool>.025)ripple=near*drops(P.xy*1.27,uWT*1.65);
+  vec2 grit=textureLod(uWave,P.xy*2.7,min(3.,d*.13)).rg-.5;
+  vec3 n=normalize(vec3((fine*.7+grit)*mix(.124,.017,pool)+broad*.013+vec2(.18,-.22)*pool*ripple,1.));
+  vec3 r=reflect(-v,n); r.z=max(.008,r.z);
+  vec4 hit=mirror(P,r,d,${steps<15?7:10});
+  vec3 col=mix(skyc(r),sqrt(max(hit.rgb,vec3(.0001))),hit.a);
+  float fresnel=pow(1.-clamp(v.z,0.,1.),3.);
+  float k=(.12+.32*fresnel+.39*pool)*mix(.54,1.,road)*(.24+.76*rain);
+  col+=col*uNight*1.18*smoothstep(.34,.78,max(col.r,col.g));
+  col+=ripple*.29;
+  return vec4(col,view*min(k,.77));
+}
 // wash astern and the V of waves off the bow; both fade with distance and grow with speed
 float wake(vec2 p, float px, inout vec2 s){ float f=0.; for(int i=0;i<uBoats;i++){ vec4 b=uBoat[i]; vec2 h=uHull[i], d=p-b.xy; if(b.w<.6||dot(d,d)>1e6) continue; float c=cos(b.z), n=sin(b.z), u=-(d.x*c+d.y*n), v=d.y*c-d.x*n, w=abs(v), t=u+h.x, k=u-h.x*.9, z=clamp(b.w/9.,.2,1.3);
     vec2 q=vec2(u-uWT*b.w*.22,v)/11.; float near=1.-smoothstep(.15,1.6,px), r=texture(uWave,q).r*.42+texture(uWave,q.yx*2.9+.4).g*.33+mix(.125,texture(uWave,q*8.3+.7).r*.25,near), D=0.;
@@ -1498,7 +1552,13 @@ float wake(vec2 p, float px, inout vec2 s){ float f=0.; for(int i=0;i<uBoats;i++
       float l=6.283/max(.64*b.w*b.w,3.), in_=(1.-smoothstep(a*.9,a*1.15,w))*exp(-t/(420.*z)); s+=vec2(-c,-n)*cos(t*l)*.10*in_*z; s+=normalize(d+1e-3)*exp(-e*e*.4)*cos(e*2.2)*.16*exp(-t/(260.*z))*z; }
     f=max(f,smoothstep(.86-D*.62,1.02-D*.42,r)*smoothstep(.0,.12,D)*.94); }
   return f; }
-void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 b=texelFetch(uShot,q,0); float wt=1.-b.a; if(wt<.03) discard; float z=texelFetch(uD,q,0).r; if(z>.99999) discard;
+void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 b=texelFetch(uShot,q,0); float wt=1.-b.a;
+  if(wt<.03){
+    if(uRain<=0. || wt<.010 || wt>.021)discard;
+    o=wetRoad(gl_FragCoord.xy/vec2(textureSize(uShot,0)),texelFetch(uD,q,0).r,step(.016,wt));
+    return;
+  }
+  float z=texelFetch(uD,q,0).r; if(z>.99999) discard;
   vec2 u=gl_FragCoord.xy/vec2(textureSize(uShot,0)); vec4 e=uInvVP*vec4(u*2.-1.,z*2.-1.,1.); vec3 P=e.xyz/e.w, v=uCam-P; float dw=length(v); v/=dw;
   float px=dw/uPx/sqrt(max(v.z,.03)), rough, amp=mix(1.,.42,smoothstep(.8,2.,P.z))*(abs(wt-.5)<.03?.45:1.); // ponds and lakes above the tide are calmer
   vec2 s=slopes(P.xy,px,amp,rough); float foam=wake(P.xy,px,s); vec2 j=vec2(ign(gl_FragCoord.xy),ign(gl_FragCoord.yx+17.))-.5; vec3 n=normalize(vec3(-s-j*sqrt(rough)*1.1,1.)), m=normalize(vec3(-s,1.));
@@ -1521,6 +1581,25 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec4 b=texelFetch(uShot,q,0); float
   vec3 body=lin(b.rgb); float close=(1.-smoothstep(50.,900.,dw))*(1.-swim), lum=dot(body,vec3(.3,.59,.11)); vec3 silt=(uSky*.75+uSunCol*max(uSunDir.z,0.)*mix(.35,1.,sh)*.7)*mix(vec3(.030,.050,.044),vec3(.085,.098,.070),smoothstep(.03,.22,lum)); body=mix(body,silt,close*.86);
   body*=1.+close*clamp(dot(s,normalize(uSunDir.xy+1e-4)),-.3,.3)*1.4*(1.-uNight); body+=close*uSunCol*sh*vec3(.012,.024,.018)*smoothstep(.04,.22,-dot(s,normalize(v.xy+1e-4)));
   vec3 L=mix(body,R,F)+uSunCol*glint(m,v,rough)*sh*(1.-uNight);
+  // A burst produces a long narrow reflection, broken by the ripples.
+  // Only light the water facing its launch site, between it and the viewer.
+  if(uBursts>0 && swim<.5 && P.z<3.){
+    vec2 across=normalize(vec2(v.y,-v.x)+1e-6);
+    for(int i=0;i<7;i++){
+      if(i>=uBursts)break;
+      vec3 delta=uFlash[i].xyz-P;
+      float reach=length(delta);
+      float spread=clamp(uFlash[i].w/reach,.018,.45);
+      vec3 ray=delta/reach;
+      float side=dot(across,ray.xy-r.xy);
+      float e=abs(side)/(.024+.62*spread);
+      if(e>2.4 || dot(ray.xy,v.xy)>=0. || reach>4200.)continue;
+      float vert=(ray.z-r.z)/(.10+.52*spread);
+      float streak=exp(-1.48*e*e-.62*vert*vert);
+      float sparkle=clamp(.9+12.*dot(n.xy,across),.12,2.);
+      L+=uFirelight[i]*streak*sparkle*(.115+.56*F)*(1.-.74*M.a);
+    }
+  }
   if(uRain>0.) L=mix(L,uSky*.5,uRain*.12);
   L=mix(L,(uSky*.9+uSunCol*max(uSunDir.z,.1)*sh)*vec3(.72,.76,.76)+uNight*.02,foam);
   o=vec4(finish(L,P).rgb,wt); }`;

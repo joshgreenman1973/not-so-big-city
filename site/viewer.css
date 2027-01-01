@@ -754,6 +754,9 @@ body:has(#inside[open]) #c{visibility:visible!important;opacity:1!important}
 .roomFoot small{display:block;color:#ffca66;font-weight:500;margin-bottom:2px}
 #inside button,#venue,.doorway{background:#272a28;border:1px solid #ffffff59;min-height:44px;padding:0 12px;font-weight:600;font-size:15px;white-space:nowrap}
 #venue{color:#fff;background:#131514;border:0;min-width:0;padding:0 4px;font-size:16px}
+#inside #curtain{color:#171917;background:#ffca66}
+@media(max-width:425px){#inside #curtain{font-size:13px;padding:0 6px}#inside .roomFoot:has(#curtain:not([hidden])){padding:4px;gap:4px}#inside [data-step]{min-width:40px}}
+@media(max-width:365px){#inside .roomFoot:has(#curtain:not([hidden])) button{font-size:12px;padding:0 4px;min-width:32px}}
 #inside #roomExit,#inside #roomNext,.doorway{background:#fff;color:#171917}
 #inside [data-step]{font-size:24px;min-width:46px;text-align:center;touch-action:none;user-select:none;-webkit-touch-callout:none}
 #inside button:active,#inside button:focus-visible,.doorway:focus-visible{background:#ffd460;color:#161615}

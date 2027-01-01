@@ -596,7 +596,7 @@ const tide = sea({ R, U, cam, small: small || touch });
 const boards_ = billboards({ R, U, cam, poke, small: small || touch });
 const coast=beaches({R,U,cam,groundZ,poke,small});
 const rides=attractions({R,U,cam,near}),midway_=midway({R,U,cam,near,groundZ,small:small||touch});
-const sparks_ = fireworks({ R, U, cam, ground: groundZ, poke: () => poke() }), spruce_ = spruce({ R, U, cam }), today_ = () => { const d = new Date(YEAR, 0, st.day); return [d.getMonth(), d.getDate()]; }; spires_ = spires({ R, U, cam, poke }); spires_.changed = light;
+const sparks_ = fireworks({ R, U, cam, ground: groundZ }), spruce_ = spruce({ R, U, cam }), today_ = () => { const d = new Date(YEAR, 0, st.day); return [d.getMonth(), d.getDate()]; }; spires_ = spires({ R, U, cam, poke }); spires_.changed = light;
 const signs_ = marquees({ R, U, cam, poke, small: small || touch, today: () => { const d = new Date(Date.UTC(YEAR, 0, st.day)); return d.toISOString().slice(0, 10); } });
 const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge; mv.inside=roads.inside; mv.ahead=roads.ahead; roads.boarders=near=>mv.riders.list(near);
 // the soil beds under nearby street trees, for walkers to go around: the same sizes and places the ground shader gives them (pitVS). [x, y, z, along the street, away from it, half length, half depth]
@@ -702,7 +702,7 @@ function frame(t) {
     else fadeOn = true;
   }
   if (fading) { maskT.needsUpdate = true; poke(); }
-  const pps = 11 * (st.now ? 1 : st.rate) * U.uPx.value / Math.max(60, focus().d), gap = clamp(420 / Math.max(pps, .01), small ? 30 : 0, 320), wetSky = !only.on && sky.falling() && !mv.xOn, go = wetSky && t - lastMv >= (small ? 30 : 15) || (mv.ready || roads.ready || air.ready) && ((st.rate || st.now) && t - lastMv >= gap || mv.ready && mv.x !== (mv.xOn ? 1 : 0));
+  const pps = 11 * (st.now ? 1 : st.rate) * U.uPx.value / Math.max(60, focus().d), gap = clamp(420 / Math.max(pps, .01), small ? 30 : 0, 320), wetSky = !only.on && sky.falling() && !mv.xOn, go = (wetSky || sparks_.on && (st.now||st.rate) && !mv.xOn && !data()) && t - lastMv >= (small ? 30 : 15) || (mv.ready || roads.ready || air.ready) && ((st.rate || st.now) && t - lastMv >= gap || mv.ready && mv.x !== (mv.xOn ? 1 : 0));
   if (!dirty) {
     if (go && (!only.on || only.trains || only.buses)) { lastMv=t; show(dt); }
     if (names_.pending) drawNames(t,dt,false);
@@ -795,6 +795,8 @@ function show(dt) {
   fleet_.place(st.min * 60, new Date(YEAR, 0, st.day).getMonth()); roads.clock = st.min * 60; if (past) mv.vis.length = 0; else if (mv.ready) mv.place(st.min * 60, dayType(0), dayType(-1), st.now ? 1 : st.rate);
   U.uBeachBox.value.z=0;
   const beach=!past && !st.mode && !mv.xOn && mv.x<.5 && !wet.id && coast(focus(),st,sky.falling()||U.uSnow.value>.05,$('#walkers').checked);
+  // Fireworks and their reflection share one deterministic set of shells.
+  sparks_.prepare(...today_(),st.min,!past && !mv.xOn && mv.x<.5 && !data());
   if (!st.mode && mv.x < .5) tide.draw(rt, NF.value, past ? [] : (mv.boats || []).concat(fleet_.wakes));
   if (beach) coast.draw(rt.depthTexture,NF.value);
   if (!past && !mv.xOn && mv.x<.5) { folk.move(focus(), st.min * 60, dayType(0) > 0, festive(...today_(), st.min * 60)); folk.shadows(); fauna.move(focus(), st.sun.alt, new Date(YEAR,0,st.day).getMonth(), st.day, st.min); }
@@ -805,7 +807,7 @@ function show(dt) {
     midway_(rt.depthTexture,NF.value,st.now||st.rate,st.day,st.min,sky.falling(),$('#walkers').checked);
   } else midway_.on=false;
   if (!past && !mv.xOn && mv.x<.5 && !data() && treeUp(...today_())) spruce_.draw(st.min / 60, rt.depthTexture, NF.value);
-  if (!past && !mv.xOn && mv.x<.5 && !data()) sparks_.draw(...today_(), st.min, st.now || st.rate > 0, rt.depthTexture, NF.value);
+  sparks_.draw(rt.depthTexture,NF.value);
   if (!past && !mv.xOn && mv.x<.5) folk.draw(new Date(YEAR,0,st.day).getMonth(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) fauna.draw(focus(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x < .5 && !data()) fleet_.draw(rt.depthTexture, NF.value);
@@ -849,7 +851,7 @@ function step(dx, dy) {
 // Pointer capture keeps steering local to the button when a finger slides off it.
 const stride = $('#stride');
 let stroll = null;
-const bike=bicycle(st,step,poke,hashSoon);
+const bike=bicycle(st,step,poke,hashSoon,(x,y,a)=>roads.lanes.heading(x,y,groundZ(x,y),a));
 $('#bikeMode').onclick=()=>{
   if(!onFoot()) return;
   stopStroll(); keys.clear();
@@ -1936,6 +1938,7 @@ function visit(hit) {
   if(hit.inside)return enterRoom(hit.inside);
   if(!hit.pix && !hit.film) rememberView(hit.name);
   if ((!hit.d || hit.seaside || hit.monument || hit.zoo || hit.film || hit.pix || hit.store || hit.ship) && !only.includes(hit)) only.clear();
+  if (hit.moment) return tool.moment(hit.moment);
   if (hit.pix) return pixels();
   if (hit.film) return backOut();
   leaveTools();
@@ -2048,6 +2051,12 @@ function pixelURL(target,spot){
 }
 { let n=0,t=0; $('#head h1').addEventListener('click',()=>{ const k=performance.now(); n=k-t<700?n+1:1; t=k; if(n===3){ n=0; getSelection()?.removeAllRanges(); pixels(); } });
   const code=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a']; let i=0; addEventListener('keydown',e=>{ if(e.target.matches?.('input,textarea')) return; const k=e.key.length===1?e.key.toLowerCase():e.key; i=k===code[i]?i+1:k===code[0]?(i===2?2:1):0; if(i===code.length){ i=0; pixels(); } },true); }
+for(const [moment,name,alias] of [
+  ['july','July 4 fireworks','fourth of july july 4th east river brooklyn bridge macys fireworks'],
+  ['newyear','New Year’s fireworks','new year new years eve nye midnight central park cherry hill'],
+  ['showers','Rain on Sixth Avenue','rainy night jefferson market library 6th avenue'],
+  ['rooftops','Park Slope rooftops','rooftop photos aerial photography brooklyn']
+])places.push({name,moment,meta:'Explore',match:normalize(name+' '+alias),secret:1});
 for(const v of venues)places.push({name:'Inside '+v.textContent,inside:v.value,meta:'Architectural sketch',
   match:normalize('inside '+v.textContent+' '+({library:'rose main reading room',lyceum:'broadway theater'}[v.value]||'')),secret:1});
 places.push({name:'The Panorama',meta:'Queens Museum',match:'panorama of the city of new york queens museum',film:1,secret:1});

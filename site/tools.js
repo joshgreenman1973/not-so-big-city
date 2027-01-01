@@ -62,7 +62,23 @@ export function tools(X) {
   me.grow = async (v = 1800, p = true) => { leave(); await me.loadYears().catch(() => { }); me.year(v); play(p); };
   $('#yrGo').onclick = () => me.grow(1800); $('#yrp').onclick = () => { if (!run && me.past > LAST - 1) me.year(1800); play(!run); }; $('#yr').oninput = e => { play(0); me.year(Math.min(+e.target.value, LAST - .001)); }; $('#yrx').onclick = () => { play(0); me.year(0); };
   // ---------- places to start
-  let loadingTour = false;
+  let loadingTour = false, stops, request=0;
+  async function tourList(){
+    if(!stops){
+      const r=await fetch('tour.json?v=8e13fb37');
+      if(!r.ok)throw Error(r.status);
+      stops=await r.json();
+    }
+    return stops;
+  }
+  me.moment=async id=>{
+    const chosen=++request;
+    try {
+      const place=(await tourList()).find(t=>t.img===id);
+      if(!place)throw Error(id);
+      if(chosen===request)go(place.view);
+    } catch {notify('Couldn’t load this view. Try Explore again.')}
+  };
   me.tour = async () => {
     const D = $('#tour'), L = $('#stops'), status = $('#tourStatus');
     if (!D.open) { D.showModal(); D.scrollTop = 0; }
@@ -71,9 +87,7 @@ export function tools(X) {
     status.hidden = false;
     status.textContent = 'Loading places…';
     try {
-      const r = await fetch('tour.json?v=ebe5e930');
-      if (!r.ok) throw Error(r.status);
-      const T = await r.json();
+      const T = await tourList();
       L.innerHTML = T.map((t, i) => `<button data-i="${i}"${t.film ? ' class="wide1"' : ''}><img src="tour/${t.img}.webp" alt="" width="400" height="250" loading="lazy"><span><b>${esc(t.name)}</b><span>${esc(t.text)}</span></span></button>`).join(''); L.onclick = e => { const b = e.target.closest('button'); if (!b) return; D.close(); const t = T[b.dataset.i]; t.film ? X.film() : go(t.view); };
       status.hidden = true;
     } catch {

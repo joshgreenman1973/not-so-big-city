@@ -31,13 +31,23 @@ const BUS = 12.2, HOLD = 720; // a double-parked vehicle stays 12 minutes on ave
 // the fastest comfortable speed at each point of a highway or ramp, from how sharply it bends
 function bends(p, D) { const n = D.length, V = new Float32Array(n).fill(99); for (let k = 1; k < n - 1; k++) { const j = k * 3, a = Math.atan2(p[j + 1] - p[j - 2], p[j] - p[j - 3]), b = Math.atan2(p[j + 4] - p[j + 1], p[j + 3] - p[j]), t = Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))), L = Math.max(5, (D[k + 1] - D[k - 1]) / 2); V[k] = Math.max(6, Math.sqrt(2.6 * L / Math.max(t, 1e-4))); } return V; }
 
+// On streets with a protected cycle track, side is the signed center of
+// that track (often on the left). The outside of the rightmost motor lane
+// is the loading edge. Reusing side here sent pickups across the avenue.
+export const loadingEdge = r => r.lane ? r.first+(r.lanes-.5)*r.w : r.side+.38;
 export function unpack(block) {
   block.paths = block.paths.map(a => {
     const n = a[12], marks = [], links = [], veils = [], p = a.slice(13 + n * 6).map(v => v * .1), distances = [0]; let length = 0;
     for (let i = 3; i < p.length; i += 3) distances.push(length += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2]));
     const start = a[1] * .1;
+    // Legacy tiles reserved a cycle track against a 7 m street but then
+    // used 4 m for the motor roadway. Recover the missing 3 m on these
+    // single-lane records. Their centers and protected tracks are correct.
+    const narrow=a[2] && a[3]===1 && (a[5]===-45 || a[5]===75);
+    const width=narrow ? Math.min(335,a[5]+300) : a[5];
+    const offset=narrow && a[8]%100<10 ? a[9]+150 : a[9];
     for (let i = 0; i < n; i++) { const q = a.slice(13 + i * 6, 19 + i * 6); if (q[5] === 8) { veils.push({ s: start + q[0] * .1, e: start + q[0] * .1 + q[4] * .1 }); continue; } if (q[5] > 2) { links.push({ s: start + q[0] * .1, id: q[1], right: q[3] >= 10, own: q[3] % 10, x: q[4], role: q[5] }); continue; } marks.push({ s: start + q[0] * .1, node: q[1], back: q[2] * .1, g: q[3] / 10 | 0, n: q[3] % 10, off: q[4], stop: q[4] === -2, end: q[5] }); }
-    return { chain: a[0], start, kind: a[2], lanes: a[3], first: a[4] / 100, w: a[5] / 100, flow: a[6], truck: a[7] % 10000 / 1000, middle: (a[7] / 10000 | 0) % 10 > 0, plow: a[7] / 100000 | 0, bike: a[8] % 10, lane: (a[8] / 10 | 0) % 10, busl: a[8] / 100 | 0, red: a[8] / 100 | 0, side: a[9] / 100, boro: a[10] % 10, dp: Math.floor(a[10] / 10) / 100, v: a[11] / 10, marks, links, veils, lim: a[2] === 3 ? bends(p, distances) : null, points: p, distances, length, x: p[0], y: p[1] };
+    return { chain: a[0], start, kind: a[2], lanes: a[3], first: a[4] / 100, w: width / 100, flow: a[6], truck: a[7] % 10000 / 1000, middle: (a[7] / 10000 | 0) % 10 > 0, plow: a[7] / 100000 | 0, bike: a[8] % 10, lane: (a[8] / 10 | 0) % 10, busl: a[8] / 100 | 0, red: a[8] / 100 | 0, side: offset / 100, boro: a[10] % 10, dp: Math.floor(a[10] / 10) / 100, v: a[11] / 10, marks, links, veils, lim: a[2] === 3 ? bends(p, distances) : null, points: p, distances, length, x: p[0], y: p[1] };
   });
   return block;
 }
@@ -79,7 +89,7 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
   // ---- ambulances, fire trucks and police cars on urgent calls. me.urgent is how many are under way per square km here and now, me.onscene how many are
   // standing where they were called. They take the middle of the street or the gap between lanes, slow for red lights and go through. Everyone else pulls over.
   me.urgent = me.onscene = null; me.km2 = 0; me.calls = 0;
-  const siren = k => k === 0 ? 9 : k === 2 ? 12 : rnd() < .353 ? 11 : 10, curbside = r => r.side + .38, twoWay = r => r.first > 1, roomy = r => curbside(r) > (r.lanes > 1 ? twoWay(r) ? 5.6 : r.lanes > 2 ? 0 : 3.35 : twoWay(r) ? 3.25 : 2.35), // is there space to get by?
+  const siren = k => k === 0 ? 9 : k === 2 ? 12 : rnd() < .353 ? 11 : 10, curbside = loadingEdge, twoWay = r => r.first > 1, roomy = r => curbside(r) > (r.lanes > 1 ? twoWay(r) ? 5.6 : r.lanes > 2 ? 0 : 3.35 : twoWay(r) ? 3.25 : 2.35), // is there space to get by?
     gapLat = (r, w = 2.4) => !roomy(r) ? r.first : r.lanes > 1 ? r.first + r.w / 2 : twoWay(r) ? r.first - r.w / 2 : w / 2 + .12 - curbside(r),
     aside = (r, L, w) => r.lanes > 1 ? L === 0 ? -Math.max(.5, 1.35 + w / 2 - r.w / 2) : L === 1 ? Math.max(.5, 1.35 + w / 2 - r.w / 2) : 0 : Math.max(0, Math.min(1.5, curbside(r) - w / 2 - .1 - r.first)); // how far a car can pull over
   const count = m => { let k = 0, p = Math.exp(-m), q = 1; do { k++; q *= rnd(); } while (q > p); return k - 1; };
@@ -211,7 +221,7 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
   const free = (arr, s, behind, ahead) => { for (const c of arr) if (c.s < s + ahead && c.s > s - behind - Math.max(0, c.v - 3) * 1.4) return false; return true; };
   // ---- double parking: a place beside the parked cars, clear of corners, with a way around it
   function spot(road, r, s = r.start + rnd() * r.length, type = TYPE[draw(me.mix.stopped, 'van')]) {
-    const len = LONG[type], w = WIDE[type], edge = r.side + .38, one = r.lanes === 1; if (road.marks.some(m => Math.abs(m.s - s) < m.back + 9 + len / 2) || road.dp.some(o => Math.abs(o.s - s) < 26) || barred(road, s, false)) return null;
+    const len = LONG[type], w = WIDE[type], edge = loadingEdge(r), one = r.lanes === 1; if (road.marks.some(m => Math.abs(m.s - s) < m.back + 9 + len / 2) || road.dp.some(o => Math.abs(o.s - s) < 26) || barred(road, s, false)) return null;
     const o = { s, v: 0, lane: r.lanes - 1, lat: Math.min(edge - w / 2 - .08, laneAt(r, 9) + 1.1), len, w, type, paint: rnd() * colors | 0, k: rnd(), i: 0, still: true, till: HOLD, r }; o.pass = o.lat - w / 2 - 1.35; if (one && r.first < 0 && r.w < 3) return null;
     if (me.life?.dining) for (let u = -len / 2 - 1; u <= len / 2 + 1.1; u += 2) for (const v of [o.lat, o.lat + w / 2]) { const p = pose(road, s + u, v, 0); if (p && me.life.dining(p.x, p.y, .5)) return null; } // nobody pulls over into outdoor dining
     return o;

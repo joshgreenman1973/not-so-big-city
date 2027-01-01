@@ -12,6 +12,12 @@
   "view": "#24440,28448,60,299.1,3,0,149,1212,wp330,2026,1"
  },
  {
+  "name": "July 4 over the East River",
+  "text": "The last minute of the show, with a curtain of gold falling from the Brooklyn Bridge.",
+  "img": "july",
+  "view": "#21812,23200,1450,211,12,0,185,1309.05,f,2026,1"
+ },
+ {
   "name": "Midtown at 5",
   "text": "Traffic, buses and people, in numbers drawn from counts and models.",
   "img": "midtown",
@@ -22,6 +28,12 @@
   "text": "Beside the elevated line in Queens, on the subway timetable.",
   "img": "seven",
   "view": "#30352,28036,60,284,-3,0,190,900,wp345,2026,1"
+ },
+ {
+  "name": "Rain on Sixth Avenue",
+  "text": "The Jefferson Market clock, store lights and their reflections after dark.",
+  "img": "showers",
+  "view": "#22169,26881,215,215,2,0,175,1280,wm,2026,1"
  },
  {
   "name": "The orange boat",
@@ -42,10 +54,22 @@
   "view": "#24330,31420,620,205,17,0,312,870,f,2026,1"
  },
  {
+  "name": "Park Slope rooftops",
+  "text": "A summer afternoon above the row houses. Zoom in for the city’s 2024 aerial photographs.",
+  "img": "rooftops",
+  "view": "#23886,19686,344,121,64,0,165,850,f,2026,1"
+ },
+ {
   "name": "A snowy evening",
   "text": "Brownstones in Park Slope, with windows lit one by one.",
   "img": "snow",
   "view": "#24098,19915,190,330,20,0,20,1042,fn,2026,1"
+ },
+ {
+  "name": "Midnight in Central Park",
+  "text": "Look south over the reservoir as the New Year’s fireworks finish above Cherry Hill.",
+  "img": "newyear",
+  "view": "#24276,31227,850,208,9,0,1,19.08,f,2027,1"
  },
  {
   "name": "Landing at LaGuardia",

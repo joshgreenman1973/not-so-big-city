@@ -9,7 +9,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const COATS = [[0x17191d, 0x17191d, 0x22262e, 0x1f2a3d, 0x3b3f45, 0x5c5f63, 0x46503a, 0x9a7b55, 0x5e2230, 0x7f1d1d, 0x2c4a63, 0xb9b3a6], [0x1d2127, 0x2b3a4d, 0x4c6178, 0x6f7a80, 0x8a8f86, 0x5b6b4a, 0x9c5a3c, 0xb08d57, 0xd8d3c6, 0x7a2f36, 0x34566b, 0xc9b9a0], [0xf1efe9, 0xe8e6e0, 0xc9d8e4, 0x8fb2cc, 0x2a2f36, 0x3f5f86, 0xd98a76, 0xc0563f, 0xe2c26a, 0x7fa086, 0xb7a3c4, 0x9aa0a6]];
 // Rings share their vertices, including at knees and elbows. The vertex shader
 // bends the lower limbs. X points forward and Z points up, in metres.
-function figure(near) {
+export function figure(near) {
   const P = [], I = [], K = [];
   function form(part, y, rings, n = 6) {
     const start = K.length;
@@ -183,7 +183,9 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
     for (const b of B.get(Math.floor(x/8)*65536+Math.floor(y/8)) || []) { if (b.to < 0 || Math.abs(p.z-b.z) > 1.5) continue; const ex = x-b.x, ey = y-b.y, v = ex*b.vx+ey*b.vy, to = b.D+b.to+(p.pram ? .16 : 0); if (v >= to || v < -b.D-.3) continue; const end = Math.abs(ex*b.ux+ey*b.uy)-b.L, far = Math.abs(ux*b.ux+uy*b.uy) > .8 ? 7 : 1.6; if (end > far) continue; const k = (to-v)*soft_((far-end)/(far-.4)); if (k > most) { most = k; sx = b.vx*k; sy = b.vy*k; } }
     if (!p.wait) { const X = x+sx, Y = y+sy; let best = 0, m = 0, seen = null; for (let s=0; s<=4; s+=2) { const i = Math.floor((X+ux*s)/2), j = Math.floor((Y+uy*s)/2); for (let a=i-1; a<=i+1; a++) for (let c=j-1; c<=j+1; c++) for (const q of roads.obstacles.get(a*32768+c) || []) {
         const dx = q.x-X, dy = q.y-Y, a_ = dx*ux+dy*uy; if (a_ > 4.2 || a_ < -1.4 || Math.abs(p.z-q.z) > 1.2) continue; const l = dy*ux-dx*uy, r = q.clearance+.06; if (Math.abs(l) >= r) continue; const k = soft_(a_ > 0 ? (4.2-a_)/3.4 : (1.4+a_)/1.2); let d = l > 0 ? l-r : l+r; if (d*(sy*ux-sx*uy) < -.02) d = d > 0 ? d-2*r : d+2*r; if (blocked(X-uy*d*1.4, Y+ux*d*1.4)) d = d > 0 ? d-2*r : d+2*r; if (Math.abs(d*k) > best) { best = Math.abs(d*k); m = d*k; } } } sx -= uy*m; sy += ux*m; }
-    W2[0] = cx+sx; W2[1] = cy+sy; return W2;
+    W2[0] = cx+sx; W2[1] = cy+sy;
+    roads.lanes.sidewalk(p,ux,uy,W2,blocked);
+    return W2;
   }
   // someone looking around in Walk takes up room on the sidewalk too, so people step around them
   let guest = null, cellOf = 0;
@@ -290,7 +292,9 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
     let d = sim.time === null ? 1e9 : seconds - sim.time; if (d < -43200) d += 86400; if (d < 0 || d > 90) { sim.clear(); stale = true; } const changed = stale; if (stale) { sim.time ??= seconds; sim.load(list, W); stale = false; }
     sim.cars = roads.moving; sim.held = roads.sim.heldWalk; if (d > 0 && d <= 90) sim.step(seconds, d, W); else if (sim.time === null) sim.time = seconds;
     if (me.guests) { const F = sim.folks; let n = 0; for (const c of F) if (!c.guest) F[n++] = c; F.length = n; me.guests(d > 0 && d <= 90 ? d : changed ? 9 : 0); } // the 50 people with names
-    if (d > 0 || changed) spacing(d > 0 ? d : 1);
+    // The road tile can arrive after the walking tile, including while paused.
+    const lanesChanged=roads.lanes.refresh(roads.bikePaths(),cam.position.x+C0,cam.position.y+C0);
+    if (d > 0 || changed || lanesChanged) spacing(d > 0 ? d : 1);
   };
   me.draw = (month, tex, near) => {
     if (!me.on || !R0) return; M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); for (const b of all) b.n = 0; const ex = cam.position.x + C0, ey = cam.position.y + C0, ez = cam.position.z, T = COATS[month < 2 || month > 10 ? 0 : month > 4 && month < 9 ? 2 : 1], warm = month > 4 && month < 9, w = weather(), share = w === 'rain' ? .2 + .65 * Math.min(1, wet() * 1.25) : w === 'snow' ? .16 : 0, hr = me.hour, out = (hr < 6 ? .02 : hr < 8 ? .02 + .49 * (hr - 6) : hr < 18.5 ? 1 : hr < 21.5 ? 1 - .32 * (hr - 18.5) : .04) * (share ? .45 : 1), walkies = (hr < 5 ? .5 : hr < 6 ? .5 + 1.1 * (hr - 5) : hr < 9 ? 1.6 : hr < 10 ? 1.6 - .8 * (hr - 9) : hr < 16 ? .8 : hr < 18 ? .8 + .3 * (hr - 16) : hr < 23 ? 1.4 : 1.4 - .9 * (hr - 23)) * (share ? .6 : 1);

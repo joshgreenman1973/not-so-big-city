@@ -29,8 +29,18 @@ async function check(){
       for(let i=0;i<3;i++){
         labels.add(await p.innerText('#roomLabel'));
         await p.tap('#roomNext');
+        const v=new URL(p.url()).searchParams.get('roomView');
+        assert.equal(v,i===2?null:String(i+2));
       }
       assert.equal(labels.size,3);
+      assert.equal(await p.isVisible('#curtain'),key==='lyceum');
+      if(key==='lyceum'){
+        assert(await fits('#curtain'));
+        for(const state of ['true','false']){
+          await p.tap('#curtain');
+          assert.equal(await p.getAttribute('#curtain','aria-pressed'),state);
+        }
+      }
     }
     await p.tap('#roomExit');
     await p.waitForFunction(()=>!location.search.includes('inside'));
