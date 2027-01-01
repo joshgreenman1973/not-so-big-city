@@ -193,6 +193,16 @@ dialog::backdrop{background:#000000b0}
 #wh:not(.perch){display:flex;align-items:center;gap:14px;padding:5px 12px 5px 5px}
 #wh:not(.perch) button{white-space:nowrap;margin:0;min-height:44px}
 #wh #stride{background:var(--fg);color:var(--bg);text-align:center;text-decoration:none;padding:0 12px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#wh.perch #bikeMode,#wh:not(.cycling) #speed{display:none}
+#wh #bikeMode{color:var(--sun);border:1px solid #ffffff47;padding:0 11px;text-decoration:none}
+#wh #speed{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700;min-width:54px;text-align:center}
+@media(max-width:600px){
+  #wh:not(.perch) #bikeMode{padding:0 7px}
+  #wh.cycling #speed{min-width:48px}
+  #wh.cycling :is(.tc,.kb){display:none}
+  #wh:not(.perch) :is(.tc,.kb){line-height:1.12}
+}
+@media(max-width:370px){#wh:not(.perch) :is(.tc,.kb){font-size:11px}}
 #wh #stride:focus-visible{outline-color:var(--bg)}
 #wh #stride.moving{background:var(--sun)}
 #wh:not(.perch):has(.moving) :is(.tc,.kb){font-size:0}
@@ -596,7 +606,7 @@ canvas#c.overName:not(:active){cursor:pointer}
 #rideW{position:fixed;left:0;top:0;z-index:41;background:#ff4d1f;color:#111311;font-size:13px;padding:3px 7px;pointer-events:none}
 body.riding>*:not(#toast):not(#ride):not(#rideP):not(#rideW):not(#c):not(dialog):not(script):not(style){visibility:hidden}
 @media(max-width:760px){#ride{left:8px;right:8px;top:auto;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;padding:12px 14px}#shortcuts [data-try=future]{grid-column:auto}}
-@media(min-width:761px){#shortcuts{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:761px){#shortcuts{grid-template-columns:repeat(5,1fr)}}
 #board{position:fixed;z-index:42;left:16px;top:16px;width:320px;box-sizing:border-box;padding:16px 18px;background:#111311;color:#fff}
 #board[hidden]{display:none}
 #board h2{margin:0;font-size:20px;line-height:1.15}
@@ -728,3 +738,30 @@ button[aria-busy=true]{cursor:progress;text-decoration:underline;text-underline-
 @media(max-width:760px) and (min-height:541px){
   body:has(#intro:not([hidden])) #load{top:calc(var(--top) + 178px)}
 }
+
+/* Interior studies share the city's canvas and preserve its camera. */
+#inside{margin:0;border:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;background:transparent;overflow:hidden}
+#inside::backdrop{background:transparent}
+body:has(#inside[open])>:not(#inside,#c){visibility:hidden!important}
+body:has(#inside[open]) #c{visibility:visible!important;opacity:1!important}
+#roomView{position:absolute;inset:0;cursor:grab;touch-action:none;outline:none}
+#roomView:active{cursor:grabbing}
+.roomTop,.roomFoot{position:absolute;display:flex;align-items:center;background:#131514f7;padding:6px;gap:6px;left:50%;translate:-50%;max-width:calc(100% - 16px);box-shadow:0 2px 14px #17100742;font:600 15px/1.2 var(--sans);width:max-content}
+.roomTop{top:calc(12px + env(safe-area-inset-top))}
+.roomFoot{bottom:calc(12px + env(safe-area-inset-bottom));flex-wrap:wrap;justify-content:center}
+.roomFoot div{padding:0 10px;min-width:220px}
+.roomFoot span{width:100%;text-align:center;color:#ddd;font-size:13px;font-weight:400;margin:3px 0}
+.roomFoot small{display:block;color:#ffca66;font-weight:500;margin-bottom:2px}
+#inside button,#venue,.doorway{background:#272a28;border:1px solid #ffffff59;min-height:44px;padding:0 12px;font-weight:600;font-size:15px;white-space:nowrap}
+#venue{color:#fff;background:#131514;border:0;min-width:0;padding:0 4px;font-size:16px}
+#inside #roomExit,#inside #roomNext,.doorway{background:#fff;color:#171917}
+#inside [data-step]{font-size:24px;min-width:46px;text-align:center;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#inside button:active,#inside button:focus-visible,.doorway:focus-visible{background:#ffd460;color:#161615}
+.doorway{margin:0 0 12px}
+@media(max-width:600px){
+  .roomFoot div{width:100%;text-align:center;padding:2px}
+  .roomFoot small{display:inline;font-size:11px;margin-right:7px}
+  .roomFoot strong{font-size:13px}
+  #inside button{padding:0 8px;font-size:14px}
+}
+@media(max-height:490px){.roomFoot span{display:none}.roomFoot{bottom:5px}.roomTop{top:5px}}

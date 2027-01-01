@@ -20,11 +20,13 @@ const ZEN = [[-18, .030, .040, .078], [-12, .038, .056, .118], [-6, .085, .135, 
   HOR = [[-18, .135, .118, .118], [-12, .155, .130, .150], [-6, .300, .270, .360], [0, .640, .520, .500], [5, .730, .700, .660], [20, .640, .740, .820], [60, .610, .730, .830]],
   AFT = [[-15, 0, 0, 0], [-8, .28, .09, .02], [-3, .50, .20, .03], [1, .42, .20, .02], [6, .25, .15, .03], [15, .07, .06, .03], [40, .03, .03, .02]];
 export function heavens({ R, U, cam }) {
-  const me = {}, scene = new THREE.Scene(), D = { uInv: { value: new THREE.Matrix4() }, uMoon: { value: new THREE.Vector3(0, 0, -1) }, uMoonR: { value: .0045 }, uStarK: { value: 0 }, uEq: { value: new THREE.Matrix3() }, uClouds: { value: 0 } };
+  const me = {}, scene = new THREE.Scene(), D = { uDrift: { value: new THREE.Vector2() }, uInv: { value: new THREE.Matrix4() }, uMoon: { value: new THREE.Vector3(0, 0, -1) }, uMoonR: { value: .0045 }, uStarK: { value: 0 }, uEq: { value: new THREE.Matrix3() }, uClouds: { value: 0 } };
   const mat = (v, f, o) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, ...D }, depthTest: false, depthWrite: false, vertexShader: v, fragmentShader: f, ...o });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); const dome = new THREE.Mesh(g, mat(S.skyVS, S.skyFS)); dome.frustumCulled = false; scene.add(dome); let stars = null;
   me.load = async () => { const a = new Float32Array(await (await fetch('stars.json')).json()), g = new THREE.BufferGeometry(), b = new THREE.InterleavedBuffer(a, 5); g.setAttribute('position', new THREE.InterleavedBufferAttribute(b, 3, 0)); g.setAttribute('aM', new THREE.InterleavedBufferAttribute(b, 2, 3)); stars = new THREE.Points(g, mat(S.starVS, S.starFS, { transparent: true, blending: THREE.AdditiveBlending })); stars.frustumCulled = false; stars.renderOrder = 1; scene.add(stars); };
   me.light = (sun, jd) => {
+    // Fractional tile offsets keep drift smooth across midnight and on replay.
+    D.uDrift.value.set((jd*3.34)%1,(jd*.92)%1);
     me.jd = jd; const al = sun.alt / RAD; me.al = al; U.uSunT.value.set(Math.sin(sun.az) * Math.cos(sun.alt), Math.cos(sun.az) * Math.cos(sun.alt), Math.sin(sun.alt)); U.uZen.value.set(...curve(ZEN, al)); U.uHor.value.set(...curve(HOR, al)); U.uAft.value.set(...curve(AFT, al));
     const m = me.moon = moonAt(jd), t = sidereal(jd), c = Math.cos(t), s = Math.sin(t), a = Math.sin(LAT), b = Math.cos(LAT); D.uMoon.value.set(...m.dir); D.uMoonR.value = m.size; D.uEq.value.set(-s, c, 0, -a * c, -a * s, b, b * c, b * s, a); D.uStarK.value = Math.min(1, Math.max(0, (-5 - al) / 7)); };
   // weather: color of the overcast and how far it hides the sky

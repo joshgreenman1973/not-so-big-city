@@ -175,7 +175,9 @@ void main(){
       if(style<=3) vUse=-1.;
     }
     if(uDeck<.5 && uMode<.5 && aNrm.w>2.5 && aNrm.w<3.5 && (flags>>19)>1 && (flags>>19)<4) c=vec3(.66,.64,.60); // sloped seating in the two ballparks
-    if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); bool made=k>31; if(!DATA&&!(made&&FLAT)) c=k==58?uPaint[7]:k==59?uPaint[3]:k>=256?texelFetch(uFac,ivec2(0,k-96),0).rgb:made?vec3(.6):uPaint[k]; vP=k==31?vec2(aWal.y,vUse):vec2(0.); if(!made) vUse=-1.; vMt=k>13&&(k<26||k>30)?-float(k):-1.; vLot=-1.; if(k>=60&&k<96) vF.xy-=float((flags>>8)&2047)*.05; if(made) vP=aWal*vec2(1.,.05); vAge=.1; }`}
+    if(uDeck<.5&&aNrm.w>3.5&&aNrm.w<4.5){ int k=int(aWal.x+.5); bool made=k>31; if(!DATA&&!(made&&FLAT)) c=k==58?uPaint[7]:k==59?uPaint[3]:k>=256?texelFetch(uFac,ivec2(0,k-96),0).rgb:made?vec3(.6):uPaint[k]; vP=k==31?vec2(aWal.y,vUse):vec2(0.); if(!made) vUse=-1.; vMt=k>13&&(k<26||k>30)?-float(k):-1.; vLot=-1.; if(k>=60&&k<96) vF.xy-=float((flags>>8)&2047)*.05; if(made) vP=aWal*vec2(1.,.05); vAge=.1;
+      if(k==3&&aWal.y<0.){ vMt=-30.; vP=vec2((aWal.y+500.)*.01,vF.x-37.); }
+    }`}
   ${far ? '' : `if(uDeck<.5&&aNrm.w>4.5){ if(uShed<.5){gl_Position=vec4(2.,2.,2.,0.);return;} p.z-=20.; vF.x-=20.; int k=int(aWal.x+.5); vLot=-1.; c=DATA?vec3(.5):k==0?vec3(.13,.31,.20):k==1?vec3(.46,.40,.32):k==2?vec3(.30,.27,.23):k==3?vec3(.42,.45,.47):vec3(.9,.88,.8); vUse=-1.; vP=vec2(0.); }`}
   ${far ? `int l=int(B.w+.5); vFade=texelFetch(uMask,ivec2(uBlock)+ivec2(l&3,l>>2),0).r; if(vFade>.996){gl_Position=vec4(2.,2.,2.,0.);return;}` : `vFade=0.;`}
   #ifdef ONLY
@@ -382,7 +384,31 @@ vec3 joinery(vec3 L,vec2 q,float fh,int key,vec3 n,vec3 v,float sun,float distan
       vec3 cloth=mix(vec3(.62,.53,.44),vec3(.83,.83,.77),room.x);
       glass=mix(glass,lin(cloth)*ambient*fold*mix(.54,.14,uNight)+glass*.30,curtain*(1.-shade)*smoothstep(.17,.55,face)*.85);
     }
-    glass*=.65+.35*smoothstep(.025,.15,border);
+    // Reflected masonry across the street, sampled along the reflected ray.
+    // Align the bays across adjacent windows and give each pane a small tilt.
+    if(uNight<.98 && face>.22){
+      float depthAcross=business?24.:16.;
+      vec2 across=vec2(dot(vW.xy,vec2(-n.y,n.x)),vF.x)+ray*depthAcross+(room.xy-.5)*.34;
+      vec2 bay=across/vec2(2.66,3.23);
+      vec2 b=abs(fract(bay)-.5);
+      float roofline=business?38.:14.+12.*paint;
+      float other=1.-smoothstep(roofline-.34,roofline+.34,across.y);
+      float win=1.-smoothstep(.19,.24,max(b.x,b.y*.78));
+      float light=.63+.31*fract(floor(bay.x)*.26);
+      vec3 brick=mix(vec3(.36,.22,.15),vec3(.67,.61,.49),paint)*light;
+      vec3 reflected=lin(mix(brick,vec3(.14,.20,.24),win))*ambient;
+      float visible=detail*smoothstep(.22,.36,face)*(1.-smoothstep(.028,.132,px/face));
+      glass=mix(glass,reflected,visible*other*(.28+.18*(1.-face))*(1.-.75*shade)*(1.-uNight));
+      if(home && room.x>.68){
+        // A shaded wall and a strip of warm ceiling set back behind the sash.
+        vec2 inside=rear+ray*2.7;
+        float ceiling=smoothstep(h.y+.38,h.y+.56,inside.y);
+        float corner=smoothstep(1.38,1.55,abs(inside.x));
+        vec3 back=vec3(.84,.71,.53)*(.019+.042*ceiling)*(1.-.55*corner);
+        glass+=back*visible*(1.-shade)*(.65+.35*room.y)*(1.-uNight);
+      }
+    }
+    glass*=.58+.42*smoothstep(.025,.15,border);
   }
   vec3 paneColor=mix(glass,frame*trim,mask);
   paneColor=mix(jamb,paneColor,smoothstep(-density,density,reveal));
@@ -519,7 +545,7 @@ vec3 crowns(vec3 n,float h){
 export const solidFS = far => COMMON + LIGHT + NIGHT + GRAIN + FLOODF + COURTF + `
 ${far ? '' : 'flat in vec2 vTB;'} in vec3 vW,vN,vC; in vec4 vF; in vec2 vP; flat in float vId, vFade, vUse, vMt, vAge, vLot, vFl; flat in int vKey; uniform vec3 uUses[7];
 #define KEY (vKey&16777215)
- ${far?'':TRIM+FACADE}
+ ${far?'':TRIM+FACADE+'uniform sampler2D uRoofs; uniform vec4 uAerial,uRoofMap;'}
  uniform float uFade, uFloors, uDeck; ${far ? '' : 'uniform vec2 uCut;'} layout(location=0) out vec4 o;
 ${CROWN}
 void main(){
@@ -533,6 +559,18 @@ void main(){
   #endif
   if(FLAT&&uDeck<.5&&uBk>.5&&ign(gl_FragCoord.xy+3.)<smoothstep(1700.,1750.,distance(vW,uCam))) discard;
   vec3 n=normalize(vN), wall=vC; if(uMode<.5&&uDeck<.5&&vLot>-.5&&n.z>(vUse>.5&&vUse<1.5?.3:.8)){ float r=fract(vLot*31.7); wall=n.z<.96&&vUse>.5&&vUse<1.5?(r<.3?vec3(.47,.46,.45):r<.55?vec3(.57,.50,.44):r<.78?vec3(.55,.57,.59):r<.94?vec3(.66,.62,.56):vec3(.56,.37,.31)):(r<.42?vec3(.80,.795,.78):r<.68?vec3(.89,.88,.86):r<.84?vec3(.67,.66,.64):r<.95?vec3(.75,.72,.66):vec3(.50,.49,.48)); if(uOld>.5&&n.z>.96){ float q=fract(vLot*71.3); if(q<.24){ vec2 g=vW.xy/vec2(1.08,2.3), f=fract(g), e=fwidth(g); float on=smoothstep(.02,.02+e.x,f.x)*smoothstep(.02,.02+e.x,1.-f.x)*smoothstep(.22,.22+e.y,f.y)*step(fract(vW.x/19.),.9)*step(fract(vW.y/16.),.88), k=smoothstep(.25,.7,e.y); wall=mix(wall*.72,vec3(.09,.13,.22)+.04*step(.5,fract(f.y*4.)),mix(on,.6,k)); } else if(q<.34) wall=mix(vec3(.37,.46,.26),vec3(.50,.52,.31),spot(floor(vW.xy/1.7))*.6+.4*spot(floor(vW.xy/6.))); } } // roofs: shingles on houses, silver coat, gravel or tar on flat ones. Drawn, not recorded. In 20 years some have solar panels or plants
+  ${far?'':`if(uAerial.w>.5 && uMode<.5 && n.z>.94 && vLot>-.5 && vMt>=0. && uDeck<.5 && vF.w<3.5){
+    vec2 uv=mat2(uRoofMap.xy,uRoofMap.zw)*(vW.xy-uAerial.xy)+.5;
+    float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+    if(edge<.5){
+      vec4 photo=texture(uRoofs,uv);
+      // Use reflectance and texture, suppressing deep shadows already in the flight.
+      float light=dot(photo.rgb,vec3(.30,.59,.11));
+      vec3 roof=mix(vec3(light),photo.rgb,.65);
+      roof=roof*.85+.095;
+      wall=mix(wall,roof,.76*photo.a*(1.-smoothstep(.36,.50,edge))*smoothstep(.06,.29,light));
+    }
+  }`}
   vec3 fc_=vC; if(uMode>4.5&&vKey>=16777216){ float up=step(.55,n.z); fc_=mix(vC,FLAT?uFl[4]:uUses[4],up>.5?hatch(vW.xy,4.6):1.-smoothstep(4.1,4.1+fwidth(vF.x)+.001,vF.x)); }
   vec3 c=FLAT?(uDeck>.5?uFl[11]:fc_*(1.+.13*(fract(float(KEY)*.6180339)-.5))):wx(uMode<.5?worn(wall,vW,n,vAge,vF.x,vF.y-vF.x):fc_,n,uDeck>.5?.3:1.); ${far ? '' : OPENED}
   ${far ? '' : `if(vId>-.5&&abs(vId-uSel)<.5) c=FLAT?vec3(.04,.04,.05):mix(c,vec3(1.,.82,.25),.85);
@@ -548,6 +586,21 @@ void main(){
     if(k==16){ vec2 e=fwidth(a)/vec2(1.8,3.)+.001, f=abs(fract(a/vec2(1.8,3.))-.5); float bar=max(smoothstep(.47-e.x,.47,f.x),smoothstep(.48-e.y,.48,f.y))*(1.-smoothstep(.2,.7,e.x)); c=mix(c,vec3(.26,.27,.28),bar); } }`}
   float s=uNight<.999?shadow(vW,n):1.; if(uMode<.5) c*=1.+.16*grain(vW); vec3 L=lit(c,n,vW,s);${far ? '' : `
   if((vMt<-31.5&&vMt>-57.5||vMt<-95.5)&&uMode<.5&&uDeck<.5&&abs(n.z)<.3&&abs(vId-uSel)>.5) L=facade(n,s);
+  if(vMt==-30. && uMode<.5 && abs(vId-uSel)>.5){
+    float r=length(vP), px=clamp(length(fwidth(vP))*.42,.009,.14);
+    float mark=abs(fract(atan(vP.x,vP.y)*1.9098593+.5)-.5)*.84;
+    float ink=(1.-smoothstep(.04-px,.04+px,mark))*smoothstep(1.34-px,1.34+px,r);
+    ink=max(ink,smoothstep(1.65-px,1.65+px,r));
+    for(int i=0;i<2;i++){
+      float a=uClk*(i==0?.523598776:6.2831853);
+      vec2 d=vec2(sin(a),cos(a));
+      float h=i==0?1.03:1.45, w=i==0?.108:.071;
+      float dist=length(vP-d*clamp(dot(vP,d),-.19,h));
+      ink=max(ink,1.-smoothstep(w-px,w+px,dist));
+    }
+    ink=max(ink,1.-smoothstep(.14-px,.14+px,r));
+    L=mix(L+vec3(.94,.72,.38)*.64*uDusk,vec3(.018,.015,.012),ink);
+  }
   if(vMt<=-21. && vMt>=-23. && abs(n.z)<.28 && abs(vId-uSel)>.5) L=arenaFront(int(.5-vMt),L,n,s);
   if(uMode<.5&&vMt<-13.5){ int k=int(.5-vMt); if(k==24||k==25) L+=lin(c)*(.18+1.92*uNight); if(k==19) L+=lin(c)*uNight*vec3(.23,.205,.165)*(.35+.65*exp(-abs(vF.x-13.)*.15)); if(k==18) L+=lin(vC)*mix(.12,1.5,uNight); if(k==16){ vec3 v=normalize(vW-uCam),r=reflect(v,n); vec2 a=vec2(dot(vW.xy,vec2(-n.y,n.x)),vF.x)/vec2(1.8,3.); L+=lin(skyc(vec3(r.xy,max(r.z,.02))))*(.04+.26*pow(1.-abs(dot(n,v)),4.))*(vF.x<9.?.45:1.)+vec3(1.,.72,.42)*(.03+uNight*.42)*(.55+.45*spot(floor(a))); } if(k==17&&n.z<-.5) L+=lin(vC)*vec3(1.,.8,.55)*uNight*.5; }`}
   if(vFl>=0.&&uDusk>0.) L+=vFl>50.?courts(vW,n,vF.x,c):lin(c)*flood(vFl,vW,n,vF.x);
@@ -1073,7 +1126,41 @@ void main(){ vec2 vU=(floor(gl_FragCoord.xy)*2.+.5)/uFull; float dz=texture(uD,v
   float R=clamp(z*uR,.7,140.), pr=R/(z*uProj.y)*.5; float a0=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831853, s=0.; const int N=14;
   for(int i=0;i<N;i++){ float t=(float(i)+.5)/float(N), a=a0+t*6.2831853*4.; vec2 q=vU+vec2(cos(a)*uSz.y/uSz.x,sin(a))*pr*t; vec3 v=P(q)-p; float d2=dot(v,v); s+=max(0.,dot(v,n)-.0012*z)/(d2+R*R*.015)*step(d2,R*R*4.); }
   float ao=max(0.,1.-s*2.*R*.42/float(N)); o=vec4(ao,fract(z*.01),floor(z*.01)/255.,1.); }`;
+// Meter the rendered scene on the GPU. RGB holds energy above the soft
+// highlight knee, alpha the average perceived brightness for exposure.
+export const meterFS = `precision highp float; precision highp sampler2D;
+uniform sampler2D uC; in vec2 vU; layout(location=0) out vec4 o;
+void main(){
+  vec2 texel=1./vec2(textureSize(uC,0));
+  vec4 m=vec4(0.);
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
+    vec3 c=texture(uC,vU+vec2(i,j)*texel*2.).rgb;
+    float y=dot(c,vec3(.25,.66,.09));
+    m+=vec4(c*smoothstep(.64,.99,max(y,max(c.r,c.g)*.84)),y);
+  }
+  o=m/9.;
+}`;
 export const finalFS = `precision highp float; precision highp sampler2D; in vec2 vU; uniform sampler2D uC,uA,uD,uG; uniform vec2 uGt; uniform vec2 uSz,uNF; uniform float uAo, uDim, uHue; layout(location=0) out vec4 o;
+uniform highp sampler2D uMeter; uniform vec4 uLens;
+vec3 develop(vec3 c,vec2 p){
+  // Broad metering keeps a bright slice of sky from washing out a dark block.
+  float night=uLens.y, gold=uLens.z;
+  float level=textureLod(uMeter,vec2(.5),10.).a;
+  vec4 local=textureLod(uMeter,p,3.7);
+  float gain=clamp((.46-.31*night-mix(level,local.a,.36))*.49,-.105,.145);
+  float y=dot(c,vec3(.26,.65,.09));
+  vec3 v=c+(c-.43)*(.145-.035*night)*4.*y*(1.-y);
+  v+=gain*c*(1.-c)*2.4;
+  // Retain color in the highlights and a slightly cooler sky fill in shade.
+  v=mix(vec3(dot(v,vec3(.26,.65,.09))),v,1.085);
+  v*=vec3(1.015,1.,.978)+vec3(.084,.016,-.064)*gold*smoothstep(.24,.79,y);
+  v+=vec3(-.008,.003,.015)*(1.-smoothstep(.15,.49,y));
+  vec3 halo=textureLod(uMeter,p,1.35).rgb*.72+local.rgb*.28;
+  v+=halo*(1.-v)*(.075+.31*night+.08*gold);
+  vec2 d=p-.5;
+  v*=1.026-.24*dot(d,d);
+  return mix(c,clamp(v,0.,1.),uLens.x);
+}
 float lz(vec2 u){ float z=texture(uD,u).r*2.-1.; return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x)); }
 // a pixel that falls through a hairline gap between two walls takes its neighbour's colour
 // the picture on each television cuts to a new shot every few seconds, each set on its own time
@@ -1081,7 +1168,7 @@ vec3 h3(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); retu
 vec3 look(float s,float i,float j){ vec3 h=h3(vec3(s,mod(i,997.),3.)); vec3 c=(.62+.72*h.x)*mix(vec3(1.10,1.,.82),vec3(.86,.96,1.16),h.y); if(j>.5) { vec3 q=h3(vec3(s+j*7.,mod(i,997.),11.)); c*=mix(.42,1.3,q.x)*mix(vec3(1.),mix(vec3(.7,.95,1.2),vec3(1.25,.95,.7),q.y),.55); } return c; }
 vec3 flicker(vec2 u){ vec4 g=texture(uG,u); if(g.g<.02) return vec3(1.); float s=floor(g.r*255.+.5), j=floor(g.b*25.+.5), k=uGt.x/(2.4+mod(s,7.)*.55)+s*.37, i=floor(k); return mix(vec3(1.),mix(look(s,i-1.,j),look(s,i,j),smoothstep(0.,.05,fract(k))),g.g*uGt.y); }
 vec2 mend(vec2 u){ vec2 e=1./vec2(textureSize(uD,0)); float c=lz(u); for(int i=0;i<2;i++){ vec2 d=i==0?vec2(e.x,0.):vec2(0.,e.y); float a=lz(u-d),b=lz(u+d); if(max(a,b)*1.015<c&&abs(a-b)<.03*min(a,b)) return u-d; } return u; }
-void main(){ vec2 vV=mend(vU); vec3 c=texture(uC,vV).rgb; if(uGt.y>0.) c*=flicker(vV); if(uAo>0.&&texture(uD,vV).r<.99999){ float z=lz(vV),s=0.,w=0.; for(int i=-2;i<=1;i++) for(int j=-2;j<=1;j++){ vec2 u=vV+(vec2(i,j)+.5)/uSz; vec4 a=texture(uA,u); float k=1./(1e-3+abs(lz(u)-z)/z*28.+.06); s+=a.r*k; w+=k; } float ao=mix(1.,s/w,uAo); c*=mix(vec3(ao),vec3(1.),.12*(1.-ao)); } o=vec4(mix(c,mix(vec3(dot(c,vec3(.3,.59,.11)))*.42+vec3(.012,.016,.014),c*.42,uHue),uDim),1.); }`;
+void main(){ vec2 vV=mend(vU); vec3 c=texture(uC,vV).rgb; if(uLens.w>.5)c=max(vec3(0.),1.055*pow(c,vec3(1./2.4))-.055); if(uGt.y>0.) c*=flicker(vV); if(uAo>0.&&texture(uD,vV).r<.99999){ float z=lz(vV),s=0.,w=0.; for(int i=-2;i<=1;i++) for(int j=-2;j<=1;j++){ vec2 u=vV+(vec2(i,j)+.5)/uSz; vec4 a=texture(uA,u); float k=1./(1e-3+abs(lz(u)-z)/z*28.+.06); s+=a.r*k; w+=k; } float ao=mix(1.,s/w,uAo); c*=mix(vec3(ao),vec3(1.),.12*(1.-ao)); } if(uLens.x>0.) c=develop(c,vV); o=vec4(mix(c,mix(vec3(dot(c,vec3(.3,.59,.11)))*.42+vec3(.012,.016,.014),c*.42,uHue),uDim),1.); }`;
 
 // water tanks: a drum with a cone roof at the measured place, size and height; its legs reach the roof
 export const tankVS = COMMON + `
@@ -1424,11 +1511,34 @@ export const snowFS = COMMON + HID + `in float vA; layout(location=0) out vec4 o
 export const skyVS = COMMON + `in vec3 position; uniform mat4 uInv; out vec3 vD; void main(){ vec4 p=uInv*vec4(position.xy,1.,1.); vD=p.xyz/p.w; gl_Position=vec4(position.xy,1.,1.); }`;
 export const skyFS = COMMON + LIGHT + `
 in vec3 vD; uniform vec3 uMoon; uniform float uMoonR, uClouds; uniform highp sampler3D uLeaves; layout(location=0) out vec4 o;
-float puff(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*texture(uLeaves,vec3(p,.13*float(i)+.05)).r; p=p*2.07+.31; a*=.5; } return s; }
+uniform vec2 uDrift;
+float puff(vec2 p){
+  float s=0.,a=.5;
+  for(int i=0;i<5;i++){
+    s+=a*texture(uLeaves,vec3(p,.13*float(i)+.05)).r;
+    p=p*2.+.31; a*=.5;
+  }
+  return s;
+}
 void main(){
   vec3 v=normalize(vD); if(uSkyOn<.5){ o=vec4(uBg,1.); return; }
   vec3 c=skyc(v); float open=1.-uClouds;
-  if(uClouds>0.&&v.z>.01){ float q=puff(v.xy/(v.z+.16)*.021); c*=1.+uClouds*.62*(q-.48)*smoothstep(.01,.2,v.z); }
+  if(v.z>.01 && (uClouds>0. || (uSunT.z>-.14 && v.z<.83))){
+    // A thin high layer above fair-weather haze. Its sunward edge picks up
+    // warm light before dawn and holds it briefly after the street goes dark.
+    vec2 p=v.xy/(v.z+.13)*vec2(.032,.047)-uDrift;
+    float q=puff(p);
+    if(uClouds>0.)c*=1.+uClouds*.78*(q-.48)*smoothstep(.01,.2,v.z);
+    else{
+      float a=smoothstep(.59,.745,q)*smoothstep(.018,.155,v.z)*(1.-smoothstep(.48,.83,v.z));
+      float glow=1.-smoothstep(-.016,.41,uSunT.z);
+      float rim=1.-smoothstep(.635,.78,q);
+      vec3 cloud=mix(vec3(.92,.95,1.),vec3(1.,.65,.47),glow);
+      vec3 shade=mix(vec3(.58,.67,.77),vec3(.51,.41,.45),glow);
+      vec3 vapor=mix(shade,cloud,clamp(.29+.58*rim+.19*dot(v,uSunT),0.,1.));
+      c=mix(c,vapor,a*(.44+.27*glow)*smoothstep(-.14,.012,uSunT.z));
+    }
+  }
   // sun and moon at their true size in the sky, about half a degree across
   float a=acos(clamp(dot(v,uSunT),-1.,1.)), px=1.2/uPx; vec3 warm=mix(vec3(1.,.52,.22),vec3(1.,.96,.88),smoothstep(-.01,.35,uSunT.z));
   if(uSunT.z>-.03){ float up=smoothstep(-.03,.02,uSunT.z); c+=warm*open*up*(.30*exp(-a*26.)+.15*exp(-a*7.)); c=mix(c,max(c,mix(vec3(1.,.90,.50),vec3(1.,.98,.92),smoothstep(-.01,.3,uSunT.z))),open*up*smoothstep(.00465+px,.00465-px,a)*smoothstep(-.004,.0,v.z)); }

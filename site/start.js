@@ -44,7 +44,7 @@ export function icon(el, name) {
 for (const el of document.querySelectorAll('[data-icon]')) icon(el, el.dataset.icon);
 const guide = document.querySelector('#guide');
 document.querySelector('#help').onclick = () => guide.showModal();
-for (const dialog of document.querySelectorAll('dialog')) {
+for (const dialog of document.querySelectorAll('dialog:not(#inside)')) {
   dialog.querySelector('.x').onclick = () => dialog.close();
   dialog.addEventListener('click', e => {
     if (e.target !== dialog) return;

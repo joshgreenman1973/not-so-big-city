@@ -152,11 +152,29 @@ function buildings(g, S /* metres per xy unit */, far, shed, ox, oy) {
     const take = t => { for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) { const v = k === 2 ? (mv[t * 9 + j * 3 + 2] & W) / 100 : mv[t * 9 + j * 3 + k] * S; L[k] = Math.min(L[k], v); H[k] = Math.max(H[k], v); } };
     take(e++); while (e < mc.length && mc[e] === 31 && near(e)) take(e++); num = num % 32000 + 1; if (Math.hypot(H[0] - L[0], H[1] - L[1]) > .5 && H[2] - L[2] > .6) pane.fill(num, a, e); a = e;
   }
+  // Jefferson Market Library. Replace the four fixed pairs of hands from
+  // landmarks3d.jefferson with a horizontal coordinate on each white dial.
+  // In tile 44-53 the axis is (-7236,2939) in 2 cm steps, turned 30 degrees.
+  const clockId = !far && ox===22250 && oy===26750 ? g.get('bin').indexOf(1082668) : -1;
   if (mi) for (let q = 0, t = 0; q < mi.length; q += 2) {
     const id = mi[q] & W, c = mi[q + 1] & W; M.room(c, c);
     for (let i = 0; i < c; i += 3, t += 3) {
       const a = t * 3, x = [mv[a], mv[a + 3], mv[a + 6]], y = [mv[a + 1], mv[a + 4], mv[a + 7]], z = [mv[a + 2] & W, mv[a + 5] & W, mv[a + 8] & W];
       const ux = (x[1] - x[0]) * S, uy = (y[1] - y[0]) * S, uz = (z[1] - z[0]) / 100, wx = (x[2] - x[0]) * S, wy = (y[2] - y[0]) * S, wz = (z[2] - z[0]) / 100; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz); if (l < 1e-5) continue; nx /= l; ny /= l; nz /= l;
+      if (id===clockId && mc && z.every(h=>h>=3520 && h<=3880)) {
+        if(mc[t/3]===31)continue;
+        if(mc[t/3]===3){
+          const first=M.v;
+          for(let j=0;j<3;j++){
+            const dx=x[j]+7236, dy=y[j]-2939;
+            const u=.864*dx-.504*dy, v=.504*dx+.864*dy;
+            const right=Math.abs(u)>Math.abs(v)?v*Math.sign(u):-u*Math.sign(v);
+            // Negative pane numbers are reserved for dials.
+            M.vert(x[j],y[j],z[j]-32768,id,nx,ny,nz,4,3,Math.round(2*right)-500);
+          }
+          M.tri(first,first+1,first+2); continue;
+        }
+      }
       const pc = mc ? mc[t / 3] : 0, kd = pc ? 4 : Math.abs(nz) < .2 ? 1 : 3, s = M.v, U = [0, 1, 2].map(j => (y[j] * nx - x[j] * ny) * S), U0 = Math.min(...U), WU = Math.max(...U) - U0, H = Math.max(...z); if (!far && (kd === 3 || kd === 4 && Math.min(z[0], z[1], z[2]) < 250 && Math.abs(nz) > .2)) foot.push([[x[0], y[0], x[1], y[1], x[2], y[2]]]); for (let j = 0; j < 3; j++) { pc > 31 && nz * nz < .04 ? M.vert(x[j], y[j], z[j] - 32768, id, nx, ny, nz, kd, pc, (U[j] - U0) * 20, WU * 50, H * .5) : M.vert(x[j], y[j], z[j] - 32768, id, nx, ny, nz, kd, pc, pane ? pane[t / 3] : 0); if (z[j] / 100 > top[id]) top[id] = z[j] / 100; } M.tri(s, s + 1, s + 2);
     }
   }
