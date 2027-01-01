@@ -179,6 +179,7 @@ The far side of the Hudson, the Kill Van Kull and the Arthur Kill is there so th
 
 The sun's position is calculated for New York City at the chosen day and minute, and shadows follow from it. So do the color of the sky and the moon's place and phase. The brightest stars come from the [Yale Bright Star Catalogue](http://tdc-www.harvard.edu/catalogs/bsc5.html), down to about what a clear night shows from the outer boroughs. The rest of the sky's glow is a guess.
 
+- **Sunlight, clouds and reflections.** Sunlight gets warmer and weaker as the sun nears the horizon. Walls in shade get some light from the sky and some bounced from across the street. The amounts were set by eye. On clear days, the fair-weather clouds are made up, and how many there are changes from day to day. Car paint and windows reflect a made-up skyline. Patterns on people’s clothes are also made up.
 - **Direct sun at a spot.** The model checks the sun's path that day against its buildings, bridges and ground, about 5 feet up or at the window chosen. It assumes a clear sky. Trees and sheds aren't counted, so shady blocks get less than it says.
 - **View from a window.** The floor number is the building's height divided evenly by its recorded floors, so it is approximate. The windows themselves are drawn, not surveyed.
 
