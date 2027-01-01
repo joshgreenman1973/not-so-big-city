@@ -198,10 +198,21 @@ export function crown(detail) {
   }
   return indexTree(new THREE.Float32BufferAttribute(p,3),new THREE.Float32BufferAttribute(n,3));
 }
-// and a plain three-sided trunk to stand it on
+// and a three-sided trunk to stand it on, with the main limbs for when the leaves are off
 export function stick() {
   const p=[],n=[],v=(i,z,w)=>{const a=i*2.0944;p.push(.02,0,z,w);n.push(Math.cos(a),Math.sin(a),0);};
   for(let i=0;i<3;i++){v(i,-.02,1.1);v(i+1,-.02,1.1);v(i,.55,.5);v(i,.55,.5);v(i+1,-.02,1.1);v(i+1,.55,.5);}
+  // Each limb is a flat triangle pair, thin enough that the shader holds it to a hairline.
+  const limb=(a,b,w0,w1)=>{
+    const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,x=-dy/l,y=dx/l;
+    for(const [q,s,w] of [[a,1,w0],[a,-1,w0],[b,1,w1],[b,1,w1],[a,-1,w0],[b,-1,w1]]){p.push(...q,w);n.push(x*s*.8,y*s*.8,.6);}
+  };
+  limb([.02,0,.5],[-.03,.05,.93],.095,.03);
+  for(let i=0;i<8;i++){
+    const a=2.39996*i,t=i/8,A=[.05*Math.cos(a),.05*Math.sin(a),.32+.3*t],r=.80-.32*t;
+    const B=[r*.55*Math.cos(a+.15),r*.55*Math.sin(a+.15),.50+.27*t],C=[r*Math.cos(a),r*Math.sin(a),.62+.28*t],D=[r*.8*Math.cos(a+.6),r*.8*Math.sin(a+.6),.66+.26*t];
+    limb(A,B,.095,.06); limb(B,C,.06,.02); limb(B,D,.05,.02);
+  }
   return indexTree(new THREE.Float32BufferAttribute(p,4),new THREE.Float32BufferAttribute(n,3));
 }
 
@@ -253,6 +264,8 @@ export function treeBatch({p,q,species}, make, meshes, small) {
     [make('grove',meshes.far,{aA:far.aA,aB:far.aB},count),far],
     [make('bush',meshes.soft,{aA:soft.aA,aB:soft.aB},count),soft],
     [make('trunk',meshes.stick,{aA:soft.aA,aB:soft.aB},count),soft],
+    // bare twigs, too fine to draw one by one, as a thin veil over the limbs
+    ...[far,soft,wood].map(g=>[make('twigs',meshes.far,{aA:g.aA,aB:g.aB},count),g]),
     [make('tree',meshes.mid,{aA:mid.aA,aB:mid.aB},count),mid],
     [make('tree',meshes.close,{aA:close.aA,aB:close.aB},count),close],
     [make('trunk',meshes.wood,{aA:wood.aA,aB:wood.aB},count),wood],
@@ -311,7 +324,7 @@ export function treeBatch({p,q,species}, make, meshes, small) {
         }
       }
     }
-    draws[0][0].geometry.instanceCount=Math.round(far.count*fraction);
+    for(const [mesh,g] of draws) if(g===far) mesh.geometry.instanceCount=Math.round(far.count*fraction);
   };
   see.lookup=(slot,id)=>{
     const g=pickable[slot-1];

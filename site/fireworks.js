@@ -19,7 +19,7 @@ const COLORS = [[1, .16, .10], [1, .72, .25], [.25, .5, 1], [.22, 1, .38], [1, .
 const rnd = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 export const showAt=(month,date,min)=>SHOWS.find(q=>q.month===month && q.date===date && min>=q.from && min<q.from+q.lasts);
 export function fireworks({ R, U, cam, ground }) {
-  let scene, mesh, mat, A, B, C; const me = { on: false, shells: 0 };
+  let scene, mesh, mat, A, B, C, wash; const me = { on: false, shells: 0 };
   function build() {
     const P = []; for (let i = 0; i < DIRS; i++) { const z = 1 - 2 * (i + .5) / DIRS, a = i * 2.39996, h = Math.sqrt(1 - z * z); for (let k = 0; k < LAG; k++) P.push(Math.cos(a) * h, Math.sin(a) * h, z, k / LAG); }
     P.push(0,0,0,-1); // soft light around the burst in the same draw call
@@ -56,6 +56,30 @@ void main(){
   o=vec4(vC*(halo>.5?max(0.,exp(-3.9*d*d)-.021):1.-smoothstep(.25,1.,d)),0.);
 }` });
     mesh = new THREE.Points(g, mat); mesh.frustumCulled = false; scene = new THREE.Scene(); scene.add(mesh);
+  }
+  // Light from the bursts on walls, roofs and streets, added to the finished picture. Each pixel's place and
+  // the way it faces come from the depth picture. Nothing here knows what stands between a wall and a burst,
+  // so the light is turned down near the ground, where other buildings would most often be in the way.
+  function buildWash() {
+    const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, uD: { value: null }, uC: { value: null }, uInv: { value: new THREE.Matrix4() } }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+      vertexShader: `in vec3 position; void main(){ gl_Position=vec4(position.xy,0.,1.); }`, fragmentShader: COMMON + `
+uniform sampler2D uD,uC; uniform mat4 uInv; uniform int uBursts; uniform vec4 uFlash[7]; uniform vec3 uFirelight[7];
+layout(location=0) out vec4 o;
+vec3 at(ivec2 q){ vec2 s=vec2(textureSize(uD,0)); float z=texelFetch(uD,clamp(q,ivec2(0),ivec2(s)-1),0).r; vec4 p=uInv*vec4((vec2(q)+.5)/s*2.-1.,z*2.-1.,1.); return p.xyz/p.w; }
+void main(){
+  ivec2 q=ivec2(gl_FragCoord.xy); if(texelFetch(uD,q,0).r>.99999) discard;
+  vec3 p=at(q), P=p+uCam; if(P.z<1.5) discard; // the water has its own reflections
+  vec3 a=at(q+ivec2(1,0))-p, b=p-at(q-ivec2(1,0)), c=at(q+ivec2(0,1))-p, d=p-at(q-ivec2(0,1));
+  vec3 n=cross(dot(a,a)<dot(b,b)?a:b,dot(c,c)<dot(d,d)?c:d); n/=max(length(n),1e-6); if(dot(n,p)>0.) n=-n;
+  vec3 r=reflect(normalize(p),n), L=vec3(0.); float wall=1.-smoothstep(.3,.7,abs(n.z));
+  for(int i=0;i<7;i++){ if(i>=uBursts) break;
+    vec3 t=uFlash[i].xyz-P; float s=length(t); t/=s; float near=1./(1.+s*s/(520.*520.));
+    L+=uFirelight[i]*near*(.62*max(dot(n,t),0.)+wall*1.5*pow(max(dot(r,t),0.),22.)); }
+  L*=mix(.28,1.,smoothstep(4.,45.,P.z));
+  vec3 base=texelFetch(uC,q,0).rgb; // dark brick takes less of it than pale stone
+  L*=.10+.95*base; o=vec4(L/(1.+2.6*max(max(L.r,L.g),L.b)),0.); // ease off evenly, so gold stays gold
+}` });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0], 3)); const q = new THREE.Mesh(g, m); q.frustumCulled = false; wash = new THREE.Scene(); wash.add(q); wash.m = m; wash.v = new THREE.Matrix4();
   }
   // Derive each shell from the map clock. Seeking, pausing or reopening
   // a shared instant must reproduce the same phase, even in the finale.
@@ -118,8 +142,16 @@ void main(){
     mesh.geometry.instanceCount=n;
     for(const q of [A,B,C])q.needsUpdate=true;
   };
-  me.draw=(depth,nf)=>{
+  me.draw=(depth,nf,color)=>{
     if(!me.shells)return;
+    if(U.uBursts.value && color && !U.uBk.value){
+      if(!wash)buildWash();
+      const u=wash.m.uniforms; u.uD.value=depth; u.uC.value=color;
+      // the camera stays at the origin so distant walls keep their precision
+      wash.v.copy(cam.matrixWorldInverse).setPosition(0,0,0);
+      u.uInv.value.multiplyMatrices(cam.projectionMatrix,wash.v).invert();
+      R.render(wash,cam);
+    }
     mat.uniforms.uD.value=depth;
     mat.uniforms.uNF.value=nf;
     mat.uniforms.uTall.value=R.domElement.height;

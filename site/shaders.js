@@ -1032,17 +1032,15 @@ void main(){
 const leafNoise = `
 uniform highp sampler3D uLeaves;
 in vec3 vW,vN,vC; in float vHeight, vLeaf;
-// winter: a net of twigs up close, a thin haze of them farther off
-float noiseAt_(float s){return texture(uLeaves,vW*s).r-.5;}
-bool twig(){ float d=distance(vW,uCam), k=d/uPx, near=smoothstep(9.,34.,d), edge=1.-abs(dot(normalize(vN),normalize(vW-uCam))); if(near<=0.) return false; float t=abs(noiseAt_(.21)+.6*noiseAt_(.52)); return ign(gl_FragCoord.xy)<(k<.05?step(t,.02+.2*k)*near*.8:.2)*(1.-.75*edge*edge); }
 float noiseAt(float scale){return texture(uLeaves,vW*scale).r-.5;}
 float foliage() {
+  if(vLeaf<.03) discard; // bare
   float fine=noiseAt(.43)+.48*noiseAt(.93);
   float mid=noiseAt(.093);
   float mass=noiseAt(.029);
   float density=mid*.72+mass*.44+fine;
   float edge=1.-abs(dot(normalize(vN),normalize(vW-uCam)));
-  if(density < mix(.62,-.24+.27*edge,vLeaf)){ if(vLeaf>.97||!twig()) discard; return mix(clamp(density,-.35,.55),.16,smoothstep(.018,.05,distance(vW,uCam)/uPx)); }
+  if(density < mix(.62,-.24+.27*edge,vLeaf)){ discard; }
   return clamp(density,-.35,.55);
 }`;
 
@@ -1082,7 +1080,7 @@ void main(){
   ` : `
     if(FLAT){ L=lit(mix(vC,vec3(.93,.96,.98),uSnow*step(.6,n.z)),vec3(n.xy,n.z>.35?1.:0.),vW,1.); o=finish(L,vW); return; }
     float detail=${spray?'(lf.r-.5)*.55+(vLf.w-.5)*.16':distant?'noiseAt(.018)':'foliage()'};
-    ${distant?'if(vLeaf<.97&&ign(gl_FragCoord.xy)>max(vLeaf*1.15,.3)) discard;':''}
+    ${distant?'if(vLeaf<.97&&clamp(noiseAt(.11)*2.2+.5,.01,.99)>vLeaf*1.1) discard;':''}
     float sun=max(.0,dot(n,uSunDir)*.68+.32);
     float s=uNight<.999?shadow(vW,n):1.;
     float sky=clamp(.53+.28*n.z+.55*(vHeight-.45),.23,1.);
@@ -1091,6 +1089,22 @@ void main(){
     L*=clamp(1.+detail*1.7,.35,1.95);${spray?' L*=mix(.52,1.16,smoothstep(.1,.8,vLf.z));':''}
   `}
   o=finish(L,vW);
+}`;
+// Bare twigs, as a veil that is thickest where you look through the most of the crown.
+export const twigVS = treeVS(false,true).replace(/}\s*$/,'  if(con||FLAT||vLeaf>.9) gl_Position=vec4(2.,2.,2.,1.);\n}');
+export const twigFS = COMMON + LIGHT + `
+uniform highp sampler3D uLeaves; uniform float uFade;
+in vec3 vW,vN,vC; in float vHeight,vLeaf; flat in int vKind;
+layout(location=0) out vec4 o;
+void main(){
+  vec3 v=vW-uCam, n=normalize(vN); float d=length(v), thick=abs(dot(n,v/max(d,.01)));
+  float veins=texture(uLeaves,vW*vec3(.31,.31,.12)).r-.5, clumps=texture(uLeaves,vW*.085).r-.5, fine=texture(uLeaves,vW*vec3(.9,.9,.45)).r-.5;
+  float k=(1.-exp(-1.15*thick*thick))*(1.+1.9*veins+1.2*clumps+1.3*fine);
+  k*=mix(.50,.72,smoothstep(150.,900.,d))*(1.-.38*uNight)*smoothstep(16.,70.,d)*(1.-smoothstep(.1,.9,vLeaf))*uFade;
+  if(k<.012) discard;
+  vec3 c=vec3(.36,.30,.265)*(.92+.16*fract(float(vKind)*.37))*(1.+.5*clumps);
+  vec3 L=lin(mix(c,vec3(.80,.82,.85),.30*uSnow))*(uSky*.8+uGnd*.3+uSunCol*(.30+.34*max(dot(n,uSunDir),0.))+vec3(.085,.066,.045)*uNight);
+  o=vec4(finish(L,vW).rgb,clamp(k,0.,.8));
 }`;
 export const sprayDepth = COMMON + leafNoise + leafCut + 'void main(){leafAt();}';
 export const sprayPick = COMMON + leafNoise + leafCut + PICKOUT + 'flat in float vId; void main(){leafAt();pick(vW,uPickTile>=16384.?vId:-1.);}';

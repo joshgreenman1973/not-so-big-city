@@ -124,6 +124,8 @@ const kinds = {
   farland: { color: mat(S.terrainVS, S.terrainFS(true), { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }), pick: mat(S.terrainVS, S.pickFS) },
   tree: { color: mat(S.treeVS(false), S.treeFS(false)), depth: mat(S.treeVS(false), S.leafDepth, sh), pick: mat(S.treeVS(false), S.leafPick) },
   spray: { color: mat(S.treeVS(false,false,true), S.treeFS(false,false,true), { side: THREE.DoubleSide }), depth: mat(S.treeVS(false,false,true), S.sprayDepth, sh), pick: mat(S.treeVS(false,false,true), S.sprayPick, { side: THREE.DoubleSide }) },
+  // blended over the finished ground. The alpha there is a code for the later passes, so it stays
+  twigs: { color: mat(S.twigVS, S.twigFS, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }) },
   grove: { color: mat(S.treeVS(false,true), S.treeFS(false,true)), depth: mat(S.treeVS(false,true), S.depthFS, sh), pick: mat(S.treeVS(false,true), S.pickFS) },
   bush: { color: mat(S.treeVS(false,true), S.treeFS(false)), depth: mat(S.treeVS(false,true), S.depthFS, sh), pick: mat(S.treeVS(false,true), S.pickFS) },
   pit: { color: mat(S.pitVS, S.pitFS, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }) },
@@ -807,7 +809,7 @@ function show(dt) {
     midway_(rt.depthTexture,NF.value,st.now||st.rate,st.day,st.min,sky.falling(),$('#walkers').checked);
   } else midway_.on=false;
   if (!past && !mv.xOn && mv.x<.5 && !data() && treeUp(...today_())) spruce_.draw(st.min / 60, rt.depthTexture, NF.value);
-  sparks_.draw(rt.depthTexture,NF.value);
+  sparks_.draw(rt.depthTexture,NF.value,rt.texture);
   if (!past && !mv.xOn && mv.x<.5) folk.draw(new Date(YEAR,0,st.day).getMonth(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) fauna.draw(focus(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x < .5 && !data()) fleet_.draw(rt.depthTexture, NF.value);
