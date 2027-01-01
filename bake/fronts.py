@@ -46,6 +46,7 @@ DEM=np.load('work/dem4b.npy',mmap_mode='r')
 def ground(p):
     u=np.clip(p[:,0]/4-.5,0,11998.9); v=np.clip(p[:,1]/4-.5,0,11998.9); i=u.astype(int); j=v.astype(int); a=u-i; c=v-j; Z=lambda r,s:DEM[r,s].astype(float)/100; return Z(j,i)*(1-a)*(1-c)+Z(j,i+1)*a*(1-c)+Z(j+1,i)*(1-a)*c+Z(j+1,i+1)*a*c
 HIGH={'italianate':1.75,'neo-grec':1.7,'second empire':1.7,'romanesque':1.45,'queen anne':1.4,'greek revival':1.2,'gothic':1.3,'federal':.85,'renaissance':1.05,'colonial':.6,'georgian':.5,'beaux':.5,'classic':.8,'anglo-italianate':.45}
+KNOWN={3019362:.5} # doors whose place along the wall someone has reported, as a share of its width: 160 Fifth Avenue, Brooklyn
 if __name__=='__main__':
     load(); rng=np.random.default_rng(5); cl=[q if isinstance(q,str) else '' for q in A.cls]; c1=np.array([q[:1] for q in cl]); c2=np.array([q[:2] for q in cl]); fl=pd.to_numeric(A.floors,errors='coerce').fillna(0).values; yr=pd.to_numeric(A.year,errors='coerce').fillna(0).values; main=(A['main']==True).values; style=np.array([str(q).lower() if isinstance(q,str) else 'nan' for q in A['style']],object)
     S=np.flatnonzero(main&np.isin(c1,list('ABCDSRKHO'))); lap('buildings',len(S))
@@ -86,7 +87,7 @@ if __name__=='__main__':
         if land+h*run>room: h=min(h,max(.16,(room-land)/run))
         if h>.4 and H-h<2.5: h=.18
         dw=1.65 if big else 1.0 if h<1 else 1.32; sw=dw+(.9 if h>.7 else .6)
-        side=((int(m[k][0]//90)*7+int(m[k][1]//90)*13)%2); tt=.5 if w>9 or not row[o] and w>7 else (.24 if side else .76); tt=(.5/max(2,int(w/1.9+.5)) if side else 1-.5/max(2,int(w/1.9+.5))) if tt!=.5 and w<9 else tt; x=min(max(tt*w,sw/2+.12),w-sw/2-.12) if w>sw+.3 else w/2
+        side=((int(m[k][0]//90)*7+int(m[k][1]//90)*13)%2); tt=.5 if w>9 or not row[o] and w>7 else (.24 if side else .76); tt=(.5/max(2,int(w/1.9+.5)) if side else 1-.5/max(2,int(w/1.9+.5))) if tt!=.5 and w<9 else tt; tt=KNOWN.get(int(pd.to_numeric(A['bin'].iat[o],errors='coerce') or 0) if pd.notna(A['bin'].iat[o]) else 0,tt); x=min(max(tt*w,sw/2+.12),w-sw/2-.12) if w>sw+.3 else w/2
         p=a[k]+u[k]*x+no[k]*.02; col=1 if lime[o] or 'lime' in str(A.matname.iat[o]).lower() else 0 if known and ('brown' in str(A.matname.iat[o]).lower() or A['mat'].iat[o]==2) or 0<y<=1903 and small else 2 if small and y>1922 or not small else 3
         D.append((*p,np.arctan2(no[k][1],no[k][0]),h,dw,col,rng.integers(0,64),o)); late=any(w_ in s for w_ in ('roman','anne','renais','beaux','colonial','classic')) if known else y>=1890; Z.append((h>=.85 and small and bool(row[o]),late,k,rd)); cnt['stoop over 28 inches' if h>.7 else 'steps' if h>.25 else 'at the sidewalk']+=1; cnt['style on record']+=known
     D=np.array(D); K=np.array(K); lap(dict(cnt)); zd=ground(D[:,:2]+np.c_[np.cos(D[:,2]),np.sin(D[:,2])]*.8)
