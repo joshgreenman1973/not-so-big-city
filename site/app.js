@@ -16,6 +16,7 @@ import { rideGuide } from './midway.js';
 import { midway } from './midway3d.js';
 import { life } from './life.js';
 import { festive, treeUp, spruce } from './holiday.js';
+import { fireworks } from './fireworks.js';
 import { traffic } from './traffic.js';
 import { canopy, crown, stick, pit, foliageTexture, treeBatch } from './trees.js';
 import * as THREE from './vendor/three.module.min.js';
@@ -594,7 +595,7 @@ const tide = sea({ R, U, cam, small: small || touch });
 const boards_ = billboards({ R, U, cam, poke, small: small || touch });
 const coast=beaches({R,U,cam,groundZ,poke,small});
 const rides=attractions({R,U,cam,near}),midway_=midway({R,U,cam,near,groundZ,small:small||touch});
-const spruce_ = spruce({ R, U, cam }), today_ = () => { const d = new Date(YEAR, 0, st.day); return [d.getMonth(), d.getDate()]; }; spires_ = spires({ R, U, cam, poke }); spires_.changed = light;
+const sparks_ = fireworks({ R, U, cam, ground: groundZ, poke: () => poke() }), spruce_ = spruce({ R, U, cam }), today_ = () => { const d = new Date(YEAR, 0, st.day); return [d.getMonth(), d.getDate()]; }; spires_ = spires({ R, U, cam, poke }); spires_.changed = light;
 const signs_ = marquees({ R, U, cam, poke, small: small || touch, today: () => { const d = new Date(Date.UTC(YEAR, 0, st.day)); return d.toISOString().slice(0, 10); } });
 const roads=traffic({R,U,work,cam,poke,small:small||touch,notify}); mv.nudge=roads.nudge; mv.inside=roads.inside; mv.ahead=roads.ahead; roads.boarders=near=>mv.riders.list(near);
 // the soil beds under nearby street trees, for walkers to go around: the same sizes and places the ground shader gives them (pitVS). [x, y, z, along the street, away from it, half length, half depth]
@@ -803,6 +804,7 @@ function show(dt) {
     midway_(rt.depthTexture,NF.value,st.now||st.rate,st.day,st.min,sky.falling(),$('#walkers').checked);
   } else midway_.on=false;
   if (!past && !mv.xOn && mv.x<.5 && !data() && treeUp(...today_())) spruce_.draw(st.min / 60, rt.depthTexture, NF.value);
+  if (!past && !mv.xOn && mv.x<.5 && !data()) sparks_.draw(...today_(), st.min, st.now || st.rate > 0, rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) folk.draw(new Date(YEAR,0,st.day).getMonth(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x<.5) fauna.draw(focus(), rt.depthTexture, NF.value);
   if (!past && !mv.xOn && mv.x < .5 && !data()) fleet_.draw(rt.depthTexture, NF.value);

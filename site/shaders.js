@@ -1275,6 +1275,10 @@ void main(){
     else { c=mix(vec3(.06),t.rgb/max(t.a,.01),t.a); glow=lin(c)*(.2+.9*uNight)*(part==44?1.5:1.); }
   }
 #endif
+#if !defined(FIXTURE) && !defined(TRAIN)
+  if(part==50){ const vec3 S[6]=vec3[6](vec3(.90,.74,.62),vec3(.83,.64,.50),vec3(.70,.51,.37),vec3(.55,.38,.27),vec3(.40,.27,.19),vec3(.28,.19,.14)); c=S[int(fract(dot(vC,vec3(53.1,91.7,37.3)))*5.99)]; } // a rider's face and hands
+  if(part==51) c=vec3(.13,.17,.25); // and jeans
+#endif
   if(part==0&&vC.b<0.&&vC.r<99.) c=vec3(.80,.55,.045); // signal housings
 #ifdef FIXTURE
   if(part==33){ // walk signal: a white person, or an orange hand with the seconds left. paint is the state, the seconds and whether the flash is on
@@ -1311,7 +1315,7 @@ void main(){
 #if !defined(FIXTURE) && !defined(TRAIN)
       float near_=(1.-smoothstep(60.,130.,distance(uCam,vW)))*(1.-uNight);
       if(near_>0.&&(part==0||part==1||part==5||part==20||part>24&&part<30)){ // flat panels bow outward a little, as pressed steel does
-        vec3 m=n; if(part!=20){ if(abs(n.z)<.6) m.z+=(vQ.z-.78)*.62; } m=normalize(m);
+        vec3 m=n; if(part!=20){ if(abs(n.z)<.6) m.z+=(vQ.z-.78)*.22; } m=normalize(m);
         vec3 b=reflect(-v,m); float F=pow(1.-clamp(dot(v,m),0.,1.),5.); e=mix(e,env(b),near_); k=mix(k,part==1?.16+.78*F:part==20||part==5?.34+.4*F:.12+.62*F,near_);
         if(part==1) light=mix(light,lin(vec3(.10,.12,.13))*amb(n),.94*near_);
       }

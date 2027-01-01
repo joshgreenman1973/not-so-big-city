@@ -2,6 +2,13 @@
 // x points forward, y to the left, z up. Part codes are the colours listed in streetFS.
 import * as THREE from './vendor/three.module.min.js';
 const FONT = { S: '01111 10000 10000 01110 00001 00001 11110', T: '11111 00100 00100 00100 00100 00100 00100', A: '01110 10001 10001 11111 10001 10001 10001', E: '11111 10000 10000 11110 10000 10000 11111', N: '10001 11001 10101 10101 10011 10001 10001', I: '01110 00100 00100 00100 00100 00100 01110', L: '10000 10000 10000 10000 10000 10000 11111', D: '11110 10001 10001 10001 10001 10001 11110', F: '11111 10000 10000 11110 10000 10000 10000', R: '11110 10001 10001 11110 10100 10010 10001', Y: '10001 10001 01010 00100 00100 00100 00100', C: '01110 10001 10000 10000 10000 10001 01110' };
+// a smooth curve through rows of numbers, [position, value, value...], that never overshoots them
+export function curve(R) {
+  const n = R.length, h = [], D = [], M = R.map(r => r.map(() => 0));
+  for (let i = 0; i + 1 < n; i++) { h.push(R[i + 1][0] - R[i][0] || 1e-6); D.push(R[i].map((v, k) => (R[i + 1][k] - v) / h[i])); }
+  for (let i = 0; i < n; i++) for (let k = 1; k < R[0].length; k++) { const a = D[i - 1]?.[k], b = D[i]?.[k]; M[i][k] = a === undefined ? b : b === undefined ? a : a * b <= 0 ? 0 : 2 * a * b / (a + b); }
+  return x => { let i = 0; while (i < n - 2 && x > R[i + 1][0]) i++; const t = Math.max(0, Math.min(1, (x - R[i][0]) / h[i])), u = 1 - t; return R[i].map((v, k) => k ? v * (1 + 2 * t) * u * u + R[i + 1][k] * (3 - 2 * t) * t * t + h[i] * t * u * (u * M[i][k] - t * M[i + 1][k]) : x); };
+}
 export function kit(lite) {
   const V = [], N = [], P = [], K = { lite };
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -14,7 +21,7 @@ export function kit(lite) {
   // skin stretched over cross-sections. Each section is half an outline, from the bottom middle around to the top middle
   K.loft = (S, part, { caps, crease = 38 } = {}) => {
     const T = [], f = typeof part === 'function' ? part : () => part; caps ||= [0, 0].map(() => typeof part === 'function' ? 0 : part); const put = (a, b, c, p) => { const n = cross(sub(b, a), sub(c, a)); if (Math.hypot(...n) > 1e-7) T.push({ v: [a, b, c], n, u: unit(n), p }); };
-    for (let i = 0; i + 1 < S.length; i++) for (let j = 0; j + 1 < S[i].o.length; j++) { const A = [S[i].x, ...S[i].o[j]], B = [S[i].x, ...S[i].o[j + 1]], C = [S[i + 1].x, ...S[i + 1].o[j + 1]], D = [S[i + 1].x, ...S[i + 1].o[j]], p = f(i, j); if (p < 0) continue; put(A, B, C, p); put(A, C, D, p); const m = q => [q[0], -q[1], q[2]]; put(m(A), m(C), m(B), p); put(m(A), m(D), m(C), p); }
+    for (let i = 0; i + 1 < S.length; i++) for (let j = 0; j + 1 < S[i].o.length; j++) { const at = (s, q) => [s.x + (q[2] || 0), q[0], q[1]], A = at(S[i], S[i].o[j]), B = at(S[i], S[i].o[j + 1]), C = at(S[i + 1], S[i + 1].o[j + 1]), D = at(S[i + 1], S[i + 1].o[j]), p = f(i, j); if (p < 0) continue; put(A, B, C, p); put(A, C, D, p); const m = q => [q[0], -q[1], q[2]]; put(m(A), m(C), m(B), p); put(m(A), m(D), m(C), p); }
     [[S[0], -1, caps[0]], [S[S.length - 1], 1, caps[1]]].forEach(([s, d, p]) => { if (p < 0) return; const r = [...s.o.map(q => [s.x, ...q]), ...s.o.slice().reverse().map(q => [s.x, -q[0], q[1]])], c = [s.x, 0, (s.o[0][1] + s.o[s.o.length - 1][1]) / 2]; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], n = cross(sub(a, c), sub(b, c)); n[0] * d > 0 ? put(c, a, b, p) : put(c, b, a, p); } });
     const at = new Map(), key = v => v.map(q => Math.round(q * 500)).join(), cos = Math.cos(crease * Math.PI / 180); for (const t of T) for (const v of t.v) { const k = key(v); at.has(k) ? at.get(k).push(t) : at.set(k, [t]); }
     for (const t of T) for (const v of t.v) { const n = [0, 0, 0]; for (const o of at.get(key(v))) if (o.u[0] * t.u[0] + o.u[1] * t.u[1] + o.u[2] * t.u[2] > cos) { n[0] += o.n[0]; n[1] += o.n[1]; n[2] += o.n[2]; } V.push(...v); N.push(...unit(n)); P.push(t.p); }
@@ -22,16 +29,17 @@ export function kit(lite) {
   K.tyre = (x, y, r, w, { arch = 0, side = Math.sign(y), spokes = 5, rim = 20 } = {}) => {
     if (lite) { K.add(new THREE.CylinderGeometry(r * 1.06, r * 1.06, w + .06, 9, 1, true), x, y, r, 2); const o = y + side * (w / 2 + .034); for (const [rr, d, p] of [[r * 1.06, 0, 2], [r * .66, .006, rim]]) K.add(new THREE.CircleGeometry(rr, 9).rotateX(side > 0 ? -Math.PI / 2 : Math.PI / 2), x, o + side * d, r, p); return; }
     // The outer wheel face below already closes the cylinder.
-    K.add(new THREE.CylinderGeometry(r,r,w,16,1,true),x,y,r,2);
+    K.add(new THREE.CylinderGeometry(r,r,w-.07,28,1,true),x,y,r,2);
+    for (const k of [-1,1]) K.add(new THREE.CylinderGeometry(k>0?r*.93:r,k>0?r:r*.93,.035,28,1,true),x,y+k*(w/2-.0175),r,2);
     K.add(new THREE.CircleGeometry(r,12).rotateX(side>0?Math.PI/2:-Math.PI/2),x,y-side*w/2,r,2);
     const o = side * Math.max(Math.abs(y) + w/2 + .006, arch+.005), disc = (rr, d, p, n = 14) => K.add(new THREE.CircleGeometry(rr, n).rotateX(side > 0 ? -Math.PI / 2 : Math.PI / 2), x, o + side * d, r, p);
     if (arch) K.add(new THREE.CircleGeometry(r * 1.2, 14, side > 0 ? Math.PI : 0, Math.PI).rotateX(side > 0 ? -Math.PI / 2 : Math.PI / 2), x, arch * side, r * .9, 24);
     // On the close model the wheel face must clear the black arch, including
     // at grazing angles. A tapered pair of blades replaces each box spoke.
-    disc(r,.001,2,16);
-    disc(r*.68,.004,rim,16);
+    disc(r*.935,.001,2,28);
+    disc(r*.68,.004,rim,28);
     if (spokes) {
-      disc(r*.57,.007,13,16);
+      disc(r*.57,.007,13,24);
       for (let i=0; i<spokes; i++) {
         const angle = i*2*Math.PI/spokes+.3, C=Math.cos(angle)*r, S=Math.sin(angle)*r;
         const at = (u,v) => [x+C*u-S*v, o+side*.011, r+S*u+C*v];
@@ -67,30 +75,41 @@ export function kit(lite) {
   return K;
 }
 // body: [x, share of full width, bottom, height of the shoulder line], tail to nose. cabin: [x, height above the shoulder, width share]
+// The same car up close: rounded flanks, hood and corners, open wheel wells and a bowed windshield
+const FLANK = curve([[0, .955], [.12, .984], [.3, .997], [.5, 1], [.66, 1], [.74, .993], [.84, .984], [.93, .968], [1, .95]]), CROWN = [[.935, -.006], [.895, .008], [.8, .018], [.5, .031], [0, .038]];
+function bodywork(K, w, body, wheels, r) {
+  const at = curve(body), R = r * 1.17, x0 = body[0][0], x1 = body[body.length - 1][0], X = new Set([x0, x1]);
+  for (let i = 0; i + 1 < body.length; i++) { const n = Math.max(2, Math.ceil((body[i + 1][0] - body[i][0]) / .22)); for (let k = 0; k <= n; k++) { const x = body[i][0] + (body[i + 1][0] - body[i][0]) * k / n; if (!wheels.some(c => Math.abs(x - c) < R + .03)) X.add(x); } }
+  for (const c of wheels) { X.add(c - R - .006); X.add(c + R + .006); for (let k = 0; k <= 14; k++) X.add(c - R * Math.cos(Math.PI * k / 14)); }
+  const well = x => { let z = 0; for (const c of wheels) { const d = R * R - (x - c) ** 2; if (d > -1e-6) z = Math.max(z, r + Math.sqrt(Math.max(0, d))); } return z; };
+  const side = (x, z) => { const [, k, a, b] = at(x); return w * k * FLANK(Math.max(0, Math.min(1, (z - a) / (b - a))))[1]; };
+  K.loft([...X].sort((a, b) => a - b).map(x => { const [, k, a, b] = at(x), y = w * k, lo = Math.max(a, Math.min(well(x), b - .05)), p = t => { const z = Math.max(lo, a + (b - a) * t); return [side(x, z), z]; }; return { x, o: [[0, lo], [y * .8, lo], ...[0, .12, .3, .5, .66, .74, .84, .93].map(p), ...CROWN.map(([q, d]) => [y * q, b + d])] }; }), (i, j) => j < 2 ? 13 : 0, { crease: 40 });
+  for (const c of wheels) K.box(c, 0, r + R * .46, R * 1.9, w * 1.5, R * 1.0, 24); // the works between the wheels, so nothing shows through
+  // lamps follow the corner of the body around from the nose, or the tail, to the side
+  const lamp = (front, z, h, inner, back, part) => { const e = front ? x1 : x0, d = front ? 1 : -1, P = []; for (let i = 0; i <= 6; i++) { const x = e - d * back * (1 - i / 6) ** 1.6; P.push([x + d * .006, side(x, z) + .007]); } P.push([e + d * .009, inner]); for (const s of [-1, 1]) for (let i = 0; i + 1 < P.length; i++) { const [a, y] = P[i], [b, v] = P[i + 1], hi = z + h / 2, lo = z - h / 2 * (.55 + .45 * i / 6), l2 = z - h / 2 * (.55 + .45 * Math.min(1, (i + 1) / 6)), q = [[a, s * y, lo], [b, s * v, l2], [b, s * v, hi], [a, s * y, hi]]; K.face(d * s > 0 ? q.reverse() : q, part); } };
+  return { at, side, lamp };
+}
+function cabinwork(K, w, cabin, roof, belt, pillars, glass) {
+  const at = curve(cabin), n = cabin.length - 1, S = [], from = [];
+  for (let i = 0; i < n; i++) { const a = cabin[i], b = cabin[i + 1], slope = i === 0 || i === n - 1, m = Math.max(1, Math.ceil((b[0] - a[0]) / .2)); for (let k = i ? 1 : 0; k <= m; k++) { const t = k / m, x = a[0] + (b[0] - a[0]) * t, [, h, q] = slope ? a.map((v, j) => v + (b[j] - v) * t) : at(x), bow = i === 0 ? -(1 - t) * .05 : i === n - 1 ? t * .09 + .015 : 0; if (k) from.push(i); S.push({ x, h, k: q, bow }); } }
+  const T = S.map(({ x, h, k, bow }) => { const y = w * k, b = belt(x) - .03, t = belt(x) + h, f = Math.min(1, h / roof); return { x, o: [[0, b, bow], [y, b], [y * .985, b + .05 * f], [y * (1 - .17 * f), t - .07 * f], [y * (1 - .20 * f), t - .034 * f], [y * (1 - .28 * f), t - .006 * f], [y * .58, t + .01 * f, bow * .5], [y * .32, t + .021 * f, bow * .87], [0, t + .026 * f, bow]] }; });
+  K.loft(T, (i, j) => { const c = from[i], x = (cabin[c][0] + cabin[c + 1][0]) / 2, slope = c === 0 || c === n - 1; if (j === 2) return pillars.some(p => Math.abs(p - x) < .06) ? 0 : glass; if (j > 4) return slope ? glass : 0; return 0; }, { caps: [-1, -1], crease: 32 });
+  const e = (i, k, u = 0) => { const a = T[i].o[2], b = T[i].o[3]; return [T[i].x, a[0] + (b[0] - a[0]) * (k + u) + .005, a[1] + (b[1] - a[1]) * (k + u)]; }, mix = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u);
+  for (let i = 0; i + 1 < T.length; i++) { K.face([e(i + 1, 0), e(i, 0), e(i, .07), e(i + 1, .07)], 24, true); K.face([e(i + 1, .93), e(i, .93), e(i, 1), e(i + 1, 1)], 24, true); }
+  for (const [i, j] of [[0, 1], [T.length - 1, T.length - 2]]) { const a = e(i, 0), c = e(i, 1), q = [a, mix(a, e(j, 0), .22), mix(c, e(j, 1), .22), c]; K.face(i ? q.reverse() : q, 24, true); }
+}
 function car(K, { W, body, cabin, roof, wheels, r, pillars = [], glass = 1, light, tail, rack }) {
-  const w = W / 2, belt = x => { for (let i = 0; i + 1 < body.length; i++) if (x <= body[i + 1][0]) { const a = body[i], b = body[i + 1], t = (x - a[0]) / (b[0] - a[0]); return a[3] + (b[3] - a[3]) * Math.max(0, t); } return body[body.length - 1][3]; };
-  K.loft(body.map(([x, k, a, b]) => { const y = w * k, m = a + (b - a) * .55; return { x, o: [[0, a], [y * .82, a], [y * .965, a + .07], [y, m], [y * .985, b - .07], [y * .93, b - .01], [y * .6, b + .025], [0, b + .035]] }; }), (i, j) => j < 1 ? 13 : 0);
+  const near = !K.lite, w = W / 2, B = near ? bodywork(K, w, body, wheels, r) : null, belt = near ? x => B.at(Math.max(body[0][0], Math.min(body[body.length - 1][0], x)))[3] : x => { for (let i = 0; i + 1 < body.length; i++) if (x <= body[i + 1][0]) { const a = body[i], b = body[i + 1], t = (x - a[0]) / (b[0] - a[0]); return a[3] + (b[3] - a[3]) * Math.max(0, t); } return body[body.length - 1][3]; };
+  if (!near) K.loft(body.map(([x, k, a, b]) => { const y = w * k, m = a + (b - a) * .55; return { x, o: [[0, a], [y * .82, a], [y * .965, a + .07], [y, m], [y * .985, b - .07], [y * .93, b - .01], [y * .6, b + .025], [0, b + .035]] }; }), (i, j) => j < 1 ? 13 : 0);
   const S = cabin.map(([x, h, k]) => { const y = w * k, b = belt(x) - .03, t = belt(x) + h, f = Math.min(1, h / roof); return { x, o: [[0, b], [y, b], [y * .985, b + .05 * f], [y * (1 - .17 * f), t - .07 * f], [y * (1 - .27 * f), t - .012 * f], [y * .4, t + .02 * f], [0, t + .025 * f]] }; });
-  const n = S.length - 1; K.loft(S, (i, j) => { const x = (S[i].x + S[i + 1].x) / 2, slopes = i === 0 || i === n - 1; if (j === 2) return pillars.some(p => Math.abs(p - x) < .06) ? 0 : glass; if (j > 3) return slopes ? glass : 0; return 0; }, { caps: [-1, -1], crease: 30 });
-  if (!K.lite) {
-    // Window seals follow the tapered sides rather than hanging off the doors.
-    for (let j=0; j<n; j++) {
-      const glassEdge = (i, k) => [S[i].x,S[i].o[k][0]+.006,S[i].o[k][1]];
-      const a=glassEdge(j,2), b=glassEdge(j+1,2), c=glassEdge(j,3), d=glassEdge(j+1,3);
-      const inset = (p,q,w) => p.map((v,i)=>v+(q[i]-v)*w);
-      K.face([b,a,inset(a,c,.07),inset(b,d,.07)],24,true);
-      K.face([inset(b,d,.93),inset(a,c,.93),c,d],24,true);
-      if (j===0 || j===n-1) {
-        const m=j===0?0:.93;
-        K.face([inset(a,b,m+.07),inset(a,b,m),inset(c,d,m),inset(c,d,m+.07)],24,true);
-      }
-    }
-  }
-  for (const x of wheels) for (const s of [-1, 1]) K.tyre(x, s * (w - .115), r, .22, { arch: w + .004 });
+  const n = S.length - 1; if (near) cabinwork(K, w, cabin, roof, belt, pillars, glass); else K.loft(S, (i, j) => { const x = (S[i].x + S[i + 1].x) / 2, slopes = i === 0 || i === n - 1; if (j === 2) return pillars.some(p => Math.abs(p - x) < .06) ? 0 : glass; if (j > 3) return slopes ? glass : 0; return 0; }, { caps: [-1, -1], crease: 30 });
+  for (const x of wheels) for (const s of [-1, 1]) K.tyre(x, s * (w - .115), r, .22, { arch: near ? 0 : w + .004 });
+  if (near && r > .36) for (const x of wheels) for (const s of [-1, 1]) K.add(new THREE.RingGeometry(r * 1.165, r * 1.165 + .035, 22, 1, s > 0 ? Math.PI : 0, Math.PI).rotateX(s > 0 ? -Math.PI / 2 : Math.PI / 2), x, s * (w + .003), r, 24); // black trim around a taller car's wheels
+  if (near) { B.lamp(true, light, .11, w * .42, .34, 3); B.lamp(false, tail, .16, w * .5, .26, 4); }
   K.pair(-1.04,w*.995,belt(-1)-.16,.165,.027,.031,5);
   K.pair(0,w*.968,body[3][2]+.076,1.86,.038,.08,13);
   const f = body[body.length - 1], b = body[0], fx = f[0], bx = b[0];
-  for (const s of [-1, 1]) { K.box(fx - .115, s * w * .7, light, .24, .33, .085, 3); K.box(fx + .005, s * w * .5, f[2] + .1, .04, .3, .1, 24); K.box(bx + .07, s * w * .76, tail, .2, .3, .15, 4); K.box(cabin[n][0] - .42, s * (w + .07), belt(.6) + .1, .13, .2, .14, 0); for (const p of pillars) K.box(p - .02, s * w * .998, .66, .012, .012, .56, 2); K.box((pillars[0] ?? 0) + .22, s * (w * .992 + .012), belt(0) - .16, .17, .025, .03, 5); }
+  for (const s of [-1, 1]) { if (!near) K.box(fx - .115, s * w * .7, light, .24, .33, .085, 3); K.box(fx + .005, s * w * .5, f[2] + .1, .04, .3, .1, 24); if (near) K.add(new THREE.SphereGeometry(.5, 12, 8).scale(.125, .21, .15), cabin[n][0] - .42, s * (w + .07), belt(.6) + .1, 0); else { K.box(bx + .07, s * w * .76, tail, .2, .3, .15, 4); K.box(cabin[n][0] - .42, s * (w + .07), belt(.6) + .1, .13, .2, .14, 0); } for (const p of pillars) K.box(p - .02, s * w * .998, .66, .012, .012, .56, 2); K.box((pillars[0] ?? 0) + .22, s * (w * .992 + .012), belt(0) - .16, .17, .025, .03, 5); }
   if (!K.lite) {
     // Viewed from the sidewalk: mirror glass, rear reflectors, a trunk lip,
     // reverse lamps and a narrow chrome edge along the grille.
@@ -99,19 +118,16 @@ function car(K, { W, body, cabin, roof, wheels, r, pillars = [], glass = 1, ligh
       K.face([[x,y-d,z-h/2],[x,y+d,z-h/2],[x,y+d,z+h/2],[x,y-d,z+h/2]],part,y!==0);
     };
     panel(cabin[n][0]-.489,w+.07,belt(.6)+.1,.154,.092,5);
-    panel(bx-.034,w*.687,tail-.02,.11,.047,25);
-    panel(bx-.035,w*.812,tail+.023,.145,.018,17);
+    panel(bx-.016,w*.62,tail-.03,.13,.045,25);
     panel(bx-.031,w*.55,b[2]+.026,.155,.032,4);
     panel(bx-.006,0,Math.min(b[3]-.026,tail+.068),w*.99,.026,5);
     panel(fx+.035,0,light+.035,W*.44,.018,5);
     for(const off of [-.042,0]) panel(fx+.032,0,light+off,W*.39,.012,13);
-    panel(fx+.009,w*.69,light+.022,.272,.024,25);
-    panel(fx+.01,w*.84,light-.005,.03,.069,27);
   }
   K.box(fx + .004, 0, light - .02, .05, W * .42, .12, 24); K.box(fx + .015, 0, f[2] + .09, .05, W * .5, .13, 24); K.plate(fx+.045,0,f[2]+.1); K.plate(bx-.012,0,tail-.06); K.box(bx + .02, 0, b[2] + .03, .09, W * .7, .1, 24); if (rack) K.pair(-.55, w * .66, rack, 1.9, .04, .05, 24);
 }
-const sedan = { W: 1.84, roof: .47, r: .335, light: .66, tail: .87, wheels: [-1.42, 1.42], pillars: [-.28], body: [[-2.4, .78, .4, .9], [-2.33, .9, .3, .99], [-2.05, .97, .24, 1.02], [-1, 1, .2, .97], [.8, 1, .2, .93], [1.35, .99, .2, .885], [1.95, .95, .22, .78], [2.24, .86, .27, .69], [2.36, .7, .34, .6]], cabin: [[-1.86, .02, .8], [-1.05, .455, .9], [-.31, .485, .91], [-.24, .485, .91], [.18, .47, .9], [1.1, .01, .84]] };
-const suv = { W: 1.9, roof: .6, r: .37, light: .86, tail: 1.02, wheels: [-1.42, 1.44], pillars: [-.32, -1.28], rack: 1.735, body: [[-2.34, .84, .46, 1.02], [-2.28, .94, .36, 1.1], [-1.9, .99, .3, 1.12], [-1, 1, .27, 1.1], [.8, 1, .27, 1.07], [1.3, .99, .27, 1.05], [1.95, .96, .29, .97], [2.24, .89, .34, .87], [2.36, .74, .42, .74]], cabin: [[-2.26, .03, .86], [-1.86, .56, .9], [-1.31, .6, .91], [-1.24, .6, .91], [-.35, .62, .915], [-.28, .62, .915], [.3, .6, .91], [1.14, .02, .85]] };
+const sedan = { W: 1.84, roof: .47, r: .335, light: .66, tail: .87, wheels: [-1.42, 1.42], pillars: [-.28], body: [[-2.4, .78, .4, .9], [-2.33, .9, .3, .99], [-2.05, .97, .24, 1.02], [-1, 1, .2, .97], [.8, 1, .2, .93], [1.35, .99, .2, .885], [1.95, .95, .22, .78], [2.24, .86, .27, .745], [2.36, .7, .34, .72]], cabin: [[-1.86, .02, .8], [-1.05, .455, .9], [-.31, .485, .91], [-.24, .485, .91], [.18, .47, .9], [1.1, .01, .84]] };
+const suv = { W: 1.9, roof: .6, r: .37, light: .86, tail: 1.02, wheels: [-1.42, 1.44], pillars: [-.32, -1.28], rack: 1.735, body: [[-2.34, .84, .46, 1.1], [-2.28, .94, .36, 1.115], [-1.9, .99, .3, 1.12], [-1, 1, .27, 1.1], [.8, 1, .27, 1.07], [1.3, .99, .27, 1.05], [1.95, .96, .29, .97], [2.24, .89, .34, .95], [2.36, .74, .42, .92]], cabin: [[-2.26, .03, .86], [-1.86, .56, .9], [-1.31, .6, .91], [-1.24, .6, .91], [-.35, .62, .915], [-.28, .62, .915], [.3, .6, .91], [1.14, .02, .85]] };
 export const DETAIL = ['car', 'suv', 'van', 'pickup', 'taxi', 'police', 'sweeper', 'plow'];
 export function shape(type, lite) {
   const K = kit(lite);
@@ -119,7 +135,7 @@ export function shape(type, lite) {
     case 'car': car(K, sedan); break;
     case 'suv': car(K, suv); break;
     case 'taxi': car(K, suv); K.box(-.25, 0, 1.86, .2, .52, .15, 31); K.pair(.25, .953, .93, .62, .012, .1, 24); break;
-    case 'police': car(K, { ...suv, rack: 0 }); K.pair(-.1, .952, .86, 3.4, .012, .17, 18); K.pair(-.1, .953, .69, 3.4, .012, .05, 18); for (const s of [-1, 1]) { K.box(-.38, s * .33, 1.83, .3, .6, .12, s < 0 ? 14 : 16); K.box(2.37, s * .3, .86, .03, .2, .07, s < 0 ? 16 : 14); K.box(-2.32, s * .3, 1.16, .03, .2, .07, s < 0 ? 14 : 16); } K.box(2.42, 0, .62, .1, .9, .4, 24); break;
+    case 'police': car(K, { ...suv, rack: 0 }); K.pair(-.1, .952, .89, 3.4, .012, .15, 18); K.pair(0, .953, .69, 1.9, .012, .05, 18); for (const s of [-1, 1]) { K.box(-.38, s * .33, 1.83, .3, .6, .12, s < 0 ? 14 : 16); K.box(2.37, s * .3, .86, .03, .2, .07, s < 0 ? 16 : 14); K.box(-2.32, s * .3, 1.16, .03, .2, .07, s < 0 ? 14 : 16); } K.box(2.42, 0, .62, .1, .9, .4, 24); break;
     case 'sweeper': { // a Sanitation Department mechanical broom, after photographs: white cab and hopper, dark chassis, round gutter brooms ahead of the back wheels
       K.box(.15, 0, .78, 5.1, 2.1, .34, 24); K.box(1.55, 0, 1.75, 1.5, 2.3, 1.6, 0); K.box(1.55, 0, 2.58, 1.4, 2.2, .1, 25); K.box(2.315, 0, 2.02, .03, 2.02, .8, 1); K.pair(1.72, 1.155, 2.02, .95, .02, .74, 1); K.box(2.33, 0, 1.22, .05, 2.2, .5, 25); K.box(2.36, 0, .78, .2, 2.3, .3, 24);
       K.box(-.15, 0, 1.85, 1.85, 2.3, 1.75, 0); K.box(-1.02, 0, 2.86, 1.7, 2.1, .1, 5, .16); K.box(-1.75, 0, 1.55, 1.35, 2.05, 1.1, 24); K.box(-2.44, 0, 1.75, .05, 1.5, .8, 0); K.box(-2.47, 0, 1.75, .03, 1.2, .55, 24); K.box(-1.65, 0, .85, 1.7, 2.28, .5, 24); K.pair(-.1, 1.06, .97, 4.4, .03, .09, 4);
@@ -135,13 +151,17 @@ export function shape(type, lite) {
       for (const [x0, z0, x1, z1] of [[4.12, .1, 3.92, .42], [3.92, .42, 3.92, .8], [3.92, .8, 4.16, 1.12]]) { K.face([[x0, -1.38, z0], [x0, 1.38, z0], [x1, 1.38, z1], [x1, -1.38, z1]], 26); K.face([[x0 - .03, 1.38, z0], [x0 - .03, -1.38, z0], [x1 - .03, -1.38, z1], [x1 - .03, 1.38, z1]], 24); } K.plate(-4.29, 0, 1.1); break;
     }
     case 'pickup': {
-      const p = { ...suv, W: 1.98, wheels: [-1.75, 1.8], r: .4, light: .98, tail: 1.02, rack: 0, pillars: [-.05], body: [[-2.82, .95, .5, 1.12], [-2.74, .98, .42, 1.14], [-1, 1, .36, 1.14], [.9, 1, .36, 1.12], [1.5, .99, .36, 1.1], [2.35, .97, .38, 1.04], [2.7, .9, .44, .94], [2.8, .8, .5, .82]], cabin: [[-.95, .03, .92], [-.86, .6, .92], [-.08, .63, .92], [-.01, .63, .92], [.55, .6, .91], [1.35, .02, .87]] }; car(K, p); K.box(-1.88, 0, 1.166, 1.72, 1.66, .02, 24); K.pair(-1.88, .87, 1.2, 1.76, .1, .07, 0); K.box(-2.76, 0, 1.2, .08, 1.8, .07, 0); break;
+      const p = { ...suv, W: 1.98, wheels: [-1.75, 1.8], r: .4, light: .98, tail: 1.02, rack: 0, pillars: [-.05], body: [[-2.82, .95, .5, 1.12], [-2.74, .98, .42, 1.14], [-1, 1, .36, 1.14], [.9, 1, .36, 1.12], [1.5, .99, .36, 1.1], [2.35, .97, .38, 1.04], [2.7, .9, .44, 1.05], [2.8, .8, .5, 1.03]], cabin: [[-.95, .03, .92], [-.86, .6, .92], [-.08, .63, .92], [-.01, .63, .92], [.55, .6, .91], [1.35, .02, .87]] }; car(K, p); K.box(-1.88, 0, 1.166, 1.72, 1.66, .02, 24); K.pair(-1.88, .87, 1.2, 1.76, .1, .07, 0); K.box(-2.76, 0, 1.2, .08, 1.8, .07, 0); break;
     }
     case 'van': {
       const w = 1.02, o = (k, a, b, r = .16) => [[0, a], [w * k * .92, a], [w * k, a + .1], [w * k, (a + b) / 2], [w * k * .96, b - r], [w * k * .86, b - .03], [0, b + .02]];
-      K.loft([[-2.96, .97, .5, 2.42], [-2.9, 1, .42, 2.5], [1.0, 1, .34, 2.52], [1.42, .985, .34, 2.4], [2.18, .96, .34, 1.32], [2.72, .92, .38, 1.12], [2.9, .8, .46, .92]].map(([x, k, a, b]) => ({ x, o: o(k, a, b) })), (i, j) => j < 1 ? 13 : i === 3 && j > 3 ? 1 : 0);
+      if (!lite) {
+        const at = curve([[-2.96, .97, .5, 2.42], [-2.9, 1, .42, 2.5], [-1, 1, .35, 2.53], [1.0, 1, .34, 2.5], [1.42, .985, .34, 2.38], [2.18, .965, .34, 1.34], [2.5, .95, .36, 1.2], [2.72, .91, .38, 1.1], [2.86, .84, .43, .98], [2.91, .76, .48, .88]]), X = [-2.96, -2.93, -2.9, -2.4, -1, 0, .8]; for (let x = 1; x < 2.9; x += .1) X.push(x); X.push(2.88, 2.91);
+        K.loft(X.map(x => { const [, k, a, b] = at(x), y = w * k, h = b - a; return { x, o: [[0, a], [y * .9, a], [y * .975, a + .05], [y, a + .2], [y, a + h * .5], [y * .985, b - h * .22], [y * .965, b - h * .1], [y * .93, b - h * .045], [y * .86, b - h * .015], [y * .7, b + .005], [0, b + .035]] }; }), (i, j) => j < 2 ? 13 : j > 6 && X[i] > 1.45 && X[i] < 2.05 ? 1 : 0, { crease: 40 });
+        for (const s of [-1, 1]) K.add(new THREE.SphereGeometry(.5, 14, 8).scale(.34, .3, .19), 2.745, s * .8, .92, 3);
+      } else K.loft([[-2.96, .97, .5, 2.42], [-2.9, 1, .42, 2.5], [1.0, 1, .34, 2.52], [1.42, .985, .34, 2.4], [2.18, .96, .34, 1.32], [2.72, .92, .38, 1.12], [2.9, .8, .46, .92]].map(([x, k, a, b]) => ({ x, o: o(k, a, b) })), (i, j) => j < 1 ? 13 : i === 3 && j > 3 ? 1 : 0);
       for (const x of [-1.9, 1.95]) for (const s of [-1, 1]) K.tyre(x, s * .9, .36, .24, { arch: w + .006, spokes: 0 }); K.face([[1.42, 1.03, 1.45], [.55, 1.03, 1.45], [.55, 1.03, 2.12], [1.02, 1.03, 2.12]], 1, true); K.pair(1.55, 1.1, 1.55, .12, .2, .3, 24); K.pair(-.6, 1.024, 1.2, .012, .012, 1.5, 2); K.pair(.46, 1.024, 1.3, .012, .012, 1.6, 2);
-      for (const s of [-1, 1]) { K.box(2.8, s * .74, .92, .2, .34, .22, 3); K.box(-2.97, s * .93, 1.35, .04, .12, .52, 4); K.box(-2.965, s * .42, 1.98, .015, .7, .56, 1); } K.box(2.9, 0, .8, .05, 1, .2, 24); K.box(-2.97, 0, 1.4, .02, .012, 1.8, 2); K.plate(2.93,0,.56); K.plate(-2.975,.3,.84); K.box(-2.98, 0, .5, .12, 1.9, .14, 24); break;
+      for (const s of [-1, 1]) { if (lite) K.box(2.8, s * .74, .92, .2, .34, .22, 3); K.box(-2.97, s * .93, 1.35, .04, .12, .52, 4); K.box(-2.965, s * .42, 1.98, .015, .7, .56, 1); } K.box(2.9, 0, .8, .05, 1, .2, 24); K.box(-2.97, 0, 1.4, .02, .012, 1.8, 2); K.plate(2.93,0,.56); K.plate(-2.975,.3,.84); K.box(-2.98, 0, .5, .12, 1.9, .14, 24); break;
     }
     case 'bus': { // a standard 40-foot bus in the MTA's blue and gold
       const w = 1.295, H = 3.12, o = (k, a, b, f = 0) => [[0, a], [w * k, a], [w * k, 1.28], [w * k, 1.36], [w * k * .985, b - .42], [w * k * .93, b - .1], [w * k * .74, b], [0, b + .03]];

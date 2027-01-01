@@ -3,6 +3,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { crowdAt } from './holiday.js';
 import { folkVS, folkFS, dogVS } from './shaders.js';
 import { walkers, unpackWalks } from './walkers.js';
+import { curve } from './fleet.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // coat colors for cold, mild and warm months
 const COATS = [[0x17191d, 0x17191d, 0x22262e, 0x1f2a3d, 0x3b3f45, 0x5c5f63, 0x46503a, 0x9a7b55, 0x5e2230, 0x7f1d1d, 0x2c4a63, 0xb9b3a6], [0x1d2127, 0x2b3a4d, 0x4c6178, 0x6f7a80, 0x8a8f86, 0x5b6b4a, 0x9c5a3c, 0xb08d57, 0xd8d3c6, 0x7a2f36, 0x34566b, 0xc9b9a0], [0xf1efe9, 0xe8e6e0, 0xc9d8e4, 0x8fb2cc, 0x2a2f36, 0x3f5f86, 0xd98a76, 0xc0563f, 0xe2c26a, 0x7fa086, 0xb7a3c4, 0x9aa0a6]];
@@ -33,6 +34,30 @@ function figure(near) {
     form(0, 0, [[.81,.18,.31],[1.38,.18,.36],[1.49,.11,.16,.03]], 4);
     form(20, 0, [[1.47,.12,.11,.05],[1.73,.13,.12,.04]], 4);
     for (const s of [-1, 1]) form(s < 0 ? 103 : 104, s * .214, [[.76,.035,.035],[1.105,.05,.05],[1.4,.06,.06]], 4), s < 0 && form(123, -.214, [[.73,.014,.04,.045],[.88,.014,.04,.045]], 4); // drawn only when the arm is holding something
+  } else if (near > 1) { // within a few steps: rounder limbs, sloping shoulders, hands with thumbs
+    const soft = (part, y, rings, n = 12, sub = 3) => { const f = curve(rings.map(([z, rx, ry, x = 0, dy = 0]) => [z, rx, ry, x, dy])), R = []; for (let i = 0; i < rings.length; i++) for (let k = i ? 1 : sub; k <= sub; k++) R.push(f(i ? rings[i - 1][0] + (rings[i][0] - rings[i - 1][0]) * k / sub : rings[0][0])); const a = P.length; form(part, 0, R, n); const c = P.length - a; for (let j = 0; j < c; j += 3) P[a + j + 1] += y + R[Math.floor(j / 3 / n)][4]; };
+    for (const s of [-1, 1]) {
+      const leg = s < 0 ? 1 : 2, arm = leg + 2, y = s * .09, a = s * .214, q = -s;
+      soft(10 + leg, y, [[.07,.048,.05],[.14,.05,.052,-.004],[.31,.069,.063,-.014],[.45,.06,.061,.008],[.52,.066,.067,.013],[.66,.083,.08,.004],[.80,.096,.087],[.88,.092,.08]]);
+      soft(60 + leg, y, [[.53,.087,.086],[.60,.088,.086],[.858,.1,.088]], 12, 2);
+      soft(40 + leg, y, [[.022,.15,.058,.053],[.045,.152,.061,.053],[.075,.135,.058,.046],[.10,.10,.054,.018],[.135,.066,.055,-.008]], 16, 2);
+      soft(80 + leg, y, [[.002,.15,.06,.052],[.03,.156,.064,.053]], 16, 1);
+      soft(50 + arm, a, [[.831,.027,.026],[.90,.034,.031],[1.01,.043,.041],[1.105,.041,.041],[1.20,.048,.046,0,q*.001],[1.27,.046,.043,0,q*.004],[1.335,.03,.028,.002,q*.01]]);
+      soft(arm, a, [[1.185,.060,.056],[1.20,.062,.058,0,q*.001],[1.28,.061,.056,0,q*.004],[1.34,.061,.055,.002,q*.010],[1.385,.056,.05,.004,q*.020],[1.418,.045,.042,.007,q*.034],[1.442,.014,.016,.012,q*.056]], 16);
+      if (s < 0) form(120 + arm, a, [[.735,.012,.038,.045],[.875,.012,.038,.045]], 4);
+      soft(20 + arm, a, [[.684,.011,.009,.006],[.70,.026,.014,.004],[.745,.036,.018],[.785,.042,.021],[.815,.034,.023],[.85,.027,.026]], 10, 2);
+      soft(20 + arm, a, [[.737,.006,.007,.056],[.752,.011,.011,.055],[.785,.012,.012,.046],[.812,.012,.013,.028]], 7, 1);
+      form(70, s * .122, [[1.115,.028,.021,.101],[1.33,.024,.023,.122],[1.46,.096,.021,.038]], 6);
+    }
+    soft(0, 0, [[.788,.146,.196],[.80,.15,.20],[.89,.143,.194],[1.035,.12,.163],[1.18,.134,.177,.012],[1.30,.14,.188,.019],[1.375,.122,.196,.018],[1.42,.10,.168,.016],[1.447,.082,.118,.018],[1.478,.066,.076,.03]], 22);
+    soft(20, 0, [[1.422,.066,.068,.034],[1.47,.055,.057,.038],[1.567,.057,.06,.043]], 14);
+    soft(20, 0, [[1.476,.03,.036,.092],[1.492,.06,.056,.082],[1.54,.094,.079,.064],[1.585,.105,.088,.055],[1.626,.111,.092,.05],[1.67,.101,.087,.046],[1.699,.083,.077,.044],[1.727,.044,.048,.04]], 22);
+    soft(20, 0, [[1.560,.008,.008,.146],[1.568,.020,.015,.146],[1.580,.024,.015,.147],[1.602,.016,.010,.146],[1.632,.008,.008,.143]], 8, 2);
+    soft(30, 0, [[1.532,.071,.083,-.007],[1.58,.092,.097,.008],[1.625,.108,.104,.024],[1.664,.12,.104,.042],[1.70,.112,.098,.042],[1.727,.09,.082,.038],[1.744,.058,.055,.033],[1.752,.02,.02,.031]], 24);
+    soft(70, 0, [[.918,.071,.134,-.185],[.978,.112,.168,-.176],[1.287,.099,.16,-.148],[1.387,.063,.127,-.119]], 14);
+    soft(70, 0, [[.982,.051,.124,-.262],[1.125,.051,.134,-.255]], 10, 1);
+    soft(90, 0, [[1.646,.129,.115,.036],[1.70,.127,.113,.035],[1.737,.113,.102,.034],[1.762,.08,.075,.031],[1.775,.02,.02,.03]], 20);
+    form(90, 0, [[1.637,.082,.099,.154],[1.655,.084,.10,.154]], 14);
   } else {
     for (const s of [-1, 1]) {
       const leg = s < 0 ? 1 : 2, arm = leg + 2, y = s * .09, a = s * .214;
@@ -115,7 +140,7 @@ function dog() {
 export function people({ R, U, work, cam, poke, small, blocked, roads, on, weather, wet = () => .6 }) {
   const C0 = 24000, scene = new THREE.Scene(), depth = { value: null }, nf = { value: null }, mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, uD: depth, uNF: nf }, vertexShader: folkVS, fragmentShader: folkFS, side: THREE.DoubleSide }), sim = walkers(), cache = new Map(), loading = new Map(), bad = new Map(), MAX = small ? 2600 : 11000;
   const batch = (g, max) => { const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; const a = ['pose', 'look'].map(n => { const q = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, q); return q; }); scene.add(mesh); return { g, mesh, a, max, n: 0 }; };
-  const close = batch(figure(true), small ? 260 : 900), far = batch(figure(false), MAX), cover = batch(brolly(), small ? 500 : 2200), prams = batch(stroller(), small ? 90 : 360), dogs = batch(dog(), small ? 90 : 360), all = [close, far, cover, prams, dogs]; let near_ = null; dogs.mesh.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: mat.uniforms, vertexShader: dogVS, fragmentShader: folkFS, side: THREE.DoubleSide }); let meta = null, tiles = null, last = '', list = [], stale = false, R0 = 0;
+  const fine = batch(figure(2), small ? 60 : 130), close = batch(figure(1), small ? 260 : 900), far = batch(figure(false), MAX), cover = batch(brolly(), small ? 500 : 2200), prams = batch(stroller(), small ? 90 : 360), dogs = batch(dog(), small ? 90 : 360), all = [fine, close, far, cover, prams, dogs]; let near_ = null; dogs.mesh.material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: mat.uniforms, vertexShader: dogVS, fragmentShader: folkFS, side: THREE.DoubleSide }); let meta = null, tiles = null, last = '', list = [], stale = false, R0 = 0;
   const me = { sim, ready: false, drawn: 0, all, mat };
   let startup;
   me.load = () => startup ??= init();
@@ -283,7 +308,7 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
       // Eyes on a phone: more of those standing at a light than of those walking, fewer of those with company
       const alone = !c.with && !c.lead, p = k * 3.31 % 1, free = !child && !pup && !pram && d2 < 62500 && !c.still, hand = d2 < 62500 && (child ? c.slot === 1 && c.aside && !c.lead.pram : !pram && c.with?.[0].kid && c.with[0].aside), phone = free && p < (alone ? c.wait ? .4 : .18 : c.with?.[0].kid ? .03 : c.wait ? .16 : .06), call = free && !phone && alone && p > .96;
       const outfit = style * 1024 + bag * 4096 + cap * 8192 + Math.floor(k * 7.97 % 1 * 9) * 16384 + (held ? 262144 : 0) + (pram ? 524288 : 0) + (pup ? 1048576 : 0) + (phone ? 2097152 : 0) + (call ? 4194304 : 0) + (hand ? 8388608 : 0), tone = legs + skin * 8 + hair * 64 + bare * 512 + outfit, step = c.go ? c.ph % 6.2832 : -1;
-      put(d2 < (small ? 900 : 3600) ? close : far, c, T[Math.floor(b * T.length)], tone, step, tall);
+      put(d2 < (small ? 64 : 200) && fine.n < fine.max ? fine : d2 < (small ? 900 : 3600) ? close : far, c, T[Math.floor(b * T.length)], tone, step, tall);
       if (held) put(cover, c, [0x15171b, 0x15171b, 0x20304a, 0x5b1f28, 0xb7bdc2, 0x2f5d50, 0xc9a23a][Math.floor(a * 7)], tone, step, tall);
       if (pram) put(prams, c, [0x1b1d21, 0x24282e, 0x2b3a52, 0x55595c, 0x7d2b30, 0x3f5a4c, 0x8c7a5c][Math.floor(e * 7)], (Math.floor(b * 5) + 1) % 7 + skin * 8 + 4 * 16384 + (share ? 262144 : 0), -1, tall);
       if (pup) { // a leash length ahead and to one side, or the other side where a wall is in the way
@@ -291,7 +316,7 @@ export function people({ R, U, work, cam, poke, small, blocked, roads, on, weath
         const fluff = big === 0 ? (e < .75 ? 1 : 0) : big === 1 ? (e < .3 ? 1 : 0) : e < .25 ? 1 : 0; put(dogs, c, FUR[Math.floor(b * FUR.length)], Math.min(7, Math.max(0, Math.round((tall - .92) / .022))) + Math.floor(v * 8) * 8 + Math.floor(g * 4) * 128 + fluff * 512 + (big === 0 ? 1024 : 0) + Math.floor(a * 4) * 2048 + (e * 13.7 % 1 < .65 ? 8192 : 0) + Math.round((c.dw + 1) * 31) * 16384, c.go ? c.ph * 2 % 6.2832 : -1, c.dl = big === 0 ? .56 + .14 * e : big === 1 ? .74 + .12 * e : .98 + .14 * e); c.da = on;
       }
     }
-    depth.value = tex; nf.value = near; me.drawn = close.n + far.n; for (const b of all) { b.mesh.visible = b.n > 0; if (!b.n) continue; b.g.instanceCount = b.n; for (const q of b.a) { q.clearUpdateRanges(); q.addUpdateRange(0, b.n * 4); q.needsUpdate = true; } } R.render(scene, cam);
+    depth.value = tex; nf.value = near; me.drawn = fine.n + close.n + far.n; for (const b of all) { b.mesh.visible = b.n > 0; if (!b.n) continue; b.g.instanceCount = b.n; for (const q of b.a) { q.clearUpdateRanges(); q.addUpdateRange(0, b.n * 4); q.needsUpdate = true; } } R.render(scene, cam);
   };
   me.shadows = () => { if (!me.on || !R0) return; const ex = cam.position.x + C0, ey = cam.position.y + C0, ez = cam.position.z; for (const c of sim.folks) if ((c.x - ex) ** 2 + (c.y - ey) ** 2 + (c.z - ez) ** 2 < 4900) { roads.soft.push(c); if (c.dog && c.dl) { const C = Math.cos(c.h), S = Math.sin(c.h), l = .55 * c.dw, a = c.da + .05; roads.soft.push({ x: c.x + (c.ox || 0) + C * a - S * l, y: c.y + (c.oy || 0) + S * a + C * l, z: c.z, h: c.h, sl: 1.05 * c.dl, sw: .5 * c.dl, beast: 1 }); } } for (const c of roads.carts.folk) roads.soft.push(c); };
   // Walk can be requested before the first crowd has loaded, or with people off.
