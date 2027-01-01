@@ -110,6 +110,7 @@ vec3 towerGlass(int k,vec3 n,float sh) {
   vec3 frame=mix(panel,metal,.48);
   if(k==61||plinth) frame=panel;
   if(k==65) frame=mix(vec3(.55,.49,.43),vec3(.85,.81,.74),.5+.5*cos(floor(u/bay+.5)*2.7));
+  gGlass=(1.-floorBand)*(1.-x);
   vec3 L=mix(glass,lit(panel,n,vW,sh),floorBand);
   L=mix(L,lit(frame,n,vW,sh),x);
   if(k==60) {

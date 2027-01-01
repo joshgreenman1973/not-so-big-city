@@ -76,8 +76,21 @@ void main(){
     vec3 t=uFlash[i].xyz-P; float s=length(t); t/=s; float near=1./(1.+s*s/(520.*520.));
     L+=uFirelight[i]*near*(.62*max(dot(n,t),0.)+wall*1.5*pow(max(dot(r,t),0.),22.)); }
   L*=mix(.28,1.,smoothstep(4.,45.,P.z));
-  vec3 base=texelFetch(uC,q,0).rgb; // dark brick takes less of it than pale stone
+  vec4 seen=texelFetch(uC,q,0); vec3 base=seen.rgb; // dark brick takes less of it than pale stone
   L*=.10+.95*base; o=vec4(L/(1.+2.6*max(max(L.r,L.g),L.b)),0.); // ease off evenly, so gold stays gold
+  float glass=(1.-seen.a)*127.5; if(glass<.25||glass>1.3||wall<.5) return;
+  // A window is a dim mirror. Each pane hangs a hair off true, so a burst lands in some and misses its neighbors. No pane is quite flat, either.
+  vec2 along=normalize(vec2(-n.y,n.x)); vec2 at2=vec2(dot(P.xy+24000.,along),P.z); vec3 v=normalize(p);
+  vec2 cell=floor(at2/vec2(1.5,3.2)); vec3 h=fract(sin(vec3(dot(cell,vec2(12.9898,78.233)),dot(cell,vec2(39.346,11.135)),dot(cell,vec2(73.156,52.235))))*43758.5453);
+  vec2 bow=.0035*sin(at2.yx*vec2(2.3,3.1)+h.xy*40.); vec3 m=normalize(n+vec3(along*((h.x-.5)*.07+bow.x),(h.y-.5)*.05+bow.y)); vec3 w=reflect(v,m); float F=.10+.90*pow(1.-abs(dot(v,m)),5.); vec3 S=vec3(0.);
+  for(int i=0;i<7;i++){ if(i>=uBursts) break;
+    vec3 t=uFlash[i].xyz-P; float s=length(t), R=max(uFlash[i].w,8.); t/=s; vec3 e3=(w-t)*s/R; if(dot(w,t)<.5||dot(e3,e3)>1.6) continue;
+    vec3 side=normalize(vec3(t.y,-t.x,0.)+1e-5); vec2 e=vec2(dot(e3,side),dot(e3,cross(side,t))); float d=length(e), aa=clamp(1.5*(s+length(p))/(uPx*R),.01,1.);
+    e.y+=.16*d*d; float turn=atan(e.y,e.x)/6.2831853*38.+19., arm=mod(floor(turn),38.), k=fract(sin(arm*12.9898+float(i)*4.1)*43758.5453), k2=fract(k*91.7), off=abs(fract(turn)-.5-(k2-.5)*.75)*d*.165; // the arms of the burst, as the mirror sees them
+    float reach=.5+.55*k, line=1.-smoothstep(.006,.022+aa,off), dots=mix(.35+1.3*smoothstep(.1,.45,abs(fract(d*(6.+5.*k2)+k*5.)-.5)),1.,smoothstep(.02,.08,aa));
+    float burst=line*dots*smoothstep(.04,.2,d)*(1.-smoothstep(reach-.3,reach,d))*(.7+2.*k2)+exp(-d*d*90.)*2.2+.16*(1.-smoothstep(.2,1.15,d));
+    S+=uFirelight[i]*mix(burst,.75*(1.-smoothstep(.4,1.2,d)),smoothstep(.06,.3,aa)); }
+  S*=F*5.*min(glass,1.)*smoothstep(4.,22.,P.z); o.rgb+=S/(1.+1.15*max(max(S.r,S.g),S.b));
 }` });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0], 3)); const q = new THREE.Mesh(g, m); q.frustumCulled = false; wash = new THREE.Scene(); wash.add(q); wash.m = m; wash.v = new THREE.Matrix4();
   }

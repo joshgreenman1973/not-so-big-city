@@ -456,7 +456,7 @@ vec3 nave(vec3 n,float sh,vec3 L,float u,float W,float H,float lo,float seed){
   vec3 glass=(vec3(.016,.02,.028)+tone*.022*uSky)+lin(skyc(vec3(r.xy,max(r.z,.02))))*(.07+.45*pow(1.-fc,4.)); glass*=mix(1.,smoothstep(.0,.3,-d)*.5+.5,near_*(1.-soft));
   float bars=max(hw>.62?1.-smoothstep(.05,.05+aa,abs(mod(p.x+hw,hw*(mid?.6667:1.))-0.)):0.,1.-smoothstep(.03,.03+aa,abs(mod(p.y,1.26)-.63)))*(1.-smoothstep(.1,.35,px.x))*(1.-soft);
   vec3 e=rnd(ivec3(vKey&16777215,3,int(uSeed))); if(uDusk>0.) glass+=tone*uDusk*(e.x<.6?1.:.10)*(uClk>21.+2.*e.y?.12:1.)*mix(.3,1.,uNight)*(.35+.3*z.y); glass=mix(glass,lit(vec3(.30,.29,.27),n,vW,sh),bars*.85);
-  return mix(L,glass,clamp(open,0.,1.));
+  gGlass=open; return mix(L,glass,clamp(open,0.,1.));
 }
 vec3 facade(vec3 n,float sh){
   int k=clamp(int(-vMt-31.5),0,25), own=int(.5-vMt)-96; vec4 A,B,C,D,E;
@@ -492,11 +492,14 @@ vec3 facade(vec3 n,float sh){
   if(uDusk>0.){ float use=base?3.:2., chance_=chance(use)*uDusk; vec3 on=vec3(0.); if(soft<1.&&lamp(cell,key,use,row+1.)){ vec3 z=rnd(ivec3(cell.yx,key+9)); on=tint(use,z.z)*mix(.55,1.,z.y)*(.62+.38*smoothstep(-half_.y,half_.y,p.y))*mix(1.,.5,z.x<.45?0.:step(half_.y*(1.6-2.2*z.x),p.y)); int sc=screen(cell,key,use); if(sc>0) on=on*.35+vec3(.20,.30,.50); on*=1.-frame*.85; }
     if(soft>0.){ float k_=clamp(floor(log2(max(big,.01)*2.2)),0.,7.), n2=exp2(2.*k_); vec3 y=rnd(ivec3(floor(vec2(cell)/exp2(k_)),key*8+int(k_))); float g=clamp(chance_+(y.x-.5)*3.2*sqrt(chance_*(1.-chance_)/n2),0.,1.); on=mix(on,tint(use,y.z)*(k_<.5?step(y.x,chance_):g)*.8,soft); }
     glass+=on*mix(.3,1.,uNight)*1.25; }
-  return mix(L,glass,open);
+  gGlass=open; return mix(L,glass,open);
 }`;
 // Use a separate color material only on the relevant wall triangles.
 // The other passes keep the original mesh, building IDs and vertex shader.
 export const towerFS = COMMON + LIGHT + NIGHT + GRAIN + `
+uniform int uBursts; float gGlass=0.;
+// While fireworks are up, the spare channel says how much of each spot is window glass: none, half or all. Water and wet pavement use lower values.
+#define MARK_GLASS if(uBursts>0&&uMode<.5) o.a=1.-floor(2.*clamp(gGlass,0.,1.)+.5)/255.;
 flat in vec2 vTB;
 in vec3 vW,vN,vC; in vec4 vF; in vec2 vP;
 flat in float vId, vFade, vUse, vMt, vAge, vLot;
@@ -518,6 +521,7 @@ void main(){
   if(uDusk>0.) L+=lin(vC)*street(vW.xy,vF.x)*.62*pooled(vW);
   if(vId>-.5&&abs(vId-uSel)<.5) L=L*.45+vec3(.56,.32,.025);
   o=finish(L,vW);
+  MARK_GLASS
 }`;
 // the lit tops of the Empire State Building, above the 72nd floor, and the Chrysler Building. site/spires.js sets the colors for the night
 const CROWN = `uniform vec4 uEsb; uniform vec3 uEsbC[4]; uniform float uChr;
@@ -546,6 +550,9 @@ vec3 crowns(vec3 n,float h){
 }
 `;
 export const solidFS = far => COMMON + LIGHT + NIGHT + GRAIN + FLOODF + COURTF + `
+uniform int uBursts; float gGlass=0.;
+// While fireworks are up, the spare channel says how much of each spot is window glass: none, half or all. Water and wet pavement use lower values.
+#define MARK_GLASS if(uBursts>0&&uMode<.5) o.a=1.-floor(2.*clamp(gGlass,0.,1.)+.5)/255.;
 ${far ? '' : 'flat in vec2 vTB;'} in vec3 vW,vN,vC; in vec4 vF; in vec2 vP; flat in float vId, vFade, vUse, vMt, vAge, vLot, vFl; flat in int vKey; uniform vec3 uUses[7];
 #define KEY (vKey&16777215)
  ${far?'':TRIM+FACADE+'uniform sampler2D uRoofs; uniform vec4 uAerial,uRoofMap;'}
@@ -607,7 +614,7 @@ void main(){
   if(vMt<=-21. && vMt>=-23. && abs(n.z)<.28 && abs(vId-uSel)>.5) L=arenaFront(int(.5-vMt),L,n,s);
   if(uMode<.5&&vMt<-13.5){ int k=int(.5-vMt); if(k==24||k==25) L+=lin(c)*(.18+1.92*uNight); if(k==19) L+=lin(c)*uNight*vec3(.23,.205,.165)*(.35+.65*exp(-abs(vF.x-13.)*.15)); if(k==18) L+=lin(vC)*mix(.12,1.5,uNight); if(k==16){ vec3 v=normalize(vW-uCam),r=reflect(v,n); vec2 a=vec2(dot(vW.xy,vec2(-n.y,n.x)),vF.x)/vec2(1.8,3.); L+=lin(skyc(vec3(r.xy,max(r.z,.02))))*(.04+.26*pow(1.-abs(dot(n,v)),4.))*(vF.x<9.?.45:1.)+vec3(1.,.72,.42)*(.03+uNight*.42)*(.55+.45*spot(floor(a))); } if(k==17&&n.z<-.5) L+=lin(vC)*vec3(1.,.8,.55)*uNight*.5; }`}
   if(vFl>=0.&&uDusk>0.) L+=vFl>50.?courts(vW,n,vF.x,c):lin(c)*flood(vFl,vW,n,vF.x);
-  ${far ? '' : `if(vMt<-30.5&&vMt>-31.5&&vP.x>.5&&uDusk>0.&&uMode<.5&&abs(n.z)<.5){ // a pane drawn by hand: lit or dark for the evening on the same hours as other buildings of its use, and more often where the building is lit up outside
+  ${far ? '' : `if(vMt<-30.5&&vMt>-31.5&&vP.x>.5&&uDusk>0.&&uMode<.5&&abs(n.z)<.5){ gGlass=1.; // a pane drawn by hand: lit or dark for the evening on the same hours as other buildings of its use, and more often where the building is lit up outside
     vec3 r=rnd(ivec3(int(vP.x+.5),KEY,int(uSeed)+700+(uClk>25.5?17:0))); float use=vP.y, share=max(chance(use),vFl>=0.&&vFl<50.?.6*(1.-smoothstep(23.,26.,uClk)):0.); if(use>-.5&&r.x<share&&r.y<uDusk*1.2) L+=tint(use,r.z)*mix(.42,.85,r.y)*(vFl>=0.&&vFl<50.?.8:1.); }`}
   if(uMode<.5&&uDusk+uWin>0.){ if(uDusk>0.) L+=lin(c)*street(vW.xy,vF.x)*(vF.w>1.5?.5:n.z>.5?.05:.62)*pooled(vW); ${far ? '' : 'if(vUse>6.5&&vUse<7.5){ if(vF.w>.5&&vF.w<1.5&&abs(n.z)<.3) { bool k=vP.y<.01; L=nave(n,s,L,k?dot(vW.xy,vec2(-n.y,n.x))+30000.:vP.x,k?60000.:vP.y,vTB.x>0.?vTB.x:vF.y,max(vTB.y,0.),fract(vLot*53.7)); } } else '}if(vUse>-.5&&vF.w>.5&&vF.w<1.5&&vF.x>.6&&abs(n.z)<.3){ vec2 q;
     float fh=vUse>2.5&&vUse<4.5?3.9:3.1; ${far ? `q=vec2(dot(vW.xy,vec2(-n.y,n.x))/3.+5000.,vF.x/fh); int key=int(floor(dot(vW.xy,n.xy)/12.));` : `${WALLGRID}`}
@@ -624,7 +631,7 @@ void main(){
       if(uWin>0.&&w<1900.){ float pu=vMt>14.5?3.:vUse; vec2 g=pane(q,key,pu); vec3 r=reflect(v,n); float gz=.07+.62*pow(1.-fc,4.); vec3 gl=mix(vec3(.012,.016,.021),lin(vec3(.70,.69,.65))*(uSky*.5+uSunCol*.18*s),g.y*.45)+lin(skyc(vec3(r.xy,max(r.z,.02))))*gz*mix(.45,1.,smoothstep(-.1,.3,r.z)); float tr=1.-smoothstep(70.,190.,w); if(tr>0.){ vec2 qw=max(fwidth(q),1e-4), W=pu>2.5&&pu<4.5?vec2(officeHalf,.28):vec2(gW,.25), f=fract(q)-vec2(.5,.52), p2=vec2(gP,fh); // glass set back in the wall, with frames, sills and lintels
         vec2 i=(W-abs(f))*p2; float top=(W.y-f.y)*p2.y, sx=dot(uSunDir.xy,vec2(-n.y,n.x)); gl*=mix(1.,smoothstep(.05,.16,top)*.58+.42,tr)*mix(1.,mix(.6,1.,smoothstep(.03,.11,(W.x-sign(sx)*f.x)*p2.x)),tr); gl=mix(gl,L*.6,tr*.8*(1.-smoothstep(.035,.035+qw.x*3.,i.x)*smoothstep(.035,.035+qw.y*fh,i.y)));
         if(pu<2.5||pu>4.5){ float bx=1.-smoothstep(.05,.05+qw.x*1.5,abs(f.x)-W.x), d=(-W.y-f.y)*p2.y, u=(f.y-W.y)*p2.y, e=.01+qw.y*fh; L*=1.+tr*bx*(.12*smoothstep(-e,e,d)*smoothstep(.13+e,.13-e,d)-.28*smoothstep(.13-e,.13+e,d)*smoothstep(.24,.13,d)+.08*smoothstep(-e,e,u)*smoothstep(.2+e,.2-e,u)); if(d>.1){ float sx2=f.x*p2.x; L*=1.-tr*bx*vAge*.34*exp(-(d-.13)/.42)*smoothstep(.1,.16,d)*smoothstep(.34,.7,texture(uLeaves,vec3((f.x+floor(q.x))*p2.x*.12,floor(q.y)*.13,.4)).r); } } }
-      L=mix(L,gl,g.x*uWin*(vUse<.5?.3:.96)*(1.-smoothstep(1000.,1900.,w))); }`}
+      gGlass=g.x*uWin; L=mix(L,gl,g.x*uWin*(vUse<.5?.3:.96)*(1.-smoothstep(1000.,1900.,w))); }`}
       if(uDusk>0.) L+=windows(q,key,vUse)*smoothstep(.02,.22,fc);
       ${far ? '' : `if(uWin>0.&&w<148.&&vUse>.5) L=joinery(L,q,fh,key,n,v,s,w,vMt>14.5?3.:vUse,wall);
       if(uWin>0.&&w<170.&&vUse>.5&&vUse<2.5){ ivec2 cc=ivec2(floor(q)); int id=cc.x+cc.y*611; vec3 h=rnd(ivec3(id,key+5,4000)); if(h.x<.045&&!(vUse>1.5&&(cc.x+key)%9==4)){ vec3 g=rnd(ivec3(id,key+6,int(uSeed)*50+int(floor(uClk/.7+h.y)))); if(g.x<.35&&rnd(ivec3(cc.y,cc.x,key+9)).x<.75){ // one window in 22 has a cat, which sits there about a third of the time
@@ -637,6 +644,7 @@ void main(){
   if(DATA && vUse>=0.) L=mix(L,lin(c),.49);
   ${far ? '' : 'if(!FLAT&&vId>-.5&&abs(vId-uSel)<.5) L+=vec3(.48,.25,.015);'}
   o=finish(L,vW);
+  MARK_GLASS
 }`;
 // televisions, drawn once when the view comes to rest: see telly()
 export const tvFS = COMMON + NIGHT + `
