@@ -396,7 +396,10 @@ export function flow({ cab = [.039, .006], colors = 12, seed = 7 } = {}) {
       }
       const s0 = bike ? 1.2 : 1.9, T = bike ? .8 : 1.15, a = bike ? 1 : c.type === 6 ? .7 : c.type === 15 || c.type === 1 || c.type === 8 ? 1 : 1.7, dv = c.v - lv, ss = s0 + Math.max(0, c.v * T + c.v * dv / (2 * Math.sqrt(a * 2.4))), brake = 2 * Math.sqrt(a * 2.4); let acc = a * (1 - (c.v / want) ** 4 - (gap > 0 ? (ss / Math.max(gap, .3)) ** 2 : 9)); if (fast && gap > 6) acc = Math.max(acc, -4.5);
       if (c.zt === t && !bike) { if (c.zb < -6 && c.zg < gap) gap = Math.max(c.zg, .1); const g = Math.max(c.zg, .3), sz = s0 + Math.max(0, c.v * T * .8 + c.v * (c.v - c.zv) / brake); acc = Math.min(acc, Math.max(c.zb, a * (1 - (c.v / want) ** 4 - (sz / g) ** 2))); }
-      const v = Math.max(0, c.v + Math.max(-7, acc) * h), move = Math.min((v + c.v) / 2 * h, Math.max(0, gap - .4)); c.v = move < (v + c.v) / 2 * h - 1e-6 ? move / h : v; c.s += move;
+      const v = Math.max(0, c.v + Math.max(-7, acc) * h), move = Math.min((v + c.v) / 2 * h, Math.max(0, gap - .4));
+      // A short hold prevents the lights flickering as drivers creep in a queue.
+      if (!bike && acc < -.85) c.brakingUntil = t + .38;
+      c.v = move < (v + c.v) / 2 * h - 1e-6 ? move / h : v; c.s += move;
       if (!bike && road.links.length) { // off a ramp, onto one, or past a lane that starts or ends
         if (road.tail && c.s >= road.tail.s) { const j = road.tail.j.main; if (!j) { A.splice(i--, 1); continue; } const p = piece(j.road, j.l.s), keep = j.l.own || 1; if (!p || barred(j.road, j.l.s, false) || !cross(road, c, road.tail, j.road, j.l)) { A.splice(i--, 1); continue; } A.splice(i--, 1); c.lane = Math.max(0, Math.min(p.lanes - 1, j.l.right ? p.lanes - keep + L : L)); insert(j.road.lanes[c.lane], c); continue; }
         let moved = false; while (c.l < road.links.length && c.s > road.links[c.l].s) { const l = road.links[c.l++], n = piece(road, l.s, c.i)?.lanes || r.lanes, keep = l.own || 1; road.i = c.i;

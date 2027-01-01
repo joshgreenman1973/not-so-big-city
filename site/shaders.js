@@ -1257,7 +1257,7 @@ out vec3 vW,vN,vC,vQ; flat out float vPart,vOn;
 void main(){
   vQ=position; float a=pose.w,c=cos(a),s=sin(a);
   mat2 turn=mat2(c,s,-s,c);
-  vOn=floor(paint.w+.5);   // 0 off, 1 lights on, 2 hazard lights lit
+  vOn=floor(paint.w+.5);   // 0 off, 1 on, 2 hazards, 3 emergency, 4 braking
   float grade=paint.w-vOn;
   vW=pose.xyz+vec3(turn*position.xy,position.z+grade*position.x);
   vN=vec3(turn*normal.xy,normal.z); vC=paint.rgb; vPart=part;
@@ -1378,11 +1378,12 @@ void main(){
   if(part==21){ vec2 g=vec2(vQ.x+vQ.y,vQ.z)*vec2(14.,23.), q=fract(g); float t=step(.42,ign(floor(g)*7.+3.))*step(.15,fract(g.x/6.)); float far=smoothstep(.3,1.2,fwidth(vQ.z)*23.); light+=vec3(1.6,.62,.08)*mix(t*step(.18,q.x)*step(.18,q.y),.45,far)*(.35+.65*uNight); }
   light+=glow;
   if(part==31) light+=vec3(1.3,1.22,.85)*uNight*min(vOn,1.);
-  if(vOn>2.5&&part>13&&part<17){ float f=fract(uBlink*1.55+vC.b*7.3), q=step(fract(f*6.),.6); bool A=f<.5; if(part==14?A:!A) light+=q*(part==14?vec3(3.4,.10,.05):part==16?vec3(.10,.42,3.6):vec3(2.6,2.6,2.7)); }
+  if(vOn==3.&&part>13&&part<17){ float f=fract(uBlink*1.55+vC.b*7.3), q=step(fract(f*6.),.6); bool A=f<.5; if(part==14?A:!A) light+=q*(part==14?vec3(3.4,.10,.05):part==16?vec3(.10,.42,3.6):vec3(2.6,2.6,2.7)); }
 #ifdef TRAIN
   if(vC.b<-.5){ if(part==3||part==4){ if((part==3)==(vC.g<.5)) light+=(part==3?vec3(1.9,1.8,1.5):vec3(1.5,.05,.03))*(.45+.75*uNight); else light*=.4; } } else
 #endif
-  if(part==3 || part==4) light+=vOn>1.5&&vOn<2.5?vec3(2.2,1.,.08):min(vOn,1.)*uNight*(part==3?vec3(2.,1.86,1.4):vec3(1.,.025,.005));
+  if(part==3 || part==4) light+=vOn>1.5&&vOn<2.5?vec3(2.2,1.,.08):min(vOn,1.)*max(uNight,.62*uRain+.48*uSnow)*(part==3?vec3(2.,1.86,1.4):vec3(1.,.025,.005));
+  if(part==4 && vOn==4.) light+=vec3(2.7,.045,.012);
   if(part==7) light+=vOn*mix(vec3(1.7,1.72,1.7),vec3(2.,1.45,.8),step(.68,vC.r));
   if(part==8&&vC.r<.25) light+=vec3(1.9,.06,.03);
   if(part==9&&abs(vC.r-.5)<.2) light+=vec3(1.9,.95,.04);
@@ -1398,6 +1399,77 @@ export const poolFS = COMMON + HID + `
 in vec3 vW; flat in vec4 vL; layout(location=0) out vec4 o;
 void main(){ vec3 p=uCam+(vW-uCam)*(lz(texelFetch(uD,ivec2(gl_FragCoord.xy),0).r)/lz(gl_FragCoord.z)), d=p-vL.xyz; float r=length(d.xy)/14.5; if(r>1.||d.z>.6||d.z<-13.) discard;
   float k=(1.-r*r)*(1.-r*r)*smoothstep(.6,-3.,d.z); o=vec4((vL.w>1.5?vL.w>2.5?vL.w>3.5?vec3(.75):vec3(.12,.26,1.):vec3(1.,.10,.06):mix(vec3(.92,.95,1.),vec3(1.,.8,.5),step(.68,vL.w))*.95)*k,0.); }`;
+// A glint on wet asphalt is elongated along the sight line. Restrict the
+// depth samples to small volumes between the observer and the lamps.
+// pose.xyz is the light. paint holds gain, half-width, height and range.
+export const glintVS = COMMON + `
+in vec3 position; in vec4 pose,paint;
+out vec3 ray; flat out vec3 source; flat out vec4 shine; flat out vec2 axis;
+void main(){
+  source=pose.xyz-uCam;
+  if(pose.w==7.){
+    // Two dipped beams form a fan just beyond the front bumper.
+    axis=paint.xy;
+    float along=(position.x+1.)*6.;
+    ray=source+vec3(axis*along+vec2(-axis.y,axis.x)*position.y*(1.5+.25*along),
+                    position.z*.56+paint.z*along);
+    shine=vec4(7.,paint.w,paint.z,0.);
+    gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);
+    return;
+  }
+  axis=source.xy/max(.01,length(source.xy));
+  vec2 side=vec2(-axis.y,axis.x);
+  // Narrow the volume at the viewer. A box wide enough for a distant
+  // streak would otherwise cover most of the phone screen for each lamp.
+  float t=.5*(1.-position.x);
+  ray=source-vec3(axis*t*paint.w-side*position.y*paint.y*(1.-.57*t),
+                   paint.z-position.z*(1.75-.98*t));
+  shine=vec4(pose.w,paint.xyz);
+  gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);
+}`;
+export const glintFS = COMMON + HID + `
+uniform sampler2D uShot,uWave;
+in vec3 ray; flat in vec3 source; flat in vec4 shine; flat in vec2 axis;
+layout(location=0) out vec4 o;
+void main(){
+  ivec2 q=ivec2(gl_FragCoord.xy);
+  // Only the two wet pavement codes from the ground pass can catch light.
+  float wet=1.-texelFetch(uShot,q,0).a;
+  if(wet>.021 || (shine.x!=7. && wet<.010)) discard;
+  vec3 p=ray*(lz(texelFetch(uD,q,0).r)/lz(gl_FragCoord.z));
+  if(shine.x==7.){
+    vec3 local=p-source;
+    float x=dot(local.xy,axis), y=abs(dot(local.xy,vec2(-axis.y,axis.x)));
+    float lift=abs(local.z-x*shine.z);
+    if(lift>.55 || x<=0. || x>=12.)discard;
+    float spread=.59+.19*x;
+    float k=1.-smoothstep(.07,spread,abs(y-.72));
+    k*=smoothstep(0.,1.4,x)*(1.-smoothstep(2.,12.,x))*(1.-smoothstep(.16,.55,lift));
+    o=vec4(vec3(.15,.14,.115)*shine.y*k,0.);
+    return;
+  }
+  vec3 l=source-p;
+  float h=shine.w, gap=dot(l.xy,axis), d=dot(p.xy,axis);
+  if(gap<0. || d<.3 || abs(l.z-h)>1.7 || p.z>-.025)discard;
+  float side=dot(l.xy,axis.yx*vec2(-1.,1.));
+  if(abs(side)>shine.z || abs(l.z-h)>1.7-.98*gap/max(1.,gap+d))discard;
+  // Compare the two elevation angles without per-pixel trigonometry.
+  vec2 eye=normalize(vec2(d,-p.z)), lamp=normalize(vec2(gap,max(.12,l.z)));
+  float error=1.-dot(eye,lamp);
+  if(error>.23)discard;
+  float kind=shine.x;
+  vec2 world=uCam.xy+p.xy;
+  vec2 r=textureLod(uWave,world*vec2(1.7,2.1),0.).rg-.5;
+  vec2 grain=textureLod(uWave,world*.28,0.).rg-.5;
+  float across=side/shine.z+.20*grain.x+.075*r.x;
+  float k=exp(-11.*across*across-22.*error);
+  k*=.22+1.6*smoothstep(-.38,.41,r.y+.47*grain.y);
+  k*=smoothstep(0.,.45,gap)*(1.-smoothstep(1.05,1.7,abs(l.z-h)));
+  vec3 col=kind<.5?vec3(1.,.052,.021):kind<1.5?vec3(1.,.5,.025):
+           kind<2.5?vec3(.025,1.,.52):kind<3.5?vec3(1.,.91,.71):
+           kind<4.5?vec3(1.,.027,.008):kind<5.5?vec3(1.,.41,.025):vec3(1.,.83,.61);
+  o=vec4(col*k*shine.y*(wet<.016?.38:1.),0.);
+}`;
 export const shadeVS = COMMON + `
 in vec3 position; in vec4 pose,paint; out vec2 vP; void main(){ vP=position.xy*2.; float c=cos(pose.w),s=sin(pose.w); vec2 q=position.xy*paint.xy; gl_Position=projectionMatrix*viewMatrix*vec4(pose.xyz+vec3(q.x*c-q.y*s,q.x*s+q.y*c,q.x*paint.z),1.); }`;
 // painted lines on the road. way is the direction across the line, tone is the distance along it, the style and half its width in metres

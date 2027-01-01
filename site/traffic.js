@@ -1,6 +1,6 @@
 // The street: moving and parked vehicles, street lights, traffic lights, hydrants and other fixtures near the view.
 import * as THREE from './vendor/three.module.min.js';
-import { streetVS, streetFS, poolVS, poolFS, shadeVS, shadeFS, stripeVS, stripeFS } from './shaders.js';
+import { streetVS, streetFS, poolVS, poolFS, glintVS, glintFS, shadeVS, shadeFS, stripeVS, stripeFS } from './shaders.js';
 import { model } from './props.js';
 import { bikeLanes } from './cycle.js';
 import { shape, DETAIL } from './fleet.js';
@@ -47,7 +47,7 @@ const FIX = {
   guess: ['lamp', 'lights', 380, 0, 0, ['Street light, estimated', 'The city doesn’t publish where its street lights are. This one is spaced by rule along the road.']]
 };
 const PLOW = ['Snowplow', 'A Sanitation Department salt spreader with a plow on the front. Plows are out whenever snow is falling here, most often on the streets the department calls critical. How many there are and where each one goes are guesses.'];
-export function traffic({ R, U, work, cam, poke, small, notify }) {
+export function traffic({ R, U, work, cam, poke, small, notify, groundZ, busBatch }) {
   const scene = new THREE.Scene(), under = new THREE.Scene(), cache = new Map(), loading = new Set(), bad = new Map(), depth = { value: null }, nf = { value: null };
   const blink = { value: 0 }, uniforms = { ...U, uD: depth, uNF: nf, uBlink: blink }, raw = o => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, ...o });
   const uSheet = { value: sheet() }, fixed = raw({ defines: { FIXTURE: 1 }, uniforms: { ...uniforms, uSheet }, vertexShader: streetVS, fragmentShader: streetFS });
@@ -67,7 +67,12 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
   // light falling on the ground and walls around each lamp; and the soft dark patch under each vehicle
   const pool = batch(flat(2, 2, 2), raw({ vertexShader: poolVS, fragmentShader: poolFS, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), small ? 60 : 170, under, ['pose']);
   const shade = batch(new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1)), raw({ vertexShader: shadeVS, fragmentShader: shadeFS, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), small ? 900 : 2600, under);
-  const all = [...Object.values(batches), pool, shade];
+  const glints = batch(flat(2,2,2),raw({vertexShader:glintVS,fragmentShader:glintFS,
+    side:THREE.BackSide,transparent:true,depthTest:false,depthWrite:false,
+    blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,
+    blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor}),small?72:150,under);
+  glints.mesh.renderOrder=1;
+  const all = [...Object.values(batches), pool, shade, glints];
   const paint = raw({ uniforms: { ...uniforms, uSheet }, vertexShader: stripeVS, fragmentShader: stripeFS, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   // Lane lines for one block of the map: dashes between lanes, solid edges on highways, a yellow line down the middle of two-way streets, stop lines at traffic lights.
   function stripe(data) {
@@ -228,6 +233,33 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
   function visible(x, y, z, r) { const m = matrix.elements; x -= C0; y -= C0; const w = m[3] * x + m[7] * y + m[11] * z + m[15]; return w > -r && Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]) < w + r * 5 && Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]) < w + r * 5; }
   function put(b, x, y, z, w, c0, c1, c2, c3) { if (b.n >= b.max) return; const i = b.n++ * 4, p = b.values[0].array; p[i] = x - C0; p[i + 1] = y - C0; p[i + 2] = z; p[i + 3] = w; if (b.values[1]) { const c = b.values[1].array; c[i] = c0; c[i + 1] = c1; c[i + 2] = c2; c[i + 3] = c3; } }
   const soft = (x, y, z, a, l, w) => put(shade, x, y, z, a, l, w, 0, 0);
+  // One instanced pass for nearby beams and wet highlights. The wet
+  // highlights skip lamps pointing away from the observer.
+  let sheen=0, beams=0;
+  const reach=small?52:78;
+  function glint(x,y,z,kind,height,gain){
+    const range=Math.hypot(ex-x,ey-y);
+    if(range<2.4 || range>=reach || ez-z+height>14)return;
+    const edge=Math.min(1,(reach-range)/15,(range-2.4)/2);
+    const width=(kind<3?.75:kind===6?1.06:.39)+range*.012;
+    put(glints,x,y,z,kind,sheen*gain*edge,width,height,range-Math.min(kind<3||kind===6?1.35:2.6,range*.19));
+  }
+  function vehicleLights(x,y,z,h,slope,on,length,width){
+    const c=Math.cos(h),s=Math.sin(h),dx=ex-x,dy=ey-y;
+    if(beams && Math.abs(z-ez)<9 && dx*dx+dy*dy<2025){
+      const nose=length*.5;
+      put(glints,x+c*nose,y+s*nose,z+slope*nose,7,c,s,slope,beams*Math.min(1,(2025-dx*dx-dy*dy)/800));
+    }
+    if(!sheen)return;
+    const along=c*dx+s*dy,front=along>0;
+    const end=(front?.5:-.5)*length, offset=width*.365;
+    const facing=(Math.abs(along)-Math.abs(end))/Math.max(1,Math.hypot(dx,dy));
+    if(facing<.12)return;
+    const kind=on===2?5:front?3:4,height=front?.69:.83;
+    const gain=Math.min(1,(facing-.12)*1.7)*(front?.51:on===4?.48:.26);
+    for(let i=-1;i<=1;i+=2)
+      glint(x+c*end-s*offset*i,y+s*end+c*offset*i,z+height+slope*end,kind,height,gain);
+  }
   function add(type,x,y,z,a,color,pitch,on) {
     if (type.endsWith('+') && batches[type].n >= batches[type].max) type = type.slice(0, -1); // more cars close by than there's room to draw in detail
     const batch=batches[type], bounds=batch.bounds;
@@ -254,6 +286,9 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     bodies.length = 0; drawn.length = api.near.length = api.moving.length = api.sirens = 0;
     plan(f, positionsOnly);
     if (!radius) { stat.draw(0, 0, 0, false); signs.clear(); plates.clear(); stairs(0, 0, 1e4); carts.draw(0, 0, 0, false, f); courts.draw(0, 0, 1e4, false); life.hide(); return; }
+    beams=!U.uMode.value && U.uShot.value ? U.uNight.value : 0;
+    sheen=U.uRain.value>0 && !U.uMode.value && U.uShot.value
+      ? U.uRain.value*U.uRain.value*(.28+.72*U.uNight.value) : 0;
     const flags = Object.fromEntries(api.options.map(q => [q, $(q).checked]));
     F.hails?.clock(day > 0, seconds); const motor = api.level = profile(meta.motor[day], seconds), bike = profile(meta.bike[month][day], seconds); F.stop = meta.stopped ? profile(meta.stopped.hours[day], seconds) : 0; F.school = day ? 0 : clamp(1 - Math.abs(seconds / 3600 - 7.6) / 1.6, 0, 1) + clamp(1 - Math.abs(seconds / 3600 - 15.1) / 1.6, 0, 1); ex = cam.position.x + C0; ey = cam.position.y + C0; ez = cam.position.z; matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); for (const b of all) b.n = 0;
     life.clock(f, api.dow ?? 1, seconds / 60, api.day || 1); const at = flags.sirens ? calls(cx, cy, day > 0, seconds) : null; F.urgent = at; F.onscene = at && [at[0] * 3.6, at[1] * 3.2, at[2] * 2]; F.km2 = Math.PI * (radius / 1000) ** 2; if (!at) for (const r of F.roads.values()) { r.rush.length = 0; r.dp = r.dp.filter(o => !o.flash); } blink.value = performance.now() / 1000 % 3600;
@@ -262,6 +297,16 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
     const clear = (x, y, h, out) => { const c = Math.cos(h), n = Math.sin(h); let room = 99, left = 0; for (const q of queue) { const dx = q[0] - x, dy = q[1] - y, u = dx * c + dy * n, a = Math.abs(Math.sin(q[4] - h)), b = Math.abs(Math.cos(q[4] - h)), l = dy * c - dx * n, half = (a * q[2] + b * q[3]) / 2, long = (b * q[2] + a * q[3]) / 2; if (q[5] && u > -9 && u < 20 && l + half > -1.4 && l - half < 1.6) left = Math.max(left, l + half + 1.95); if (u > .5 && u < 40 && Math.abs(l - out) < half + (q[5] ? 1.25 : 1.5)) room = Math.min(room, u - 2.6 - long); } return [room, Math.min(4.6, left)]; }, brooms = W.step(seconds, clear), mine = api.lives?.(seconds, clear) || []; queue = []; // mine: the few named people who drive or bike
     const wide = mine.length ? brooms.concat(mine) : brooms;
     F.brooms = wide; const list = []; for (const r of wide) { if (r.bike) continue; const q = F.locate(r.x, r.y, r.z, r.h, true); if (q && Math.hypot(q.x - r.x, q.y - r.y) < 2.6) list.push({ road: q.road, s: q.s, lane: q.lane, v: r.v }); } for (const [id, b] of buses) if (b.seen !== bn) buses.delete(id); else if (b.on === bn) list.push(b); bn++;
+    // Use the final bus poses, including the shift toward a stop. These
+    // are the same instances the timetable and live feeds actually draw.
+    if(!positionsOnly && (sheen||beams) && busBatch?.n){
+      const p=busBatch.v[0].array, paint=busBatch.v[1].array;
+      for(let i=0;i<busBatch.n*4;i+=4){
+        const x=p[i]+C0,y=p[i+1]+C0,z=p[i+2]-.04;
+        if((x-ex)**2+(y-ey)**2+(z-ez)**2<reach*reach)
+          vehicleLights(x,y,z,p[i+3],paint[i+3]-1,1,12.2,2.6);
+      }
+    }
     if (flags.cars || flags.trucks || flags.cycles) {
       let warm = 0; if (F.time !== null && !F.buses(list) && !F.step(seconds, motor, bike)) { F.reset(); D.reset(); fresh = true; }
       if (fresh) { fresh = false; if (F.load(paths, motor, bike) > .5) { D.again(); const now = performance.now(); warm = now - leap < 700 ? 10 : 36; leap = now; } } if (warm) F.jump(seconds, motor, bike, warm); else if (F.time === null) F.time = seconds;
@@ -276,7 +321,10 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
         if (shownType && d2 < 1600) bodies.push([x, y, z, h, LONG[type] + .4, WIDE[type]]); if (wide.length) for (const r of wide) if ((r.x - x) ** 2 + (r.y - y) ** 2 < 2500) { queue.push([x, y, LONG[type], WIDE[type], h, c.still]); break; } if (c.v > 1 && d2 < 160000) api.moving.push({ x, y, h, v: c.v }); if (flash) { api.sirens++; if (api.sirens < 9) near1.push([x, y, z, h, c]); }
         if (type > 8) { if (!visible(x, y, z, 14)) return; count.vehicles++; add(close(NAMES[type], d2), x, y, z, h, BODY[type] + (c.k * 9 | 0), slope, flash ? 3 : true); if (d2 < 48400) put(shade, x, y, z + .05, h, LONG[type] + .6, WIDE[type] + .6, slope, 0); if (type === 15 && d2 < 90000) drawn.push({ x, y, z, tall: 3, width: 1.4, info: PLOW }); if (flash && U.uDusk.value > .3 && d2 < 250000) { const f = (blink.value * 1.55 + ((BODY[type] + (c.k * 9 | 0)) & 255) / 255 * 7.3) % 1, one = f < .5; if ((f * 6) % 1 < .6) put(pool, x, y, z + 7.5, one ? 2 : type === 12 ? 3 : 4); } return; }
         if (!shownType || (type === 2 || type === 7) && d2 > 302500 || !visible(x, y, z, 6)) return; if (api.future?.car(v, d2, add)) { count.vehicles++; if (d2 < 48400) put(shade, x, y, z + .05, h, 5.2, 2.5, slope, 0); return; } count.vehicles++; if (c.still) count.stopped = (count.stopped || 0) + 1;
-        const far = d2 > 230400, on = c.still && (seconds * 1.4 + c.k) % 1 < .5 ? 2 : true, tint = type === 2 ? [0xe16d30, 0x3d6d8a, 0x8b8f45, 0x35393f][c.k * 4 | 0] : type === 8 ? 0xf2a50c : c.paint < 0 ? 0xffb317 : type === 4 && c.k < .68 || type === 1 && c.k < .5 ? 0xe9eae7 : colors[c.paint];
+        const braking = !c.still && type!==2 && (c.v<.28 || c.brakingUntil>F.time);
+        const far = d2 > 230400, on = c.still && (seconds * 1.4 + c.k) % 1 < .5 ? 2 : braking ? 4 : 1, tint = type === 2 ? [0xe16d30, 0x3d6d8a, 0x8b8f45, 0x35393f][c.k * 4 | 0] : type === 8 ? 0xf2a50c : c.paint < 0 ? 0xffb317 : type === 4 && c.k < .68 || type === 1 && c.k < .5 ? 0xe9eae7 : colors[c.paint];
+        if((sheen||beams) && d2<reach*reach && type!==2 && type!==6 && type!==7)
+          vehicleLights(x,y,z,h,slope,on,LONG[type],WIDE[type]);
         if (type === 6) { const C = Math.cos(h), S = Math.sin(h), hx = x + C * 3.2, hy = y + S * 3.2, t = v.th; add('tractor', x + C * 4.75, y + S * 4.75, z + slope * 4.75, h, tint, slope, on); add('trailer', hx - Math.cos(t) * 5, hy - Math.sin(t) * 5, z - slope * 1.8, t, tint, slope, on); if (d2 < 48400) { put(shade, x + C * 4.75, y + S * 4.75, z + slope * 4.75 + .05, h, 6.4, 3, slope, 0); put(shade, hx - Math.cos(t) * 5, hy - Math.sin(t) * 5, z - slope * 1.8 + .05, t, 12.8, 3.1, slope, 0); } return; }
         add(far && (type === 0 || type === 3 || type === 5) ? DOT[c.paint < 0 ? 'taxi' : NAMES[type]] : close(NAMES[type], d2, c.paint < 0), x, y, z, h, tint, slope, on); if (d2 < 48400 && type !== 2) put(shade, x, y, z + .05, h, LONG[type] + .5, WIDE[type] + .55, slope, 0);
       });
@@ -294,16 +342,24 @@ export function traffic({ R, U, work, cam, poke, small, notify }) {
       if (a.parked) { if (!flags.parked || carts.taken(x, y) || life.taken(x, y) || W.moved(a) || api.future?.curb(a, d2, F)) continue; count.parked++; const kind = kindOf(id); add(d2 > 120000 && kind !== 'van' ? DOT[kind] || 'dot' : close(kind, d2), x, y, z, angle, kind === 'van' && random(id + 3) < .6 ? 0xe9eae7 : colors[random(id) * colors.length | 0], 0, false); if (d2 < 25600) put(shade, x, y, z + .05, angle, kind === 'moto' ? 2.4 : kind === 'van' || kind === 'pickup' ? 6.2 : 5.1, kind === 'moto' ? 1.1 : 2.4, 0, 0); continue; }
       const T = FIX[a.field], lamp = T[0] === 'lamp'; if (!flags[T[1]] || d2 > (lamp && lit ? 810000 : T[2] ** 2)) continue; count.fixtures++;
       if (lamp) { const r = random(id), on = dusk > .32 + r * .22 && !isDark(a), warm = .25 + .5 * random(id + 5); // each has its own light sensor
+        if(sheen && on && d2<reach*reach)glint(x+Math.cos(angle)*2.5,y+Math.sin(angle)*2.5,z+8.8,6,8.8,.21);
         if (d2 < T[2] ** 2) { put(batches.lamp, x, y, z, angle, warm, 0, 0, on ? 1 : 0); drawn.push(a); } else if (on) put(batches.glow, x, y, z, angle, warm, 0, 0, 1); if (on && d2 < (small ? 19600 : 44100)) put(pool, x + Math.cos(angle) * 2.5, y + Math.sin(angle) * 2.5, z + 8.8, warm); continue; }
       add(T[0], x, y, z, angle, T[3], 0, true); if (d2 < 40000 && !(a.field === 'stops' && signs.hasStop(x,y))) drawn.push(a); if (a.field === 'docks' && d2 < 40000 && random(id) < .5) add('dockbike', x - Math.cos(angle) * .55, y - Math.sin(angle) * .55, z, angle, 0x1c63b7, 0, false);
     }
     if (flags.signals) {
       const flash = seconds * 1.6 % 1 < .5 ? -1 : -2; for (const a of projectedPoles) put(batches[a.t], a.x, a.y, a.z, a.angle, 0, 0, 0, 0);
       const sees = a => (ex - a.x) * Math.cos(a.angle) + (ey - a.y) * Math.sin(a.angle) > -.3;
-      for (const a of projectedHeads) { const held = F.held(a.node, seconds, a.g, a.n, a.off), on = held >= 0 ? held : light(a.g, a.n, a.off, seconds); put(batches.head, a.x, a.y, a.z, a.angle, on / 2, 0, -1, 1); if (a.d2 < 40000) drawn.push(a); }
+      for (const a of projectedHeads) { const held = F.held(a.node, seconds, a.g, a.n, a.off), on = held >= 0 ? held : light(a.g, a.n, a.off, seconds); put(batches.head, a.x, a.y, a.z, a.angle, on / 2, 0, -1, 1); if (a.d2 < 40000) drawn.push(a);
+        if(sheen && a.d2<reach*reach && sees(a)){
+          const dz=.345*(1-on);
+          const high=a.z-groundZ(a.x,a.y)>4.45?5.35:3.55;
+          glint(a.x,a.y,a.z+dz,on,high+dz,.53);
+        }
+      }
       for (const a of projectedWalks) { const held = F.heldWalk(a.node, seconds, a.g, a.n, a.off, a.flip), [on, left] = held >= 0 ? [held * 2, 0] : walk(a.g, a.n, a.off, a.flip, a.L, seconds); put(batches.walk, a.x, a.y, a.z, a.angle, on, Math.min(99, Math.ceil(left)), on === 1 ? flash : -1, 1); if (a.d2 < 10000 && sees(a)) drawn.push(a); }
     }
     for (const c of api.soft) put(shade, c.x + (c.ox || 0), c.y + (c.oy || 0), c.z + .04, c.h, c.sl || .62, c.sw || .7, 0, 0);
+    count.lightPatches=glints.n;
     depth.value = tex; nf.value = nearFar; for (const b of all) { b.mesh.visible = b.n > 0; if (!b.n) continue; b.g.instanceCount = b.n; for (const a of b.values) { a.clearUpdateRanges(); a.addUpdateRange(0, b.n * 4); a.needsUpdate = true; } }
     if (under.children.length) R.render(under, cam); const lampsUp = flags.lights && pool.n > 0 ? 1 : 0; if (U.uPool.value !== lampsUp) { U.uPool.value = lampsUp; poke(); } R.render(scene, cam);
   };
