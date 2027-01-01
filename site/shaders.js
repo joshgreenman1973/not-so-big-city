@@ -874,7 +874,8 @@ void main(){
   o=finish(L,vW); o.a=1.-max(wt,pf*.5)*uSkyOn; // how much of this pixel is water, for the ripples drawn over it
 }`;
 
-export const treeVS = (trunk, distant=false) => COMMON + `
+export const treeVS = (trunk, distant=false, spray=false) => COMMON + `
+${spray?'in vec4 aCard; out vec4 vLf; flat out float vCell;':''}
 in vec4 position; in vec3 normal; in vec4 aA, aB; uniform float uDay; uniform vec4 uPh[17]; uniform vec3 uFc[17], uBc[17];
 out vec3 vW,vN,vC; out float vHeight, vLeaf; flat out float vId; flat out int vKind;
 void main(){
@@ -887,7 +888,7 @@ void main(){
   float a=6.2831853*seed;
   mat2 rot=mat2(cos(a),sin(a),-sin(a),cos(a));
   float shape=fract(seed*31.7), hue=fract(seed*17.4);
-  vec3 p=position.xyz, n=normal;
+  vec3 p=position.xyz, n=normal; ${spray?'float bloom_=0.;':''}
   ${distant ? 'p.z=.646+p.z*.38;' : ''}
   float t=clamp(p.z,0.,1.);
   float base=con?.11:.27+.14*shape;
@@ -897,8 +898,11 @@ void main(){
   p.xy*=vec2(.93+.16*hue,.80+.21*shape);
   // Shape the wood and foliage together. Keep the original height and
   // approximate crown spread. Do not assign species to laser-only trees.
+  ${trunk?'if(con&&position.w<.1&&t>.3) p.xy*=.45;':''}
   if(con) p.xy*=1.65*(1.08-t);
-  else if(!FLAT && kd>0){
+  ${spray?`if(con){ // evergreens: a cone of drooping tiers, fullest near the ground
+    float i=float(gl_VertexID/4), f=fract(i*.618034), c=1.-sqrt(1.-f), g=i*2.39996, e=(1.-c)*.92*(.66+.34*fract(i*.3711))*(.88+.12*cos(c*44.)); t=c; z=mix(.09,.985,c); p=vec3(e*cos(g),e*sin(g),c); n=vec3(cos(g),sin(g),.25); }`:''}
+    else if(!FLAT && kd>0){
     float upper=smoothstep(.42,.94,t);
     if(kd==1||kd==3||kd==11) p.xy*=1.06-.10*upper; // broad plane and oak crowns
     if(kd==2||kd==5){ p.xy*=.70+.46*upper; z+=.052*t*(1.-t); } // high, open fans
@@ -909,10 +913,10 @@ void main(){
   ${trunk ? `
     // The inventory gives trunk diameter in inches. Laser-only trees have no diameter.
     float width=aB.z>0.?aB.z*.0127:clamp(h*.014,.045,.43);
-    p.xy=p.xy*r+normal.xy*position.w*width;
+    p.xy=p.xy*r; float girth=position.w*width; if(position.w<.1) girth=max(girth,.00028*distance((modelMatrix*vec4(aA.xyz,1.)).xyz+vec3(0.,0.,z*h),uCam)); p.xy+=normal.xy*girth;
     vC=mix(vec3(.31,.265,.22),vec3(.48,.44,.38),hue);
   ` : `
-    float wob=sin(p.x*11.+17.*seed)*sin(p.y*8.+5.*t+seed*21.);
+    float wob=${spray?'0.':'sin(p.x*11.+17.*seed)*sin(p.y*8.+5.*t+seed*21.)'};
     p.xy*=r*(1.+.19*wob);
     z=clamp(z+.07*wob*(1.-t),over?base:.095,1.);
     n=normalize(vec3(n.xy+position.xy*.48,n.z+.24));
@@ -925,13 +929,22 @@ void main(){
     float open=smoothstep(ph.x-11.,ph.x+9.,d), turn=smoothstep(ph.y-29.,ph.y-8.,d), drop=smoothstep(ph.y-9.,ph.y+9.,d), bloom=smoothstep(ph.z-3.,ph.z+2.,d)*(1.-smoothstep(ph.w-3.,ph.w+4.,d));
     vec3 fall=kd==0?mix(mix(vec3(.80,.62,.22),vec3(.72,.42,.20),smoothstep(.3,.5,shape)),vec3(.60,.30,.20),smoothstep(.72,.9,shape)):uFc[kd]*uFc[kd]*.35+uFc[kd]*.62; fall=mix(fall*.86,fall*1.12,hue);
     color=mix(vec3(.50,.61,.27),color,smoothstep(ph.x,ph.x+26.,d)); color=mix(color,fall,turn); color=mix(color,uBc[kd],bloom*.92);
-    vLeaf=max(open*(1.-drop),bloom); color=mix(vec3(.43,.385,.35),color,smoothstep(.02,.3,vLeaf));
+    ${spray?'bloom_=bloom; color=mix(color,mix(uBc[kd],uBc[kd]*uBc[kd],.45)*vec3(1.,.96,1.05),bloom*.85);':''} vLeaf=max(open*(1.-drop),bloom); color=mix(vec3(.43,.385,.35),color,smoothstep(.02,.3,vLeaf));
     if(FLAT){ color=mix(vec3(.04,.42,.25),vec3(.10,.55,.30),step(.5,hue)); if(con) color=vec3(.02,.32,.24); color=mix(color,hue<.4?vec3(.93,.42,.10):hue<.75?vec3(.96,.68,.10):vec3(.80,.20,.12),step(.5,turn)); color=mix(color,uBc[kd]*uBc[kd]*1.05,step(.5,bloom)); color=mix(vec3(.60,.50,.42),color,step(.35,vLeaf)); }
     vC=DATA?vec3(.33):color;
   `}
   vHeight=z;
   vec3 local=vec3(rot*p.xy,z*h)+aA.xyz;
   vN=vec3(rot*n.xy,n.z);
+  ${spray?`
+    // each card grows out of the crown from its twig, turned at random and drooping a little
+    vec3 q=fract(sin(vec3(aCard.z*91.7,aCard.z*47.3+seed,aCard.z*213.1))*43758.5)-.5;
+    vec3 dr=normalize(vN*.75+q*1.5+vec3(0.,0.,con?-.25:-.12)), sd=normalize(cross(dr,normalize(vec3(q.yz,q.x+.05)*2.+vec3(.01,.3,.8))));
+    float size=clamp(r*.225,.36,con?.85:1.25)*(.8+.5*fract(aCard.z*7.7)); if(vLeaf<.02) size=0.; size*=smoothstep(2.5,6.5,distance((modelMatrix*vec4(local,1.)).xyz,uCam)); // none right against the lens
+    local+=dr*(aCard.y-.18)*size+sd*aCard.x*size*.5;
+    int cell=con||kd==16?6:kd==1||kd==6||kd==10?1:kd==2||kd==7||kd==12?2:kd==5||kd==13?3:kd==3||kd==11?4:kd==9?5:0; if(bloom_>.5) cell=7;
+    vCell=float(cell); vLf=vec4(aCard.x*.5+.5,1.-aCard.y,aCard.w,fract(aCard.z*3.3));
+  `:''}
   vec4 w=modelMatrix*vec4(local,1.);
   vW=w.xyz;
   gl_Position=projectionMatrix*(modelViewMatrix*vec4(local,1.));
@@ -1026,12 +1039,20 @@ float foliage() {
   return clamp(density,-.35,.55);
 }`;
 
-export const treeFS = (trunk, distant=false) => COMMON + LIGHT + leafNoise + `
+// leaves on a card: each is cut out of the drawing, and falls in its own time
+const leafCut = `
+uniform sampler2D uSpray; in vec4 vLf; flat in float vCell;
+vec3 leafAt(){
+  vec2 u=(vec2(mod(vCell,4.),floor(vCell/4.))+clamp(vLf.xy,.012,.988))/vec2(4.,2.); float lod=max(0.,log2(max(length(dFdx(u)*vec2(1024.,512.)),length(dFdy(u)*vec2(1024.,512.)))));
+  vec3 c=textureLod(uSpray,u,min(lod,4.)).rgb; if(c.b*(1.+.28*lod)<.5) discard; if(vLeaf<.97&&fract(c.g*.93+vLf.w)>vLeaf) discard; return c;
+}`;
+export const treeFS = (trunk, distant=false, spray=false) => COMMON + LIGHT + leafNoise + (spray?leafCut:'') + `
 flat in int vKind; uniform float uFade;
 layout(location=0) out vec4 o;
 void main(){
   if(ign(gl_FragCoord.xy)>=uFade) discard;
   vec3 n=normalize(vN), L;
+  ${spray ? 'vec3 lf=leafAt();' : ''}
   ${trunk ? `
     float grain=texture(uLeaves,vW*vec3(.5,.5,.034)).r;
     vec3 bark=vC;
@@ -1045,22 +1066,27 @@ void main(){
       }else if(vKind==2||vKind==3||vKind==5||vKind==11){
         float furrow=texture(uLeaves,vW*vec3(.32,.32,.048)).r;
         bark*=.67+.44*smoothstep(.29,.59,furrow+.18*grain);
+      }else{
+        float furrow=texture(uLeaves,vW*vec3(.46,.46,.10)).r;
+        bark*=.77+.32*smoothstep(.30,.60,furrow+.2*grain);
       }
     }
     L=lit(bark*(.81+.34*grain),n,vW,shadow(vW,n));
   ` : `
     if(FLAT){ L=lit(mix(vC,vec3(.93,.96,.98),uSnow*step(.6,n.z)),vec3(n.xy,n.z>.35?1.:0.),vW,1.); o=finish(L,vW); return; }
-    float detail=${distant?'noiseAt(.018)':'foliage()'};
+    float detail=${spray?'(lf.r-.5)*.55+(vLf.w-.5)*.16':distant?'noiseAt(.018)':'foliage()'};
     ${distant?'if(vLeaf<.97&&ign(gl_FragCoord.xy)>max(vLeaf*1.15,.3)) discard;':''}
     float sun=max(.0,dot(n,uSunDir)*.68+.32);
     float s=uNight<.999?shadow(vW,n):1.;
     float sky=clamp(.53+.28*n.z+.55*(vHeight-.45),.23,1.);
     float back=pow(max(0.,dot(normalize(vW-uCam),uSunDir)),3.);
-    L=lin(wx(vC,n,.8))*(uSky*sky+uGnd*.38+uSunCol*(sun*s+.16+.42*back*s)*vec3(1.08,1.,.78));
-    L*=clamp(1.+detail*1.7,.35,1.95);
+    L=lin(wx(vC,n,.8))*(uSky*sky+uGnd*.38+uSunCol*(sun*s+.16+.42*back*s)*${spray?'mix(vec3(1.08,1.,.78),vec3(1.06,.99,1.04),step(6.5,vCell))':'vec3(1.08,1.,.78)'});
+    L*=clamp(1.+detail*1.7,.35,1.95);${spray?' L*=mix(.52,1.16,smoothstep(.1,.8,vLf.z));':''}
   `}
   o=finish(L,vW);
 }`;
+export const sprayDepth = COMMON + leafNoise + leafCut + 'void main(){leafAt();}';
+export const sprayPick = COMMON + leafNoise + leafCut + PICKOUT + 'flat in float vId; void main(){leafAt();pick(vW,uPickTile>=16384.?vId:-1.);}';
 export const leafDepth = COMMON + leafNoise + 'void main(){foliage();}';
 export const leafPick = COMMON + leafNoise + PICKOUT + 'flat in float vId; void main(){foliage();pick(vW,uPickTile>=16384.?vId:-1.);}';
 export const trunkPick = COMMON + PICKOUT + 'in vec3 vW; flat in float vId; void main(){if(uPickTile<16384.) discard; pick(vW,vId);}';

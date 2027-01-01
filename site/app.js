@@ -18,7 +18,7 @@ import { life } from './life.js';
 import { festive, treeUp, spruce } from './holiday.js';
 import { fireworks } from './fireworks.js';
 import { traffic } from './traffic.js';
-import { canopy, crown, stick, pit, foliageTexture, treeBatch } from './trees.js';
+import { canopy, crown, stick, pit, spray, sprayTexture, foliageTexture, treeBatch } from './trees.js';
 import * as THREE from './vendor/three.module.min.js';
 import * as S from './shaders.js';
 import * as F from './shopfront.js';
@@ -107,7 +107,7 @@ const U = {
   uMask: { value: null }, uSh0: { value: null }, uSh1: { value: null }, uSM0: { value: new THREE.Matrix4() }, uSM1: { value: new THREE.Matrix4() }, uSI: { value: new THREE.Vector4(1, 1, Q.sh, Q.sh) },
   uBld: { value: hex(P.building) }, uDeckC: { value: hex('#b3b6b6') }, uMatC: { value: MATC.map(hex) }, uWall: { value: [...WALLS, ...Array(60 - WALLS.length).fill('#cccccc')].map(hex) }, uEv: { value: EV.map(hex) }, uUses: { value: useColors.map(hex) }, uFloors: { value: 0 }, uPav: { value: v3(.87, .49, 0) }, uWay: { value: frameTexture() }, uWayC: { value: new THREE.Vector4(0, 0, 0, 0) }, uShal: { value: hex(P.shallow) }, uDeep: { value: hex(P.deep) }, uDepthK: { value: P.depth },
   uRoofs: {value:null}, uAerial: {value:new THREE.Vector4(0,0,0,0)}, uRoofMap: {value:new THREE.Vector4()},
-  uPic: { value: null }, uRect: { value: new THREE.Vector4(0, 0, 1, 1) }, ...seaUniforms(), uLeaves: { value: foliageTexture() }, uAll: { value: null }, uC0: { value: null }, uC1: { value: null }, uC2: { value: null }, uCB0: { value: new THREE.Vector4(0, 0, 1, 0) }, uCB1: { value: new THREE.Vector4(0, 0, 1, 0) }, uCB2: { value: new THREE.Vector4(0, 0, 1, 0) }, uPtW: { value: 0 }
+  uPic: { value: null }, uRect: { value: new THREE.Vector4(0, 0, 1, 1) }, ...seaUniforms(), uLeaves: { value: foliageTexture() }, uSpray: { value: sprayTexture() }, uAll: { value: null }, uC0: { value: null }, uC1: { value: null }, uC2: { value: null }, uCB0: { value: new THREE.Vector4(0, 0, 1, 0) }, uCB1: { value: new THREE.Vector4(0, 0, 1, 0) }, uCB2: { value: new THREE.Vector4(0, 0, 1, 0) }, uPtW: { value: 0 }
 };
 const L = () => ({ uLift: { value: 0 }, uCut: { value: new THREE.Vector2(-9, 0) }, uTab: { value: null }, uS: { value: .02 }, uDeck: { value: 0 }, uBlock: { value: new THREE.Vector2() }, uFade: { value: 1 }, uPickTile: { value: 0 }, uPickWhat: Lw, uImg: { value: null }, uImgB: { value: v3() }, uHas: { value: 0 } });
 const Lw = { value: 0 };
@@ -123,6 +123,7 @@ const kinds = {
   land: { color: mat(S.terrainVS, S.terrainFS(false)), pick: mat(S.terrainVS, S.pickFS) },
   farland: { color: mat(S.terrainVS, S.terrainFS(true), { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }), pick: mat(S.terrainVS, S.pickFS) },
   tree: { color: mat(S.treeVS(false), S.treeFS(false)), depth: mat(S.treeVS(false), S.leafDepth, sh), pick: mat(S.treeVS(false), S.leafPick) },
+  spray: { color: mat(S.treeVS(false,false,true), S.treeFS(false,false,true), { side: THREE.DoubleSide }), depth: mat(S.treeVS(false,false,true), S.sprayDepth, sh), pick: mat(S.treeVS(false,false,true), S.sprayPick, { side: THREE.DoubleSide }) },
   grove: { color: mat(S.treeVS(false,true), S.treeFS(false,true)), depth: mat(S.treeVS(false,true), S.depthFS, sh), pick: mat(S.treeVS(false,true), S.pickFS) },
   bush: { color: mat(S.treeVS(false,true), S.treeFS(false)), depth: mat(S.treeVS(false,true), S.depthFS, sh), pick: mat(S.treeVS(false,true), S.pickFS) },
   pit: { color: mat(S.pitVS, S.pitFS, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }) },
@@ -155,7 +156,7 @@ function add(kind, geo, x, y, set, z0, z1, r, order = 0) {
   m.set = set; scene.add(m); objs.add(m); return m;
 }
 THREE.Vector2.prototype.isVector = THREE.Vector3.prototype.isVector = true;
-const drop = m => { if (!m) return; scene.remove(m); objs.delete(m); const g = m.geometry; if (g.isInstancedBufferGeometry) { for (const k of ['position', 'normal', 'aK', 'aS', 'aQ']) g.deleteAttribute(k); g.setIndex(null); } if (g.index === G125 || g.index === G63) g.setIndex(null); g.dispose(); };
+const drop = m => { if (!m) return; scene.remove(m); objs.delete(m); const g = m.geometry; if (g.isInstancedBufferGeometry) { for (const k of ['position', 'normal', 'aCard', 'aK', 'aS', 'aQ']) g.deleteAttribute(k); g.setIndex(null); } if (g.index === G125 || g.index === G63) g.setIndex(null); g.dispose(); };
 const visibleCity = new THREE.Frustum(), cityMatrix = new THREE.Matrix4();
 function pass(p, grouped = false, view = null) {
   for (const m of objs) {
@@ -206,8 +207,8 @@ const G125 = gridIdx(125), G32 = gridIdx(32), G63 = (() => { const c = [...Array
 const boxGeo = (() => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0, .5); const i = [...g.index.array].filter((_, q) => !(q >= 30)); return { p: g.attributes.position, n: g.attributes.normal, i: attr(new Uint16Array(i), 1) }; })();
 // BoxGeometry side order: +x -x +y -y +z -z; the last (underside) is dropped
 const [CR,TK] = canopy();
-const trees = {close:canopy(true)[0], mid:CR, soft:crown(2), stick:stick(), far:crown(1), wood:TK, pit:pit()};
-function inst(base, attrs, n) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', base.p); g.setAttribute('normal', base.n); if (base.i) g.setIndex(base.i); for (const k in attrs) g.setAttribute(k, attrs[k]); g.instanceCount = n; return g; }
+const trees = {close:canopy(true)[0], mid:CR, soft:crown(2), stick:stick(), far:crown(1), wood:TK, pit:pit(), ...spray(small || touch ? 52 : 74)};
+function inst(base, attrs, n) { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', base.p); g.setAttribute('normal', base.n); if (base.c) g.setAttribute('aCard', base.c); if (base.i) g.setIndex(base.i); for (const k in attrs) g.setAttribute(k, attrs[k]); g.instanceCount = n; return g; }
 
 // ---------- tile mask: which 500 m tiles are drawn in full
 const maskA = new Uint8Array(96 * 96), maskT = new THREE.DataTexture(maskA, 96, 96, THREE.RedFormat, THREE.UnsignedByteType); maskT.needsUpdate = true; U.uMask.value = maskT;
