@@ -768,3 +768,6 @@ body:has(#inside[open]) #c{visibility:visible!important;opacity:1!important}
   #inside button{padding:0 8px;font-size:14px}
 }
 @media(max-height:490px){.roomFoot span{display:none}.roomFoot{bottom:5px}.roomTop{top:5px}}
+#flags button.pl,#flags button.pl:before{background:#ff8ac4}
+#flags button.pl:after{display:none}
+#flags button.pl.soon{background:#111311;color:#ff9fd0;box-shadow:inset 0 0 0 1.5px #ff8ac4}

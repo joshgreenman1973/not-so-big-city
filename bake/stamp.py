@@ -17,6 +17,8 @@ stamp('boards.js',['boards.json'])
 stamp('mapplaces.js',['labels.json'])
 stamp('graves.js',['graves.json','buried.json'])
 stamp('only.js',['only.bin'])
+stamp('plans.js',['rights.bin'])      # review.bin is refreshed every week, so it carries no mark
+stamp('address.js',['rights.bin'])
 stamp('signs.js',['scorecard.bin'])
 stamp('future.js',['future.bin','climate.bin']); stamp('tools.js',['tour.json'])      # first, because the marks below depend on these
 J=sorted(os.path.relpath(f,'site') for f in glob.glob('site/*.js')+glob.glob('site/vendor/*.js'))
@@ -24,7 +26,7 @@ s=open('site/index.html').read(); s,n=re.subn(r'<script type="importmap">.*?</sc
 s=re.sub(r'(<link rel="modulepreload" href=")([\w./]+?)(?:\?v=\w+)?"',lambda m:f'{m[1]}{m[2]}?v={mark(m[2])}"',s); s=re.sub(r'((?:href|src)=")(viewer\.css|start\.js)(?:\?v=\w+)?"',lambda m:f'{m[1]}{m[2]}?v={mark(m[2])}"',s); open('site/index.html','w').write(s)
 # The standalone address page imports shared search, clock and building data helpers.
 stamp('address.html',['address.css','address.js'])
-address_modules=['names.js','search.js','time.js','towers.js']
+address_modules=['names.js','paper.js','search.js','time.js','towers.js']
 s=open('site/address.html').read()
 imports={'./'+f:f'./{f}?v={mark(f)}' for f in address_modules}
 s,n=re.subn(r'<script type="importmap">.*?</script>','<script type="importmap">'+json.dumps({'imports':imports},separators=(',',':'))+'</script>',s)

@@ -89,3 +89,4 @@ h1,dd,.sub{overflow-wrap:anywhere}
   .locator{grid-row:1;align-self:start}
   .addressHead .acts{grid-column:1/-1}
 }
+.plans{margin:0 0 14px;padding-left:20px}.plans li{margin:0 0 8px}

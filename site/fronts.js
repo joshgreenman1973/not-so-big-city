@@ -550,7 +550,7 @@ export function fronts() {
     let lo = 1e9, hi = -1e9; const A = new Float32Array(n * 4), B = new Float32Array(n * 4), G = new Float32Array(m * 4), H = new Float32Array(m * 4), see = z => { lo = Math.min(lo, z); hi = Math.max(hi, z); };
     for (let i = 0; i < n * 4; i += 4) { A.set([D[i] / 100, D[i + 1] / 100, D[i + 2] / 100, D[i + 3] / 1e4], i); B.set([E[i] / 100, E[i + 1] / 100, E[i + 2], E[i + 3]], i); see(A[i + 2]); }
     for (let i = 0; i < m * 4; i += 4) { G.set([C[i] / 100, C[i + 1] / 100, C[i + 2] / 50, C[i + 3] / 1e4], i); H.set([F[i] / 4, F[i + 1] / 100, F[i + 2], F[i + 3]], i); see(G[i + 2]); }
-    return { lo: lo - 2, hi: hi + 5, doors: entrances(A, B, X), stoops: X && stoops(A, B, X), cornice: m ? batch(CORNICE, { aA: G, aB: H }, m) : null };
+    return { lo: lo - 2, hi: hi + 5, raw: { A, B, X, G, H }, doors: entrances(A, B, X), stoops: X && stoops(A, B, X), cornice: m ? batch(CORNICE, { aA: G, aB: H }, m) : null };
   };
   return me;
 }

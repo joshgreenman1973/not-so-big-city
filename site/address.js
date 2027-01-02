@@ -2,6 +2,7 @@
 import { towerNotes } from './towers.js';
 import { CL, ft, placeName, tc, esc, ord, kindOf, placeRows, designated } from './names.js';
 import { normalize, schoolQuery, cityAddresses, alternate, PJ, nicknames } from './search.js';
+import { day as dated, short, stage, facts as planFacts, page as planPage, inside, area as rounded } from './paper.js';
 import { utcOffset, daysIn, nyNow, dayNumber, dateValue, clockValue } from './time.js';
 const $ = s => document.querySelector(s), BORO = ['', 'Manhattan', 'the Bronx', 'Brooklyn', 'Queens', 'Staten Island'], RAD = Math.PI / 180, now = nyNow();
 function readLight() {
@@ -159,7 +160,7 @@ function draw(A, city, man) {
   $('#page').innerHTML = `<div class="addressHead"><div><h1>${esc(name)}</h1><p class="sub">${title ? `<strong>${esc(title)}</strong>` : ''}${esc([boro.replace(/^the /, 'The '), kind].filter(Boolean).join(' · '))}</p></div>
 <a class="locator" href="${neighborhood}" aria-label="See the neighborhood from above" title="See the neighborhood from above"><img src="city.svg" width="160" height="160" alt=""><i style="left:${A.x/480}%;top:${100-A.y/480}%"></i></a>
 <p class="acts"><a href="${now3d}">See it in the model</a><button id="copy">Copy link</button></p></div>
-<nav id="sections" aria-label="On this page"><a href="#sunlight">Sunlight</a><a href="#floods">Floods</a><a href="#building">Building</a>${spots.length ? '<a href="#districts">Districts</a>':''}<a href="#top" aria-label="Back to top">↑</a></nav>
+<nav id="sections" aria-label="On this page"><a href="#sunlight">Sunlight</a><a href="#floods">Floods</a><a href="#building">Building</a>${spots.length ? '<a href="#districts">Districts</a>':''}<a href="#plans">Plans</a><a href="#top" aria-label="Back to top">↑</a></nav>
 <h2 id="sunlight">Sun at the front</h2>${A.good ? `<p>On June 21, the front of this building gets ${S.n ? span(S.n)+' of' : 'no'} direct sun if the sky is clear, ${than(city.pct.jun, S.n)}. On Dec. 21, it gets ${W.n < 8 ? `none. Neither do the fronts of about ${Math.round(city.pct.dec.filter(v => v < 8).length / city.pct.dec.length * 100)}% of the city’s buildings` : span(W.n) + ', ' + than(city.pct.dec, W.n)}.</p>
 <figure><div class="dates" role="group" aria-label="Choose a day">${YEAR===now.year?`<button data-day="${now.day}">Today</button>`:`<a href="address.html?t=${A.k}&b=${A.bin}#sunlight">Today</a>`}<button data-day="${dayOf(5,21)}">June 21</button><button data-day="${dayOf(11,21)}">Dec. 21</button></div>
 <div class="sunFields"><label>Date<input type="date" id="sunDate" min="${YEAR}-01-01" max="${YEAR}-12-31" required></label><label>New York time<input type="time" id="sunTime" min="04:45" max="21:12" required></label></div>
@@ -171,6 +172,7 @@ function draw(A, city, man) {
 <h2 id="building">${people || 'The building'}</h2>${people ? `<p>${fk === 1 ? 'It was finished after the 2020 census, so this multiplies its homes by the people per home nearby.' : fk === 4 ? 'Nearly all of them are in jail. The count is from the 2020 census.' : `The 2020 census counts people by block. This model shares each block’s count among its buildings, mostly by number of homes${fk === 2 ? ', and counts student housing' : fk === 3 ? ', and counts the nursing home' : ''}.${units >= 10 && folks < units * .2 ? ' This number is low for the homes on file. The building may have been mostly empty when the census was taken.' : ''}`}</p>` : ''}${dl(facts)}${here.length ? `
 <h2>In this building</h2>${dl(here)}<p class="note">From public lists of schools, houses of worship, arts venues, libraries, colleges and hospitals. The lists aren’t complete, and places move and close.</p>` : ''}${spots.length ? `
 <h2 id="districts">Neighborhood and districts</h2>${dl(spots)}<p class="note">School zones are the latest the city has published, for the 2024–25 school year. Confirm a zone with the city’s <a href="https://schoolsearch.schools.nyc/">school search</a> and an evacuation zone with its <a href="https://maps.nyc.gov/hurricane/">zone finder</a>.</p>` : ''}
+<h2 id="plans">Plans and zoning</h2><div id="planned"><p>Loading the city’s planning records.</p></div>
 <footer><p>These figures are estimates from public surveys and maps. <a href="method.html#address-pages">How they’re worked out</a></p>${bbl ? `<p><a href="https://zola.planning.nyc.gov/bbl/${bbl}">City property record</a></p>` : ''}${A.lms[0]?.[2] ? `<p><a href="${esc(A.lms[0][2])}">Landmark designation report</a></p>` : ''}</footer>`;
   if(U.has('alias')) {
     // Display only names we can verify against this building in our own index.
@@ -201,6 +203,7 @@ function draw(A, city, man) {
   if (A.good) chart(A);
   if (sections.some(el=>'#'+el.id===location.hash)) $(location.hash).scrollIntoView();
   sectionUI();
+  planned(A);
   let copyTimer;
   $('#copy').onclick = async e => {
     try {
@@ -210,6 +213,15 @@ function draw(A, city, man) {
       copyTimer=setTimeout(()=>e.target.textContent='Copy link',2200);
     } catch { prompt('Copy this link', location.href); }
   };
+}
+// ---------- proposals in public review within a 10-minute walk, and floor area the zoning allows here that nobody has built
+async function planned(A) {
+  const box = $('#planned'); try {
+    const [v, z] = await Promise.all([rows('review.bin'), rows('rights.bin?v=9cb1a5a2')]), i = z.bin.indexOf(A.bin), sq = n => rounded(n).toLocaleString() + ' square feet';
+    const far = p => p.r.some(r => inside(A.x, A.y, r)) ? 0 : Math.hypot(p.x - A.x, p.y - A.y), list = v.p.map(p => [far(p), p]).filter(q => q[0] < 800).sort((a, b) => a[0] - b[0]).slice(0, 5);
+    const plan = ([d, p]) => { const what = planFacts(p).find(r => r[0] === 'Plan'), next = p.next && ` Next: ${esc(dated(p.next[0]))}.`; return `<li><a href="${planPage(p)}"><strong>${esc(short(p))}</strong></a>${d ? `, about ${d < 161 ? 'a tenth of a mile or less' : (d / 1609).toFixed(1) + ' miles'} away` : ', which takes in this spot'}. ${esc(stage(p))}.${what ? ` ${esc(what[1])}${/[.]$/.test(what[1]) ? '' : '.'}` : ''}${next || ''}</li>`; };
+    box.innerHTML = `${list.length ? `<p>Proposals within half a mile that are in public review or about to enter it, as of ${dated(v.read)}:</p><ul class="plans">${list.map(plan).join('')}</ul>` : `<p>No proposal within half a mile was in public review or about to enter it on ${dated(v.read)}.</p>`}${i >= 0 ? `<p>The zoning here (${esc(z.zones[z.z[i]])}) allows about ${sq(z.allow[i])} of floor area on this lot. ${z.built[i] ? `About ${sq(z.built[i])} is built` : 'Nothing is built'}, which leaves about ${sq(z.free[i])} unused.</p>` : ''}<p class="note">Proposals come from <a href="https://zap.planning.nyc.gov/projects">City Planning’s records</a>. ${i >= 0 ? 'Unused zoning is an estimate from the city’s tax-lot file. Height limits, or rights already sold to a neighbor, can leave less.' : 'The model lists unused zoning only for private lots with room for 10,000 square feet or more.'} <a href="method.html#plans-and-zoning">How it’s worked out</a></p>`;
+  } catch { box.innerHTML = '<p>The planning records couldn’t load. Try reloading the page.</p>'; }
 }
 // ---------- finding another address
 const q=$('#find input'), res=$('#res'), cache=new Map();

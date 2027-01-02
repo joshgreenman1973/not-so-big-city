@@ -1,6 +1,6 @@
 """Downloads the timetables and permit lists again and rebuilds only what they feed. Runs every week on GitHub (.github/workflows/refresh.yml) and works the same here: python bake/refresh.py [group ...]
 A group whose download fails, or whose new count is far from the last one, keeps its old files, and the run ends with an error so that someone looks. Writes site/fresh.json and the table in the methodology."""
-import datetime,hashlib,json,os,pickle,re,shutil,subprocess,sys,collections
+import datetime,gzip,hashlib,json,os,pickle,re,shutil,subprocess,sys,collections
 PY=[sys.executable,'-W','ignore']; UA=['-A','city-model/1.0']; W=('Weekday','Saturday','Sunday')
 MTA='https://rrgtfsfeeds.s3.amazonaws.com/'
 def run(*a): print('+',*a,flush=True); subprocess.run([*PY,*a],check=True,timeout=2400)
@@ -34,6 +34,7 @@ G=dict(
  rail=('Railroad timetables','https://www.mta.info/developers',rail,['site/rail.bin','site/platforms.json','site/tram.json','site/railstops.json','work/rail.pkl'],railtrips,'weekday trips in the city'),
  sheds=('Sidewalk shed permits','https://data.cityofnewyork.us/d/rbx6-tga4',sheds,['site/sheds.bin','work/sheds.json'],lambda:json.load(open('work/sheds.json'))['drawn'],'buildings with sheds drawn'),
  lights=('Street lights likely out, from 311 reports','https://data.cityofnewyork.us/d/erm2-nwe9',lambda:run('bake/lightsout.py','--fetch'),['site/lightsout.bin','site/lightsout.json'],lambda:json.load(open('site/lightsout.json'))['dark'],'lights left dark'),
+ review=('Zoning proposals in public review','https://zap.planning.nyc.gov/projects',lambda:(run('bake/fetch_review.py'),run('bake/review.py')),['site/review.bin'],lambda:len(json.loads(gzip.open('site/review.bin').read())['p']),'proposals'),
  street=('Plazas, open streets and outdoor dining','https://data.cityofnewyork.us/d/fpeh-f7ci',street,['site/streetlife.json'],lambda:S_()['sidewalk']+S_()['roadway'],'cafes drawn'))
 F='site/fresh.json'
 def say(d): t=datetime.date.fromisoformat(d); return f"{['Jan.','Feb.','March','April','May','June','July','Aug.','Sept.','Oct.','Nov.','Dec.'][t.month-1]} {t.day}, {t.year}"
